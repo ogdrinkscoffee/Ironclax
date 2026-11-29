@@ -15,84 +15,6 @@
         app:menu="@menu/menu_admin_settings"
         app:title="@string/admin_title" />
 
-    <!-- Static 2-row Category Quick-Jump grid (zero horizontal sliders or hidden "All" filter) -->
-    <LinearLayout
-        android:id="@+id/adminCategoryJumpBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="@dimen/si_gutter"
-        android:paddingTop="2dp"
-        android:paddingEnd="@dimen/si_gutter"
-        android:paddingBottom="6dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/jumpLockdown"
-                style="@style/Widget.IronclaxOS.SegmentedButton"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:minHeight="36dp"
-                android:text="@string/admin_jump_lockdown"
-                android:textSize="11.5sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/jumpApps"
-                style="@style/Widget.IronclaxOS.SegmentedButton"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:minHeight="36dp"
-                android:text="@string/admin_jump_apps"
-                android:textSize="11.5sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/jumpDisplay"
-                style="@style/Widget.IronclaxOS.SegmentedButton"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:minHeight="36dp"
-                android:text="@string/admin_jump_display"
-                android:textSize="11.5sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/jumpNetwork"
-                style="@style/Widget.IronclaxOS.SegmentedButton"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_weight="1"
-                android:minHeight="36dp"
-                android:text="@string/admin_jump_network"
-                android:textSize="11.5sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/jumpOwner"
-                style="@style/Widget.IronclaxOS.SegmentedButton"
-                android:layout_width="0dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1.35"
-                android:minHeight="36dp"
-                android:text="@string/admin_jump_owner"
-                android:textSize="11.5sp" />
-        </LinearLayout>
-    </LinearLayout>
-
     <androidx.core.widget.NestedScrollView
         android:id="@+id/adminScroll"
         android:layout_width="match_parent"
@@ -108,65 +30,25 @@
             android:layout_gravity="center_horizontal"
             android:orientation="vertical"
             android:paddingStart="@dimen/si_gutter"
-            android:paddingTop="6dp"
+            android:paddingTop="10dp"
             android:paddingEnd="@dimen/si_gutter"
-            android:paddingBottom="32dp">
+            android:paddingBottom="24dp">
 
             <!-- ========================================================= -->
-            <!-- SECTION 01: LOCKDOWN & SECURITY                           -->
+            <!-- SECTION 1: SECURITY                                       -->
             <!-- ========================================================= -->
             <LinearLayout
-                android:id="@+id/sectionHeaderLockdown"
+                android:id="@+id/sectionSecurity"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_section_header_3d"
-                android:elevation="3dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="14dp">
-
-                <TextView
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_pill"
-                    android:gravity="center"
-                    android:text="@string/admin_section_01_num"
-                    android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
-                    android:textColor="@color/brand"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/admin_section_01_title"
-                        android:textAlignment="viewStart"
-                        android:textAppearance="@style/TextAppearance.IronclaxOS.CategoryHeader" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/admin_section_01_sub"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-            </LinearLayout>
+                android:orientation="vertical">
 
             <!-- Security & Recovery (first child stays LinearLayout for policyLog) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardSecurity"
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_height="wrap_content">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -595,62 +477,24 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            </LinearLayout>
+
             <!-- ========================================================= -->
-            <!-- SECTION 02: APP & KIOSK MANAGEMENT                        -->
+            <!-- SECTION 2: APPS                                           -->
             <!-- ========================================================= -->
             <LinearLayout
-                android:id="@+id/sectionHeaderApps"
+                android:id="@+id/sectionApps"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:background="@drawable/bg_section_header_3d"
-                android:elevation="3dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="14dp">
-
-                <TextView
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_pill"
-                    android:gravity="center"
-                    android:text="@string/admin_section_02_num"
-                    android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
-                    android:textColor="@color/brand"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/admin_section_02_title"
-                        android:textAlignment="viewStart"
-                        android:textAppearance="@style/TextAppearance.IronclaxOS.CategoryHeader" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/admin_section_02_sub"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-            </LinearLayout>
+                android:orientation="vertical"
+                android:visibility="gone">
 
             <!-- Kiosk Mode -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardMode"
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_height="wrap_content">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -1022,62 +866,24 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            </LinearLayout>
+
             <!-- ========================================================= -->
-            <!-- SECTION 03: LOCK SCREEN & DISPLAY                         -->
+            <!-- SECTION 3: DISPLAY                                        -->
             <!-- ========================================================= -->
             <LinearLayout
-                android:id="@+id/sectionHeaderDisplay"
+                android:id="@+id/sectionDisplay"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:background="@drawable/bg_section_header_3d"
-                android:elevation="3dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="14dp">
-
-                <TextView
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_pill"
-                    android:gravity="center"
-                    android:text="@string/admin_section_03_num"
-                    android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
-                    android:textColor="@color/brand"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/admin_section_03_title"
-                        android:textAlignment="viewStart"
-                        android:textAppearance="@style/TextAppearance.IronclaxOS.CategoryHeader" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/admin_section_03_sub"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-            </LinearLayout>
+                android:orientation="vertical"
+                android:visibility="gone">
 
             <!-- Custom Lock Screen + Inline 8-Clock Font Selector & Live Preview -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardCustomLockScreen"
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_height="wrap_content">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -1571,62 +1377,24 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            </LinearLayout>
+
             <!-- ========================================================= -->
-            <!-- SECTION 04: NETWORK & SYSTEM CONTROLS                     -->
+            <!-- SECTION 4: NETWORK                                        -->
             <!-- ========================================================= -->
             <LinearLayout
-                android:id="@+id/sectionHeaderNetwork"
+                android:id="@+id/sectionNetwork"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:background="@drawable/bg_section_header_3d"
-                android:elevation="3dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="14dp">
-
-                <TextView
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_pill"
-                    android:gravity="center"
-                    android:text="@string/admin_section_04_num"
-                    android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
-                    android:textColor="@color/brand"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/admin_section_04_title"
-                        android:textAlignment="viewStart"
-                        android:textAppearance="@style/TextAppearance.IronclaxOS.CategoryHeader" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/admin_section_04_sub"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-            </LinearLayout>
+                android:orientation="vertical"
+                android:visibility="gone">
 
             <!-- Network, USB/ADB & Private DNS Controls -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardNetworkSystem"
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_height="wrap_content">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -1845,62 +1613,24 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            </LinearLayout>
+
             <!-- ========================================================= -->
-            <!-- SECTION 05: DEVICE OWNER & MAINTENANCE                    -->
+            <!-- SECTION 5: SYSTEM                                         -->
             <!-- ========================================================= -->
             <LinearLayout
-                android:id="@+id/sectionHeaderOwner"
+                android:id="@+id/sectionSystem"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:background="@drawable/bg_section_header_3d"
-                android:elevation="3dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="14dp">
-
-                <TextView
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_pill"
-                    android:gravity="center"
-                    android:text="@string/admin_section_05_num"
-                    android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
-                    android:textColor="@color/brand"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/admin_section_05_title"
-                        android:textAlignment="viewStart"
-                        android:textAppearance="@style/TextAppearance.IronclaxOS.CategoryHeader" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/admin_section_05_sub"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-            </LinearLayout>
+                android:orientation="vertical"
+                android:visibility="gone">
 
             <!-- Device Owner & Provisioning -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardOwner"
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_height="wrap_content">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -2394,7 +2124,7 @@
                         app:iconGravity="textStart"
                         app:iconPadding="8dp"
                         app:iconSize="18dp"
-                        app:iconTint="@color/on_brand" />
+                        app:iconTint="@color/btn_dark_fg" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/relockSystemAccessButton"
@@ -2538,6 +2268,192 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            </LinearLayout>
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <!-- Fixed 5-Tab Bottom Navigation Bar (equal width, vector icon + single-line label) -->
+    <LinearLayout
+        android:id="@+id/adminBottomNav"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface_elevated"
+        android:elevation="10dp"
+        android:orientation="vertical">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider_rim" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="62dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <LinearLayout
+                android:id="@+id/navTabSecurity"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp">
+
+                <ImageView
+                    android:id="@+id/navIconSecurity"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_nav_security" />
+
+                <TextView
+                    android:id="@+id/navLabelSecurity"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/admin_nav_security"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navTabApps"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp">
+
+                <ImageView
+                    android:id="@+id/navIconApps"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_nav_apps" />
+
+                <TextView
+                    android:id="@+id/navLabelApps"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/admin_nav_apps"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navTabDisplay"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp">
+
+                <ImageView
+                    android:id="@+id/navIconDisplay"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_nav_display" />
+
+                <TextView
+                    android:id="@+id/navLabelDisplay"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/admin_nav_display"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navTabNetwork"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp">
+
+                <ImageView
+                    android:id="@+id/navIconNetwork"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_nav_network" />
+
+                <TextView
+                    android:id="@+id/navLabelNetwork"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/admin_nav_network"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navTabSystem"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="2dp"
+                android:paddingEnd="2dp">
+
+                <ImageView
+                    android:id="@+id/navIconSystem"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_nav_system" />
+
+                <TextView
+                    android:id="@+id/navLabelSystem"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text="@string/admin_nav_system"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

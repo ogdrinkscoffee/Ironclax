@@ -20,4 +20,9 @@
     <color name="chip_bg">#151E29</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
+    <color name="btn_dark_bg">#090E17</color>
+    <color name="btn_dark_secondary_bg">#0D1522</color>
+    <color name="btn_dark_fg">#F8FAFC</color>
+    <color name="segmented_unchecked_bg">#1E293B</color>
+    <color name="nav_active">#2DD4BF</color>
 </resources>

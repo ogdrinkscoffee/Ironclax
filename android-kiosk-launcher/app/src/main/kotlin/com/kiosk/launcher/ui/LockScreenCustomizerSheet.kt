@@ -195,6 +195,7 @@ class LockScreenCustomizerSheet(
                 btn.backgroundTintList = ColorStateList.valueOf(
                     if (active) withAlpha(accent, 0x38) else 0x14FFFFFF
                 )
+                btn.strokeWidth = context.dp(1)
                 btn.strokeColor = ColorStateList.valueOf(
                     if (active) accent else 0x38FFFFFF
                 )
@@ -668,6 +669,7 @@ class LockScreenCustomizerSheet(
             btn.backgroundTintList = ColorStateList.valueOf(
                 if (active) withAlpha(accentColor, 0x38) else 0x12FFFFFF
             )
+            btn.strokeWidth = btn.context.dp(1)
             btn.strokeColor = ColorStateList.valueOf(
                 if (active) accentColor else 0x38FFFFFF
             )

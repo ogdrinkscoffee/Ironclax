@@ -83,14 +83,18 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     private lateinit var adminScroll: NestedScrollView
     private lateinit var adminContent: LinearLayout
+    private lateinit var adminBottomNav: View
 
-    // 5-Category Section Headers & Quick-Jump controls
-    private lateinit var sectionHeaderLockdown: View
-    private lateinit var sectionHeaderApps: View
-    private lateinit var sectionHeaderDisplay: View
-    private lateinit var sectionHeaderNetwork: View
-    private lateinit var sectionHeaderOwner: View
-    private lateinit var jumpButtons: List<Pair<MaterialButton, View>>
+    private data class AdminNavTab(
+        val tab: View,
+        val icon: ImageView,
+        val label: TextView,
+        val section: View,
+        val entranceCards: List<View>
+    )
+
+    private lateinit var navTabs: List<AdminNavTab>
+    private var activeSectionIndex: Int = INDEX_SECURITY
 
     // Section cards
     private lateinit var cardOwner: View
@@ -295,14 +299,15 @@ class AdminSettingsActivity : AppCompatActivity() {
 
         adminScroll = findViewById(R.id.adminScroll)
         adminContent = findViewById(R.id.adminContent)
-        applyEdgeToEdge(toolbar, adminScroll)
+        adminBottomNav = findViewById(R.id.adminBottomNav)
+        applyEdgeToEdge(toolbar, adminBottomNav)
         applyResponsiveWidth()
 
-        sectionHeaderLockdown = findViewById(R.id.sectionHeaderLockdown)
-        sectionHeaderApps = findViewById(R.id.sectionHeaderApps)
-        sectionHeaderDisplay = findViewById(R.id.sectionHeaderDisplay)
-        sectionHeaderNetwork = findViewById(R.id.sectionHeaderNetwork)
-        sectionHeaderOwner = findViewById(R.id.sectionHeaderOwner)
+        val sectionSecurity = findViewById<View>(R.id.sectionSecurity)
+        val sectionApps = findViewById<View>(R.id.sectionApps)
+        val sectionDisplay = findViewById<View>(R.id.sectionDisplay)
+        val sectionNetwork = findViewById<View>(R.id.sectionNetwork)
+        val sectionSystem = findViewById<View>(R.id.sectionSystem)
 
         cardOwner = findViewById(R.id.cardOwner)
         cardBackupRestore = findViewById(R.id.cardBackupRestore)
@@ -322,7 +327,46 @@ class AdminSettingsActivity : AppCompatActivity() {
         cardStrongRestrictions = findViewById(R.id.cardStrongRestrictions)
         cardLocks = findViewById(R.id.cardLocks)
 
-        setupCategoryQuickJumpBar()
+        navTabs = listOf(
+            AdminNavTab(
+                tab = findViewById(R.id.navTabSecurity),
+                icon = findViewById(R.id.navIconSecurity),
+                label = findViewById(R.id.navLabelSecurity),
+                section = sectionSecurity,
+                entranceCards = listOf(cardSecurity, cardStrongRestrictions, cardLocks, cardDigitalDetox)
+            ),
+            AdminNavTab(
+                tab = findViewById(R.id.navTabApps),
+                icon = findViewById(R.id.navIconApps),
+                label = findViewById(R.id.navLabelApps),
+                section = sectionApps,
+                entranceCards = listOf(cardMode, cardAllowlist, cardSchedule, cardHomeLayout)
+            ),
+            AdminNavTab(
+                tab = findViewById(R.id.navTabDisplay),
+                icon = findViewById(R.id.navIconDisplay),
+                label = findViewById(R.id.navLabelDisplay),
+                section = sectionDisplay,
+                entranceCards = listOf(cardCustomLockScreen, cardDisplay)
+            ),
+            AdminNavTab(
+                tab = findViewById(R.id.navTabNetwork),
+                icon = findViewById(R.id.navIconNetwork),
+                label = findViewById(R.id.navLabelNetwork),
+                section = sectionNetwork,
+                entranceCards = listOf(cardNetworkSystem, cardBrowser)
+            ),
+            AdminNavTab(
+                tab = findViewById(R.id.navTabSystem),
+                icon = findViewById(R.id.navIconSystem),
+                label = findViewById(R.id.navLabelSystem),
+                section = sectionSystem,
+                entranceCards = listOf(cardOwner, cardBackupRestore, cardGuardPermissions, cardAdminWindow, cardUpdate)
+            )
+        )
+        activeSectionIndex = (savedInstanceState?.getInt(STATE_ACTIVE_SECTION, INDEX_SECURITY) ?: INDEX_SECURITY)
+            .coerceIn(0, navTabs.lastIndex)
+        setupBottomNavigation(animateInitial = savedInstanceState == null)
 
         detoxStatusText = findViewById(R.id.detoxStatusText)
         detoxDurationValue = findViewById(R.id.detoxDurationValue)
@@ -548,18 +592,11 @@ class AdminSettingsActivity : AppCompatActivity() {
             renderPolicyLog()
         }
 
-        if (savedInstanceState == null) {
-            animateEntrance3D(
-                listOf(
-                    sectionHeaderLockdown,
-                    cardSecurity,
-                    cardStrongRestrictions,
-                    cardLocks,
-                    cardDigitalDetox
-                ),
-                baseDelayMs = 28L
-            )
-        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_ACTIVE_SECTION, activeSectionIndex)
     }
 
     private fun renderAllSections() {
@@ -615,11 +652,14 @@ class AdminSettingsActivity : AppCompatActivity() {
             updateGuardPermissionsStatus()
             renderPolicyLog()
         }
-        // Jumped here from the launcher's update banner: smooth-scroll directly to cardUpdate.
+        // Jumped here from the launcher's update banner: switch to System tab and scroll to cardUpdate.
         if (intent?.getIntExtra(EXTRA_UPDATE_VERSION, 0)?.let { it > 0 } == true) {
             intent?.removeExtra(EXTRA_UPDATE_VERSION)
-            highlightJumpButton(jumpButtons.last().first)
-            scrollToTarget(cardUpdate)
+            selectSection(INDEX_SYSTEM, animate = false)
+            adminScroll.post {
+                val offsetTop = (cardUpdate.top - dp(8)).coerceAtLeast(0)
+                adminScroll.smoothScrollTo(0, offsetTop)
+            }
             if (availableUpdate == null) checkForUpdates(manual = true)
         }
     }
@@ -643,46 +683,48 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
     }
 
-    // --------------------------------------------------- 5-category quick-jump bar
-    private fun setupCategoryQuickJumpBar() {
-        jumpButtons = listOf(
-            findViewById<MaterialButton>(R.id.jumpLockdown) to sectionHeaderLockdown,
-            findViewById<MaterialButton>(R.id.jumpApps) to sectionHeaderApps,
-            findViewById<MaterialButton>(R.id.jumpDisplay) to sectionHeaderDisplay,
-            findViewById<MaterialButton>(R.id.jumpNetwork) to sectionHeaderNetwork,
-            findViewById<MaterialButton>(R.id.jumpOwner) to sectionHeaderOwner
-        )
-        highlightJumpButton(jumpButtons.first().first)
-        jumpButtons.forEach { (button, target) ->
-            button.enable3DPressPhysics(0.96f, 2f)
-            button.setOnClickListener {
-                highlightJumpButton(button)
-                scrollToTarget(target)
+    // --------------------------------------------------- 5-section bottom navigation
+    private fun setupBottomNavigation(animateInitial: Boolean) {
+        navTabs.forEachIndexed { index, navTab ->
+            navTab.tab.enable3DPressPhysics(0.95f, 0f)
+            navTab.tab.setOnClickListener {
+                if (activeSectionIndex != index) {
+                    selectSection(index, animate = true)
+                } else {
+                    adminScroll.smoothScrollTo(0, 0)
+                }
             }
         }
+        selectSection(activeSectionIndex, animate = animateInitial)
     }
 
-    private fun highlightJumpButton(activeBtn: MaterialButton) {
-        val brandColor = colorOf(R.color.brand)
-        val brandSoftColor = colorOf(R.color.brand_soft)
-        val rimColor = colorOf(R.color.divider_rim)
-        val primaryText = colorOf(R.color.text_primary)
-        jumpButtons.forEach { (btn, _) ->
-            val selected = btn === activeBtn
-            btn.backgroundTintList = ColorStateList.valueOf(
-                if (selected) brandSoftColor else Color.TRANSPARENT
-            )
-            btn.strokeColor = ColorStateList.valueOf(
-                if (selected) brandColor else rimColor
-            )
-            btn.setTextColor(if (selected) brandColor else primaryText)
+    private fun selectSection(index: Int, animate: Boolean) {
+        val targetIndex = index.coerceIn(0, navTabs.lastIndex)
+        activeSectionIndex = targetIndex
+        val activeColor = colorOf(R.color.nav_active)
+        val inactiveColor = colorOf(R.color.text_secondary)
+
+        navTabs.forEachIndexed { i, navTab ->
+            val selected = i == targetIndex
+            navTab.section.visibility = if (selected) View.VISIBLE else View.GONE
+            navTab.tab.isSelected = selected
+            navTab.icon.imageTintList = ColorStateList.valueOf(if (selected) activeColor else inactiveColor)
+            navTab.label.setTextColor(if (selected) activeColor else inactiveColor)
+            navTab.label.typeface = if (selected) UiTypography.DISPLAY else UiTypography.BODY
         }
-    }
 
-    private fun scrollToTarget(target: View) {
-        adminScroll.post {
-            val offsetTop = (target.top - dp(8)).coerceAtLeast(0)
-            adminScroll.smoothScrollTo(0, offsetTop)
+        adminScroll.scrollTo(0, 0)
+        val activeCards = navTabs[targetIndex].entranceCards
+        if (animate) {
+            animateEntrance3D(activeCards, baseDelayMs = 20L)
+        } else {
+            activeCards.forEach { card ->
+                card.animate().cancel()
+                card.alpha = 1f
+                card.translationY = 0f
+                card.scaleX = 1f
+                card.scaleY = 1f
+            }
         }
     }
 
@@ -1909,7 +1951,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
 
         inlineClockButtons.forEach { (style, btn) ->
-            btn.enable3DPressPhysics(0.96f, 2f)
+            btn.enable3DPressPhysics(0.96f, 0f)
             btn.setOnClickListener {
                 prefs.lockClockStyle = style.id
                 renderInlineClockSelector()
@@ -2011,18 +2053,18 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
         adminLockClockPreviewDate.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)
 
-        val brandColor = colorOf(R.color.brand)
-        val brandSoftColor = colorOf(R.color.brand_soft)
-        val rimColor = colorOf(R.color.divider_rim)
+        val darkBg = colorOf(R.color.btn_dark_bg)
+        val darkFg = colorOf(R.color.btn_dark_fg)
+        val inactiveBg = colorOf(R.color.segmented_unchecked_bg)
         val primaryText = colorOf(R.color.text_primary)
         inlineClockButtons.forEach { (style, btn) ->
             val selected = style == activeStyle
             UiTypography.applyClockStyle(btn, style)
+            btn.strokeWidth = 0
             btn.backgroundTintList = ColorStateList.valueOf(
-                if (selected) brandSoftColor else Color.TRANSPARENT
+                if (selected) darkBg else inactiveBg
             )
-            btn.strokeColor = ColorStateList.valueOf(if (selected) brandColor else rimColor)
-            btn.setTextColor(if (selected) brandColor else primaryText)
+            btn.setTextColor(if (selected) darkFg else primaryText)
         }
     }
 
@@ -2481,5 +2523,8 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_UPDATE_VERSION = "update_version_code"
+        private const val STATE_ACTIVE_SECTION = "active_section_index"
+        private const val INDEX_SECURITY = 0
+        private const val INDEX_SYSTEM = 4
     }
 }

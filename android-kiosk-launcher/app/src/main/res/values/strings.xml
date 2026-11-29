@@ -125,16 +125,16 @@
     <string name="mode_desc_single">Pins one app. Uses the first allowed app as the dedicated kiosk app.</string>
     <string name="mode_desc_browser">Opens the allowlisted Kiosk Browser as the primary kiosk surface.</string>
 
-    <string name="eyebrow_strong_restrictions">Strong admin restrictions (UserManager)</string>
+    <string name="eyebrow_strong_restrictions">Strong admin restrictions</string>
     <string name="strong_restrictions_desc">All OS-level restrictions are toggleable when Device Owner is active.</string>
     <string name="restriction_safe_boot">Disable Safe Mode</string>
-    <string name="restriction_safe_boot_desc">Blocks booting into Android Safe Mode (DISALLOW_SAFE_BOOT)</string>
+    <string name="restriction_safe_boot_desc">Blocks booting into Android Safe Mode</string>
     <string name="restriction_factory_reset">Disable Factory Reset</string>
-    <string name="restriction_factory_reset_desc">Blocks device wipe via Settings (DISALLOW_FACTORY_RESET)</string>
+    <string name="restriction_factory_reset_desc">Blocks device wipe and factory reset via Settings</string>
     <string name="restriction_add_user">Disable Add User / Guest</string>
-    <string name="restriction_add_user_desc">Blocks secondary or guest profiles (DISALLOW_ADD_USER)</string>
+    <string name="restriction_add_user_desc">Blocks creating secondary user or guest profiles</string>
     <string name="restriction_apps_control">Disable App Control &amp; Uninstall</string>
-    <string name="restriction_apps_control_desc">Blocks force-stop or uninstalling apps (DISALLOW_APPS_CONTROL)</string>
+    <string name="restriction_apps_control_desc">Blocks force-stopping, disabling, or uninstalling apps</string>
 
     <string name="eyebrow_device_locks">Device &amp; shield locks</string>
     <string name="device_locks_desc">Applied when this app is the device owner.</string>
@@ -378,7 +378,7 @@
     <string name="diag_detail_accessibility_off">Not enabled in Android accessibility settings</string>
     <string name="diag_detail_accessibility_master_off">Enabled for Ironclax OS, but accessibility is switched off system-wide</string>
     <string name="diag_detail_boot_component_disabled">Receiver component is disabled</string>
-    <string name="diag_detail_boot_permission">RECEIVE_BOOT_COMPLETED is not granted</string>
+    <string name="diag_detail_boot_permission">Boot auto-start permission is not granted</string>
     <string name="diag_detail_guard_setting_off">Off in Admin, so the service never returns home</string>
     <string name="diag_detail_lock_task_packages_fmt">%1$d app(s) allowed in lock task</string>
     <string name="diag_detail_lock_task_needs_owner">Needs device owner; lock task cannot start without it</string>
@@ -779,32 +779,12 @@
     <string name="lock_clock_tech_mono">Mono</string>
     <string name="lock_clock_inline_label">Clock font &amp; live preview</string>
 
-    <!-- Admin 5-Category Vertical Architecture -->
-    <string name="admin_jump_lockdown">Lockdown</string>
-    <string name="admin_jump_apps">Apps</string>
-    <string name="admin_jump_display">Display</string>
-    <string name="admin_jump_network">Network</string>
-    <string name="admin_jump_owner">Owner &amp; Backup</string>
-
-    <string name="admin_section_01_num">01</string>
-    <string name="admin_section_01_title">Lockdown &amp; Security</string>
-    <string name="admin_section_01_sub">PINs, Digital Detox, Safe Mode, Factory Reset &amp; hardware locks</string>
-
-    <string name="admin_section_02_num">02</string>
-    <string name="admin_section_02_title">App &amp; Kiosk Management</string>
-    <string name="admin_section_02_sub">Launcher mode, allowed apps, schedules &amp; home folders</string>
-
-    <string name="admin_section_03_num">03</string>
-    <string name="admin_section_03_title">Lock Screen &amp; Display</string>
-    <string name="admin_section_03_sub">Clock font selector, lock styling, screen timeout &amp; brightness</string>
-
-    <string name="admin_section_04_num">04</string>
-    <string name="admin_section_04_title">Network &amp; System Controls</string>
-    <string name="admin_section_04_sub">Wi-Fi, Bluetooth, USB/ADB locks, Private DNS &amp; Kiosk Browser</string>
-
-    <string name="admin_section_05_num">05</string>
-    <string name="admin_section_05_title">Device Owner &amp; Maintenance</string>
-    <string name="admin_section_05_sub">Provisioning status, JSON backup/restore, guards &amp; updates</string>
+    <!-- Admin 5-Tab Bottom Navigation -->
+    <string name="admin_nav_security">Security</string>
+    <string name="admin_nav_apps">Apps</string>
+    <string name="admin_nav_display">Display</string>
+    <string name="admin_nav_network">Network</string>
+    <string name="admin_nav_system">System</string>
 
     <!-- Display & Brightness Controls -->
     <string name="eyebrow_display_brightness">Display &amp; brightness</string>
@@ -823,11 +803,11 @@
     <string name="eyebrow_network_system">Network &amp; system controls</string>
     <string name="network_system_desc">Enforce Wi-Fi, Bluetooth, USB/ADB debugging, and Private DNS policies under Device Owner.</string>
     <string name="lock_wifi_title">Lock Wi-Fi settings</string>
-    <string name="lock_wifi_desc">Prevent adding or editing Wi-Fi networks (DISALLOW_CONFIG_WIFI)</string>
+    <string name="lock_wifi_desc">Prevent adding, editing, or switching Wi-Fi networks</string>
     <string name="lock_bluetooth_title">Lock Bluetooth settings</string>
-    <string name="lock_bluetooth_desc">Prevent pairing or modifying Bluetooth devices (DISALLOW_CONFIG_BLUETOOTH)</string>
+    <string name="lock_bluetooth_desc">Prevent pairing or modifying Bluetooth devices</string>
     <string name="lock_adb_title">Lock USB debugging (ADB)</string>
-    <string name="lock_adb_desc">Block ADB debugging and developer features (DISALLOW_DEBUGGING_FEATURES)</string>
+    <string name="lock_adb_desc">Block USB debugging and Android developer features</string>
     <string name="network_private_dns_label">Private DNS enforcement</string>
     <string name="dns_mode_auto">Auto</string>
     <string name="dns_mode_cloudflare">Cloudflare</string>

@@ -98,31 +98,33 @@ internal fun TextView.applyMonoTypography(bold: Boolean = false) {
  */
 internal fun View.enable3DPressPhysics(
     pressedScale: Float = 0.97f,
-    restingTranslationZ: Float = 2f
+    restingTranslationZ: Float = 0f
 ) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && restingTranslationZ != 0f) {
         translationZ = context.dp(restingTranslationZ.roundToInt()).toFloat()
     }
     setOnTouchListener { v, event ->
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                v.animate()
+                val anim = v.animate()
                     .scaleX(pressedScale)
                     .scaleY(pressedScale)
-                    .translationZ(0f)
                     .setDuration(80L)
                     .withLayer()
-                    .start()
+                if (restingTranslationZ != 0f) anim.translationZ(0f)
+                anim.start()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                v.animate()
+                val anim = v.animate()
                     .scaleX(1f)
                     .scaleY(1f)
-                    .translationZ(v.context.dp(restingTranslationZ.roundToInt()).toFloat())
                     .setDuration(190L)
                     .setInterpolator(OvershootInterpolator(1.35f))
                     .withLayer()
-                    .start()
+                if (restingTranslationZ != 0f) {
+                    anim.translationZ(v.context.dp(restingTranslationZ.roundToInt()).toFloat())
+                }
+                anim.start()
             }
         }
         false

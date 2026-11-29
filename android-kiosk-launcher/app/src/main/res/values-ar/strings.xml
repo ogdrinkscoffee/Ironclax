@@ -125,16 +125,16 @@
     <string name="mode_desc_single">بيثبّت تطبيق واحد وبيستخدم أول تطبيق مسموح كتطبيق الكشك.</string>
     <string name="mode_desc_browser">بيفتح متصفح الكشك المسموح كواجهة رئيسية للكشك.</string>
 
-    <string name="eyebrow_strong_restrictions">قيود الإدارة القوية (UserManager)</string>
+    <string name="eyebrow_strong_restrictions">قيود الإدارة القوية</string>
     <string name="strong_restrictions_desc">كل قيود النظام دي بتتقفل وتتفتح من هنا لما مالك الجهاز يتفعّل.</string>
     <string name="restriction_safe_boot">اقفل الوضع الآمن</string>
-    <string name="restriction_safe_boot_desc">بيمنع الإقلاع على الوضع الآمن (DISALLOW_SAFE_BOOT)</string>
+    <string name="restriction_safe_boot_desc">بيمنع الإقلاع على الوضع الآمن</string>
     <string name="restriction_factory_reset">اقفل إعادة ضبط المصنع</string>
-    <string name="restriction_factory_reset_desc">بيمنع مسح الجهاز من الإعدادات (DISALLOW_FACTORY_RESET)</string>
+    <string name="restriction_factory_reset_desc">بيمنع مسح الجهاز وضبط المصنع من الإعدادات</string>
     <string name="restriction_add_user">اقفل إضافة مستخدم / ضيف</string>
-    <string name="restriction_add_user_desc">بيمنع إنشاء مستخدمين أو حساب ضيف (DISALLOW_ADD_USER)</string>
+    <string name="restriction_add_user_desc">بيمنع إنشاء حسابات مستخدمين إضافية أو حساب ضيف</string>
     <string name="restriction_apps_control">اقفل التحكم بالتطبيقات وشيلها</string>
-    <string name="restriction_apps_control_desc">بيمنع إيقاف التطبيقات أو شيلها (DISALLOW_APPS_CONTROL)</string>
+    <string name="restriction_apps_control_desc">بيمنع الإيقاف الإجباري أو تعطيل أو إزالة التطبيقات</string>
 
     <string name="eyebrow_device_locks">أقفال الجهاز والدروع</string>
     <string name="device_locks_desc">بتتطبق لما التطبيق يتفعّل كمالك الجهاز.</string>
@@ -378,7 +378,7 @@
     <string name="diag_detail_accessibility_off">مقفولة في إعدادات إمكانية الوصول في أندرويد</string>
     <string name="diag_detail_accessibility_master_off">شغالة لـ Ironclax OS بس إمكانية الوصول مقفولة على مستوى النظام</string>
     <string name="diag_detail_boot_component_disabled">مكوّن المستقبل مقفول</string>
-    <string name="diag_detail_boot_permission">إذن RECEIVE_BOOT_COMPLETED مش متديّ</string>
+    <string name="diag_detail_boot_permission">إذن التشغيل التلقائي عند الإقلاع مش متديّ</string>
     <string name="diag_detail_guard_setting_off">مقفول في الإدارة، فمهما يحصل الخدمة مش هترجّعك للرئيسية</string>
     <string name="diag_detail_lock_task_packages_fmt">%1$d تطبيق مسموح في وضع التثبيت</string>
     <string name="diag_detail_lock_task_needs_owner">محتاج مالك الجهاز؛ مش هينفع يبدأ وضع التثبيت من غيره</string>
@@ -778,32 +778,12 @@
     <string name="lock_clock_tech_mono">تقني</string>
     <string name="lock_clock_inline_label">خط الساعة والمعاينة المباشرة</string>
 
-    <!-- Admin 5-Category Vertical Architecture -->
-    <string name="admin_jump_lockdown">القفل والأمان</string>
-    <string name="admin_jump_apps">التطبيقات</string>
-    <string name="admin_jump_display">الشاشة</string>
-    <string name="admin_jump_network">الشبكة</string>
-    <string name="admin_jump_owner">المالك والنسخ</string>
-
-    <string name="admin_section_01_num">01</string>
-    <string name="admin_section_01_title">القفل والأمان</string>
-    <string name="admin_section_01_sub">رموز المرور، الديتوكس الرقمي، الوضع الآمن، ضبط المصنع وأقفال العتاد</string>
-
-    <string name="admin_section_02_num">02</string>
-    <string name="admin_section_02_title">إدارة التطبيقات والكشك</string>
-    <string name="admin_section_02_sub">وضع التشغيل، القائمة المسموحة، الجدول الزمني ومجلدات الرئيسية</string>
-
-    <string name="admin_section_03_num">03</string>
-    <string name="admin_section_03_title">شاشة القفل والعرض</string>
-    <string name="admin_section_03_sub">خطوط الساعة، تصميم القفل، مهلة إغلاق الشاشة والسطوع</string>
-
-    <string name="admin_section_04_num">04</string>
-    <string name="admin_section_04_title">الشبكة والتحكم بالنظام</string>
-    <string name="admin_section_04_sub">قفل الواي فاي والبلوتوث وUSB/ADB، نظام DNS الخاص ومتصفح الكشك</string>
-
-    <string name="admin_section_05_num">05</string>
-    <string name="admin_section_05_title">مالك الجهاز والصيانة</string>
-    <string name="admin_section_05_sub">حالة التفعيل، النسخ الاحتياطي والاستعادة، الأذونات والتحديثات</string>
+    <!-- Admin 5-Tab Bottom Navigation -->
+    <string name="admin_nav_security">الأمان</string>
+    <string name="admin_nav_apps">التطبيقات</string>
+    <string name="admin_nav_display">الشاشة</string>
+    <string name="admin_nav_network">الشبكة</string>
+    <string name="admin_nav_system">النظام</string>
 
     <!-- Display & Brightness Controls -->
     <string name="eyebrow_display_brightness">الشاشة والسطوع</string>
@@ -822,11 +802,11 @@
     <string name="eyebrow_network_system">الشبكة والتحكم بالنظام</string>
     <string name="network_system_desc">تطبيق قيود الواي فاي والبلوتوث وUSB/ADB وDNS الخاص مع مالك الجهاز.</string>
     <string name="lock_wifi_title">قفل إعدادات الواي فاي</string>
-    <string name="lock_wifi_desc">منع إضافة أو تعديل شبكات الواي فاي (DISALLOW_CONFIG_WIFI)</string>
+    <string name="lock_wifi_desc">منع إضافة أو تعديل أو تغيير شبكات الواي فاي</string>
     <string name="lock_bluetooth_title">قفل إعدادات البلوتوث</string>
-    <string name="lock_bluetooth_desc">منع الاقتران أو تعديل أجهزة البلوتوث (DISALLOW_CONFIG_BLUETOOTH)</string>
+    <string name="lock_bluetooth_desc">منع الاقتران أو تعديل أجهزة البلوتوث</string>
     <string name="lock_adb_title">قفل تصحيح USB (ADB)</string>
-    <string name="lock_adb_desc">منع تصحيح أخطاء ADB وميزات المطورين (DISALLOW_DEBUGGING_FEATURES)</string>
+    <string name="lock_adb_desc">منع تصحيح أخطاء USB وميزات المطورين</string>
     <string name="network_private_dns_label">فرض نظام DNS الخاص</string>
     <string name="dns_mode_auto">تلقائي</string>
     <string name="dns_mode_cloudflare">Cloudflare</string>
