@@ -166,7 +166,8 @@
             android:launchMode="singleTop"
             android:showWhenLocked="true"
             android:theme="@style/Theme.IroncladOS.LockScreen"
-            android:turnScreenOn="true" />
+            android:turnScreenOn="true"
+            android:windowSoftInputMode="adjustResize" />
 
         <receiver
             android:name=".admin.KioskDeviceAdminReceiver"

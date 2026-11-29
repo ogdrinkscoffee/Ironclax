@@ -280,6 +280,72 @@ class KioskPreferences(context: Context) {
         get() = bool(KEY_LOCK_SHOW_CUSTOMIZE_BTN, true)
         set(value) = setBool(KEY_LOCK_SHOW_CUSTOMIZE_BTN, value)
 
+    var lockUnlockMode: String
+        get() = com.kiosk.launcher.admin.LockUnlockPolicy.normalizeMode(
+            prefs.getString(KEY_LOCK_UNLOCK_MODE, com.kiosk.launcher.admin.LockUnlockPolicy.MODE_SWIPE)
+        )
+        set(value) {
+            prefs.edit().putString(
+                KEY_LOCK_UNLOCK_MODE,
+                com.kiosk.launcher.admin.LockUnlockPolicy.normalizeMode(value)
+            ).apply()
+        }
+
+    fun hasLockPasscode(): Boolean = !prefs.getString(KEY_LOCK_PASS_HASH, null).isNullOrBlank()
+
+    fun setLockPasscode(secret: String) {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        prefs.edit()
+            .putString(KEY_LOCK_PASS_SALT, PinHash.toHex(salt))
+            .putString(KEY_LOCK_PASS_HASH, digest(secret, salt))
+            .putInt(KEY_LOCK_PASS_FAILED, 0)
+            .putLong(KEY_LOCK_PASS_LOCKED_UNTIL, 0L)
+            .apply()
+    }
+
+    fun clearLockPasscode() {
+        prefs.edit()
+            .remove(KEY_LOCK_PASS_SALT)
+            .remove(KEY_LOCK_PASS_HASH)
+            .putInt(KEY_LOCK_PASS_FAILED, 0)
+            .putLong(KEY_LOCK_PASS_LOCKED_UNTIL, 0L)
+            .apply()
+    }
+
+    fun checkLockPasscode(secret: String): Boolean {
+        if (secret.length < MIN_PIN_LENGTH || secret.length > MAX_PIN_LENGTH || secret.isBlank()) return false
+        val stored = prefs.getString(KEY_LOCK_PASS_HASH, null) ?: return checkPin(secret)
+        val salt = PinHash.hexToBytes(prefs.getString(KEY_LOCK_PASS_SALT, "") ?: "")
+        return digest(secret, salt) == stored
+    }
+
+    fun lockPasscodeLockoutRemainingSeconds(nowMs: Long = System.currentTimeMillis()): Int {
+        val diff = prefs.getLong(KEY_LOCK_PASS_LOCKED_UNTIL, 0L) - nowMs
+        return if (diff > 0L) ((diff + 999L) / 1000L).toInt() else 0
+    }
+
+    fun recordFailedLockPasscodeAttempt(nowMs: Long = System.currentTimeMillis()): Int {
+        val next = prefs.getInt(KEY_LOCK_PASS_FAILED, 0) + 1
+        if (next >= MAX_FAILED_PIN_ATTEMPTS) {
+            prefs.edit()
+                .putInt(KEY_LOCK_PASS_FAILED, 0)
+                .putLong(KEY_LOCK_PASS_LOCKED_UNTIL, nowMs + PIN_LOCKOUT_MS)
+                .apply()
+            tamperWarningsCount += 1
+            logPolicy("Repeated failed lock screen unlock attempts (30s lockout)")
+            return (PIN_LOCKOUT_MS / 1000L).toInt()
+        }
+        prefs.edit().putInt(KEY_LOCK_PASS_FAILED, next).apply()
+        return 0
+    }
+
+    fun resetLockPasscodeFailures() {
+        prefs.edit()
+            .putInt(KEY_LOCK_PASS_FAILED, 0)
+            .putLong(KEY_LOCK_PASS_LOCKED_UNTIL, 0L)
+            .apply()
+    }
+
     fun lockWidgetSlots(): List<LockScreenConfig.LockWidgetSlot> {
         val fallback = LockScreenConfig.defaultSlots(
             batteryEnabled = lockWidgetBattery,
@@ -869,6 +935,11 @@ class KioskPreferences(context: Context) {
         private const val KEY_LOCK_CLOCK_24H = "lock_screen_clock_24h"
         private const val KEY_LOCK_SHOW_SECONDS = "lock_screen_show_seconds"
         private const val KEY_LOCK_SHOW_CUSTOMIZE_BTN = "lock_screen_show_customize_btn"
+        private const val KEY_LOCK_UNLOCK_MODE = "lock_screen_unlock_mode"
+        private const val KEY_LOCK_PASS_HASH = "lock_screen_pass_hash"
+        private const val KEY_LOCK_PASS_SALT = "lock_screen_pass_salt"
+        private const val KEY_LOCK_PASS_FAILED = "lock_screen_pass_failed_attempts"
+        private const val KEY_LOCK_PASS_LOCKED_UNTIL = "lock_screen_pass_locked_until_ms"
         private const val KEY_LOCK_WIDGET_SLOTS = "lock_screen_widget_slots"
         private const val KEY_LOCK_QUICK_APPS = "lock_screen_quick_apps"
         private const val KEY_LOCK_SCREEN_QUICK_LAUNCH = "lock_screen_quick_launch"

@@ -451,6 +451,75 @@
                 android:layout_marginTop="4dp"
                 android:orientation="vertical" />
 
+            <!-- Unlock Security Method -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:letterSpacing="0.1"
+                android:text="@string/lock_security_eyebrow"
+                android:textAllCaps="true"
+                android:textColor="#94A3B8"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.button.MaterialButtonToggleGroup
+                android:id="@+id/custUnlockModeGroup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/custUnlockSwipe"
+                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:minHeight="38dp"
+                    android:text="@string/lock_security_swipe"
+                    android:textColor="#E2E8F0"
+                    android:textSize="11sp"
+                    app:strokeColor="#38FFFFFF" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/custUnlockPin"
+                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:minHeight="38dp"
+                    android:text="@string/lock_security_pin"
+                    android:textColor="#E2E8F0"
+                    android:textSize="11sp"
+                    app:strokeColor="#38FFFFFF" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/custUnlockPassword"
+                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="38dp"
+                    android:layout_weight="1"
+                    android:minHeight="38dp"
+                    android:text="@string/lock_security_password"
+                    android:textColor="#E2E8F0"
+                    android:textSize="11sp"
+                    app:strokeColor="#38FFFFFF" />
+            </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/custSetUnlockPassButton"
+                style="@style/Widget.IroncladOS.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="8dp"
+                android:minHeight="38dp"
+                android:text="@string/lock_security_set_button"
+                android:textColor="#E2E8F0"
+                android:textSize="12sp"
+                app:strokeColor="#38FFFFFF" />
+
             <!-- Custom Lock Screen Customize Button Visibility -->
             <LinearLayout
                 android:layout_width="match_parent"

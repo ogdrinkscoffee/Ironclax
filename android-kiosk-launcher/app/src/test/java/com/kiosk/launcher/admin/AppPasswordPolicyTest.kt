@@ -28,9 +28,14 @@ class AppPasswordPolicyTest {
             "app.four",
             "app.five",
             "app.six",
-            "app.seven"
+            "app.seven",
+            "app.eight",
+            "app.nine"
         )
-        val allowed = setOf("app.one", "app.two", "app.three", "app.four", "app.five", "app.six", "app.seven")
+        val allowed = setOf(
+            "app.one", "app.two", "app.three", "app.four",
+            "app.five", "app.six", "app.seven", "app.eight", "app.nine"
+        )
 
         val result = AppPasswordPolicy.filterQuickLaunchPackages(
             selectedPackages = selected,
@@ -41,7 +46,10 @@ class AppPasswordPolicyTest {
         )
 
         assertEquals(
-            listOf("app.one", "app.two", "app.three", "app.four", "app.five", "app.six"),
+            listOf(
+                "app.one", "app.two", "app.three", "app.four",
+                "app.five", "app.six", "app.seven", "app.eight"
+            ),
             result
         )
     }

@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.DialogInterface
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -16,8 +17,6 @@ import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import android.text.Editable
-import android.text.InputFilter
-import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
@@ -45,6 +44,7 @@ import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.AppPasswordPolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.KioskDeviceAdminReceiver
+import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskFolder
@@ -111,6 +111,9 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var customLockContainer: LinearLayout
     private lateinit var customLockStatus: TextView
     private lateinit var customLockSummary: TextView
+    private lateinit var adminLockSecurityGroup: MaterialButtonToggleGroup
+    private lateinit var adminLockPassStatus: TextView
+    private lateinit var adminLockPassButton: MaterialButton
     private lateinit var adminLockGlobalSizeGroup: MaterialButtonToggleGroup
     private lateinit var lockCustomizeSheetButton: MaterialButton
     private lateinit var lockNoteInput: TextInputEditText
@@ -249,6 +252,9 @@ class AdminSettingsActivity : AppCompatActivity() {
         customLockContainer = findViewById(R.id.customLockContainer)
         customLockStatus = findViewById(R.id.customLockStatus)
         customLockSummary = findViewById(R.id.customLockSummary)
+        adminLockSecurityGroup = findViewById(R.id.adminLockSecurityGroup)
+        adminLockPassStatus = findViewById(R.id.adminLockPassStatus)
+        adminLockPassButton = findViewById(R.id.adminLockPassButton)
         adminLockGlobalSizeGroup = findViewById(R.id.adminLockGlobalSizeGroup)
         lockCustomizeSheetButton = findViewById(R.id.lockCustomizeSheetButton)
         lockNoteInput = findViewById(R.id.lockNoteInput)
@@ -313,6 +319,8 @@ class AdminSettingsActivity : AppCompatActivity() {
         lockCustomizeSheetButton.setOnClickListener {
             LockScreenCustomizerSheet(this, prefs) {
                 renderCustomLockScreenSummary()
+                renderLockSecurityState()
+                renderPolicyLog()
             }.show()
         }
         findViewById<View>(R.id.lockPreviewButton).setOnClickListener {
@@ -437,6 +445,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             renderDefaultLauncher()
             renderCustomLockScreenStatus()
             renderCustomLockScreenSummary()
+            renderLockSecurityState()
             renderRecoveryState()
             renderAdminWindow()
             scheduleAdminWindowTick()
@@ -884,6 +893,10 @@ class AdminSettingsActivity : AppCompatActivity() {
         manageFoldersButton.setOnClickListener { showManageFoldersDialog() }
         reorderHomeIconsButton.setOnClickListener {
             toast(getString(R.string.reorder_icons_hint))
+            startActivity(
+                Intent(this, KioskLauncherActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            )
         }
     }
 
@@ -906,54 +919,108 @@ class AdminSettingsActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showEditFolderDialog(folder: com.kiosk.launcher.data.KioskFolder?) {
-        val input = EditText(this).apply {
-            hint = getString(R.string.folder_name_hint)
-            setText(folder?.name.orEmpty())
-            setPadding(dp(20), dp(12), dp(20), dp(12))
+    private fun showEditFolderDialog(folder: KioskFolder?) {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_edit_folder, null)
+        val nameInput = dialogView.findViewById<EditText>(R.id.folderNameInput)
+        val nameError = dialogView.findViewById<TextView>(R.id.folderNameError)
+        val appsEmpty = dialogView.findViewById<TextView>(R.id.folderAppsEmpty)
+        val appsScroll = dialogView.findViewById<View>(R.id.folderAppsScroll)
+        val appsContainer = dialogView.findViewById<LinearLayout>(R.id.folderAppsContainer)
+
+        nameInput.setText(folder?.name.orEmpty())
+        nameInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                if (!s.isNullOrBlank()) nameError.visibility = View.GONE
+            }
+        })
+
+        val selectedPackages = linkedSetOf<String>().apply {
+            folder?.packageNames?.let { addAll(it) }
+        }
+        var eligibleApps: List<AppEntry> = emptyList()
+
+        val populateAppsList: (List<AppEntry>) -> Unit = { all ->
+            eligibleApps = all.filter {
+                prefs.allowAllApps || prefs.isAllowlistedAnywhere(it.packageName)
+            }
+            appsContainer.removeAllViews()
+            if (eligibleApps.isEmpty()) {
+                appsEmpty.visibility = View.VISIBLE
+                appsScroll.visibility = View.GONE
+            } else {
+                appsEmpty.visibility = View.GONE
+                appsScroll.visibility = View.VISIBLE
+                eligibleApps.forEach { entry ->
+                    val row = layoutInflater.inflate(R.layout.item_folder_app_choice, appsContainer, false)
+                    val icon = row.findViewById<ImageView>(R.id.folderAppIcon)
+                    val label = row.findViewById<TextView>(R.id.folderAppLabel)
+                    val check = row.findViewById<MaterialCheckBox>(R.id.folderAppCheck)
+
+                    icon.setImageDrawable(entry.icon)
+                    label.text = entry.label
+                    check.setOnCheckedChangeListener(null)
+                    check.isChecked = selectedPackages.contains(entry.packageName)
+                    check.setOnCheckedChangeListener { _, isChecked ->
+                        if (isChecked) selectedPackages.add(entry.packageName)
+                        else selectedPackages.remove(entry.packageName)
+                    }
+                    row.setOnClickListener { check.toggle() }
+                    appsContainer.addView(row)
+                }
+            }
         }
 
-        val allowedPkgs = prefs.allowedPackages().toList()
-        appRepo.launchableAsync { all ->
-            val appMap = all.associateBy { it.packageName }
-            val allowedApps = allowedPkgs.mapNotNull { appMap[it] }
-            val checkedItems = BooleanArray(allowedApps.size) { i ->
-                folder?.packageNames?.contains(allowedApps[i].packageName) == true
+        val presentDialog: () -> Unit = {
+            val builder = MaterialAlertDialogBuilder(this)
+                .setTitle(if (folder == null) R.string.create_folder_title else R.string.edit_folder_title)
+                .setView(dialogView)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.save, null)
+            if (folder != null) {
+                builder.setNeutralButton(R.string.folder_delete) { _, _ ->
+                    prefs.deleteFolder(folder.id)
+                    toast(getString(R.string.folder_deleted_toast))
+                }
             }
-            val appNames = allowedApps.map { it.label }.toTypedArray()
+            val dialog = builder.create()
+            dialog.setOnShowListener {
+                dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                    val name = nameInput.text?.toString().orEmpty().trim()
+                    if (name.isEmpty()) {
+                        nameError.setText(R.string.folder_name_required)
+                        nameError.visibility = View.VISIBLE
+                        nameInput.requestFocus()
+                        return@setOnClickListener
+                    }
+                    val finalPkgs = eligibleApps
+                        .map { it.packageName }
+                        .filter { selectedPackages.contains(it) }
+                    if (folder == null) {
+                        prefs.createFolder(name, finalPkgs)
+                        toast(getString(R.string.folder_created_toast))
+                    } else {
+                        prefs.updateFolder(folder.id, name, finalPkgs)
+                        toast(getString(R.string.folder_updated_toast))
+                    }
+                    dialog.dismiss()
+                }
+            }
+            dialog.show()
+        }
 
-            runOnUiThread {
-                MaterialAlertDialogBuilder(this)
-                    .setTitle(if (folder == null) R.string.create_folder_title else R.string.edit_folder_title)
-                    .setView(input)
-                    .setMultiChoiceItems(appNames, checkedItems) { _, index, checked ->
-                        checkedItems[index] = checked
-                    }
-                    .setPositiveButton(R.string.save) { _, _ ->
-                        val name = input.text.toString().trim()
-                        if (name.isBlank()) {
-                            toast(getString(R.string.passcode_length_error))
-                            return@setPositiveButton
-                        }
-                        val selectedPkgs = allowedApps.indices.filter { checkedItems[it] }.map { allowedApps[it].packageName }
-                        if (folder == null) {
-                            prefs.createFolder(name, selectedPkgs)
-                            toast(getString(R.string.folder_created_toast))
-                        } else {
-                            prefs.updateFolder(folder.id, name, selectedPkgs)
-                            toast(getString(R.string.folder_updated_toast))
-                        }
-                    }
-                    .apply {
-                        if (folder != null) {
-                            setNeutralButton(R.string.folder_delete) { _, _ ->
-                                prefs.deleteFolder(folder.id)
-                                toast(getString(R.string.folder_deleted_toast))
-                            }
-                        }
-                    }
-                    .setNegativeButton(R.string.cancel, null)
-                    .show()
+        if (loadedApps.isNotEmpty()) {
+            populateAppsList(loadedApps)
+            presentDialog()
+        } else {
+            appRepo.launchableAsync { all ->
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    loadedApps = all
+                    populateAppsList(all)
+                    presentDialog()
+                }
             }
         }
     }
@@ -1363,6 +1430,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     }
 
     private var syncingAdminLockSize = false
+    private var syncingAdminLockSecurity = false
 
     // -------------------------------------------------------- custom lock screen
     private fun renderCustomLockScreen() {
@@ -1383,6 +1451,29 @@ class AdminSettingsActivity : AppCompatActivity() {
             renderPolicyLog()
         }
 
+        adminLockSecurityGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (syncingAdminLockSecurity || !isChecked) return@addOnButtonCheckedListener
+            val nextMode = when (checkedId) {
+                R.id.adminLockSecurityPin -> LockUnlockPolicy.MODE_PIN
+                R.id.adminLockSecurityPassword -> LockUnlockPolicy.MODE_PASSWORD
+                else -> LockUnlockPolicy.MODE_SWIPE
+            }
+            prefs.lockUnlockMode = nextMode
+            prefs.logPolicy(getString(R.string.log_lock_security_changed))
+            renderLockSecurityState()
+            renderPolicyLog()
+            if (LockUnlockPolicy.requiresCredential(nextMode) && !prefs.hasLockPasscode()) {
+                changeLockPasscode(nextMode)
+            }
+        }
+
+        adminLockPassButton.setOnClickListener {
+            val mode = LockUnlockPolicy.normalizeMode(prefs.lockUnlockMode)
+            if (LockUnlockPolicy.requiresCredential(mode)) {
+                changeLockPasscode(mode)
+            }
+        }
+
         adminLockGlobalSizeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (syncingAdminLockSize || !isChecked) return@addOnButtonCheckedListener
             val targetSize = when (checkedId) {
@@ -1401,7 +1492,73 @@ class AdminSettingsActivity : AppCompatActivity() {
         lockNoteInput.setText(prefs.lockScreenNote)
         renderCustomLockScreenStatus()
         renderCustomLockScreenSummary()
+        renderLockSecurityState()
         updateQuickAppsButtonLabel()
+    }
+
+    private fun renderLockSecurityState() {
+        val mode = LockUnlockPolicy.normalizeMode(prefs.lockUnlockMode)
+        syncingAdminLockSecurity = true
+        adminLockSecurityGroup.check(
+            when (mode) {
+                LockUnlockPolicy.MODE_PIN -> R.id.adminLockSecurityPin
+                LockUnlockPolicy.MODE_PASSWORD -> R.id.adminLockSecurityPassword
+                else -> R.id.adminLockSecuritySwipe
+            }
+        )
+        syncingAdminLockSecurity = false
+
+        val hasCustom = prefs.hasLockPasscode()
+        adminLockPassStatus.setText(
+            when (mode) {
+                LockUnlockPolicy.MODE_PIN ->
+                    if (hasCustom) R.string.lock_security_status_pin_custom
+                    else R.string.lock_security_status_pin_default
+                LockUnlockPolicy.MODE_PASSWORD ->
+                    if (hasCustom) R.string.lock_security_status_password_custom
+                    else R.string.lock_security_status_password_default
+                else -> R.string.lock_security_status_swipe
+            }
+        )
+        adminLockPassButton.visibility =
+            if (LockUnlockPolicy.requiresCredential(mode)) View.VISIBLE else View.GONE
+    }
+
+    private fun changeLockPasscode(mode: String) {
+        val isPin = LockUnlockPolicy.normalizeMode(mode) == LockUnlockPolicy.MODE_PIN
+        PinGate.promptSetSecret(
+            context = this,
+            title = getString(
+                if (isPin) R.string.lock_security_dialog_pin_title else R.string.lock_security_dialog_password_title
+            ),
+            fieldLabel = getString(
+                if (isPin) R.string.lock_security_pin else R.string.lock_security_password
+            ),
+            hint = getString(
+                if (isPin) R.string.lock_security_pin_hint else R.string.lock_security_password_hint
+            ),
+            helperText = getString(
+                if (isPin) R.string.lock_security_pin_helper else R.string.lock_security_password_helper
+            ),
+            numericOnly = isPin,
+            validationError = getString(
+                if (isPin) R.string.lock_security_pin_error else R.string.lock_security_password_error
+            ),
+            resetLabel = if (prefs.hasLockPasscode()) getString(R.string.lock_security_reset_default) else null,
+            onReset = {
+                prefs.clearLockPasscode()
+                renderLockSecurityState()
+                renderPolicyLog()
+                toast(getString(R.string.lock_security_reset_done))
+            },
+            onSave = { secret ->
+                prefs.setLockPasscode(secret)
+                prefs.logPolicy(getString(R.string.log_lock_security_changed))
+                renderLockSecurityState()
+                renderPolicyLog()
+                toast(getString(R.string.lock_security_saved))
+            }
+        )
     }
 
     private fun renderCustomLockScreenSummary() {
@@ -1734,67 +1891,48 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------------------ PIN
     private fun changePin() {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            filters = arrayOf(InputFilter.LengthFilter(KioskPreferences.MAX_PIN_LENGTH))
-            setHint(R.string.new_passcode_hint)
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setPadding(dp(24), dp(12), dp(24), dp(4))
-        }
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.change_passcode_title)
-            .setView(input)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.save) { _, _ ->
-                val pin = input.text?.toString().orEmpty()
-                if (pin.length in KioskPreferences.MIN_PIN_LENGTH..KioskPreferences.MAX_PIN_LENGTH && pin.isNotBlank()) {
-                    prefs.setPin(pin)
-                    prefs.logPolicy(getString(R.string.log_passcode_changed))
-                    toast(getString(R.string.passcode_updated))
-                    renderPolicyLog()
-                } else {
-                    toast(getString(R.string.passcode_length_error))
-                }
+        PinGate.promptSetSecret(
+            context = this,
+            title = getString(R.string.change_passcode_title),
+            fieldLabel = getString(R.string.pin_label_passcode),
+            hint = getString(R.string.new_passcode_hint),
+            helperText = getString(R.string.passcode_create_helper),
+            numericOnly = false,
+            validationError = getString(R.string.passcode_length_error),
+            onSave = { pin ->
+                prefs.setPin(pin)
+                prefs.logPolicy(getString(R.string.log_passcode_changed))
+                toast(getString(R.string.passcode_updated))
+                renderPolicyLog()
             }
-            .show()
+        )
     }
 
     private fun changeAppAccessPin() {
-        val input = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            filters = arrayOf(InputFilter.LengthFilter(KioskPreferences.MAX_PIN_LENGTH))
-            setHint(R.string.new_passcode_hint)
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setPadding(dp(24), dp(12), dp(24), dp(4))
-        }
-
-        val builder = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.app_pin_change_title)
-            .setView(input)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.save) { _, _ ->
-                val pin = input.text?.toString().orEmpty()
-                if (pin.length in KioskPreferences.MIN_PIN_LENGTH..KioskPreferences.MAX_PIN_LENGTH && pin.isNotBlank()) {
-                    prefs.setAppAccessPin(pin)
-                    prefs.logPolicy(getString(R.string.log_app_pin_changed))
-                    toast(getString(R.string.app_pin_updated))
-                    renderAppAccessPin()
-                    renderPolicyLog()
-                } else {
-                    toast(getString(R.string.passcode_length_error))
-                }
-            }
-        if (prefs.hasAppAccessPin()) {
-            builder.setNeutralButton(R.string.app_pin_reset_default) { _, _ ->
+        PinGate.promptSetSecret(
+            context = this,
+            title = getString(R.string.app_pin_change_title),
+            fieldLabel = getString(R.string.app_pin_label),
+            hint = getString(R.string.new_passcode_hint),
+            helperText = getString(R.string.app_pin_create_helper),
+            numericOnly = false,
+            validationError = getString(R.string.passcode_length_error),
+            resetLabel = if (prefs.hasAppAccessPin()) getString(R.string.app_pin_reset_default) else null,
+            onReset = {
                 prefs.clearAppAccessPin()
                 prefs.logPolicy(getString(R.string.log_app_pin_reset))
                 toast(getString(R.string.app_pin_reset_done))
                 renderAppAccessPin()
                 renderPolicyLog()
+            },
+            onSave = { pin ->
+                prefs.setAppAccessPin(pin)
+                prefs.logPolicy(getString(R.string.log_app_pin_changed))
+                toast(getString(R.string.app_pin_updated))
+                renderAppAccessPin()
+                renderPolicyLog()
             }
-        }
-        builder.show()
+        )
     }
 
     // ----------------------------------------------------------------- policy log

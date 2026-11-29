@@ -2,15 +2,21 @@ package com.kiosk.launcher.ui
 
 import android.animation.ObjectAnimator
 import android.app.Activity
-import android.app.AlertDialog
+import android.content.Context
+import android.content.DialogInterface
+import android.text.InputFilter
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiosk.launcher.R
+import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.KioskPreferences
 
 object PinGate {
@@ -56,6 +62,95 @@ object PinGate {
         )
     }
 
+    fun promptSetSecret(
+        context: Context,
+        title: String,
+        fieldLabel: String,
+        hint: String,
+        helperText: String,
+        numericOnly: Boolean,
+        validationError: String,
+        resetLabel: String? = null,
+        onReset: (() -> Unit)? = null,
+        onSave: (String) -> Unit
+    ) {
+        val view = LayoutInflater.from(context).inflate(R.layout.dialog_pin_entry, null)
+        val inputRow = view.findViewById<View>(R.id.pinInputRow)
+        val fieldLabelView = view.findViewById<TextView>(R.id.pinFieldLabel)
+        val input = view.findViewById<EditText>(R.id.pinInput)
+        val toggle = view.findViewById<Button>(R.id.pinShowToggle)
+        val error = view.findViewById<TextView>(R.id.pinError)
+        val helper = view.findViewById<TextView>(R.id.pinHelper)
+
+        fieldLabelView.text = fieldLabel
+        input.hint = hint
+        helper.text = helperText
+        input.filters = arrayOf(InputFilter.LengthFilter(LockUnlockPolicy.MAX_SECRET_LENGTH))
+
+        fun applyInputType(revealed: Boolean) {
+            input.inputType = when {
+                numericOnly && revealed ->
+                    InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_NORMAL
+                numericOnly ->
+                    InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                revealed ->
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                else ->
+                    InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            input.setSelection(input.text?.length ?: 0)
+        }
+
+        var revealed = false
+        applyInputType(false)
+        toggle.setOnClickListener {
+            revealed = !revealed
+            applyInputType(revealed)
+            toggle.setText(if (revealed) R.string.hide else R.string.show)
+        }
+
+        val builder = MaterialAlertDialogBuilder(context)
+            .setTitle(title)
+            .setView(view)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save, null)
+        if (!resetLabel.isNullOrBlank() && onReset != null) {
+            builder.setNeutralButton(resetLabel) { _, _ -> onReset() }
+        }
+        val dialog = builder.create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+
+        dialog.setOnShowListener {
+            val confirm = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+            confirm.setOnClickListener {
+                val secret = input.text?.toString().orEmpty()
+                val mode = if (numericOnly) LockUnlockPolicy.MODE_PIN else LockUnlockPolicy.MODE_PASSWORD
+                if (!LockUnlockPolicy.isValidSecret(mode, secret)) {
+                    error.text = validationError
+                    error.visibility = View.VISIBLE
+                    shake(inputRow)
+                    input.requestFocus()
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                onSave(secret)
+            }
+            input.setOnEditorActionListener { _, actionId, event ->
+                val isDone = actionId == EditorInfo.IME_ACTION_DONE ||
+                    (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+                if (isDone) {
+                    confirm.performClick()
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+
+        input.requestFocus()
+        dialog.show()
+    }
+
     private fun showDialog(
         activity: Activity,
         title: String,
@@ -98,9 +193,10 @@ object PinGate {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.unlock, null)
             .create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
 
         dialog.setOnShowListener {
-            val confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            val confirm = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
             confirm.setOnClickListener {
                 val lockSecs = lockoutSeconds()
                 if (lockSecs > 0) {
@@ -136,6 +232,16 @@ object PinGate {
                     shake(inputRow)
                     input.text?.clear()
                     input.requestFocus()
+                }
+            }
+            input.setOnEditorActionListener { _, actionId, event ->
+                val isDone = actionId == EditorInfo.IME_ACTION_DONE ||
+                    (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+                if (isDone) {
+                    confirm.performClick()
+                    true
+                } else {
+                    false
                 }
             }
         }

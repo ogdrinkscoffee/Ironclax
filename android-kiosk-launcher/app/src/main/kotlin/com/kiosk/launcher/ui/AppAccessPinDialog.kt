@@ -2,10 +2,13 @@ package com.kiosk.launcher.ui
 
 import android.animation.ObjectAnimator
 import android.app.Activity
-import android.app.AlertDialog
+import android.content.DialogInterface
 import android.text.InputType
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
@@ -25,6 +28,7 @@ object AppAccessPinGate {
         val prefs = KioskPreferences(activity)
 
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_pin_entry, null)
+        val inputRow = view.findViewById<View>(R.id.pinInputRow)
         val input = view.findViewById<EditText>(R.id.pinInput)
         val toggle = view.findViewById<Button>(R.id.pinShowToggle)
         val error = view.findViewById<TextView>(R.id.pinError)
@@ -58,14 +62,16 @@ object AppAccessPinGate {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.unlock, null)
             .create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
 
         dialog.setOnShowListener {
-            val confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            val confirm = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
             confirm.setOnClickListener {
                 val lockSecs = prefs.appPinLockoutRemainingSeconds()
                 if (lockSecs > 0) {
                     error.text = activity.getString(R.string.pin_error_locked_fmt, lockSecs)
                     error.visibility = View.VISIBLE
+                    shake(inputRow)
                     return@setOnClickListener
                 }
 
@@ -76,7 +82,7 @@ object AppAccessPinGate {
                 ) {
                     error.setText(R.string.pin_error_length)
                     error.visibility = View.VISIBLE
-                    shake(input)
+                    shake(inputRow)
                     return@setOnClickListener
                 }
 
@@ -94,7 +100,17 @@ object AppAccessPinGate {
                     error.visibility = View.VISIBLE
                     input.text?.clear()
                     input.requestFocus()
-                    shake(input)
+                    shake(inputRow)
+                }
+            }
+            input.setOnEditorActionListener { _, actionId, event ->
+                val isDone = actionId == EditorInfo.IME_ACTION_DONE ||
+                    (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+                if (isDone) {
+                    confirm.performClick()
+                    true
+                } else {
+                    false
                 }
             }
         }

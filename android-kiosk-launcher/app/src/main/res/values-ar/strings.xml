@@ -659,4 +659,47 @@
     <string name="lock_shield_guard_off">حارس النوافذ مقفول</string>
     <string name="lock_shield_feeds_blocked">حظر Reels/Shorts شغال</string>
     <string name="lock_shield_feeds_open">الفيديوهات القصيرة مفتوحة</string>
+
+    <!-- Folder creation & drag-and-drop -->
+    <string name="folder_name_label">اسم المجلد</string>
+    <string name="folder_name_required">اكتب اسم المجلد الأول</string>
+    <string name="folder_no_eligible_apps">اسمح بتطبيق واحد على الأقل الأول قبل ما تضيفه في مجلد.</string>
+    <string name="folder_default_name">مجلد</string>
+    <string name="folder_app_added_fmt">اتضاف %1$s إلى %2$s</string>
+
+    <!-- Passcode creation helpers -->
+    <string name="passcode_create_helper">بيقبل من 4 لـ 50 حرف (أرقام وحروف ورموز).</string>
+    <string name="app_pin_create_helper">رمز مخصص من 4 لـ 50 حرف للتطبيقات المقفولة. تقدر ترجّعه لرمز الإدارة.</string>
+
+    <!-- Lock screen unlock security (Swipe / PIN / Alphanumeric Password) -->
+    <string name="lock_security_eyebrow">أمان فتح شاشة القفل</string>
+    <string name="lock_security_swipe">سحب</string>
+    <string name="lock_security_pin">PIN</string>
+    <string name="lock_security_password">كلمة مرور</string>
+    <string name="lock_security_set_button">حدد كلمة القفل</string>
+    <string name="lock_security_status_swipe">مفيش كلمة سر لشاشة القفل — السحب أو الضغط يفتح على طول</string>
+    <string name="lock_security_status_pin_custom">مطلوب رقم PIN على شاشة القفل (رمز مخصص)</string>
+    <string name="lock_security_status_pin_default">مطلوب رقم PIN (بيستخدم رمز الإدارة حاليًا)</string>
+    <string name="lock_security_status_password_custom">مطلوبة كلمة مرور أبجدية رقمية على شاشة القفل</string>
+    <string name="lock_security_status_password_default">مطلوبة كلمة مرور أبجدية رقمية (بيستخدم رمز الإدارة)</string>
+    <string name="lock_security_dialog_pin_title">حدد رقم PIN لشاشة القفل</string>
+    <string name="lock_security_dialog_password_title">حدد كلمة مرور لشاشة القفل</string>
+    <string name="lock_security_pin_hint">4–50 رقم…</string>
+    <string name="lock_security_password_hint">كلمة مرور بحروف وأرقام (4–50 حرف)…</string>
+    <string name="lock_security_pin_helper">أرقام بس (من 4 لـ 50 رقم).</string>
+    <string name="lock_security_password_helper">بيقبل حروف وأرقام ورموز (من 4 لـ 50 حرف).</string>
+    <string name="lock_security_pin_error">رقم PIN لازم يكون من 4 لـ 50 رقم فقط.</string>
+    <string name="lock_security_password_error">كلمة المرور لازم تكون من 4 لـ 50 حرف من غير فراغ.</string>
+    <string name="lock_security_saved">كلمة سر شاشة القفل اتحدّثت</string>
+    <string name="lock_security_reset_default">استخدم رمز الإدارة</string>
+    <string name="lock_security_reset_done">شاشة القفل بقت تستخدم رمز الإدارة</string>
+    <string name="lock_unlock_prompt_pin_title">ادخل رقم PIN</string>
+    <string name="lock_unlock_prompt_pin_helper">ادخل رقم PIN عشان تفتح الكشك.</string>
+    <string name="lock_unlock_prompt_password_title">ادخل كلمة المرور</string>
+    <string name="lock_unlock_prompt_password_helper">ادخل كلمة المرور الأبجدية الرقمية (حروف وأرقام أو رموز).</string>
+    <string name="lock_unlock_pin_hint">ادخل رقم PIN…</string>
+    <string name="lock_unlock_password_hint">ادخل كلمة المرور…</string>
+    <string name="lock_swipe_unlock_pin_hint">اسحب لفوق أو اضغط فتح عشان تدخل PIN</string>
+    <string name="lock_swipe_unlock_password_hint">اسحب لفوق أو اضغط فتح عشان تدخل كلمة المرور</string>
+    <string name="log_lock_security_changed">إعداد أمان شاشة القفل اتحدّث</string>
 </resources>

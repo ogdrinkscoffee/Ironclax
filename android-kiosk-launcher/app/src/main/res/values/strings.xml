@@ -660,4 +660,47 @@
     <string name="lock_shield_guard_off">Window guard off</string>
     <string name="lock_shield_feeds_blocked">Reels/Shorts blocked</string>
     <string name="lock_shield_feeds_open">Feeds unfiltered</string>
+
+    <!-- Folder creation & drag-and-drop -->
+    <string name="folder_name_label">Folder name</string>
+    <string name="folder_name_required">Enter a folder name</string>
+    <string name="folder_no_eligible_apps">Allow at least one app first before adding it to a folder.</string>
+    <string name="folder_default_name">Folder</string>
+    <string name="folder_app_added_fmt">Added %1$s to %2$s</string>
+
+    <!-- Passcode creation helpers -->
+    <string name="passcode_create_helper">Accepts 4–50 characters (digits, letters, and symbols).</string>
+    <string name="app_pin_create_helper">Separate 4–50 character passcode for locked apps. Clear to use Admin passcode.</string>
+
+    <!-- Lock screen unlock security (Swipe / PIN / Alphanumeric Password) -->
+    <string name="lock_security_eyebrow">Unlock security</string>
+    <string name="lock_security_swipe">Swipe</string>
+    <string name="lock_security_pin">PIN</string>
+    <string name="lock_security_password">Password</string>
+    <string name="lock_security_set_button">Set lock secret</string>
+    <string name="lock_security_status_swipe">No lock screen password — swipe or tap Unlock opens launcher</string>
+    <string name="lock_security_status_pin_custom">Numeric PIN required on lock screen (custom PIN set)</string>
+    <string name="lock_security_status_pin_default">Numeric PIN required (currently using Admin passcode)</string>
+    <string name="lock_security_status_password_custom">Alphanumeric password required on lock screen (custom set)</string>
+    <string name="lock_security_status_password_default">Alphanumeric password required (using Admin passcode)</string>
+    <string name="lock_security_dialog_pin_title">Set lock screen PIN</string>
+    <string name="lock_security_dialog_password_title">Set lock screen password</string>
+    <string name="lock_security_pin_hint">4–50 numeric digits…</string>
+    <string name="lock_security_password_hint">Alphanumeric password (4–50 chars)…</string>
+    <string name="lock_security_pin_helper">Digits only (4–50 numbers). Leave reset to fall back to Admin passcode.</string>
+    <string name="lock_security_password_helper">Supports letters, numbers, and symbols (4–50 characters).</string>
+    <string name="lock_security_pin_error">PIN must be 4 to 50 numeric digits.</string>
+    <string name="lock_security_password_error">Password must be 4 to 50 non-blank characters.</string>
+    <string name="lock_security_saved">Lock screen unlock secret updated</string>
+    <string name="lock_security_reset_default">Use Admin passcode</string>
+    <string name="lock_security_reset_done">Lock screen now falls back to Admin passcode</string>
+    <string name="lock_unlock_prompt_pin_title">Enter lock PIN</string>
+    <string name="lock_unlock_prompt_pin_helper">Enter your numeric PIN to unlock the kiosk.</string>
+    <string name="lock_unlock_prompt_password_title">Enter lock password</string>
+    <string name="lock_unlock_prompt_password_helper">Enter your alphanumeric password (letters, numbers, or symbols).</string>
+    <string name="lock_unlock_pin_hint">Enter PIN…</string>
+    <string name="lock_unlock_password_hint">Enter password…</string>
+    <string name="lock_swipe_unlock_pin_hint">Swipe up or tap Unlock to enter PIN</string>
+    <string name="lock_swipe_unlock_password_hint">Swipe up or tap Unlock to enter password</string>
+    <string name="log_lock_security_changed">Lock screen security mode updated</string>
 </resources>

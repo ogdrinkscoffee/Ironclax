@@ -1,15 +1,18 @@
 package com.kiosk.launcher.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ComponentName
 import android.os.Build
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
+import android.view.inputmethod.InputMethodManager
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.data.KioskPreferences
 
 /**
  * Optional window guard. When enabled it returns to the kiosk launcher as soon as
  * an app outside the allowlist comes to the foreground (or during an active Panic Lock).
- * It never reads screen content: only the package name of the window that gained focus.
+ * It never reads screen content: only the package name and window class of focus changes.
  */
 class KioskGuardAccessibilityService : AccessibilityService() {
 
@@ -39,6 +42,9 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         if (packageName == this.packageName) return
         if (packageName.startsWith("com.android.systemui")) return
 
+        // Never kill text-selection toolbars, ActionMode popups, clipboard helpers, or the active IME.
+        if (isTextSelectionOrImeWindow(event, packageName)) return
+
         // Never block phone calls, in-call UI, or emergency dialer UI, even during Panic Lock.
         if (packageName in helper.callingPackages()) return
 
@@ -66,5 +72,60 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
+    private fun isTextSelectionOrImeWindow(event: AccessibilityEvent, packageName: String): Boolean {
+        if (packageName in TEXT_SELECTION_HELPER_PACKAGES) return true
+        if (packageName in enabledImePackages()) return true
+        if (packageName == ANDROID_FRAMEWORK_PACKAGE && !event.isFullScreen) return true
+
+        val className = event.className?.toString().orEmpty()
+        if (!event.isFullScreen && TRANSIENT_UI_CLASS_HINTS.any { className.contains(it, ignoreCase = true) }) {
+            return true
+        }
+        return false
+    }
+
+    private fun enabledImePackages(): Set<String> {
+        val out = LinkedHashSet<String>()
+        runCatching {
+            val defaultIme = Settings.Secure.getString(
+                contentResolver,
+                Settings.Secure.DEFAULT_INPUT_METHOD
+            )
+            ComponentName.unflattenFromString(defaultIme.orEmpty())?.packageName
+                ?.takeIf { it.isNotBlank() }
+                ?.let { out.add(it) }
+        }
+        runCatching {
+            val imm = getSystemService(InputMethodManager::class.java)
+            imm?.enabledInputMethodList?.forEach { info ->
+                info.packageName?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+            }
+        }
+        return out
+    }
+
     override fun onInterrupt() = Unit
+
+    private companion object {
+        const val ANDROID_FRAMEWORK_PACKAGE = "android"
+
+        val TEXT_SELECTION_HELPER_PACKAGES = setOf(
+            "com.google.android.as",
+            "com.google.android.inputmethod.latin",
+            "com.samsung.android.honeyboard",
+            "com.samsung.android.app.clipboardedge",
+            "com.touchtype.swiftkey"
+        )
+
+        val TRANSIENT_UI_CLASS_HINTS = listOf(
+            "PopupWindow",
+            "FloatingToolbar",
+            "ActionBarContextView",
+            "TextAction",
+            "Clipboard",
+            "InputMethod",
+            "SoftInputWindow",
+            "CandidateView"
+        )
+    }
 }

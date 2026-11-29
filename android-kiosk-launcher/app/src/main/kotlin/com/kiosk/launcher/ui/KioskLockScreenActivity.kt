@@ -1,5 +1,6 @@
 package com.kiosk.launcher.ui
 
+import android.animation.ObjectAnimator
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -7,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.Drawable
@@ -17,15 +19,21 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
@@ -36,12 +44,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.AppPasswordPolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
+import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskPreferences
@@ -58,7 +65,6 @@ import com.kiosk.launcher.data.LockScreenShortcuts
 import com.kiosk.launcher.schedule.KioskSchedule
 import com.kiosk.launcher.schedule.ScheduleParse
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
-import com.kiosk.launcher.selfimprovement.TaskFilters
 import com.kiosk.launcher.selfimprovement.TaskPriorities
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -87,21 +93,35 @@ class KioskLockScreenActivity : AppCompatActivity() {
     private lateinit var lockClockMinutes: TextView
     private lateinit var lockDate: TextView
     private lateinit var lockSecondsTag: TextView
+    private lateinit var lockWidgetsScroll: ScrollView
     private lateinit var lockWidgetsContainer: LinearLayout
     private lateinit var quickDockSection: View
-    private lateinit var quickAppsGrid: RecyclerView
+    private lateinit var quickAppsLeftColumn: LinearLayout
+    private lateinit var quickAppsRightColumn: LinearLayout
+    private lateinit var swipeUnlockHint: TextView
     private lateinit var unlockButton: MaterialButton
+    private lateinit var lockPasswordOverlay: View
+    private lateinit var lockPasswordCard: View
+    private lateinit var lockPasswordTitle: TextView
+    private lateinit var lockPasswordHelper: TextView
+    private lateinit var lockPasswordInputRow: View
+    private lateinit var lockUnlockInput: EditText
+    private lateinit var lockUnlockShowToggle: MaterialButton
+    private lateinit var lockUnlockError: TextView
+    private lateinit var lockUnlockCancel: MaterialButton
+    private lateinit var lockUnlockSubmit: MaterialButton
 
-    private lateinit var quickAdapter: LockQuickAppAdapter
     private var timeReceiver: BroadcastReceiver? = null
     private var batteryReceiver: BroadcastReceiver? = null
     private var latestBatteryIntent: Intent? = null
     private var isPreviewMode = false
     private var unlocking = false
+    private var passwordRevealed = false
 
     private var swipeDownY = 0f
     private var swipeDownX = 0f
     private var swipeDragging = false
+    private var swipeBlockedByWidgetScroll = false
     private var swipeThresholdPx = 0f
     private var swipeStartSlopPx = 0f
 
@@ -154,21 +174,28 @@ class KioskLockScreenActivity : AppCompatActivity() {
         lockClockMinutes = findViewById(R.id.lockClockMinutes)
         lockDate = findViewById(R.id.lockDate)
         lockSecondsTag = findViewById(R.id.lockSecondsTag)
+        lockWidgetsScroll = findViewById(R.id.lockWidgetsScroll)
         lockWidgetsContainer = findViewById(R.id.lockWidgetsContainer)
         quickDockSection = findViewById(R.id.quickDockSection)
-        quickAppsGrid = findViewById(R.id.quickAppsGrid)
+        quickAppsLeftColumn = findViewById(R.id.quickAppsLeftColumn)
+        quickAppsRightColumn = findViewById(R.id.quickAppsRightColumn)
+        swipeUnlockHint = findViewById(R.id.swipeUnlockHint)
         unlockButton = findViewById(R.id.unlockButton)
+        lockPasswordOverlay = findViewById(R.id.lockPasswordOverlay)
+        lockPasswordCard = findViewById(R.id.lockPasswordCard)
+        lockPasswordTitle = findViewById(R.id.lockPasswordTitle)
+        lockPasswordHelper = findViewById(R.id.lockPasswordHelper)
+        lockPasswordInputRow = findViewById(R.id.lockPasswordInputRow)
+        lockUnlockInput = findViewById(R.id.lockUnlockInput)
+        lockUnlockShowToggle = findViewById(R.id.lockUnlockShowToggle)
+        lockUnlockError = findViewById(R.id.lockUnlockError)
+        lockUnlockCancel = findViewById(R.id.lockUnlockCancel)
+        lockUnlockSubmit = findViewById(R.id.lockUnlockSubmit)
 
         swipeThresholdPx = dp(76).toFloat()
         swipeStartSlopPx = dp(20).toFloat()
 
-        quickAdapter = LockQuickAppAdapter(
-            isProtected = { pkg -> AppPasswordPolicy.requiresPassword(pkg, prefs.passwordProtectedPackages()) },
-            cardBackgroundProvider = { buildCardDrawable() },
-            onClick = { onQuickLaunchTap(it) }
-        )
-        quickAppsGrid.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
-        quickAppsGrid.adapter = quickAdapter
+        setupLockPasswordOverlay()
 
         unlockButton.setOnClickListener {
             unlockToLauncher()
@@ -180,6 +207,10 @@ class KioskLockScreenActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (::lockPasswordOverlay.isInitialized && lockPasswordOverlay.visibility == View.VISIBLE) {
+                    hideLockPasswordOverlay()
+                    return
+                }
                 if (isPreviewMode) finish()
             }
         })
@@ -189,6 +220,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         isPreviewMode = intent.getBooleanExtra(EXTRA_PREVIEW, false)
+        unlocking = false
     }
 
     override fun onStart() {
@@ -203,6 +235,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
             finish()
             return
         }
+        unlocking = false
         isShowing = true
         syncSystemBars()
         if (!isPreviewMode) {
@@ -246,13 +279,20 @@ class KioskLockScreenActivity : AppCompatActivity() {
         if (!::lockContent.isInitialized || unlocking) {
             return super.dispatchTouchEvent(ev)
         }
+        if (::lockPasswordOverlay.isInitialized && lockPasswordOverlay.visibility == View.VISIBLE) {
+            return super.dispatchTouchEvent(ev)
+        }
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 swipeDownY = ev.rawY
                 swipeDownX = ev.rawX
                 swipeDragging = false
+                swipeBlockedByWidgetScroll = isTouchInsideScrollableWidgets(ev.rawX, ev.rawY)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (swipeBlockedByWidgetScroll) {
+                    return super.dispatchTouchEvent(ev)
+                }
                 val dy = ev.rawY - swipeDownY
                 val dx = ev.rawX - swipeDownX
                 if (!swipeDragging && dy < -swipeStartSlopPx && abs(dy) > abs(dx) * 1.35f) {
@@ -265,6 +305,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                swipeBlockedByWidgetScroll = false
                 if (swipeDragging) {
                     val dy = ev.rawY - swipeDownY
                     swipeDragging = false
@@ -282,6 +323,15 @@ class KioskLockScreenActivity : AppCompatActivity() {
             }
         }
         return super.dispatchTouchEvent(ev)
+    }
+
+    private fun isTouchInsideScrollableWidgets(rawX: Float, rawY: Float): Boolean {
+        if (!::lockWidgetsScroll.isInitialized) return false
+        val canScroll = lockWidgetsScroll.canScrollVertically(1) || lockWidgetsScroll.canScrollVertically(-1)
+        if (!canScroll) return false
+        val rect = Rect()
+        lockWidgetsScroll.getGlobalVisibleRect(rect)
+        return rect.contains(rawX.toInt(), rawY.toInt())
     }
 
     private fun openCustomizer() {
@@ -343,19 +393,28 @@ class KioskLockScreenActivity : AppCompatActivity() {
         syncSystemBars()
         val root = findViewById<View>(R.id.lockRoot)
         val content = findViewById<View>(R.id.lockContent)
+        val overlay = findViewById<View>(R.id.lockPasswordOverlay)
         val baseLeft = content.paddingLeft
         val baseTop = content.paddingTop
         val baseRight = content.paddingRight
         val baseBottom = content.paddingBottom
+        val overlayPad = dp(24)
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val status = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())
             val nav = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             content.setPadding(
                 baseLeft + maxOf(cutout.left, nav.left),
                 baseTop + maxOf(cutout.top, status.top),
                 baseRight + maxOf(cutout.right, nav.right),
                 baseBottom + maxOf(cutout.bottom, nav.bottom)
+            )
+            overlay.setPadding(
+                overlayPad + maxOf(cutout.left, nav.left),
+                overlayPad + maxOf(cutout.top, status.top),
+                overlayPad + maxOf(cutout.right, nav.right),
+                overlayPad + maxOf(cutout.bottom, maxOf(nav.bottom, ime.bottom))
             )
             insets
         }
@@ -420,6 +479,28 @@ class KioskLockScreenActivity : AppCompatActivity() {
 
         unlockButton.backgroundTintList = ColorStateList.valueOf(withAlpha(accent.colorArgb, 0x26))
         unlockButton.strokeColor = ColorStateList.valueOf(withAlpha(accent.colorArgb, 0x70))
+
+        val unlockMode = LockUnlockPolicy.normalizeMode(prefs.lockUnlockMode)
+        swipeUnlockHint.setText(
+            when (unlockMode) {
+                LockUnlockPolicy.MODE_PIN -> R.string.lock_swipe_unlock_pin_hint
+                LockUnlockPolicy.MODE_PASSWORD -> R.string.lock_swipe_unlock_password_hint
+                else -> R.string.lock_swipe_unlock_hint
+            }
+        )
+
+        lockPasswordCard.background = GradientDrawable().apply {
+            cornerRadius = dp(24).toFloat()
+            setColor(0xEB0F172A.toInt())
+            setStroke(dp(1), withAlpha(accent.colorArgb, 0x66))
+        }
+        lockPasswordInputRow.background = GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            setColor(0x1EFFFFFF)
+            setStroke(dp(1), 0x45FFFFFF)
+        }
+        lockUnlockShowToggle.setTextColor(accent.colorArgb)
+        lockUnlockSubmit.backgroundTintList = ColorStateList.valueOf(accent.colorArgb)
     }
 
     private fun renderClock() {
@@ -557,7 +638,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         root.minimumHeight = dp(slot.size.minHeightDp)
         val pad = dp(
             when (slot.size) {
-                LockWidgetSize.SMALL -> 13
+                LockWidgetSize.SMALL -> 11
                 LockWidgetSize.MEDIUM -> 14
                 LockWidgetSize.LARGE -> 16
             }
@@ -567,19 +648,24 @@ class KioskLockScreenActivity : AppCompatActivity() {
         icon.setImageResource(LockScreenCustomizerSheet.widgetIconRes(slot.type))
         icon.imageTintList = ColorStateList.valueOf(accent.colorArgb)
         title.setText(LockScreenCustomizerSheet.widgetTitleRes(slot.type))
+        title.textSize = if (slot.size == LockWidgetSize.SMALL) 9.5f else 10f
+        title.maxLines = 2
+        badge.textSize = if (slot.size == LockWidgetSize.SMALL) 9f else 9.5f
 
         value.textSize = when (slot.size) {
-            LockWidgetSize.SMALL -> 16f
+            LockWidgetSize.SMALL -> 14.5f
             LockWidgetSize.MEDIUM -> 18f
             LockWidgetSize.LARGE -> 21f
         }
         value.maxLines = when (slot.size) {
-            LockWidgetSize.SMALL -> 1
+            LockWidgetSize.SMALL ->
+                if (slot.type == LockWidgetType.NOTE || slot.type == LockWidgetType.GOALS) 4 else 2
             LockWidgetSize.MEDIUM -> if (slot.type == LockWidgetType.NOTE) 2 else 1
             LockWidgetSize.LARGE -> if (slot.type == LockWidgetType.NOTE) 4 else 2
         }
+        detail.textSize = if (slot.size == LockWidgetSize.SMALL) 11f else 12f
         detail.maxLines = when (slot.size) {
-            LockWidgetSize.SMALL -> 1
+            LockWidgetSize.SMALL -> if (slot.type == LockWidgetType.NOTE) 4 else 3
             LockWidgetSize.MEDIUM -> 2
             LockWidgetSize.LARGE -> 3
         }
@@ -989,7 +1075,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
         )
         if (filteredPackages.isEmpty()) {
             quickDockSection.visibility = View.GONE
-            quickAdapter.submit(emptyList())
+            quickAppsLeftColumn.removeAllViews()
+            quickAppsRightColumn.removeAllViews()
             return
         }
         apps.launchableAsync { installed ->
@@ -997,14 +1084,50 @@ class KioskLockScreenActivity : AppCompatActivity() {
             val byPkg = installed.associateBy { it.packageName }
             val resolvedPackages = LockScreenShortcuts.resolve(filteredPackages, byPkg.keys)
             val dockEntries = resolvedPackages.mapNotNull { byPkg[it] }
+            quickAppsLeftColumn.removeAllViews()
+            quickAppsRightColumn.removeAllViews()
             if (dockEntries.isEmpty()) {
                 quickDockSection.visibility = View.GONE
-                quickAdapter.submit(emptyList())
-            } else {
-                quickDockSection.visibility = View.VISIBLE
-                quickAdapter.submit(dockEntries)
+                return@launchableAsync
+            }
+            quickDockSection.visibility = View.VISIBLE
+            val (leftEntries, rightEntries) = LockUnlockPolicy.splitQuickLaunchColumns(dockEntries)
+            val protectedSet = prefs.passwordProtectedPackages()
+            val inflater = LayoutInflater.from(this)
+            leftEntries.forEach { entry ->
+                bindQuickAppTile(inflater, quickAppsLeftColumn, entry, protectedSet)
+            }
+            quickAppsRightColumn.visibility =
+                if (rightEntries.isEmpty()) View.INVISIBLE else View.VISIBLE
+            rightEntries.forEach { entry ->
+                bindQuickAppTile(inflater, quickAppsRightColumn, entry, protectedSet)
             }
         }
+    }
+
+    private fun bindQuickAppTile(
+        inflater: LayoutInflater,
+        column: LinearLayout,
+        entry: AppEntry,
+        protectedSet: Set<String>
+    ) {
+        val tile = inflater.inflate(R.layout.item_lock_quick_app, column, false)
+        val icon = tile.findViewById<ImageView>(R.id.quickAppIcon)
+        val lockBadge = tile.findViewById<ImageView>(R.id.quickLockBadge)
+        val label = tile.findViewById<TextView>(R.id.quickAppLabel)
+
+        tile.background = buildCardDrawable()
+        icon.setImageDrawable(entry.icon)
+        label.text = entry.label
+        val needsPassword = AppPasswordPolicy.requiresPassword(entry.packageName, protectedSet)
+        lockBadge.visibility = if (needsPassword) View.VISIBLE else View.GONE
+        tile.contentDescription = if (needsPassword) {
+            getString(R.string.app_locked_content_desc_fmt, entry.label)
+        } else {
+            entry.label
+        }
+        tile.setOnClickListener { onQuickLaunchTap(entry) }
+        column.addView(tile)
     }
 
     private fun onQuickLaunchTap(entry: AppEntry) {
@@ -1025,7 +1148,151 @@ class KioskLockScreenActivity : AppCompatActivity() {
         unlockAndLaunch(entry)
     }
 
+    private fun setupLockPasswordOverlay() {
+        lockPasswordOverlay.setOnClickListener { hideLockPasswordOverlay() }
+        lockPasswordCard.setOnClickListener { /* Keep clicks inside card from dismissing overlay */ }
+        lockUnlockShowToggle.setOnClickListener {
+            passwordRevealed = !passwordRevealed
+            applyUnlockInputType()
+            lockUnlockShowToggle.setText(if (passwordRevealed) R.string.hide else R.string.show)
+        }
+        lockUnlockCancel.setOnClickListener { hideLockPasswordOverlay() }
+        lockUnlockSubmit.setOnClickListener { submitLockUnlockCredential() }
+        lockUnlockInput.setOnEditorActionListener { _, actionId, event ->
+            val isDone = actionId == EditorInfo.IME_ACTION_DONE ||
+                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+            if (isDone) {
+                submitLockUnlockCredential()
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    private fun applyUnlockInputType() {
+        val isPin = LockUnlockPolicy.normalizeMode(prefs.lockUnlockMode) == LockUnlockPolicy.MODE_PIN
+        lockUnlockInput.inputType = when {
+            isPin && passwordRevealed ->
+                InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_NORMAL
+            isPin ->
+                InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            passwordRevealed ->
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            else ->
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        lockUnlockInput.setSelection(lockUnlockInput.text?.length ?: 0)
+    }
+
+    private fun showLockPasswordOverlay() {
+        lockContent.animate().cancel()
+        lockContent.translationY = 0f
+        lockContent.alpha = 1f
+
+        val isPin = LockUnlockPolicy.normalizeMode(prefs.lockUnlockMode) == LockUnlockPolicy.MODE_PIN
+        passwordRevealed = false
+        lockUnlockShowToggle.setText(R.string.show)
+        lockPasswordTitle.setText(
+            if (isPin) R.string.lock_unlock_prompt_pin_title else R.string.lock_unlock_prompt_password_title
+        )
+        lockPasswordHelper.setText(
+            if (isPin) R.string.lock_unlock_prompt_pin_helper else R.string.lock_unlock_prompt_password_helper
+        )
+        lockUnlockInput.setHint(if (isPin) R.string.lock_unlock_pin_hint else R.string.lock_unlock_password_hint)
+        lockUnlockInput.text?.clear()
+        applyUnlockInputType()
+
+        val lockSecs = prefs.lockPasscodeLockoutRemainingSeconds()
+        if (lockSecs > 0) {
+            lockUnlockError.text = getString(R.string.pin_error_locked_fmt, lockSecs)
+            lockUnlockError.visibility = View.VISIBLE
+        } else {
+            lockUnlockError.visibility = View.GONE
+        }
+
+        lockPasswordOverlay.visibility = View.VISIBLE
+        lockUnlockInput.requestFocus()
+        lockUnlockInput.post {
+            val imm = getSystemService(InputMethodManager::class.java)
+            imm?.showSoftInput(lockUnlockInput, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun hideLockPasswordOverlay() {
+        hideSoftKeyboard()
+        lockUnlockInput.text?.clear()
+        lockUnlockError.visibility = View.GONE
+        lockPasswordOverlay.visibility = View.GONE
+    }
+
+    private fun hideSoftKeyboard() {
+        val imm = getSystemService(InputMethodManager::class.java)
+        imm?.hideSoftInputFromWindow(lockUnlockInput.windowToken, 0)
+    }
+
+    private fun submitLockUnlockCredential() {
+        val lockSecs = prefs.lockPasscodeLockoutRemainingSeconds()
+        if (lockSecs > 0) {
+            lockUnlockError.text = getString(R.string.pin_error_locked_fmt, lockSecs)
+            lockUnlockError.visibility = View.VISIBLE
+            shakeUnlockRow()
+            return
+        }
+
+        val secret = lockUnlockInput.text?.toString().orEmpty()
+        if (secret.length < LockUnlockPolicy.MIN_SECRET_LENGTH ||
+            secret.length > LockUnlockPolicy.MAX_SECRET_LENGTH ||
+            secret.isBlank()
+        ) {
+            lockUnlockError.setText(R.string.pin_error_length)
+            lockUnlockError.visibility = View.VISIBLE
+            shakeUnlockRow()
+            lockUnlockInput.requestFocus()
+            return
+        }
+
+        if (prefs.checkLockPasscode(secret)) {
+            prefs.resetLockPasscodeFailures()
+            hideLockPasswordOverlay()
+            performUnlockToLauncher()
+        } else {
+            val lockedFor = prefs.recordFailedLockPasscodeAttempt()
+            lockUnlockError.text = if (lockedFor > 0) {
+                getString(R.string.pin_error_locked_fmt, lockedFor)
+            } else {
+                getString(R.string.pin_error_incorrect)
+            }
+            lockUnlockError.visibility = View.VISIBLE
+            shakeUnlockRow()
+            lockUnlockInput.text?.clear()
+            lockUnlockInput.requestFocus()
+        }
+    }
+
+    private fun shakeUnlockRow() {
+        ObjectAnimator.ofFloat(
+            lockPasswordInputRow,
+            "translationX",
+            0f, 18f, -18f, 14f, -14f, 8f, -8f, 0f
+        ).apply {
+            duration = 320L
+            start()
+        }
+    }
+
     private fun unlockToLauncher() {
+        if (unlocking) return
+        if (LockUnlockPolicy.requiresCredential(prefs.lockUnlockMode)) {
+            if (lockPasswordOverlay.visibility != View.VISIBLE) {
+                showLockPasswordOverlay()
+            }
+            return
+        }
+        performUnlockToLauncher()
+    }
+
+    private fun performUnlockToLauncher() {
         if (unlocking) return
         unlocking = true
         prefs.lockScreenPending = false

@@ -1,5 +1,7 @@
 package com.kiosk.launcher.ui
 
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -34,8 +36,10 @@ class KioskAppAdapter(
 ) : RecyclerView.Adapter<KioskAppAdapter.AppViewHolder>() {
 
     private val items = mutableListOf<HomeItem>()
+    private var mergeTargetPosition: Int = RecyclerView.NO_POSITION
 
     fun submitItems(list: List<HomeItem>) {
+        mergeTargetPosition = RecyclerView.NO_POSITION
         items.clear()
         items.addAll(list)
         notifyDataSetChanged()
@@ -43,6 +47,20 @@ class KioskAppAdapter(
 
     fun submit(list: List<AppEntry>) {
         submitItems(list.map { HomeItem.App(it) })
+    }
+
+    fun getItem(position: Int): HomeItem? = items.getOrNull(position)
+
+    fun setMergeTarget(position: Int) {
+        if (mergeTargetPosition == position) return
+        val prev = mergeTargetPosition
+        mergeTargetPosition = position
+        if (prev != RecyclerView.NO_POSITION && prev < items.size) {
+            notifyItemChanged(prev)
+        }
+        if (position != RecyclerView.NO_POSITION && position < items.size) {
+            notifyItemChanged(position)
+        }
     }
 
     fun moveItem(fromPos: Int, toPos: Int) {
@@ -62,6 +80,21 @@ class KioskAppAdapter(
     override fun getItemCount(): Int = items.size
 
     override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
+        val isMergeTarget = position == mergeTargetPosition
+        val ctx = holder.itemView.context
+        if (isMergeTarget) {
+            holder.iconFrame.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = ctx.dp(18).toFloat()
+                setColor(0x2E2DD4BF)
+                setStroke(ctx.dp(2), Color.WHITE)
+            }
+            holder.iconFrame.animate().scaleX(1.14f).scaleY(1.14f).setDuration(100L).start()
+        } else {
+            holder.iconFrame.background = null
+            holder.iconFrame.animate().scaleX(1f).scaleY(1f).setDuration(100L).start()
+        }
+
         when (val item = items[position]) {
             is HomeItem.App -> {
                 holder.label.text = item.entry.label
@@ -73,7 +106,7 @@ class KioskAppAdapter(
             is HomeItem.Folder -> {
                 holder.label.text = item.folder.name
                 holder.icon.setImageDrawable(
-                    ContextCompat.getDrawable(holder.itemView.context, R.drawable.ic_folder)
+                    ContextCompat.getDrawable(ctx, R.drawable.ic_folder)
                 )
                 holder.lockBadge.visibility = View.GONE
                 holder.itemView.setOnClickListener { onFolderClick(item) }
@@ -82,6 +115,7 @@ class KioskAppAdapter(
     }
 
     class AppViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val iconFrame: View = view.findViewById(R.id.appIconFrame)
         val icon: ImageView = view.findViewById(R.id.appIcon)
         val lockBadge: ImageView = view.findViewById(R.id.appLockBadge)
         val label: TextView = view.findViewById(R.id.appLabel)

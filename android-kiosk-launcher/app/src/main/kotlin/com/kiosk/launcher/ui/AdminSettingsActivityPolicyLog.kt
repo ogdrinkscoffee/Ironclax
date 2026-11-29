@@ -16,6 +16,7 @@ val AdminSettingsActivity.policyLog: TextView
                 tag = POLICY_LOG_TAG
                 setTextColor(ContextCompat.getColor(this@policyLog, R.color.text_secondary))
                 textSize = 11f
+                setTextIsSelectable(true)
                 setPadding(0, resources.getDimensionPixelSize(R.dimen.si_card_padding) / 2, 0, 0)
                 cardContent.addView(
                     this,

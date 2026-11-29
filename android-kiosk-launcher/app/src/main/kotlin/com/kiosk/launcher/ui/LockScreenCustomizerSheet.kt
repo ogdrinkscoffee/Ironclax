@@ -11,12 +11,14 @@ import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.kiosk.launcher.R
+import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig
 import com.kiosk.launcher.data.LockScreenConfig.LockAccent
@@ -67,6 +69,8 @@ class LockScreenCustomizerSheet(
         val globalSizeMode = root.findViewById<TextView>(R.id.custGlobalSizeMode)
         val globalSizeGroup = root.findViewById<MaterialButtonToggleGroup>(R.id.custGlobalSizeGroup)
         val widgetsContainer = root.findViewById<LinearLayout>(R.id.custWidgetsContainer)
+        val unlockModeGroup = root.findViewById<MaterialButtonToggleGroup>(R.id.custUnlockModeGroup)
+        val setUnlockPassButton = root.findViewById<MaterialButton>(R.id.custSetUnlockPassButton)
         val showCustomizeSwitch = root.findViewById<SwitchMaterial>(R.id.custShowCustomizeSwitch)
 
         fun accentColor(): Int = LockAccent.fromId(prefs.lockAccent).colorArgb
@@ -158,7 +162,7 @@ class LockScreenCustomizerSheet(
                     renderThemeSwatches()
                     renderAccentDots()
                     refreshAllSegmentedStyles(
-                        clockStyleGroup, cardStyleGroup, cornerGroup, globalSizeGroup, accent.colorArgb
+                        clockStyleGroup, cardStyleGroup, cornerGroup, globalSizeGroup, unlockModeGroup, accent.colorArgb
                     )
                     globalSizeMode.setTextColor(accent.colorArgb)
                     onChanged()
@@ -302,13 +306,62 @@ class LockScreenCustomizerSheet(
                     else -> R.id.custCornerRounded
                 }
             )
+            val unlockMode = LockUnlockPolicy.normalizeMode(prefs.lockUnlockMode)
+            unlockModeGroup.check(
+                when (unlockMode) {
+                    LockUnlockPolicy.MODE_PIN -> R.id.custUnlockPin
+                    LockUnlockPolicy.MODE_PASSWORD -> R.id.custUnlockPassword
+                    else -> R.id.custUnlockSwipe
+                }
+            )
+            setUnlockPassButton.visibility =
+                if (LockUnlockPolicy.requiresCredential(unlockMode)) View.VISIBLE else View.GONE
             showCustomizeSwitch.isChecked = prefs.lockShowCustomizeButton
             refreshAllSegmentedStyles(
-                clockStyleGroup, cardStyleGroup, cornerGroup, globalSizeGroup, accentColor()
+                clockStyleGroup, cardStyleGroup, cornerGroup, globalSizeGroup, unlockModeGroup, accentColor()
             )
             syncGlobalSizeBar()
             renderWidgetsList()
             syncing = false
+        }
+
+        fun promptLockSecret(mode: String) {
+            val isPin = LockUnlockPolicy.normalizeMode(mode) == LockUnlockPolicy.MODE_PIN
+            PinGate.promptSetSecret(
+                context = context,
+                title = context.getString(
+                    if (isPin) R.string.lock_security_dialog_pin_title else R.string.lock_security_dialog_password_title
+                ),
+                fieldLabel = context.getString(
+                    if (isPin) R.string.lock_security_pin else R.string.lock_security_password
+                ),
+                hint = context.getString(
+                    if (isPin) R.string.lock_security_pin_hint else R.string.lock_security_password_hint
+                ),
+                helperText = context.getString(
+                    if (isPin) R.string.lock_security_pin_helper else R.string.lock_security_password_helper
+                ),
+                numericOnly = isPin,
+                validationError = context.getString(
+                    if (isPin) R.string.lock_security_pin_error else R.string.lock_security_password_error
+                ),
+                resetLabel = if (prefs.hasLockPasscode()) {
+                    context.getString(R.string.lock_security_reset_default)
+                } else {
+                    null
+                },
+                onReset = {
+                    prefs.clearLockPasscode()
+                    Toast.makeText(context, R.string.lock_security_reset_done, Toast.LENGTH_SHORT).show()
+                    onChanged()
+                },
+                onSave = { secret ->
+                    prefs.setLockPasscode(secret)
+                    prefs.logPolicy(context.getString(R.string.log_lock_security_changed))
+                    Toast.makeText(context, R.string.lock_security_saved, Toast.LENGTH_SHORT).show()
+                    onChanged()
+                }
+            )
         }
 
         syncAllControls()
@@ -374,6 +427,31 @@ class LockScreenCustomizerSheet(
             onChanged()
         }
 
+        unlockModeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (syncing || !isChecked) return@addOnButtonCheckedListener
+            val nextMode = when (checkedId) {
+                R.id.custUnlockPin -> LockUnlockPolicy.MODE_PIN
+                R.id.custUnlockPassword -> LockUnlockPolicy.MODE_PASSWORD
+                else -> LockUnlockPolicy.MODE_SWIPE
+            }
+            prefs.lockUnlockMode = nextMode
+            prefs.logPolicy(context.getString(R.string.log_lock_security_changed))
+            styleGroup(unlockModeGroup, accentColor())
+            setUnlockPassButton.visibility =
+                if (LockUnlockPolicy.requiresCredential(nextMode)) View.VISIBLE else View.GONE
+            onChanged()
+            if (LockUnlockPolicy.requiresCredential(nextMode) && !prefs.hasLockPasscode()) {
+                promptLockSecret(nextMode)
+            }
+        }
+
+        setUnlockPassButton.setOnClickListener {
+            val mode = LockUnlockPolicy.normalizeMode(prefs.lockUnlockMode)
+            if (LockUnlockPolicy.requiresCredential(mode)) {
+                promptLockSecret(mode)
+            }
+        }
+
         showCustomizeSwitch.setOnCheckedChangeListener { _, checked ->
             if (syncing) return@setOnCheckedChangeListener
             prefs.lockShowCustomizeButton = checked
@@ -406,12 +484,14 @@ class LockScreenCustomizerSheet(
         card: MaterialButtonToggleGroup,
         corner: MaterialButtonToggleGroup,
         globalSize: MaterialButtonToggleGroup,
+        unlockMode: MaterialButtonToggleGroup,
         accentColor: Int
     ) {
         styleGroup(clock, accentColor)
         styleGroup(card, accentColor)
         styleGroup(corner, accentColor)
         styleGroup(globalSize, accentColor)
+        styleGroup(unlockMode, accentColor)
     }
 
     private fun styleGroup(group: MaterialButtonToggleGroup, accentColor: Int) {

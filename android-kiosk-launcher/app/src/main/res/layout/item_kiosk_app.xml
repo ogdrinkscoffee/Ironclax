@@ -10,6 +10,7 @@
     android:padding="6dp">
 
     <FrameLayout
+        android:id="@+id/appIconFrame"
         android:layout_width="50dp"
         android:layout_height="50dp">
 

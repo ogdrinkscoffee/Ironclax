@@ -21,23 +21,31 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
+        android:background="@drawable/bg_input_rounded"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="4dp">
 
         <EditText
             android:id="@+id/pinInput"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:backgroundTint="@color/divider"
-            android:gravity="center"
+            android:background="@null"
+            android:gravity="center_vertical|start"
             android:hint="@string/pin_hint"
+            android:imeOptions="actionDone"
             android:inputType="textPassword"
             android:maxLength="50"
+            android:minHeight="42dp"
+            android:textAlignment="viewStart"
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_secondary"
             android:textDirection="ltr"
-            android:textSize="18sp" />
+            android:textSize="16sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/pinShowToggle"

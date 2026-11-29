@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.BatteryManager
 import android.os.Bundle
@@ -37,6 +38,7 @@ import com.kiosk.launcher.update.UpdateManifest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.hypot
 
 class KioskLauncherActivity : AppCompatActivity() {
 
@@ -122,6 +124,62 @@ class KioskLauncherActivity : AppCompatActivity() {
             ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
             0
         ) {
+            private var hoveredMergeTargetPos = RecyclerView.NO_POSITION
+
+            override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
+                    viewHolder.itemView.animate().scaleX(1.08f).scaleY(1.08f).alpha(0.92f).setDuration(90L).start()
+                }
+            }
+
+            override fun onChildDraw(
+                c: Canvas,
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                dX: Float,
+                dY: Float,
+                actionState: Int,
+                isCurrentlyActive: Boolean
+            ) {
+                super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+                if (actionState != ItemTouchHelper.ACTION_STATE_DRAG || !isCurrentlyActive) return
+
+                val fromPos = viewHolder.bindingAdapterPosition
+                val dragged = adapter.getItem(fromPos)
+                if (dragged !is HomeItem.App) {
+                    hoveredMergeTargetPos = RecyclerView.NO_POSITION
+                    adapter.setMergeTarget(RecyclerView.NO_POSITION)
+                    return
+                }
+
+                val draggedCx = viewHolder.itemView.left + viewHolder.itemView.translationX + viewHolder.itemView.width / 2f
+                val draggedCy = viewHolder.itemView.top + viewHolder.itemView.translationY + viewHolder.itemView.height / 2f
+
+                var bestTargetPos = RecyclerView.NO_POSITION
+                var bestDist = Float.MAX_VALUE
+                for (i in 0 until recyclerView.childCount) {
+                    val child = recyclerView.getChildAt(i)
+                    val vh = recyclerView.getChildViewHolder(child)
+                    if (vh === viewHolder) continue
+                    val targetPos = vh.bindingAdapterPosition
+                    if (targetPos == RecyclerView.NO_POSITION) continue
+                    val targetItem = adapter.getItem(targetPos)
+                    if (targetItem !is HomeItem.App && targetItem !is HomeItem.Folder) continue
+
+                    val targetCx = child.left + child.width / 2f
+                    val targetCy = child.top + child.height / 2f
+                    val dist = hypot(draggedCx - targetCx, draggedCy - targetCy)
+                    val threshold = child.width * 0.38f
+                    if (dist <= threshold && dist < bestDist) {
+                        bestDist = dist
+                        bestTargetPos = targetPos
+                    }
+                }
+                hoveredMergeTargetPos = bestTargetPos
+                adapter.setMergeTarget(bestTargetPos)
+            }
+
             override fun onMove(
                 recyclerView: RecyclerView,
                 viewHolder: RecyclerView.ViewHolder,
@@ -129,9 +187,79 @@ class KioskLauncherActivity : AppCompatActivity() {
             ): Boolean {
                 val fromPos = viewHolder.bindingAdapterPosition
                 val toPos = target.bindingAdapterPosition
+                if (fromPos == RecyclerView.NO_POSITION || toPos == RecyclerView.NO_POSITION) return false
+
+                val dragged = adapter.getItem(fromPos)
+                val targetItem = adapter.getItem(toPos)
+                if (dragged is HomeItem.App && (targetItem is HomeItem.App || targetItem is HomeItem.Folder)) {
+                    val draggedCx = viewHolder.itemView.left + viewHolder.itemView.translationX + viewHolder.itemView.width / 2f
+                    val draggedCy = viewHolder.itemView.top + viewHolder.itemView.translationY + viewHolder.itemView.height / 2f
+                    val targetCx = target.itemView.left + target.itemView.width / 2f
+                    val targetCy = target.itemView.top + target.itemView.height / 2f
+                    val dist = hypot(draggedCx - targetCx, draggedCy - targetCy)
+                    if (dist <= target.itemView.width * 0.42f || hoveredMergeTargetPos == toPos) {
+                        hoveredMergeTargetPos = toPos
+                        adapter.setMergeTarget(toPos)
+                        return false
+                    }
+                }
+
+                hoveredMergeTargetPos = RecyclerView.NO_POSITION
+                adapter.setMergeTarget(RecyclerView.NO_POSITION)
                 adapter.moveItem(fromPos, toPos)
                 prefs.homeItemsOrder = adapter.getCurrentItemIds()
                 return true
+            }
+
+            override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                super.clearView(recyclerView, viewHolder)
+                viewHolder.itemView.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(90L).start()
+
+                val mergePos = hoveredMergeTargetPos
+                val fromPos = viewHolder.bindingAdapterPosition
+                hoveredMergeTargetPos = RecyclerView.NO_POSITION
+                adapter.setMergeTarget(RecyclerView.NO_POSITION)
+
+                if (mergePos != RecyclerView.NO_POSITION && mergePos != fromPos && fromPos != RecyclerView.NO_POSITION) {
+                    val dragged = adapter.getItem(fromPos) as? HomeItem.App
+                    val target = adapter.getItem(mergePos)
+                    if (dragged != null && target != null) {
+                        val currentOrder = adapter.getCurrentItemIds().toMutableList()
+                        when (target) {
+                            is HomeItem.App -> {
+                                val created = prefs.createFolder(
+                                    getString(R.string.folder_default_name),
+                                    listOf(target.entry.packageName, dragged.entry.packageName)
+                                )
+                                val targetIndex = currentOrder.indexOf(target.id)
+                                if (targetIndex >= 0) {
+                                    currentOrder[targetIndex] = "folder:${created.id}"
+                                }
+                                currentOrder.remove(dragged.id)
+                                prefs.homeItemsOrder = currentOrder
+                                toast(getString(R.string.folder_created_toast))
+                                renderAppGrid(lastLoadedApps)
+                                return
+                            }
+                            is HomeItem.Folder -> {
+                                val mergedPkgs = (target.folder.packageNames + dragged.entry.packageName).distinct()
+                                prefs.updateFolder(target.folder.id, target.folder.name, mergedPkgs)
+                                currentOrder.remove(dragged.id)
+                                prefs.homeItemsOrder = currentOrder
+                                toast(
+                                    getString(
+                                        R.string.folder_app_added_fmt,
+                                        dragged.entry.label,
+                                        target.folder.name
+                                    )
+                                )
+                                renderAppGrid(lastLoadedApps)
+                                return
+                            }
+                        }
+                    }
+                }
+                prefs.homeItemsOrder = adapter.getCurrentItemIds()
             }
 
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
@@ -425,7 +553,13 @@ class KioskLauncherActivity : AppCompatActivity() {
             getString(R.string.apps_count_allowed_fmt, visible.size, all.size)
         }
 
-        renderModeBanner(visible)
+        val orderedApps = orderedItems.flatMap { item ->
+            when (item) {
+                is HomeItem.App -> listOf(item.entry)
+                is HomeItem.Folder -> item.entries
+            }
+        }
+        renderModeBanner(orderedApps)
 
         val empty = orderedItems.isEmpty()
         grid.visibility = if (empty) View.GONE else View.VISIBLE

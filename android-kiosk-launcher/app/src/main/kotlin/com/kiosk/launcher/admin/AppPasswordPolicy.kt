@@ -5,7 +5,7 @@ package com.kiosk.launcher.admin
  */
 object AppPasswordPolicy {
 
-    const val MAX_QUICK_LAUNCH_APPS = 6
+    const val MAX_QUICK_LAUNCH_APPS = 8
 
     fun requiresPassword(
         packageName: String,

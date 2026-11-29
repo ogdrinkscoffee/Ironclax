@@ -633,7 +633,8 @@ class DevicePolicyHelper(context: Context) {
             "com.android.nfc",
             "com.android.keychain",
             "com.android.printspooler",
-            "com.android.bips"
+            "com.android.bips",
+            "com.google.android.as"
         )
 
         val UNSUPPORTED_BROWSERS = arrayOf(
