@@ -504,7 +504,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               >
                 {syncedDevices.map((d) => (
                   <option key={d.deviceId} value={d.deviceId}>
-                    {d.deviceLabel} ({d.platform === 'android' ? tr("Android APK") : tr("Simulator")})
+                    {d.deviceLabel} ({d.platform === 'android' ? tr("Android APK") : tr("Web Console")})
                   </option>
                 ))}
               </select>
@@ -616,7 +616,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
                   <Smartphone className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                   <span>
-                    {tr("Phone Status:")}{" "}{remoteDevice?.deviceLabel ?? tr("Simulator Device")}
+                    {tr("Phone Status:")}{" "}{remoteDevice?.deviceLabel ?? tr("Local Device")}
                   </span>
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">

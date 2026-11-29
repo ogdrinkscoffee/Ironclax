@@ -18,9 +18,11 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-condensed"
+            android:letterSpacing="-0.01"
             android:text="@string/app_name"
             android:textColor="@color/text_primary"
-            android:textSize="15sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
 
         <TextView
@@ -29,6 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:background="@drawable/bg_pill"
+            android:fontFamily="monospace"
             android:paddingStart="9dp"
             android:paddingTop="4dp"
             android:paddingEnd="9dp"
@@ -46,6 +49,7 @@
             android:id="@+id/batteryLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="monospace"
             android:text=""
             android:textColor="@color/text_secondary"
             android:textDirection="ltr"
@@ -56,6 +60,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
+            android:fontFamily="monospace"
             android:text="@string/default_clock"
             android:textColor="@color/text_primary"
             android:textDirection="ltr"
@@ -232,7 +237,7 @@
 
     <!-- Streak -->
     <com.google.android.material.card.MaterialCardView
-        style="@style/Widget.IronclaxOS.Card"
+        style="@style/Widget.IronclaxOS.Card.Spatial"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp">
@@ -260,11 +265,12 @@
                     android:id="@+id/streakValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-condensed"
                     android:includeFontPadding="false"
                     android:text="0"
                     android:textColor="@color/text_primary"
                     android:textDirection="ltr"
-                    android:textSize="36sp"
+                    android:textSize="38sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -309,9 +315,10 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-condensed"
             android:text="@string/allowed_apps_title"
             android:textColor="@color/text_primary"
-            android:textSize="13sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <Space
@@ -323,6 +330,7 @@
             android:id="@+id/appCount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="monospace"
             android:text=""
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />

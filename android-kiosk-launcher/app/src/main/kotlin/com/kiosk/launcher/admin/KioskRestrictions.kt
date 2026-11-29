@@ -7,7 +7,7 @@ import android.os.UserManager
  *
  * Crucially separates explicit kiosk tamper guards from baseline device capabilities so core
  * system features (telephony, SMS, Google account sign-in, network configuration, and app
- * installs/updates when unlocked) are never silently auto-disabled.
+ * installs/updates when unlocked) are never silently auto-disabled unless opted in.
  */
 object KioskRestrictions {
 
@@ -18,6 +18,9 @@ object KioskRestrictions {
         val disallowAppsControl: Boolean,
         val dateTimeLocked: Boolean,
         val usbLocked: Boolean,
+        val wifiLocked: Boolean = false,
+        val bluetoothLocked: Boolean = false,
+        val adbLocked: Boolean = false,
         val statusBarLocked: Boolean,
         val keyguardDisabled: Boolean,
         val cameraDisabled: Boolean,
@@ -41,7 +44,7 @@ object KioskRestrictions {
 
     /**
      * Platform restrictions that must remain cleared during normal kiosk operation so
-     * telephony, Google Services account flows, connectivity, and standard installs are
+     * telephony, Google Services account flows, mobile connectivity, and standard installs are
      * never stranded by legacy policies or vendor defaults.
      */
     val BASELINE_CLEARED_RESTRICTIONS: List<String> = listOf(
@@ -51,7 +54,6 @@ object KioskRestrictions {
         UserManager.DISALLOW_INSTALL_APPS,
         UserManager.DISALLOW_UNINSTALL_APPS,
         UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
-        UserManager.DISALLOW_CONFIG_WIFI,
         UserManager.DISALLOW_CONFIG_MOBILE_NETWORKS,
         UserManager.DISALLOW_DATA_ROAMING
     )
@@ -63,7 +65,10 @@ object KioskRestrictions {
         UserManager.DISALLOW_APPS_CONTROL,
         UserManager.DISALLOW_CONFIG_DATE_TIME,
         UserManager.DISALLOW_USB_FILE_TRANSFER,
-        UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA
+        UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA,
+        UserManager.DISALLOW_CONFIG_WIFI,
+        UserManager.DISALLOW_CONFIG_BLUETOOTH,
+        UserManager.DISALLOW_DEBUGGING_FEATURES
     )
 
     fun computeEnforced(config: Config): EnforcedState {
@@ -82,6 +87,9 @@ object KioskRestrictions {
         restrictions[UserManager.DISALLOW_CONFIG_DATE_TIME] = config.dateTimeLocked && !unlocked
         restrictions[UserManager.DISALLOW_USB_FILE_TRANSFER] = config.usbLocked && !unlocked
         restrictions[UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA] = config.usbLocked && !unlocked
+        restrictions[UserManager.DISALLOW_CONFIG_WIFI] = config.wifiLocked && !unlocked
+        restrictions[UserManager.DISALLOW_CONFIG_BLUETOOTH] = config.bluetoothLocked && !unlocked
+        restrictions[UserManager.DISALLOW_DEBUGGING_FEATURES] = config.adbLocked && !unlocked
 
         return EnforcedState(
             userRestrictions = restrictions,

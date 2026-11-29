@@ -4,7 +4,7 @@
     android:id="@+id/lockRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_lock_screen"
+    android:background="@drawable/bg_lockscreen_backdrop"
     android:clickable="true"
     android:focusable="true">
 

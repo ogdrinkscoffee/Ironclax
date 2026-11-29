@@ -98,6 +98,10 @@ class LockScreenConfigTest {
         assertEquals(LockTheme.MIDNIGHT, LockTheme.fromId("unknown"))
         assertEquals(LockAccent.TEAL, LockAccent.fromId(null))
         assertEquals(LockClockStyle.EDITORIAL, LockClockStyle.fromId("bad"))
+        assertEquals(8, LockClockStyle.entries.size)
+        LockClockStyle.entries.forEach { style ->
+            assertEquals(style, LockClockStyle.fromId(style.id))
+        }
         assertEquals(LockCardStyle.FROSTED, LockCardStyle.fromId("bad"))
         assertEquals(LockCornerStyle.ROUNDED, LockCornerStyle.fromId("bad"))
     }

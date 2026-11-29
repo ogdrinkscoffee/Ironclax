@@ -1,11 +1,20 @@
 package com.kiosk.launcher.admin
 
 /**
- * Pure ordering and visibility helpers for Admin Settings section cards.
+ * Pure categorized section registry and compatibility ordering helpers for Admin Settings.
  */
 object AdminSectionPolicy {
 
+    enum class AdminCategory(val id: String) {
+        LOCKDOWN_SECURITY("lockdown_security"),
+        APPS_KIOSK("apps_kiosk"),
+        LOCK_DISPLAY("lock_display"),
+        NETWORK_SYSTEM("network_system"),
+        OWNER_MAINTENANCE("owner_maintenance")
+    }
+
     const val SECTION_OWNER = "owner"
+    const val SECTION_BACKUP_RESTORE = "backup_restore"
     const val SECTION_DIGITAL_DETOX = "digital_detox"
     const val SECTION_SECURITY = "security"
     const val SECTION_ADMIN_WINDOW = "admin_window"
@@ -15,27 +24,47 @@ object AdminSectionPolicy {
     const val SECTION_MODE = "mode"
     const val SECTION_BROWSER = "browser"
     const val SECTION_CUSTOM_LOCK = "custom_lock"
+    const val SECTION_DISPLAY = "display"
+    const val SECTION_NETWORK_SYSTEM = "network_system"
     const val SECTION_ALLOWLIST = "allowlist"
     const val SECTION_SCHEDULE = "schedule"
     const val SECTION_STRONG_RESTRICTIONS = "strong_restrictions"
     const val SECTION_LOCKS = "locks"
 
-    val DEFAULT_ORDER: List<String> = listOf(
-        SECTION_OWNER,
-        SECTION_DIGITAL_DETOX,
-        SECTION_SECURITY,
-        SECTION_ADMIN_WINDOW,
-        SECTION_GUARD_PERMISSIONS,
-        SECTION_HOME_LAYOUT,
-        SECTION_UPDATE,
-        SECTION_MODE,
-        SECTION_BROWSER,
-        SECTION_CUSTOM_LOCK,
-        SECTION_ALLOWLIST,
-        SECTION_SCHEDULE,
-        SECTION_STRONG_RESTRICTIONS,
-        SECTION_LOCKS
+    val CATEGORY_SECTIONS: Map<AdminCategory, List<String>> = linkedMapOf(
+        AdminCategory.LOCKDOWN_SECURITY to listOf(
+            SECTION_SECURITY,
+            SECTION_STRONG_RESTRICTIONS,
+            SECTION_LOCKS,
+            SECTION_DIGITAL_DETOX
+        ),
+        AdminCategory.APPS_KIOSK to listOf(
+            SECTION_MODE,
+            SECTION_ALLOWLIST,
+            SECTION_SCHEDULE,
+            SECTION_HOME_LAYOUT
+        ),
+        AdminCategory.LOCK_DISPLAY to listOf(
+            SECTION_CUSTOM_LOCK,
+            SECTION_DISPLAY
+        ),
+        AdminCategory.NETWORK_SYSTEM to listOf(
+            SECTION_NETWORK_SYSTEM,
+            SECTION_BROWSER
+        ),
+        AdminCategory.OWNER_MAINTENANCE to listOf(
+            SECTION_OWNER,
+            SECTION_BACKUP_RESTORE,
+            SECTION_GUARD_PERMISSIONS,
+            SECTION_ADMIN_WINDOW,
+            SECTION_UPDATE
+        )
     )
+
+    val DEFAULT_ORDER: List<String> = CATEGORY_SECTIONS.values.flatten()
+
+    fun categoryForSection(sectionId: String): AdminCategory? =
+        CATEGORY_SECTIONS.entries.firstOrNull { (_, sections) -> sectionId in sections }?.key
 
     fun normalizeOrder(
         savedOrder: List<String>,

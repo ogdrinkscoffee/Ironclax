@@ -9,6 +9,8 @@ import android.content.IntentFilter
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.Drawable
@@ -270,6 +272,9 @@ class KioskLockScreenActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ::lockContent.isInitialized) {
+            lockContent.setRenderEffect(null)
+        }
         isShowing = false
         handler.removeCallbacks(secondTick)
         unregisterReceivers()
@@ -522,35 +527,74 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
                 lockClock.visibility = View.GONE
                 lockClockStacked.visibility = View.VISIBLE
+                UiTypography.applyClockStyle(lockClockHours, LockClockStyle.STACKED)
+                UiTypography.applyClockStyle(lockClockMinutes, LockClockStyle.STACKED)
                 lockClockHours.text = (if (use24) hour24Format else hour12Format).format(now)
                 lockClockMinutes.text = minuteFormat.format(now)
                 lockClockMinutes.setTextColor(accent.colorArgb)
-            }
-            LockClockStyle.BOLD -> {
-                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
-                lockClockStacked.visibility = View.GONE
-                lockClock.visibility = View.VISIBLE
-                lockClock.typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                lockClock.textSize = 62f
-                lockClock.letterSpacing = -0.04f
-                lockClock.text = (if (use24) time24Format else time12Format).format(now)
             }
             LockClockStyle.COMPACT -> {
                 lockClockSection.gravity = Gravity.START
                 lockClockStacked.visibility = View.GONE
                 lockClock.visibility = View.VISIBLE
-                lockClock.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                UiTypography.applyClockStyle(lockClock, style)
                 lockClock.textSize = 46f
-                lockClock.letterSpacing = -0.02f
+                lockClock.setTextColor(Color.WHITE)
+                lockClock.text = (if (use24) time24Format else time12Format).format(now)
+            }
+            LockClockStyle.RETRO -> {
+                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
+                lockClockStacked.visibility = View.GONE
+                lockClock.visibility = View.VISIBLE
+                UiTypography.applyClockStyle(lockClock, style)
+                lockClock.textSize = 56f
+                lockClock.setTextColor(accent.colorArgb)
+                lockClock.text = (if (use24) time24Format else time12Format).format(now)
+            }
+            LockClockStyle.TECH_MONO -> {
+                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
+                lockClockStacked.visibility = View.GONE
+                lockClock.visibility = View.VISIBLE
+                UiTypography.applyClockStyle(lockClock, style)
+                lockClock.textSize = 54f
+                lockClock.setTextColor(Color.WHITE)
+                val baseTime = (if (use24) time24Format else time12Format).format(now)
+                lockClock.text = "[$baseTime]"
+            }
+            LockClockStyle.SERIF -> {
+                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
+                lockClockStacked.visibility = View.GONE
+                lockClock.visibility = View.VISIBLE
+                UiTypography.applyClockStyle(lockClock, style)
+                lockClock.textSize = 62f
+                lockClock.setTextColor(Color.WHITE)
+                lockClock.text = (if (use24) time24Format else time12Format).format(now)
+            }
+            LockClockStyle.GEOMETRIC -> {
+                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
+                lockClockStacked.visibility = View.GONE
+                lockClock.visibility = View.VISIBLE
+                UiTypography.applyClockStyle(lockClock, style)
+                lockClock.textSize = 62f
+                lockClock.setTextColor(Color.WHITE)
+                lockClock.text = (if (use24) time24Format else time12Format).format(now)
+            }
+            LockClockStyle.BOLD -> {
+                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
+                lockClockStacked.visibility = View.GONE
+                lockClock.visibility = View.VISIBLE
+                UiTypography.applyClockStyle(lockClock, style)
+                lockClock.textSize = 62f
+                lockClock.setTextColor(Color.WHITE)
                 lockClock.text = (if (use24) time24Format else time12Format).format(now)
             }
             LockClockStyle.EDITORIAL -> {
                 lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
                 lockClockStacked.visibility = View.GONE
                 lockClock.visibility = View.VISIBLE
-                lockClock.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                UiTypography.applyClockStyle(lockClock, style)
                 lockClock.textSize = 66f
-                lockClock.letterSpacing = -0.03f
+                lockClock.setTextColor(Color.WHITE)
                 lockClock.text = (if (use24) time24Format else time12Format).format(now)
             }
         }
@@ -559,6 +603,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         if (showSeconds) {
             lockSecondsTag.visibility = View.VISIBLE
             lockSecondsTag.text = secondFormat.format(now)
+            lockSecondsTag.applyMonoTypography(bold = true)
             lockSecondsTag.setTextColor(accent.colorArgb)
         } else {
             lockSecondsTag.visibility = View.GONE
@@ -1038,22 +1083,39 @@ class KioskLockScreenActivity : AppCompatActivity() {
         val accent = LockAccent.fromId(prefs.lockAccent)
 
         val fillColor = when (cardStyle) {
-            LockCardStyle.TINTED -> withAlpha(accent.colorArgb, 0x22)
-            LockCardStyle.SOLID -> 0xCC121A2A.toInt()
-            LockCardStyle.OUTLINE -> 0x0AFFFFFF
-            LockCardStyle.FROSTED -> 0x1DFFFFFF
+            LockCardStyle.TINTED -> withAlpha(accent.colorArgb, 0x24)
+            LockCardStyle.SOLID -> 0xD4121A2A.toInt()
+            LockCardStyle.OUTLINE -> 0x0CFFFFFF
+            LockCardStyle.FROSTED -> 0x1EFFFFFF
         }
         val strokeColor = when (cardStyle) {
-            LockCardStyle.TINTED -> withAlpha(accent.colorArgb, 0x66)
-            LockCardStyle.SOLID -> 0x2BFFFFFF
-            LockCardStyle.OUTLINE -> 0x55FFFFFF
-            LockCardStyle.FROSTED -> 0x34FFFFFF
+            LockCardStyle.TINTED -> withAlpha(accent.colorArgb, 0x6A)
+            LockCardStyle.SOLID -> 0x33FFFFFF
+            LockCardStyle.OUTLINE -> 0x5EFFFFFF
+            LockCardStyle.FROSTED -> 0x3CFFFFFF
         }
+        val radius = dp(cornerStyle.radiusDp).toFloat()
 
-        return GradientDrawable().apply {
-            cornerRadius = dp(cornerStyle.radiusDp).toFloat()
-            setColor(fillColor)
+        // Layered 3D spatial bevel shadow + gradient card surface with specular rim
+        val shadow = GradientDrawable().apply {
+            cornerRadius = radius + dp(1)
+            setColor(0x3D000000)
+        }
+        val surface = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                if (cardStyle == LockCardStyle.OUTLINE) fillColor else withAlpha(fillColor, 0x2B),
+                fillColor
+            )
+        ).apply {
+            cornerRadius = radius
+            if (cardStyle == LockCardStyle.SOLID) {
+                setColor(fillColor)
+            }
             setStroke(dp(1), strokeColor)
+        }
+        return LayerDrawable(arrayOf(shadow, surface)).apply {
+            setLayerInset(1, 0, 0, 0, dp(2))
         }
     }
 
@@ -1305,6 +1367,11 @@ class KioskLockScreenActivity : AppCompatActivity() {
         }
 
         lockPasswordOverlay.visibility = View.VISIBLE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            lockContent.setRenderEffect(
+                RenderEffect.createBlurEffect(22f, 22f, Shader.TileMode.CLAMP)
+            )
+        }
         lockUnlockInput.requestFocus()
         lockUnlockInput.post {
             val imm = getSystemService(InputMethodManager::class.java)
@@ -1314,6 +1381,9 @@ class KioskLockScreenActivity : AppCompatActivity() {
 
     private fun hideLockPasswordOverlay() {
         hideSoftKeyboard()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            lockContent.setRenderEffect(null)
+        }
         lockUnlockInput.text?.clear()
         lockUnlockError.visibility = View.GONE
         lockPasswordOverlay.visibility = View.GONE

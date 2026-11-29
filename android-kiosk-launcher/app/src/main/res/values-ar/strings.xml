@@ -769,4 +769,88 @@
     <string name="lock_detox_active_detail">إعدادات الإدارة مقفولة</string>
     <string name="lock_detox_ready_detail">جاهز للتشغيل من الإدارة</string>
     <string name="lock_detox_footer_fmt">مدة القفل المستهدفة: %1$s</string>
+
+    <!-- 3D Typography & 8-Style Clock Selector -->
+    <string name="lock_cust_preview_label">معاينة مباشرة</string>
+    <string name="lock_clock_geometric">هندسي</string>
+    <string name="lock_clock_retro">رقمي</string>
+    <string name="lock_clock_serif">كلاسيكي</string>
+    <string name="lock_clock_tech_mono">تقني</string>
+    <string name="lock_clock_inline_label">خط الساعة والمعاينة المباشرة</string>
+
+    <!-- Admin 5-Category Vertical Architecture -->
+    <string name="admin_jump_lockdown">القفل والأمان</string>
+    <string name="admin_jump_apps">التطبيقات</string>
+    <string name="admin_jump_display">الشاشة</string>
+    <string name="admin_jump_network">الشبكة</string>
+    <string name="admin_jump_owner">المالك والنسخ</string>
+
+    <string name="admin_section_01_num">01</string>
+    <string name="admin_section_01_title">القفل والأمان</string>
+    <string name="admin_section_01_sub">رموز المرور، الديتوكس الرقمي، الوضع الآمن، ضبط المصنع وأقفال العتاد</string>
+
+    <string name="admin_section_02_num">02</string>
+    <string name="admin_section_02_title">إدارة التطبيقات والكشك</string>
+    <string name="admin_section_02_sub">وضع التشغيل، القائمة المسموحة، الجدول الزمني ومجلدات الرئيسية</string>
+
+    <string name="admin_section_03_num">03</string>
+    <string name="admin_section_03_title">شاشة القفل والعرض</string>
+    <string name="admin_section_03_sub">خطوط الساعة، تصميم القفل، مهلة إغلاق الشاشة والسطوع</string>
+
+    <string name="admin_section_04_num">04</string>
+    <string name="admin_section_04_title">الشبكة والتحكم بالنظام</string>
+    <string name="admin_section_04_sub">قفل الواي فاي والبلوتوث وUSB/ADB، نظام DNS الخاص ومتصفح الكشك</string>
+
+    <string name="admin_section_05_num">05</string>
+    <string name="admin_section_05_title">مالك الجهاز والصيانة</string>
+    <string name="admin_section_05_sub">حالة التفعيل، النسخ الاحتياطي والاستعادة، الأذونات والتحديثات</string>
+
+    <!-- Display & Brightness Controls -->
+    <string name="eyebrow_display_brightness">الشاشة والسطوع</string>
+    <string name="display_desc">التحكم في مهلة قفل الشاشة وبقاء الإضاءة عند تفعيل مالك الجهاز.</string>
+    <string name="display_timeout_label">مهلة إغلاق الشاشة</string>
+    <string name="timeout_30s">30ث</string>
+    <string name="timeout_1m">1د</string>
+    <string name="timeout_2m">2د</string>
+    <string name="timeout_5m">5د</string>
+    <string name="timeout_10m">10د</string>
+    <string name="open_display_settings">فتح إعدادات الشاشة والسطوع</string>
+    <string name="display_timeout_saved_fmt">تم ضبط مهلة الشاشة على %1$s</string>
+    <string name="log_display_timeout_fmt">تم تحديث مهلة الشاشة (%1$s)</string>
+
+    <!-- Network & System Controls -->
+    <string name="eyebrow_network_system">الشبكة والتحكم بالنظام</string>
+    <string name="network_system_desc">تطبيق قيود الواي فاي والبلوتوث وUSB/ADB وDNS الخاص مع مالك الجهاز.</string>
+    <string name="lock_wifi_title">قفل إعدادات الواي فاي</string>
+    <string name="lock_wifi_desc">منع إضافة أو تعديل شبكات الواي فاي (DISALLOW_CONFIG_WIFI)</string>
+    <string name="lock_bluetooth_title">قفل إعدادات البلوتوث</string>
+    <string name="lock_bluetooth_desc">منع الاقتران أو تعديل أجهزة البلوتوث (DISALLOW_CONFIG_BLUETOOTH)</string>
+    <string name="lock_adb_title">قفل تصحيح USB (ADB)</string>
+    <string name="lock_adb_desc">منع تصحيح أخطاء ADB وميزات المطورين (DISALLOW_DEBUGGING_FEATURES)</string>
+    <string name="network_private_dns_label">فرض نظام DNS الخاص</string>
+    <string name="dns_mode_auto">تلقائي</string>
+    <string name="dns_mode_cloudflare">Cloudflare</string>
+    <string name="dns_mode_custom">مخصص</string>
+    <string name="dns_host_hint">مضيف DNS الخاص (مثال: family.adguard-dns.com)</string>
+    <string name="dns_apply_button">تطبيق DNS الخاص</string>
+    <string name="dns_status_auto">تلقائي — استخدام إعدادات الشبكة الافتراضية</string>
+    <string name="dns_status_cloudflare">مُفعّل — فلتر Cloudflare Family للحماية (family.cloudflare-dns.com)</string>
+    <string name="dns_status_custom_fmt">مُفعّل — مضيف DoT: %1$s</string>
+    <string name="dns_invalid_host">أدخل اسم مضيف صحيح بدون مسافات أو http://</string>
+    <string name="dns_saved_toast">تم تحديث سياسة DNS الخاص</string>
+    <string name="log_dns_updated_fmt">تم تحديث DNS الخاص (%1$s)</string>
+
+    <!-- Backup & Restore Configuration -->
+    <string name="eyebrow_backup_restore">النسخ الاحتياطي والاستعادة</string>
+    <string name="backup_restore_desc">تصدير كل سياسات الكشك والتطبيقات المسموحة وإعدادات DNS وشاشة القفل كملف JSON.</string>
+    <string name="backup_export_copy">نسخ ملف JSON</string>
+    <string name="backup_import_button">استيراد JSON</string>
+    <string name="backup_copied_toast">تم نسخ إعدادات JSON إلى الحافظة</string>
+    <string name="backup_import_title">استيراد ملف إعدادات JSON</string>
+    <string name="backup_import_hint">ألصق نسخة الإعدادات الاحتياطية JSON هنا…</string>
+    <string name="backup_import_apply">استعادة الإعدادات</string>
+    <string name="backup_import_success_fmt">تمت استعادة %1$d إعدادًا بنجاح</string>
+    <string name="backup_import_error_fmt">فشل الاستيراد: %1$s</string>
+    <string name="log_backup_exported">تم نسخ النسخة الاحتياطية</string>
+    <string name="log_backup_imported_fmt">تمت استعادة الإعدادات (%1$d بند)</string>
 </resources>

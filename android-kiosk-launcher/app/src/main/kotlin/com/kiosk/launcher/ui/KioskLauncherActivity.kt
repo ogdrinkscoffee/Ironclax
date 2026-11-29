@@ -108,10 +108,10 @@ class KioskLauncherActivity : AppCompatActivity() {
         setContentView(R.layout.activity_kiosk_launcher)
         hideSystemBars()
 
-        clock = findViewById(R.id.clock)
+        clock = findViewById<TextView>(R.id.clock).apply { applyMonoTypography(bold = true) }
         dateLabel = findViewById(R.id.dateLabel)
-        batteryLabel = findViewById(R.id.batteryLabel)
-        ownerPill = findViewById(R.id.ownerPill)
+        batteryLabel = findViewById<TextView>(R.id.batteryLabel).apply { applyMonoTypography() }
+        ownerPill = findViewById<TextView>(R.id.ownerPill).apply { applyMonoTypography(bold = true) }
         panicBanner = findViewById(R.id.panicBanner)
         modeBannerRow = findViewById(R.id.modeBannerRow)
         modeBannerText = findViewById(R.id.modeBannerText)
@@ -127,9 +127,9 @@ class KioskLauncherActivity : AppCompatActivity() {
             renderDetoxBanner()
             startActivity(Intent(this, AdminSettingsActivity::class.java))
         }
-        streakValue = findViewById(R.id.streakValue)
+        streakValue = findViewById<TextView>(R.id.streakValue).apply { applyDisplayTypography(condensed = true) }
         streakMeta = findViewById(R.id.streakMeta)
-        appCount = findViewById(R.id.appCount)
+        appCount = findViewById<TextView>(R.id.appCount).apply { applyMonoTypography() }
         openBrowserHomeButton = findViewById(R.id.openBrowserHomeButton)
         emptyApps = findViewById(R.id.emptyApps)
 

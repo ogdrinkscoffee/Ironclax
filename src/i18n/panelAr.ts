@@ -511,8 +511,8 @@ export const panelAr: Record<string, string> = {
   'Simulate Now': 'جرّب دلوقتي',
   'Simulate Quiet Hours active right now (test mode)': 'جرّب ساعات الهدوء شغالة دلوقتي (وضع اختبار)',
   'Simulate Rapid Admin Toggles (4x)': 'جرّب تبديل سريع لإعدادات الإدارة (4 مرات)',
-  Simulator: 'المحاكي',
-  'Simulator Device': 'جهاز المحاكاة',
+  'Web Console': 'لوحة الويب',
+  'Local Device': 'الجهاز المحلي',
   'Single-App': 'تطبيق واحد',
   'Single-App Dedicated Lock Configured': 'قفل تطبيق واحد مخصص مُعدّ',
   'Single-App Lock': 'قفل تطبيق واحد',
@@ -688,8 +688,8 @@ export const panelAr: Record<string, string> = {
 
   // Legal & Terms modal
   'Intellectual property': 'الملكية الفكرية',
-  'All software, simulators, APK packages, source code, graphics and branding associated with Ironclax OS are the exclusive property of the creator and are protected by copyright law. All rights reserved.':
-    'كل البرامج والمحاكيات وحزم APK والكود المصدري والرسومات والعلامة التجارية الخاصة بـ Ironclax OS ملك للمطور لوحده ومحمية بقوانين حقوق النشر. كل الحقوق محفوظة.',
+  'All software, web tools, APK packages, source code, graphics and branding associated with Ironclax OS are the exclusive property of the creator and are protected by copyright law. All rights reserved.':
+    'كل البرامج وأدوات الويب وحزم APK والكود المصدري والرسومات والعلامة التجارية الخاصة بـ Ironclax OS ملك للمطور لوحده ومحمية بقوانين حقوق النشر. كل الحقوق محفوظة.',
   'Permitted licence': 'الترخيص المسموح',
   'You are granted a limited, personal, non-exclusive, non-transferable licence to use this web application and install the official Ironclax OS APK on Android devices that you own or are explicitly authorised to manage.':
     'بيتمنحلك ترخيص محدود وشخصي وغير حصري ومش بيتنقل، عشان تستخدم التطبيق ده وتسطّب حزمة Ironclax OS APK الرسمية على أجهزة أندرويد تملكها أو مصرّح لك تديرها.',
@@ -936,4 +936,6 @@ export const panelAr: Record<string, string> = {
     'اقفل كل المتصفحات جوه التطبيقات (ما عدا المسموحة)',
   'Block Short-Form Video Feeds': 'اقفل خلاصات الفيديو القصيرة',
   'DNS Off': 'DNS مقفول',
+  'No policy execution events recorded yet. Toggle policies above to inspect live Android DPM traces.':
+    'لسه مفيش أحداث سياسات متسجلة. بدّل السياسات اللي فوق عشان تشوف سجل تنفيذ Android DPM.',
 };

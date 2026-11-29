@@ -46,4 +46,16 @@ class AdminSectionPolicyTest {
         )
         assertEquals(setOf(AdminSectionPolicy.SECTION_UPDATE), hidden)
     }
+
+    @Test
+    fun fiveCategoriesCoverAllSectionsCleanly() {
+        assertEquals(5, AdminSectionPolicy.AdminCategory.entries.size)
+        val flattened = AdminSectionPolicy.CATEGORY_SECTIONS.values.flatten()
+        assertEquals(flattened.distinct().size, flattened.size)
+        assertEquals(AdminSectionPolicy.DEFAULT_ORDER, flattened)
+        assertEquals(
+            AdminSectionPolicy.AdminCategory.NETWORK_SYSTEM,
+            AdminSectionPolicy.categoryForSection(AdminSectionPolicy.SECTION_NETWORK_SYSTEM)
+        )
+    }
 }

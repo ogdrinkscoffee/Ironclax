@@ -45,12 +45,10 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { AndroidDeviceSimulator } from './components/AndroidDeviceSimulator';
 import { FeaturesView } from './components/FeaturesView';
 import { PolicyInspectorPanel } from './components/PolicyInspectorPanel';
 import { SelfImprovementWorkspace } from './components/SelfImprovementWorkspace';
 import { AdbProvisioningView } from './components/AdbProvisioningView';
-import { PolicySummary } from './components/PolicySummary';
 import { PcRemoteWorkspace } from './components/PcRemoteWorkspace';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useI18n } from './i18n/LocaleProvider';
@@ -80,48 +78,28 @@ import {
   DowntimeSchedule,
   FamilyDnsMode,
   HardwareLockPolicyKey,
-  KIOSK_BROWSER_PACKAGE,
   KioskOperationMode,
   KioskState,
-  PinGateTarget,
   RestrictionKey,
-  SELF_IMPROVEMENT_PACKAGE,
-  activateStrictShieldLock,
-  addCustomApp,
   advanceAppUsage,
-  attemptUninstallApp,
   clearPanicLockdown,
   createInitialKioskState,
   ensureUsageDateCurrent,
   getLocalDateIso,
-  launchApp,
-  navigateKioskBrowser,
-  openPinGate,
   resetAppUsage,
   resetTamperDiagnostics,
-  returnToKioskHome,
-  setAdminSystemUnlock,
   setAppTimeLimit,
   setFamilyDnsMode,
   setFocusBlockSession,
   setKioskOperationMode,
   simulateDeviceReboot,
-  submitPin,
   testInAppBrowserAccess,
   toggleAdminRestriction,
-  toggleAllowedApp,
-  toggleAppPasswordProtection,
   toggleBlockerShield,
   toggleDeviceOwnerMode,
   toggleHardwarePolicy,
   triggerPanicLockdown,
-  updateAdminPin,
-  updateAllowedDomains,
-  updateBlockedKeywords,
   updateDowntimeSchedule,
-  updateInAppBrowserWhitelist,
-  updateKioskTitle,
-  verifyAppAccessPin,
 } from './utils/kioskEngine';
 import {
   SelfImprovementState,
@@ -148,7 +126,7 @@ import {
 } from './utils/selfImprovementEngine';
 import { parseSelfImprovementPayload, parseStoredKioskPayload } from './utils/validation';
 
-type WorkspaceTab = 'features' | 'simulator' | 'growth' | 'policy' | 'pc' | 'adb';
+type WorkspaceTab = 'features' | 'growth' | 'policy' | 'pc' | 'adb';
 type ThemeMode = 'light' | 'dark';
 
 const STORAGE_KEY = 'kioskos_simulator_state_v1';
@@ -1050,99 +1028,8 @@ export default function App() {
     }
   };
 
-  const handleLaunchApp = useCallback((packageName: string) => {
-    setState((prev) => launchApp(prev, packageName, formatClockNow()));
-  }, []);
-
-  const handleAttemptUninstall = useCallback((packageName: string) => {
-    setState((prev) => attemptUninstallApp(prev, packageName, formatClockNow()));
-  }, []);
-
-  const handleOpenPinGate = useCallback((target: PinGateTarget) => {
-    setState((prev) => openPinGate(prev, target));
-  }, []);
-
-  const handleSubmitPin = useCallback((pin: string): { verified: boolean; lockedOutSeconds?: number } => {
-    const { nextState, verified, lockedOutSeconds } = submitPin(
-      stateRef.current,
-      pin,
-      formatClockNow(),
-      Date.now()
-    );
-    setState(nextState);
-    return { verified, lockedOutSeconds };
-  }, []);
-
-  const handleCancelPinGate = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      activeScreen:
-        prev.pinGateTarget === 'exit_lock_task'
-          ? prev.activeAppPackage === SELF_IMPROVEMENT_PACKAGE
-            ? 'self_improvement'
-            : prev.activeAppPackage === KIOSK_BROWSER_PACKAGE
-            ? 'kiosk_browser'
-            : 'app_lock_task'
-          : 'home',
-      pinGateTarget: null,
-    }));
-  }, []);
-
-  const handleToggleAllowedApp = useCallback((packageName: string) => {
-    setState((prev) => toggleAllowedApp(prev, packageName, formatClockNow()));
-  }, []);
-
-  const handleToggleAppPasswordProtection = useCallback((packageName: string) => {
-    setState((prev) => toggleAppPasswordProtection(prev, packageName, undefined, formatClockNow()));
-  }, []);
-
-  const handleVerifyAppAccessPin = useCallback(
-    (packageName: string, pin: string): { verified: boolean; lockedOutSeconds?: number } => {
-      const { nextState, verified, lockedOutSeconds } = verifyAppAccessPin(
-        stateRef.current,
-        packageName,
-        pin,
-        formatClockNow(),
-        Date.now()
-      );
-      setState(nextState);
-      return { verified, lockedOutSeconds };
-    },
-    []
-  );
-
-  const handleAddCustomApp = useCallback(
-    (label: string, packageName: string): { ok: boolean; error?: string } => {
-      const res = addCustomApp(stateRef.current, label, packageName, formatClockNow());
-      if (res.ok) {
-        setState(res.nextState);
-      }
-      return { ok: res.ok, error: res.error };
-    },
-    []
-  );
-
-  const handleUpdatePin = useCallback(
-    (currentPin: string, newPin: string, confirmPin: string): { ok: boolean; error?: string } => {
-      const res = updateAdminPin(stateRef.current, currentPin, newPin, confirmPin, formatClockNow());
-      if (res.ok) {
-        setState(res.nextState);
-      }
-      return { ok: res.ok, error: res.error };
-    },
-    []
-  );
-
-  const handleSetAdminUnlock = useCallback((unlocked: boolean) => {
-    setState((prev) => setAdminSystemUnlock(prev, unlocked, formatClockNow()));
-  }, []);
-
   const handleSetKioskMode = useCallback((mode: KioskOperationMode, singleAppPackage?: string | null) => {
     setState((prev) => setKioskOperationMode(prev, mode, singleAppPackage, formatClockNow()));
-  }, []);
-
-  const handleUpdateKioskTitle = useCallback((title: string) => {
-    setState((prev) => updateKioskTitle(prev, title, formatClockNow()));
   }, []);
 
   const handleToggleAdminRestriction = useCallback((key: RestrictionKey) => {
@@ -1168,32 +1055,10 @@ export default function App() {
     return { ok: res.ok, error: res.error };
   }, []);
 
-  const handleUpdateInAppWhitelist = useCallback((packages: string[]) => {
-    setState((prev) => updateInAppBrowserWhitelist(prev, packages, formatClockNow()));
-  }, []);
-
-  const handleUpdateBlockedKeywords = useCallback((keywords: string[]) => {
-    setState((prev) => updateBlockedKeywords(prev, keywords, formatClockNow()));
-  }, []);
-
-  const handleActivateStrictLock = useCallback((minutes: number) => {
-    setState((prev) => activateStrictShieldLock(prev, minutes, formatClockNow(), Date.now()));
-  }, []);
-
   const handleTestInAppBrowser = useCallback((packageName: string): { allowed: boolean; reason: string } => {
     const res = testInAppBrowserAccess(stateRef.current, packageName, formatClockNow());
     setState(res.nextState);
     return { allowed: res.allowed, reason: res.reason };
-  }, []);
-
-  const handleUpdateAllowedDomains = useCallback((domains: string[]) => {
-    setState((prev) => updateAllowedDomains(prev, domains, formatClockNow()));
-  }, []);
-
-  const handleNavigateBrowser = useCallback((url: string): { ok: boolean; reason?: string } => {
-    const res = navigateKioskBrowser(stateRef.current, url, formatClockNow());
-    setState(res.nextState);
-    return { ok: res.ok, reason: res.reason };
   }, []);
 
   const handleSetAppTimeLimit = useCallback(
@@ -1256,10 +1121,6 @@ export default function App() {
     });
   }, []);
 
-  const handleReturnHome = useCallback(() => {
-    setState((prev) => returnToKioskHome(prev, formatClockNow()));
-  }, []);
-
   const handleToggleDeviceOwner = useCallback(() => {
     setState((prev) => toggleDeviceOwnerMode(prev, !prev.isDeviceOwner, formatClockNow()));
   }, []);
@@ -1320,7 +1181,7 @@ export default function App() {
         {tr('Skip to main content')}
       </a>
       {/* 3-Zone Single-Line Top Bar Contract */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-white/10 dark:bg-[#070b11]/85">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 shadow-xs backdrop-blur-xl dark:border-white/10 dark:bg-[#070b11]/85">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0">
           <motion.a
             href="#top"
@@ -1331,7 +1192,7 @@ export default function App() {
             whileHover={{ y: -0.5 }}
             whileTap={{ scale: 0.97 }}
             transition={{ duration: 0.14, ease: EASE_SETTLE }}
-            className="group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-base font-semibold tracking-tight text-slate-900 dark:text-white"
+            className="font-display group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-base font-bold tracking-tight text-slate-900 dark:text-white"
           >
             {!appIconError ? (
               <img
@@ -1353,13 +1214,12 @@ export default function App() {
 
           <nav
             aria-label={t('nav.sectionsLabel')}
-            className="order-last -mx-1 w-full overflow-x-auto px-1 sm:order-none sm:mx-0 sm:ms-auto sm:w-auto sm:px-0"
+            className="order-last w-full sm:order-none sm:ms-auto sm:w-auto"
           >
-            <div className="relative flex w-max items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+            <div className="surface-muted relative flex w-full items-center justify-between gap-0.5 p-1 sm:w-max sm:justify-start sm:gap-1">
               {(
                 [
                   { id: 'features', label: t('nav.features'), shortLabel: t('nav.featuresShort'), Icon: Sparkles },
-                  { id: 'simulator', label: t('nav.simulator'), shortLabel: t('nav.simulatorShort'), Icon: Smartphone },
                   { id: 'growth', label: t('nav.growth'), shortLabel: t('nav.growthShort'), Icon: TrendingUp },
                   { id: 'policy', label: t('nav.policy'), shortLabel: t('nav.policyShort'), Icon: ShieldCheck },
                   { id: 'pc', label: t('nav.pc'), shortLabel: t('nav.pcShort'), Icon: MonitorSmartphone },
@@ -1376,7 +1236,7 @@ export default function App() {
                     aria-current={active ? 'page' : undefined}
                     whileTap={{ scale: 0.96 }}
                     transition={{ duration: 0.12, ease: EASE_SETTLE }}
-                    className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150 ${
+                    className={`relative inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-medium transition-colors duration-150 sm:flex-initial sm:justify-start sm:gap-1.5 sm:px-3 sm:text-[13px] ${
                       active
                         ? 'text-slate-900 dark:text-white'
                         : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -1386,7 +1246,7 @@ export default function App() {
                       <motion.span
                         layoutId="top-nav-active-pill"
                         transition={SPRING_SNAPPY}
-                        className="absolute inset-0 rounded-lg bg-white shadow-sm dark:bg-slate-800"
+                        className="absolute inset-0 rounded-lg border border-slate-200/80 bg-white shadow-sm dark:border-white/15 dark:bg-slate-800/95"
                         aria-hidden="true"
                       />
                     )}
@@ -1533,35 +1393,34 @@ export default function App() {
       </header>
 
       {/* APK release notes: own row under the top bar so it never widens the header. */}
-      <p className="mx-auto w-full max-w-6xl px-4 py-2 text-[11px] font-medium leading-snug text-slate-500 sm:px-6 dark:text-slate-400">
+      <p className="mx-auto w-full max-w-6xl px-4 pt-2.5 font-mono text-[11px] font-medium leading-snug text-slate-500 rtl:font-sans rtl:tracking-normal sm:px-6 dark:text-slate-400">
         {t('download.apkNotes', APK_META_VARS)}
       </p>
 
       {/* Main Content */}
-      <main id="top" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
-        <section className="mb-8 grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_292px]">
+      <main id="top" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-11">
+        <section className="mb-10 grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: EASE_SETTLE }}
             className="max-w-2xl"
           >
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 dark:text-sky-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden="true" />
+            <div className="inline-flex items-center gap-2 border-s-2 border-sky-500 ps-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
               {t('hero.eyebrow')}
             </div>
-            <h1 className="mt-3 text-[30px] font-semibold leading-[1.1] tracking-tight text-slate-900 dark:text-white sm:text-[40px]">
+            <h1 className="font-display mt-3.5 text-[32px] font-extrabold leading-[1.08] tracking-tight text-slate-900 dark:text-white sm:text-[42px]">
               {t('hero.title')}
             </h1>
-            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
+            <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
               {t('hero.lead')}
             </p>
-            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2.5">
               <motion.a
                 href="/downloads/IronclaxOS.apk"
                 download="Ironclax-OS.apk"
                 title={t('download.apkTitle', APK_META_VARS)}
-                whileHover={{ y: -1 }}
+                whileHover={{ y: -1.5 }}
                 whileTap={{ scale: 0.97 }}
                 transition={{ duration: 0.14, ease: EASE_SETTLE }}
                 className="group btn-primary min-h-11 px-5 text-sm"
@@ -1572,15 +1431,15 @@ export default function App() {
                 />
                 {t('hero.cta')}
               </motion.a>
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="rounded-lg border border-slate-200/80 bg-white/75 px-2.5 py-1.5 font-mono text-[11px] font-medium text-slate-600 shadow-2xs rtl:font-sans rtl:tracking-normal dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
                 {t('hero.meta', APK_META_VARS)}
               </span>
             </div>
-            <ul className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <li>{t('hero.bullet.reset')}</li>
-              <li>{t('hero.bullet.block')}</li>
-              <li>{t('hero.bullet.allowlist')}</li>
-              <li>{t('hero.bullet.bypass')}</li>
+            <ul className="mt-6 grid grid-cols-2 gap-x-5 gap-y-2 text-xs font-medium text-slate-600 sm:flex sm:flex-wrap sm:items-center dark:text-slate-400">
+              <li className="border-s border-slate-300 ps-2 dark:border-slate-700">{t('hero.bullet.reset')}</li>
+              <li className="border-s border-slate-300 ps-2 dark:border-slate-700">{t('hero.bullet.block')}</li>
+              <li className="border-s border-slate-300 ps-2 dark:border-slate-700">{t('hero.bullet.allowlist')}</li>
+              <li className="border-s border-slate-300 ps-2 dark:border-slate-700">{t('hero.bullet.bypass')}</li>
             </ul>
           </motion.div>
 
@@ -1598,7 +1457,11 @@ export default function App() {
               }
             }}
             onPointerLeave={() => setHeroPointer({ x: 0.5, y: 0.5 })}
-            className="relative hidden aspect-square overflow-hidden rounded-2xl border border-slate-200/80 bg-[#0a1220] shadow-sm lg:block dark:border-white/10"
+            style={{
+              transform: `perspective(1000px) rotateX(${((0.5 - heroPointer.y) * 7).toFixed(2)}deg) rotateY(${((heroPointer.x - 0.5) * 7).toFixed(2)}deg) translate3d(0, 0, 0)`,
+              transition: 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
+            className="surface relative hidden aspect-square overflow-hidden rounded-2xl border border-slate-300/60 bg-[#0a1220] shadow-xl lg:block dark:border-white/15"
           >
             {!heroImageError ? (
               <img
@@ -1610,7 +1473,7 @@ export default function App() {
                 onError={() => setHeroImageError(true)}
                 className="h-full w-full object-cover opacity-90 transition-transform duration-300 ease-out"
                 style={{
-                  transform: `scale(1.03) translate3d(${(heroPointer.x - 0.5) * -6}px, ${(heroPointer.y - 0.5) * -6}px, 0)`,
+                  transform: `scale(1.04) translate3d(${(heroPointer.x - 0.5) * -7}px, ${(heroPointer.y - 0.5) * -7}px, 0)`,
                 }}
               />
             ) : (
@@ -1624,7 +1487,7 @@ export default function App() {
               className="absolute inset-0 h-full w-full"
             />
             <div
-              className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/10"
+              className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/20"
               aria-hidden="true"
             />
           </motion.div>
@@ -1638,63 +1501,6 @@ export default function App() {
           <AnimatePresence mode="wait">
             <MotionWorkspacePanel key={activeTab}>
               {activeTab === 'features' && <FeaturesView />}
-
-              {activeTab === 'simulator' && (
-                <div
-                  className={`grid grid-cols-1 gap-6 items-start ${
-                    state.orientation === 'landscape'
-                      ? 'xl:grid-cols-[640px_minmax(0,1fr)]'
-                      : 'lg:grid-cols-[400px_minmax(0,1fr)]'
-                  }`}
-                >
-                  <AndroidDeviceSimulator
-                    state={state}
-                    selfImprovement={selfImprovement}
-                    onLaunchApp={handleLaunchApp}
-                    onAttemptUninstall={handleAttemptUninstall}
-                    onOpenPinGate={handleOpenPinGate}
-                    onSubmitPin={handleSubmitPin}
-                    onCancelPinGate={handleCancelPinGate}
-                    onToggleAllowedApp={handleToggleAllowedApp}
-                    onToggleAppPasswordProtection={handleToggleAppPasswordProtection}
-                    onVerifyAppAccessPin={handleVerifyAppAccessPin}
-                    onAddCustomApp={handleAddCustomApp}
-                    onUpdatePin={handleUpdatePin}
-                    onSetAdminUnlock={handleSetAdminUnlock}
-                    onSetKioskMode={handleSetKioskMode}
-                    onUpdateKioskTitle={handleUpdateKioskTitle}
-                    onToggleAdminRestriction={handleToggleAdminRestriction}
-                    onToggleHardwarePolicy={handleToggleHardwarePolicy}
-                    onToggleBlockerShield={handleToggleBlockerShield}
-                    onSetFamilyDnsMode={handleSetFamilyDnsMode}
-                    onUpdateAllowedDomains={handleUpdateAllowedDomains}
-                    onUpdateInAppWhitelist={handleUpdateInAppWhitelist}
-                    onUpdateBlockedKeywords={handleUpdateBlockedKeywords}
-                    onActivateStrictLock={handleActivateStrictLock}
-                    onTestInAppBrowser={handleTestInAppBrowser}
-                    onNavigateBrowser={handleNavigateBrowser}
-                    onSetAppTimeLimit={handleSetAppTimeLimit}
-                    onResetAppUsage={handleResetAppUsage}
-                    onUpdateDowntimeSchedule={handleUpdateDowntimeSchedule}
-                    onSetFocusBlockSession={handleSetFocusBlockSession}
-                    onAdvanceAppUsage={handleAdvanceAppUsage}
-                    onTriggerPanic={handleTriggerPanic}
-                    onReturnHome={handleReturnHome}
-                    onDismissNotice={() => setState((prev) => ({ ...prev, blockedNotice: null }))}
-                    onToggleHabitToday={(habitId) =>
-                      setSelfImprovement((prev) => toggleHabitDate(prev, habitId, formatIsoDate()))
-                    }
-                    onToggleTask={(taskId) => setSelfImprovement((prev) => toggleTask(prev, taskId))}
-                    onLogCleanDay={() => setSelfImprovement((prev) => logCleanDay(prev))}
-                    onRecordFocusSession={handleRecordFocusSession}
-                    onQuickSaveDiaryNote={(title, body) => {
-                      handleCreateNote('Diary', title, body);
-                    }}
-                    onOpenFullSelfImprovement={() => setActiveTab('growth')}
-                  />
-                  <PolicySummary state={state} onOpenPolicyInspector={() => setActiveTab('policy')} />
-                </div>
-              )}
 
               {activeTab === 'growth' && (
                 <SelfImprovementWorkspace

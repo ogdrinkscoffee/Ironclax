@@ -103,6 +103,27 @@ class KioskRestrictionsTest {
     }
 
     @Test
+    fun networkAndAdbLocksEnforceWhenEnabledAndRelaxWhenTemporarilyUnlocked() {
+        val locked = KioskRestrictions.computeEnforced(
+            defaultConfig().copy(wifiLocked = true, bluetoothLocked = true, adbLocked = true)
+        )
+        assertEquals(true, locked.userRestrictions[UserManager.DISALLOW_CONFIG_WIFI])
+        assertEquals(true, locked.userRestrictions[UserManager.DISALLOW_CONFIG_BLUETOOTH])
+        assertEquals(true, locked.userRestrictions[UserManager.DISALLOW_DEBUGGING_FEATURES])
+
+        val unlocked = KioskRestrictions.computeEnforced(
+            defaultConfig(temporaryAdminUnlockActive = true).copy(
+                wifiLocked = true,
+                bluetoothLocked = true,
+                adbLocked = true
+            )
+        )
+        assertEquals(false, unlocked.userRestrictions[UserManager.DISALLOW_CONFIG_WIFI])
+        assertEquals(false, unlocked.userRestrictions[UserManager.DISALLOW_CONFIG_BLUETOOTH])
+        assertEquals(false, unlocked.userRestrictions[UserManager.DISALLOW_DEBUGGING_FEATURES])
+    }
+
+    @Test
     fun allClearedRestrictionKeysIncludesBothManagedAndBaselineTelephonyKeys() {
         val keys = KioskRestrictions.allClearedRestrictionKeys().toSet()
 
@@ -112,5 +133,8 @@ class KioskRestrictionsTest {
         assertTrue(UserManager.DISALLOW_UNINSTALL_APPS in keys)
         assertTrue(UserManager.DISALLOW_APPS_CONTROL in keys)
         assertTrue(UserManager.DISALLOW_SAFE_BOOT in keys)
+        assertTrue(UserManager.DISALLOW_CONFIG_WIFI in keys)
+        assertTrue(UserManager.DISALLOW_CONFIG_BLUETOOTH in keys)
+        assertTrue(UserManager.DISALLOW_DEBUGGING_FEATURES in keys)
     }
 }

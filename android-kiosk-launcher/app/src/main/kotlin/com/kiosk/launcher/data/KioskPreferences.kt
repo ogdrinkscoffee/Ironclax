@@ -220,6 +220,46 @@ class KioskPreferences(context: Context) {
         get() = bool(KEY_STAY_AWAKE, false)
         set(value) = setBool(KEY_STAY_AWAKE, value)
 
+    var wifiLocked: Boolean
+        get() = bool(KEY_WIFI_LOCKED, false)
+        set(value) = setBool(KEY_WIFI_LOCKED, value)
+
+    var bluetoothLocked: Boolean
+        get() = bool(KEY_BLUETOOTH_LOCKED, false)
+        set(value) = setBool(KEY_BLUETOOTH_LOCKED, value)
+
+    var adbLocked: Boolean
+        get() = bool(KEY_ADB_LOCKED, false)
+        set(value) = setBool(KEY_ADB_LOCKED, value)
+
+    var privateDnsMode: String
+        get() = com.kiosk.launcher.admin.KioskNetworkPolicy.normalizeDnsMode(
+            prefs.getString(KEY_PRIVATE_DNS_MODE, com.kiosk.launcher.admin.KioskNetworkPolicy.DNS_MODE_AUTO)
+        )
+        set(value) {
+            prefs.edit().putString(
+                KEY_PRIVATE_DNS_MODE,
+                com.kiosk.launcher.admin.KioskNetworkPolicy.normalizeDnsMode(value)
+            ).apply()
+        }
+
+    var privateDnsHost: String
+        get() = prefs.getString(KEY_PRIVATE_DNS_HOST, "") ?: ""
+        set(value) {
+            prefs.edit().putString(KEY_PRIVATE_DNS_HOST, value.trim()).apply()
+        }
+
+    var screenTimeoutMs: Long
+        get() = com.kiosk.launcher.admin.KioskNetworkPolicy.clampScreenTimeoutMs(
+            prefs.getLong(KEY_SCREEN_TIMEOUT_MS, 60_000L)
+        )
+        set(value) {
+            prefs.edit().putLong(
+                KEY_SCREEN_TIMEOUT_MS,
+                com.kiosk.launcher.admin.KioskNetworkPolicy.clampScreenTimeoutMs(value)
+            ).apply()
+        }
+
     var guardEnabled: Boolean
         get() = bool(KEY_GUARD, false)
         set(value) = setBool(KEY_GUARD, value)
@@ -1040,6 +1080,12 @@ class KioskPreferences(context: Context) {
         private const val KEY_USB = "lock_usb"
         private const val KEY_DATE_TIME = "lock_date_time"
         private const val KEY_STAY_AWAKE = "stay_awake"
+        private const val KEY_WIFI_LOCKED = "lock_wifi"
+        private const val KEY_BLUETOOTH_LOCKED = "lock_bluetooth"
+        private const val KEY_ADB_LOCKED = "lock_adb_debugging"
+        private const val KEY_PRIVATE_DNS_MODE = "private_dns_mode"
+        private const val KEY_PRIVATE_DNS_HOST = "private_dns_host"
+        private const val KEY_SCREEN_TIMEOUT_MS = "screen_timeout_ms"
         private const val KEY_GUARD = "guard_enabled"
         private const val KEY_KIOSK_ENABLED = "kiosk_enabled"
         /** Written by 1.3.1 only; read once by [migrateKioskState]. */

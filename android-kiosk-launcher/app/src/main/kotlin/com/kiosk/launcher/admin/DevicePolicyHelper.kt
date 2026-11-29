@@ -120,6 +120,27 @@ class DevicePolicyHelper(context: Context) {
             )
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            runCatching {
+                dpm.setSystemSetting(
+                    admin,
+                    Settings.System.SCREEN_OFF_TIMEOUT,
+                    prefs.screenTimeoutMs.toString()
+                )
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val dnsHost = KioskNetworkPolicy.resolvedDnsHost(prefs.privateDnsMode, prefs.privateDnsHost)
+            runCatching {
+                if (!prefs.isAdminTemporarilyUnlocked() && dnsHost != null) {
+                    dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, dnsHost)
+                } else {
+                    dpm.setGlobalPrivateDnsModeOpportunistic(admin)
+                }
+            }
+        }
+
         // DISALLOW_APPS_CONTROL alone only hides the buttons in Settings on some builds;
         // blocking every installed package explicitly is what actually refuses an uninstall.
         applyUninstallPolicy(block = state.blockPackageUninstalls)
@@ -153,6 +174,9 @@ class DevicePolicyHelper(context: Context) {
         runCatching { dpm.setLockTaskPackages(admin, arrayOf<String>()) }
         runCatching {
             dpm.setGlobalSetting(admin, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, "0")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching { dpm.setGlobalPrivateDnsModeOpportunistic(admin) }
         }
     }
 
@@ -381,6 +405,9 @@ class DevicePolicyHelper(context: Context) {
             disallowAppsControl = prefs.disallowAppsControl,
             dateTimeLocked = prefs.dateTimeLocked,
             usbLocked = prefs.usbLocked,
+            wifiLocked = prefs.wifiLocked,
+            bluetoothLocked = prefs.bluetoothLocked,
+            adbLocked = prefs.adbLocked,
             statusBarLocked = prefs.statusBarLocked,
             keyguardDisabled = prefs.keyguardDisabled,
             cameraDisabled = prefs.cameraDisabled,

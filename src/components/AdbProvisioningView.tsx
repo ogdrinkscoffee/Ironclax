@@ -108,7 +108,7 @@ export const AdbProvisioningView: React.FC = () => {
   return (
     <section aria-labelledby="adb-provisioning-heading" className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h2 id="adb-provisioning-heading" className="text-lg font-semibold text-slate-900 dark:text-white">
+        <h2 id="adb-provisioning-heading" className="font-display text-xl font-bold text-slate-900 dark:text-white">
           {tr("Provision a device")}
         </h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
@@ -143,8 +143,8 @@ export const AdbProvisioningView: React.FC = () => {
             className="px-4 py-4 sm:px-5"
           >
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                {index + 1}
+              <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-white to-slate-100 font-mono text-[11px] font-bold tabular-nums text-slate-700 shadow-xs dark:border-white/15 dark:from-white/10 dark:to-white/[0.03] dark:text-sky-300">
+                {String(index + 1).padStart(2, '0')}
               </span>
               <div className="min-w-0 flex-1">
                 <h3 className="text-[13px] font-semibold text-slate-900 dark:text-white">

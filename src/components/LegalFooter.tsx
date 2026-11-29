@@ -7,7 +7,7 @@ import { EASE_SETTLE, SPRING_MODAL } from './MotionPrimitives';
 const TERMS: { heading: string; body: string }[] = [
   {
     heading: 'Intellectual property',
-    body: 'All software, simulators, APK packages, source code, graphics and branding associated with Ironclax OS are the exclusive property of the creator and are protected by copyright law. All rights reserved.',
+    body: 'All software, web tools, APK packages, source code, graphics and branding associated with Ironclax OS are the exclusive property of the creator and are protected by copyright law. All rights reserved.',
   },
   {
     heading: 'Permitted licence',
@@ -87,12 +87,12 @@ export function LegalFooter() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.97, y: 8 }}
               transition={SPRING_MODAL}
-              className="max-h-[82vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#0d131b]"
+              className="surface max-h-[82vh] w-full max-w-xl overflow-y-auto p-6"
               onClick={(event) => event.stopPropagation()}
             >
               <div className="mb-5 flex items-start justify-between gap-4">
                 <div>
-                  <h2 id="legal-terms-heading" className="text-base font-semibold text-slate-900 dark:text-white">
+                  <h2 id="legal-terms-heading" className="font-display text-base font-bold text-slate-900 dark:text-white">
                     {tr("Terms & conditions")}
                   </h2>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">

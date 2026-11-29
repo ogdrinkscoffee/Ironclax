@@ -93,8 +93,12 @@ object LockScreenConfig {
 
     enum class LockClockStyle(val id: String) {
         EDITORIAL("editorial"),
+        GEOMETRIC("geometric"),
         BOLD("bold"),
         STACKED("stacked"),
+        RETRO("retro"),
+        SERIF("serif"),
+        TECH_MONO("tech_mono"),
         COMPACT("compact");
 
         companion object {

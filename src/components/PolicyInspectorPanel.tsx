@@ -1049,7 +1049,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
         <div className="divide-y divide-slate-100 dark:divide-slate-800 mt-1 max-h-[260px] overflow-y-auto">
           {eventsPagination.totalItems === 0 ? (
             <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-              {tr("No policy execution events recorded yet. Interact with the kiosk simulator or toggle policies to inspect live Android DPM traces.")}
+              {tr("No policy execution events recorded yet. Toggle policies above to inspect live Android DPM traces.")}
             </div>
           ) : (
             eventsPagination.items.map((event) => {

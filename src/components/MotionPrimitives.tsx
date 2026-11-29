@@ -37,6 +37,98 @@ export const MotionWorkspacePanel: React.FC<MotionWorkspacePanelProps> = ({
   </motion.div>
 );
 
+interface SpatialTiltCardProps {
+  children: React.ReactNode;
+  className?: string;
+  maxTiltDeg?: number;
+  index?: number;
+}
+
+/**
+ * Tactile 60fps GPU-accelerated 3D spatial tilt container.
+ * Uses rAF-throttled direct style.transform (perspective/rotateX/rotateY/translate3d)
+ * with zero React re-renders during pointer movement and automatic reduced-motion opt-out.
+ */
+export const SpatialTiltCard: React.FC<SpatialTiltCardProps> = ({
+  children,
+  className = '',
+  maxTiltDeg = 6,
+  index = 0,
+}) => {
+  const cardRef = useRef<HTMLElement | null>(null);
+  const sheenRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'touch') return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const nx = (event.clientX - rect.left) / rect.width;
+    const ny = (event.clientY - rect.top) / rect.height;
+    const rotY = (nx - 0.5) * 2 * maxTiltDeg;
+    const rotX = (0.5 - ny) * 2 * maxTiltDeg;
+
+    if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    rafRef.current = window.requestAnimationFrame(() => {
+      el.style.transform = `perspective(1000px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translate3d(0, -3px, 0) scale3d(1.01, 1.01, 1)`;
+      if (sheenRef.current) {
+        sheenRef.current.style.opacity = '1';
+        sheenRef.current.style.background = `radial-gradient(280px circle at ${(nx * 100).toFixed(1)}% ${(ny * 100).toFixed(1)}%, rgba(56, 189, 248, 0.14), transparent 72%)`;
+      }
+    });
+  };
+
+  const handlePointerLeave = () => {
+    if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    const el = cardRef.current;
+    if (el) {
+      el.style.transform =
+        'perspective(1000px) rotateX(0deg) rotateY(0deg) translate3d(0, 0, 0) scale3d(1, 1, 1)';
+    }
+    if (sheenRef.current) {
+      sheenRef.current.style.opacity = '0';
+    }
+  };
+
+  return (
+    <motion.article
+      ref={cardRef}
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.22,
+        delay: index * 0.04,
+        ease: EASE_SETTLE,
+      }}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className={`spatial-tilt relative overflow-hidden ${className}`}
+    >
+      <div
+        ref={sheenRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200"
+      />
+      <div className="relative z-10 h-full">{children}</div>
+    </motion.article>
+  );
+};
+
 /**
  * 60fps HTML5 Canvas orbital security telemetry overlay for the Hero Shield showcase.
  * Zero React re-renders per frame; respects prefers-reduced-motion and pauses when tab is hidden.

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -28,10 +29,13 @@ import com.kiosk.launcher.data.LockScreenConfig.LockCornerStyle
 import com.kiosk.launcher.data.LockScreenConfig.LockTheme
 import com.kiosk.launcher.data.LockScreenConfig.LockWidgetSize
 import com.kiosk.launcher.data.LockScreenConfig.LockWidgetType
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
- * Interactive dark-glass bottom sheet for customizing lock screen themes, accents,
- * clock typography, card surfaces, uniform or per-widget sizes, and widget order.
+ * Interactive 3D dark-glass bottom sheet for customizing lock screen themes, accents,
+ * 8 clock fonts with live preview, card surfaces, uniform or per-widget sizes, and widget order.
  *
  * Works both live inside [KioskLockScreenActivity] and from [AdminSettingsActivity].
  */
@@ -59,9 +63,30 @@ class LockScreenCustomizerSheet(
             }
         }
 
+        val previewSurface = root.findViewById<LinearLayout>(R.id.custPreviewSurface)
+        val previewBadge = root.findViewById<TextView>(R.id.custPreviewStyleBadge)
+        val previewClock = root.findViewById<TextView>(R.id.custPreviewClock)
+        val previewClockStacked = root.findViewById<View>(R.id.custPreviewClockStacked)
+        val previewClockHours = root.findViewById<TextView>(R.id.custPreviewClockHours)
+        val previewClockMinutes = root.findViewById<TextView>(R.id.custPreviewClockMinutes)
+        val previewDate = root.findViewById<TextView>(R.id.custPreviewDate)
+        val previewCardDemo = root.findViewById<LinearLayout>(R.id.custPreviewCardDemo)
+        val previewCardValue = root.findViewById<TextView>(R.id.custPreviewCardValue)
+
         val themeContainer = root.findViewById<LinearLayout>(R.id.custThemeContainer)
         val accentContainer = root.findViewById<LinearLayout>(R.id.custAccentContainer)
-        val clockStyleGroup = root.findViewById<MaterialButtonToggleGroup>(R.id.custClockStyleGroup)
+
+        val clockButtons: Map<LockClockStyle, MaterialButton> = linkedMapOf(
+            LockClockStyle.EDITORIAL to root.findViewById(R.id.custClockEditorial),
+            LockClockStyle.GEOMETRIC to root.findViewById(R.id.custClockGeometric),
+            LockClockStyle.BOLD to root.findViewById(R.id.custClockBold),
+            LockClockStyle.STACKED to root.findViewById(R.id.custClockStacked),
+            LockClockStyle.RETRO to root.findViewById(R.id.custClockRetro),
+            LockClockStyle.SERIF to root.findViewById(R.id.custClockSerif),
+            LockClockStyle.TECH_MONO to root.findViewById(R.id.custClockTechMono),
+            LockClockStyle.COMPACT to root.findViewById(R.id.custClockCompact)
+        )
+
         val clock24hSwitch = root.findViewById<SwitchMaterial>(R.id.custClock24hSwitch)
         val clockSecondsSwitch = root.findViewById<SwitchMaterial>(R.id.custClockSecondsSwitch)
         val cardStyleGroup = root.findViewById<MaterialButtonToggleGroup>(R.id.custCardStyleGroup)
@@ -75,99 +100,246 @@ class LockScreenCustomizerSheet(
 
         fun accentColor(): Int = LockAccent.fromId(prefs.lockAccent).colorArgb
 
+        fun renderLivePreview() {
+            val theme = LockTheme.fromId(prefs.lockTheme)
+            val accent = LockAccent.fromId(prefs.lockAccent)
+            val clockStyle = LockClockStyle.fromId(prefs.lockClockStyle)
+            val cardStyle = LockCardStyle.fromId(prefs.lockCardStyle)
+            val cornerStyle = LockCornerStyle.fromId(prefs.lockCornerStyle)
+            val use24 = prefs.lockClock24Hour
+            val showSec = prefs.lockShowSeconds
+            val now = Date()
+
+            val outerBg = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+            ).apply {
+                cornerRadius = context.dp(18).toFloat()
+                setStroke(context.dp(1), withAlpha(accent.colorArgb, 0x66))
+            }
+            previewSurface.background = outerBg
+
+            previewBadge.text = context.getString(clockStyleLabelRes(clockStyle))
+            previewBadge.setTextColor(accent.colorArgb)
+            previewBadge.background = GradientDrawable().apply {
+                cornerRadius = context.dp(999).toFloat()
+                setColor(withAlpha(accent.colorArgb, 0x28))
+                setStroke(context.dp(1), withAlpha(accent.colorArgb, 0x66))
+            }
+
+            val secStr = if (showSec) SimpleDateFormat(":ss", Locale.getDefault()).format(now) else ""
+            val timePattern = if (use24) "HH:mm" else "h:mm a"
+            val formattedTime = SimpleDateFormat(timePattern, Locale.getDefault()).format(now) + secStr
+
+            if (clockStyle == LockClockStyle.STACKED) {
+                previewClock.visibility = View.GONE
+                previewClockStacked.visibility = View.VISIBLE
+                previewClockHours.text = SimpleDateFormat(if (use24) "HH" else "hh", Locale.getDefault()).format(now)
+                previewClockMinutes.text = SimpleDateFormat("mm", Locale.getDefault()).format(now)
+                UiTypography.applyClockStyle(previewClockHours, LockClockStyle.STACKED)
+                UiTypography.applyClockStyle(previewClockMinutes, LockClockStyle.STACKED)
+                previewClockMinutes.setTextColor(accent.colorArgb)
+                previewSurface.gravity = Gravity.CENTER_HORIZONTAL
+            } else {
+                previewClockStacked.visibility = View.GONE
+                previewClock.visibility = View.VISIBLE
+                UiTypography.applyClockStyle(previewClock, clockStyle)
+                previewClock.text = if (clockStyle == LockClockStyle.TECH_MONO) "[$formattedTime]" else formattedTime
+                previewClock.textSize = when (clockStyle) {
+                    LockClockStyle.COMPACT -> 34f
+                    LockClockStyle.BOLD -> 46f
+                    LockClockStyle.RETRO -> 40f
+                    else -> 44f
+                }
+                previewClock.setTextColor(if (clockStyle == LockClockStyle.RETRO) accent.colorArgb else Color.WHITE)
+                previewSurface.gravity =
+                    if (clockStyle == LockClockStyle.COMPACT) Gravity.START else Gravity.CENTER_HORIZONTAL
+            }
+
+            previewDate.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)
+            previewCardValue.setTextColor(accent.colorArgb)
+
+            val fillColor = when (cardStyle) {
+                LockCardStyle.TINTED -> withAlpha(accent.colorArgb, 0x24)
+                LockCardStyle.SOLID -> 0xCC121A2A.toInt()
+                LockCardStyle.OUTLINE -> 0x0AFFFFFF
+                LockCardStyle.FROSTED -> 0x20FFFFFF
+            }
+            val strokeColor = when (cardStyle) {
+                LockCardStyle.TINTED -> withAlpha(accent.colorArgb, 0x66)
+                LockCardStyle.SOLID -> 0x2EFFFFFF
+                LockCardStyle.OUTLINE -> 0x58FFFFFF
+                LockCardStyle.FROSTED -> 0x38FFFFFF
+            }
+            val radius = context.dp(cornerStyle.radiusDp).toFloat()
+            val bevel = GradientDrawable().apply {
+                cornerRadius = radius
+                setColor(0x38000000)
+            }
+            val face = GradientDrawable().apply {
+                cornerRadius = radius
+                setColor(fillColor)
+                setStroke(context.dp(1), strokeColor)
+            }
+            previewCardDemo.background = LayerDrawable(arrayOf(bevel, face)).apply {
+                setLayerInset(1, 0, 0, 0, context.dp(2))
+            }
+        }
+
+        fun renderClockStyleButtons() {
+            val activeStyle = LockClockStyle.fromId(prefs.lockClockStyle)
+            val accent = accentColor()
+            clockButtons.forEach { (style, btn) ->
+                val active = style == activeStyle
+                UiTypography.applyClockStyle(btn, style)
+                btn.backgroundTintList = ColorStateList.valueOf(
+                    if (active) withAlpha(accent, 0x38) else 0x14FFFFFF
+                )
+                btn.strokeColor = ColorStateList.valueOf(
+                    if (active) accent else 0x38FFFFFF
+                )
+                btn.setTextColor(if (active) Color.WHITE else 0xFFCBD5E1.toInt())
+            }
+        }
+
         fun renderThemeSwatches() {
             themeContainer.removeAllViews()
             val selectedId = prefs.lockTheme
             val accent = accentColor()
-            LockTheme.entries.forEach { theme ->
-                val wrapper = LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding(context.dp(4), context.dp(2), context.dp(4), context.dp(2))
+            // Wrap 6 themes across clean 3-column rows with zero horizontal scrolling.
+            LockTheme.entries.chunked(3).forEachIndexed { rowIdx, rowThemes ->
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
                     layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { marginEnd = context.dp(8) }
-                    isClickable = true
-                    isFocusable = true
-                }
-                val isSelected = theme.id == selectedId
-                val swatch = View(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(context.dp(58), context.dp(40))
-                    background = GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
                     ).apply {
-                        cornerRadius = context.dp(12).toFloat()
-                        setStroke(
-                            context.dp(if (isSelected) 2 else 1),
-                            if (isSelected) accent else 0x40FFFFFF
-                        )
+                        if (rowIdx > 0) topMargin = context.dp(8)
                     }
                 }
-                val label = TextView(context).apply {
-                    text = context.getString(themeLabelRes(theme))
-                    textSize = 10f
-                    setTextColor(if (isSelected) accent else 0xFFCBD5E1.toInt())
-                    setPadding(0, context.dp(4), 0, 0)
+                rowThemes.forEachIndexed { colIdx, theme ->
+                    val wrapper = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        setPadding(context.dp(4), context.dp(2), context.dp(4), context.dp(2))
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f
+                        ).apply {
+                            if (colIdx < 2) marginEnd = context.dp(8)
+                        }
+                        isClickable = true
+                        isFocusable = true
+                    }
+                    val isSelected = theme.id == selectedId
+                    val swatch = View(context).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            context.dp(42)
+                        )
+                        background = GradientDrawable(
+                            GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+                        ).apply {
+                            cornerRadius = context.dp(12).toFloat()
+                            setStroke(
+                                context.dp(if (isSelected) 2 else 1),
+                                if (isSelected) accent else 0x40FFFFFF
+                            )
+                        }
+                    }
+                    val label = TextView(context).apply {
+                        text = context.getString(themeLabelRes(theme))
+                        textSize = 10f
+                        setTextColor(if (isSelected) accent else 0xFFCBD5E1.toInt())
+                        setPadding(0, context.dp(4), 0, 0)
+                    }
+                    wrapper.addView(swatch)
+                    wrapper.addView(label)
+                    wrapper.enable3DPressPhysics(0.96f, 2f)
+                    wrapper.setOnClickListener {
+                        prefs.lockTheme = theme.id
+                        renderThemeSwatches()
+                        renderLivePreview()
+                        onChanged()
+                    }
+                    row.addView(wrapper)
                 }
-                wrapper.addView(swatch)
-                wrapper.addView(label)
-                wrapper.setOnClickListener {
-                    prefs.lockTheme = theme.id
-                    renderThemeSwatches()
-                    onChanged()
-                }
-                themeContainer.addView(wrapper)
+                themeContainer.addView(row)
             }
         }
 
         fun renderAccentDots() {
             accentContainer.removeAllViews()
             val selectedId = prefs.lockAccent
-            LockAccent.entries.forEach { accent ->
-                val isSelected = accent.id == selectedId
-                val wrapper = LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding(context.dp(4), context.dp(2), context.dp(4), context.dp(2))
+            // Wrap 7 accents cleanly across 4-column rows (no horizontal slider).
+            LockAccent.entries.chunked(4).forEachIndexed { rowIdx, rowAccents ->
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
                     layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
-                    ).apply { marginEnd = context.dp(8) }
-                    isClickable = true
-                    isFocusable = true
-                }
-                val dot = View(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(context.dp(34), context.dp(34))
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(accent.colorArgb)
-                        setStroke(
-                            context.dp(if (isSelected) 3 else 1),
-                            if (isSelected) Color.WHITE else 0x4DFFFFFF
-                        )
+                    ).apply {
+                        if (rowIdx > 0) topMargin = context.dp(8)
                     }
                 }
-                val label = TextView(context).apply {
-                    text = context.getString(accentLabelRes(accent))
-                    textSize = 10f
-                    setTextColor(if (isSelected) Color.WHITE else 0xFF94A3B8.toInt())
-                    setPadding(0, context.dp(4), 0, 0)
+                for (colIdx in 0 until 4) {
+                    val accent = rowAccents.getOrNull(colIdx)
+                    if (accent == null) {
+                        row.addView(View(context).apply {
+                            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+                        })
+                        continue
+                    }
+                    val isSelected = accent.id == selectedId
+                    val wrapper = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        gravity = Gravity.CENTER_HORIZONTAL
+                        setPadding(context.dp(4), context.dp(2), context.dp(4), context.dp(2))
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f
+                        )
+                        isClickable = true
+                        isFocusable = true
+                    }
+                    val dot = View(context).apply {
+                        layoutParams = LinearLayout.LayoutParams(context.dp(34), context.dp(34))
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(accent.colorArgb)
+                            setStroke(
+                                context.dp(if (isSelected) 3 else 1),
+                                if (isSelected) Color.WHITE else 0x4DFFFFFF
+                            )
+                        }
+                    }
+                    val label = TextView(context).apply {
+                        text = context.getString(accentLabelRes(accent))
+                        textSize = 10f
+                        setTextColor(if (isSelected) Color.WHITE else 0xFF94A3B8.toInt())
+                        setPadding(0, context.dp(4), 0, 0)
+                    }
+                    wrapper.addView(dot)
+                    wrapper.addView(label)
+                    wrapper.enable3DPressPhysics(0.95f, 1f)
+                    wrapper.setOnClickListener {
+                        prefs.lockAccent = accent.id
+                        renderThemeSwatches()
+                        renderAccentDots()
+                        renderClockStyleButtons()
+                        refreshAllSegmentedStyles(
+                            cardStyleGroup, cornerGroup, globalSizeGroup, unlockModeGroup, accent.colorArgb
+                        )
+                        globalSizeMode.setTextColor(accent.colorArgb)
+                        renderLivePreview()
+                        onChanged()
+                    }
+                    row.addView(wrapper)
                 }
-                wrapper.addView(dot)
-                wrapper.addView(label)
-                wrapper.setOnClickListener {
-                    prefs.lockAccent = accent.id
-                    renderThemeSwatches()
-                    renderAccentDots()
-                    refreshAllSegmentedStyles(
-                        clockStyleGroup, cardStyleGroup, cornerGroup, globalSizeGroup, unlockModeGroup, accent.colorArgb
-                    )
-                    globalSizeMode.setTextColor(accent.colorArgb)
-                    onChanged()
-                }
-                accentContainer.addView(wrapper)
+                accentContainer.addView(row)
             }
         }
 
@@ -281,14 +453,7 @@ class LockScreenCustomizerSheet(
             syncing = true
             renderThemeSwatches()
             renderAccentDots()
-            clockStyleGroup.check(
-                when (LockClockStyle.fromId(prefs.lockClockStyle)) {
-                    LockClockStyle.BOLD -> R.id.custClockBold
-                    LockClockStyle.STACKED -> R.id.custClockStacked
-                    LockClockStyle.COMPACT -> R.id.custClockCompact
-                    else -> R.id.custClockEditorial
-                }
-            )
+            renderClockStyleButtons()
             clock24hSwitch.isChecked = prefs.lockClock24Hour
             clockSecondsSwitch.isChecked = prefs.lockShowSeconds
             cardStyleGroup.check(
@@ -318,10 +483,11 @@ class LockScreenCustomizerSheet(
                 if (LockUnlockPolicy.requiresCredential(unlockMode)) View.VISIBLE else View.GONE
             showCustomizeSwitch.isChecked = prefs.lockShowCustomizeButton
             refreshAllSegmentedStyles(
-                clockStyleGroup, cardStyleGroup, cornerGroup, globalSizeGroup, unlockModeGroup, accentColor()
+                cardStyleGroup, cornerGroup, globalSizeGroup, unlockModeGroup, accentColor()
             )
             syncGlobalSizeBar()
             renderWidgetsList()
+            renderLivePreview()
             syncing = false
         }
 
@@ -366,27 +532,27 @@ class LockScreenCustomizerSheet(
 
         syncAllControls()
 
-        clockStyleGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (syncing || !isChecked) return@addOnButtonCheckedListener
-            prefs.lockClockStyle = when (checkedId) {
-                R.id.custClockBold -> LockClockStyle.BOLD.id
-                R.id.custClockStacked -> LockClockStyle.STACKED.id
-                R.id.custClockCompact -> LockClockStyle.COMPACT.id
-                else -> LockClockStyle.EDITORIAL.id
+        clockButtons.forEach { (style, btn) ->
+            btn.setOnClickListener {
+                if (syncing) return@setOnClickListener
+                prefs.lockClockStyle = style.id
+                renderClockStyleButtons()
+                renderLivePreview()
+                onChanged()
             }
-            styleGroup(clockStyleGroup, accentColor())
-            onChanged()
         }
 
         clock24hSwitch.setOnCheckedChangeListener { _, checked ->
             if (syncing) return@setOnCheckedChangeListener
             prefs.lockClock24Hour = checked
+            renderLivePreview()
             onChanged()
         }
 
         clockSecondsSwitch.setOnCheckedChangeListener { _, checked ->
             if (syncing) return@setOnCheckedChangeListener
             prefs.lockShowSeconds = checked
+            renderLivePreview()
             onChanged()
         }
 
@@ -399,6 +565,7 @@ class LockScreenCustomizerSheet(
                 else -> LockCardStyle.FROSTED.id
             }
             styleGroup(cardStyleGroup, accentColor())
+            renderLivePreview()
             onChanged()
         }
 
@@ -410,6 +577,7 @@ class LockScreenCustomizerSheet(
                 else -> LockCornerStyle.ROUNDED.id
             }
             styleGroup(cornerGroup, accentColor())
+            renderLivePreview()
             onChanged()
         }
 
@@ -480,14 +648,12 @@ class LockScreenCustomizerSheet(
     }
 
     private fun refreshAllSegmentedStyles(
-        clock: MaterialButtonToggleGroup,
         card: MaterialButtonToggleGroup,
         corner: MaterialButtonToggleGroup,
         globalSize: MaterialButtonToggleGroup,
         unlockMode: MaterialButtonToggleGroup,
         accentColor: Int
     ) {
-        styleGroup(clock, accentColor)
         styleGroup(card, accentColor)
         styleGroup(corner, accentColor)
         styleGroup(globalSize, accentColor)
@@ -512,6 +678,17 @@ class LockScreenCustomizerSheet(
     companion object {
         fun withAlpha(color: Int, alphaByte: Int): Int =
             (color and 0x00FFFFFF) or ((alphaByte and 0xFF) shl 24)
+
+        fun clockStyleLabelRes(style: LockClockStyle): Int = when (style) {
+            LockClockStyle.EDITORIAL -> R.string.lock_clock_editorial
+            LockClockStyle.GEOMETRIC -> R.string.lock_clock_geometric
+            LockClockStyle.BOLD -> R.string.lock_clock_bold
+            LockClockStyle.STACKED -> R.string.lock_clock_stacked
+            LockClockStyle.RETRO -> R.string.lock_clock_retro
+            LockClockStyle.SERIF -> R.string.lock_clock_serif
+            LockClockStyle.TECH_MONO -> R.string.lock_clock_tech_mono
+            LockClockStyle.COMPACT -> R.string.lock_clock_compact
+        }
 
         fun widgetIconRes(type: LockWidgetType): Int = when (type) {
             LockWidgetType.BATTERY -> R.drawable.ic_widget_battery

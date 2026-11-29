@@ -5,9 +5,11 @@ import android.app.admin.DevicePolicyManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
-import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,12 +19,12 @@ import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -36,23 +38,27 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.checkbox.MaterialCheckBox
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.kiosk.launcher.R
-import com.kiosk.launcher.admin.AdminSectionPolicy
 import com.kiosk.launcher.admin.AppPasswordPolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
+import com.kiosk.launcher.admin.KioskConfigBackup
 import com.kiosk.launcher.admin.KioskDeviceAdminReceiver
+import com.kiosk.launcher.admin.KioskNetworkPolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskFolder
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig
+import com.kiosk.launcher.data.LockScreenConfig.LockAccent
+import com.kiosk.launcher.data.LockScreenConfig.LockClockStyle
+import com.kiosk.launcher.data.LockScreenConfig.LockTheme
 import com.kiosk.launcher.data.LockScreenConfig.LockWidgetType
 import com.kiosk.launcher.data.LockScreenShortcuts
 import com.kiosk.launcher.schedule.KioskSchedule
@@ -77,12 +83,18 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     private lateinit var adminScroll: NestedScrollView
     private lateinit var adminContent: LinearLayout
-    private lateinit var sectionChips: ChipGroup
-    private lateinit var organizeSectionsButton: MaterialButton
-    private lateinit var toggleHiddenSectionsButton: MaterialButton
-    private lateinit var adminHiddenEmptyText: TextView
 
+    // 5-Category Section Headers & Quick-Jump controls
+    private lateinit var sectionHeaderLockdown: View
+    private lateinit var sectionHeaderApps: View
+    private lateinit var sectionHeaderDisplay: View
+    private lateinit var sectionHeaderNetwork: View
+    private lateinit var sectionHeaderOwner: View
+    private lateinit var jumpButtons: List<Pair<MaterialButton, View>>
+
+    // Section cards
     private lateinit var cardOwner: View
+    private lateinit var cardBackupRestore: View
     private lateinit var cardDigitalDetox: View
     private lateinit var cardSecurity: View
     private lateinit var cardAdminWindow: View
@@ -92,11 +104,14 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var cardMode: View
     private lateinit var cardBrowser: View
     private lateinit var cardCustomLockScreen: View
+    private lateinit var cardDisplay: View
+    private lateinit var cardNetworkSystem: View
     private lateinit var cardAllowlist: View
     private lateinit var cardSchedule: View
     private lateinit var cardStrongRestrictions: View
     private lateinit var cardLocks: View
 
+    // Digital Detox
     private lateinit var detoxStatusText: TextView
     private lateinit var detoxDurationValue: TextView
     private lateinit var detoxMinusDayButton: MaterialButton
@@ -114,6 +129,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var detoxPreviewHomeButton: MaterialButton
     private lateinit var detoxEnableSwitch: SwitchMaterial
 
+    // Temporary Admin Window
     private lateinit var adminWindowStatus: TextView
     private lateinit var adminWindowMinusButton: MaterialButton
     private lateinit var adminWindowDurationText: TextView
@@ -121,6 +137,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var openSystemSettingsButton: MaterialButton
     private lateinit var relockSystemAccessButton: MaterialButton
 
+    // Permissions & Folders
     private lateinit var permOverlayStatus: TextView
     private lateinit var permOverlayButton: MaterialButton
     private lateinit var permAccessibilityStatus: TextView
@@ -132,12 +149,36 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var manageFoldersButton: MaterialButton
     private lateinit var reorderHomeIconsButton: MaterialButton
 
+    // Restrictions, Display & Network/System
     private lateinit var strongRestrictionsContainer: LinearLayout
     private lateinit var locksContainer: LinearLayout
+    private lateinit var displayTogglesContainer: LinearLayout
+    private lateinit var timeoutGroup: MaterialButtonToggleGroup
+    private lateinit var openDisplaySettingsButton: MaterialButton
+    private lateinit var networkSystemTogglesContainer: LinearLayout
+    private lateinit var dnsModeGroup: MaterialButtonToggleGroup
+    private lateinit var dnsStatusText: TextView
+    private lateinit var dnsHostInputLayout: TextInputLayout
+    private lateinit var dnsHostInput: TextInputEditText
+    private lateinit var dnsApplyButton: MaterialButton
+
+    // Browser
     private lateinit var browserTogglesContainer: LinearLayout
+    private lateinit var domainsInput: TextInputEditText
+    private lateinit var blockedKeywordsInput: TextInputEditText
+
+    // Custom Lock Screen + Inline Clock Selector
     private lateinit var customLockContainer: LinearLayout
     private lateinit var customLockStatus: TextView
     private lateinit var customLockSummary: TextView
+    private lateinit var adminLockClockPreviewCard: LinearLayout
+    private lateinit var adminLockClockPreviewBadge: TextView
+    private lateinit var adminLockClockPreviewTime: TextView
+    private lateinit var adminLockClockPreviewStacked: View
+    private lateinit var adminLockClockPreviewHours: TextView
+    private lateinit var adminLockClockPreviewMinutes: TextView
+    private lateinit var adminLockClockPreviewDate: TextView
+    private lateinit var inlineClockButtons: Map<LockClockStyle, MaterialButton>
     private lateinit var adminLockSecurityGroup: MaterialButtonToggleGroup
     private lateinit var adminLockPassStatus: TextView
     private lateinit var adminLockPassButton: MaterialButton
@@ -145,6 +186,8 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var lockCustomizeSheetButton: MaterialButton
     private lateinit var lockNoteInput: TextInputEditText
     private lateinit var lockQuickAppsButton: MaterialButton
+
+    // Allowlist & Schedule
     private lateinit var appPinStatus: TextView
     private lateinit var appsSearchInput: TextInputEditText
     private lateinit var appsSummaryHint: TextView
@@ -155,16 +198,20 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var scheduleSwitch: SwitchMaterial
     private lateinit var scheduleWindowsInput: TextInputEditText
     private lateinit var scheduleHint: TextView
+
+    // Mode, Security & Owner
     private lateinit var modeGroup: MaterialButtonToggleGroup
-    private lateinit var domainsInput: TextInputEditText
-    private lateinit var blockedKeywordsInput: TextInputEditText
-    private lateinit var clearPanicButton: View
     private lateinit var modeHint: TextView
+    private lateinit var clearPanicButton: View
     private lateinit var defaultLauncherSwitch: SwitchMaterial
     private lateinit var defaultLauncherDetail: TextView
     private lateinit var kioskStateDetail: TextView
     private lateinit var activateAdminButton: MaterialButton
     private lateinit var releaseOwnerButton: View
+    private lateinit var backupExportButton: MaterialButton
+    private lateinit var backupImportButton: MaterialButton
+
+    // In-App Updates
     private lateinit var updateStatus: TextView
     private lateinit var updateDetail: TextView
     private lateinit var updateProgress: LinearProgressIndicator
@@ -178,8 +225,14 @@ class AdminSettingsActivity : AppCompatActivity() {
     private var availableUpdateFeedUrl: String? = null
     private var updateInProgress = false
 
-    /** Guards the switch listener while it is being synced to the observed state. */
+    /** Guards listeners while syncing UI widgets with stored state. */
     private var syncingLauncherSwitch = false
+    private var syncingScheduleSwitch = false
+    private var syncingDetoxUi = false
+    private var syncingDisplayTimeout = false
+    private var syncingDnsUi = false
+    private var syncingAdminLockSize = false
+    private var syncingAdminLockSecurity = false
 
     /** The system Home picker is open and its answer is not in yet. */
     private var pendingHomeRequest = false
@@ -189,19 +242,6 @@ class AdminSettingsActivity : AppCompatActivity() {
     private var loadedApps: List<AppEntry> = emptyList()
     private var appSearchQuery: String = ""
     private var editingWeekendAllowlist = false
-    private var syncingScheduleSwitch = false
-    private var syncingDetoxUi = false
-    private var selectedSectionId: Int = R.id.chipAdminAll
-    private var showHiddenSections = false
-    private lateinit var sectionSpecs: List<AdminSectionSpec>
-
-    private data class AdminSectionSpec(
-        val id: String,
-        val titleRes: Int,
-        val categoryRes: Int,
-        val card: View,
-        val matchesChip: (Int) -> Boolean
-    )
 
     private val homeRoleLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -258,12 +298,14 @@ class AdminSettingsActivity : AppCompatActivity() {
         applyEdgeToEdge(toolbar, adminScroll)
         applyResponsiveWidth()
 
-        sectionChips = findViewById(R.id.adminSectionChips)
-        organizeSectionsButton = findViewById(R.id.organizeSectionsButton)
-        toggleHiddenSectionsButton = findViewById(R.id.toggleHiddenSectionsButton)
-        adminHiddenEmptyText = findViewById(R.id.adminHiddenEmptyText)
+        sectionHeaderLockdown = findViewById(R.id.sectionHeaderLockdown)
+        sectionHeaderApps = findViewById(R.id.sectionHeaderApps)
+        sectionHeaderDisplay = findViewById(R.id.sectionHeaderDisplay)
+        sectionHeaderNetwork = findViewById(R.id.sectionHeaderNetwork)
+        sectionHeaderOwner = findViewById(R.id.sectionHeaderOwner)
 
         cardOwner = findViewById(R.id.cardOwner)
+        cardBackupRestore = findViewById(R.id.cardBackupRestore)
         cardDigitalDetox = findViewById(R.id.cardDigitalDetox)
         cardSecurity = findViewById(R.id.cardSecurity)
         cardAdminWindow = findViewById(R.id.cardAdminWindow)
@@ -273,10 +315,14 @@ class AdminSettingsActivity : AppCompatActivity() {
         cardMode = findViewById(R.id.cardMode)
         cardBrowser = findViewById(R.id.cardBrowser)
         cardCustomLockScreen = findViewById(R.id.cardCustomLockScreen)
+        cardDisplay = findViewById(R.id.cardDisplay)
+        cardNetworkSystem = findViewById(R.id.cardNetworkSystem)
         cardAllowlist = findViewById(R.id.cardAllowlist)
         cardSchedule = findViewById(R.id.cardSchedule)
         cardStrongRestrictions = findViewById(R.id.cardStrongRestrictions)
         cardLocks = findViewById(R.id.cardLocks)
+
+        setupCategoryQuickJumpBar()
 
         detoxStatusText = findViewById(R.id.detoxStatusText)
         detoxDurationValue = findViewById(R.id.detoxDurationValue)
@@ -315,10 +361,38 @@ class AdminSettingsActivity : AppCompatActivity() {
 
         strongRestrictionsContainer = findViewById(R.id.strongRestrictionsContainer)
         locksContainer = findViewById(R.id.locksContainer)
+        displayTogglesContainer = findViewById(R.id.displayTogglesContainer)
+        timeoutGroup = findViewById(R.id.timeoutGroup)
+        openDisplaySettingsButton = findViewById(R.id.openDisplaySettingsButton)
+
+        networkSystemTogglesContainer = findViewById(R.id.networkSystemTogglesContainer)
+        dnsModeGroup = findViewById(R.id.dnsModeGroup)
+        dnsStatusText = findViewById(R.id.dnsStatusText)
+        dnsHostInputLayout = findViewById(R.id.dnsHostInputLayout)
+        dnsHostInput = findViewById(R.id.dnsHostInput)
+        dnsApplyButton = findViewById(R.id.dnsApplyButton)
+
         browserTogglesContainer = findViewById(R.id.browserTogglesContainer)
         customLockContainer = findViewById(R.id.customLockContainer)
         customLockStatus = findViewById(R.id.customLockStatus)
         customLockSummary = findViewById(R.id.customLockSummary)
+        adminLockClockPreviewCard = findViewById(R.id.adminLockClockPreviewCard)
+        adminLockClockPreviewBadge = findViewById(R.id.adminLockClockPreviewBadge)
+        adminLockClockPreviewTime = findViewById(R.id.adminLockClockPreviewTime)
+        adminLockClockPreviewStacked = findViewById(R.id.adminLockClockPreviewStacked)
+        adminLockClockPreviewHours = findViewById(R.id.adminLockClockPreviewHours)
+        adminLockClockPreviewMinutes = findViewById(R.id.adminLockClockPreviewMinutes)
+        adminLockClockPreviewDate = findViewById(R.id.adminLockClockPreviewDate)
+        inlineClockButtons = linkedMapOf(
+            LockClockStyle.EDITORIAL to findViewById(R.id.adminLockClockEditorial),
+            LockClockStyle.GEOMETRIC to findViewById(R.id.adminLockClockGeometric),
+            LockClockStyle.BOLD to findViewById(R.id.adminLockClockBold),
+            LockClockStyle.STACKED to findViewById(R.id.adminLockClockStacked),
+            LockClockStyle.RETRO to findViewById(R.id.adminLockClockRetro),
+            LockClockStyle.SERIF to findViewById(R.id.adminLockClockSerif),
+            LockClockStyle.TECH_MONO to findViewById(R.id.adminLockClockTechMono),
+            LockClockStyle.COMPACT to findViewById(R.id.adminLockClockCompact)
+        )
         adminLockSecurityGroup = findViewById(R.id.adminLockSecurityGroup)
         adminLockPassStatus = findViewById(R.id.adminLockPassStatus)
         adminLockPassButton = findViewById(R.id.adminLockPassButton)
@@ -326,6 +400,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         lockCustomizeSheetButton = findViewById(R.id.lockCustomizeSheetButton)
         lockNoteInput = findViewById(R.id.lockNoteInput)
         lockQuickAppsButton = findViewById(R.id.lockQuickAppsButton)
+
         appPinStatus = findViewById(R.id.appPinStatus)
         appsSearchInput = findViewById(R.id.appsSearchInput)
         appsSummaryHint = findViewById(R.id.appsSummaryHint)
@@ -348,11 +423,17 @@ class AdminSettingsActivity : AppCompatActivity() {
         releaseOwnerButton = findViewById(R.id.releaseOwnerButton)
         releaseOwnerButton.setOnClickListener { confirmReleaseOwner() }
 
+        backupExportButton = findViewById(R.id.backupExportButton)
+        backupImportButton = findViewById(R.id.backupImportButton)
+        setupBackupRestoreUi()
+
         setupAdminWindowUi()
         setupGuardPermissionsUi()
         setupHomeLayoutUi()
         setupDigitalDetoxUi()
-        setupSectionOrganization()
+        setupDisplayUi()
+        setupNetworkSystemUi()
+
         updateStatus = findViewById(R.id.updateStatus)
         updateDetail = findViewById(R.id.updateDetail)
         updateProgress = findViewById(R.id.updateProgress)
@@ -388,6 +469,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         lockCustomizeSheetButton.setOnClickListener {
             LockScreenCustomizerSheet(this, prefs) {
                 renderCustomLockScreenSummary()
+                renderInlineClockSelector()
                 renderLockSecurityState()
                 renderDigitalDetox()
                 renderPolicyLog()
@@ -423,39 +505,9 @@ class AdminSettingsActivity : AppCompatActivity() {
             }
         })
 
-        domainsInput.setText(prefs.domains().sorted().joinToString("\n"))
-        blockedKeywordsInput.setText(prefs.blockedKeywords().sorted().joinToString("\n"))
-        scheduleWindowsInput.setText(prefs.scheduleWindows)
         editingWeekendAllowlist = KioskSchedule.isWeekend(System.currentTimeMillis())
 
-        if (savedInstanceState != null) {
-            selectedSectionId = savedInstanceState.getInt(STATE_SECTION, R.id.chipAdminAll)
-            showHiddenSections = savedInstanceState.getBoolean(STATE_SHOW_HIDDEN, false)
-        }
-        sectionChips.setOnCheckedStateChangeListener { _, checkedIds ->
-            val chipId = checkedIds.firstOrNull() ?: R.id.chipAdminAll
-            applySectionFilter(chipId, resetScroll = true)
-        }
-        val restoredChip = selectedSectionId
-            .takeIf { sectionChips.findViewById<View>(it) != null }
-            ?: R.id.chipAdminAll
-        sectionChips.check(restoredChip)
-        applySectionFilter(restoredChip, resetScroll = false)
-
-        renderOwner()
-        renderDigitalDetox()
-        renderDefaultLauncher()
-        renderRecoveryState()
-        renderAdminWindow()
-        renderUpdate()
-        renderMode()
-        renderBrowserToggles()
-        renderStrongRestrictions()
-        renderLocks()
-        renderCustomLockScreen()
-        renderAppAccessPin()
-        renderSchedule()
-        renderAllowList()
+        renderAllSections()
 
         modeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
@@ -495,12 +547,43 @@ class AdminSettingsActivity : AppCompatActivity() {
             if (loadedApps.isEmpty()) renderAllowList() else renderAllowListRows(loadedApps)
             renderPolicyLog()
         }
+
+        if (savedInstanceState == null) {
+            animateEntrance3D(
+                listOf(
+                    sectionHeaderLockdown,
+                    cardSecurity,
+                    cardStrongRestrictions,
+                    cardLocks,
+                    cardDigitalDetox
+                ),
+                baseDelayMs = 28L
+            )
+        }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putInt(STATE_SECTION, selectedSectionId)
-        outState.putBoolean(STATE_SHOW_HIDDEN, showHiddenSections)
+    private fun renderAllSections() {
+        domainsInput.setText(prefs.domains().sorted().joinToString("\n"))
+        blockedKeywordsInput.setText(prefs.blockedKeywords().sorted().joinToString("\n"))
+        scheduleWindowsInput.setText(prefs.scheduleWindows)
+
+        renderOwner()
+        renderDigitalDetox()
+        renderDefaultLauncher()
+        renderRecoveryState()
+        renderAdminWindow()
+        renderUpdate()
+        renderMode()
+        renderBrowserToggles()
+        renderStrongRestrictions()
+        renderLocks()
+        renderDisplay()
+        renderNetworkSystem()
+        renderCustomLockScreen()
+        renderAppAccessPin()
+        renderSchedule()
+        renderAllowList()
+        renderPolicyLog()
     }
 
     override fun onResume() {
@@ -511,13 +594,10 @@ class AdminSettingsActivity : AppCompatActivity() {
             finish()
             return
         }
-        // Adopt the opt-in only once Android really resolves Home to this app, so a
-        // dismissed system prompt cannot leave an enabled kiosk that owns nothing.
         if (pendingHomeRequest) {
             reconcileDefaultLauncherResult()
             updateGuardPermissionsStatus()
         } else {
-            // Coming back from the system Home picker can change which policy applies.
             policy.applyPolicy()
             ScreenLockService.sync(this)
             renderOwner()
@@ -525,18 +605,21 @@ class AdminSettingsActivity : AppCompatActivity() {
             renderDefaultLauncher()
             renderCustomLockScreenStatus()
             renderCustomLockScreenSummary()
+            renderInlineClockSelector()
             renderLockSecurityState()
+            renderDisplayTimeoutState()
+            renderDnsState()
             renderRecoveryState()
             renderAdminWindow()
             scheduleAdminWindowTick()
             updateGuardPermissionsStatus()
             renderPolicyLog()
         }
-        // Jumped here from the launcher's update banner: land on the Security/Update section.
+        // Jumped here from the launcher's update banner: smooth-scroll directly to cardUpdate.
         if (intent?.getIntExtra(EXTRA_UPDATE_VERSION, 0)?.let { it > 0 } == true) {
             intent?.removeExtra(EXTRA_UPDATE_VERSION)
-            sectionChips.check(R.id.chipAdminSecurity)
-            applySectionFilter(R.id.chipAdminSecurity, resetScroll = true)
+            highlightJumpButton(jumpButtons.last().first)
+            scrollToTarget(cardUpdate)
             if (availableUpdate == null) checkForUpdates(manual = true)
         }
     }
@@ -560,291 +643,262 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupSectionOrganization() {
-        sectionSpecs = listOf(
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_OWNER,
-                titleRes = R.string.eyebrow_device_owner,
-                categoryRes = R.string.admin_cat_device,
-                card = cardOwner,
-                matchesChip = { it == R.id.chipAdminDevice }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_DIGITAL_DETOX,
-                titleRes = R.string.eyebrow_digital_detox,
-                categoryRes = R.string.admin_cat_security,
-                card = cardDigitalDetox,
-                matchesChip = { it == R.id.chipAdminSecurity }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_SECURITY,
-                titleRes = R.string.eyebrow_security,
-                categoryRes = R.string.admin_cat_security,
-                card = cardSecurity,
-                matchesChip = { it == R.id.chipAdminSecurity }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_ADMIN_WINDOW,
-                titleRes = R.string.eyebrow_admin_window,
-                categoryRes = R.string.admin_cat_device_security,
-                card = cardAdminWindow,
-                matchesChip = { it == R.id.chipAdminDevice || it == R.id.chipAdminSecurity }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_GUARD_PERMISSIONS,
-                titleRes = R.string.eyebrow_guard_permissions,
-                categoryRes = R.string.admin_cat_security,
-                card = cardGuardPermissions,
-                matchesChip = { it == R.id.chipAdminSecurity }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_HOME_LAYOUT,
-                titleRes = R.string.eyebrow_home_layout,
-                categoryRes = R.string.admin_cat_security,
-                card = cardHomeLayout,
-                matchesChip = { it == R.id.chipAdminSecurity }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_UPDATE,
-                titleRes = R.string.eyebrow_update,
-                categoryRes = R.string.admin_cat_security,
-                card = cardUpdate,
-                matchesChip = { it == R.id.chipAdminSecurity }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_MODE,
-                titleRes = R.string.eyebrow_kiosk_mode,
-                categoryRes = R.string.admin_cat_browser,
-                card = cardMode,
-                matchesChip = { it == R.id.chipAdminBrowser }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_BROWSER,
-                titleRes = R.string.eyebrow_kiosk_browser,
-                categoryRes = R.string.admin_cat_browser,
-                card = cardBrowser,
-                matchesChip = { it == R.id.chipAdminBrowser }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_CUSTOM_LOCK,
-                titleRes = R.string.eyebrow_custom_lock_screen,
-                categoryRes = R.string.admin_cat_lock_screen,
-                card = cardCustomLockScreen,
-                matchesChip = { it == R.id.chipAdminLockScreen }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_ALLOWLIST,
-                titleRes = R.string.eyebrow_allowed_apps,
-                categoryRes = R.string.admin_cat_apps,
-                card = cardAllowlist,
-                matchesChip = { it == R.id.chipAdminApps }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_SCHEDULE,
-                titleRes = R.string.eyebrow_schedule,
-                categoryRes = R.string.admin_cat_apps,
-                card = cardSchedule,
-                matchesChip = { it == R.id.chipAdminApps }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_STRONG_RESTRICTIONS,
-                titleRes = R.string.eyebrow_strong_restrictions,
-                categoryRes = R.string.admin_cat_locks,
-                card = cardStrongRestrictions,
-                matchesChip = { it == R.id.chipAdminLocks }
-            ),
-            AdminSectionSpec(
-                id = AdminSectionPolicy.SECTION_LOCKS,
-                titleRes = R.string.eyebrow_device_locks,
-                categoryRes = R.string.admin_cat_locks,
-                card = cardLocks,
-                matchesChip = { it == R.id.chipAdminLocks }
-            )
+    // --------------------------------------------------- 5-category quick-jump bar
+    private fun setupCategoryQuickJumpBar() {
+        jumpButtons = listOf(
+            findViewById<MaterialButton>(R.id.jumpLockdown) to sectionHeaderLockdown,
+            findViewById<MaterialButton>(R.id.jumpApps) to sectionHeaderApps,
+            findViewById<MaterialButton>(R.id.jumpDisplay) to sectionHeaderDisplay,
+            findViewById<MaterialButton>(R.id.jumpNetwork) to sectionHeaderNetwork,
+            findViewById<MaterialButton>(R.id.jumpOwner) to sectionHeaderOwner
         )
+        highlightJumpButton(jumpButtons.first().first)
+        jumpButtons.forEach { (button, target) ->
+            button.enable3DPressPhysics(0.96f, 2f)
+            button.setOnClickListener {
+                highlightJumpButton(button)
+                scrollToTarget(target)
+            }
+        }
+    }
 
-        organizeSectionsButton.setOnClickListener { showOrganizeSectionsDialog() }
-        toggleHiddenSectionsButton.setOnClickListener {
-            val hiddenCount = prefs.hiddenAdminSections().size
-            if (hiddenCount == 0 && !showHiddenSections) {
-                toast(getString(R.string.admin_no_hidden_toast))
+    private fun highlightJumpButton(activeBtn: MaterialButton) {
+        val brandColor = colorOf(R.color.brand)
+        val brandSoftColor = colorOf(R.color.brand_soft)
+        val rimColor = colorOf(R.color.divider_rim)
+        val primaryText = colorOf(R.color.text_primary)
+        jumpButtons.forEach { (btn, _) ->
+            val selected = btn === activeBtn
+            btn.backgroundTintList = ColorStateList.valueOf(
+                if (selected) brandSoftColor else Color.TRANSPARENT
+            )
+            btn.strokeColor = ColorStateList.valueOf(
+                if (selected) brandColor else rimColor
+            )
+            btn.setTextColor(if (selected) brandColor else primaryText)
+        }
+    }
+
+    private fun scrollToTarget(target: View) {
+        adminScroll.post {
+            val offsetTop = (target.top - dp(8)).coerceAtLeast(0)
+            adminScroll.smoothScrollTo(0, offsetTop)
+        }
+    }
+
+    // --------------------------------------------------- display & brightness
+    private fun setupDisplayUi() {
+        timeoutGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (syncingDisplayTimeout || !isChecked) return@addOnButtonCheckedListener
+            val timeoutMs = when (checkedId) {
+                R.id.timeout30s -> 30_000L
+                R.id.timeout1m -> 60_000L
+                R.id.timeout2m -> 120_000L
+                R.id.timeout5m -> 300_000L
+                R.id.timeout10m -> 600_000L
+                else -> 60_000L
+            }
+            prefs.screenTimeoutMs = timeoutMs
+            val label = timeoutLabel(timeoutMs)
+            prefs.logPolicy(getString(R.string.log_display_timeout_fmt, label))
+            applyLocks()
+            toast(getString(R.string.display_timeout_saved_fmt, label))
+        }
+
+        openDisplaySettingsButton.setOnClickListener {
+            openSystemSettings(
+                Intent(Settings.ACTION_DISPLAY_SETTINGS),
+                fallbackIntent = Intent(Settings.ACTION_SETTINGS)
+            )
+        }
+    }
+
+    private fun renderDisplay() {
+        displayTogglesContainer.removeAllViews()
+        addToggle(
+            displayTogglesContainer,
+            getString(R.string.lock_stay_awake),
+            getString(R.string.lock_stay_awake_desc),
+            prefs.stayAwake
+        ) {
+            prefs.stayAwake = it
+            applyLocks()
+        }
+        renderDisplayTimeoutState()
+    }
+
+    private fun renderDisplayTimeoutState() {
+        val current = KioskNetworkPolicy.clampScreenTimeoutMs(prefs.screenTimeoutMs)
+        syncingDisplayTimeout = true
+        timeoutGroup.check(
+            when (current) {
+                30_000L -> R.id.timeout30s
+                120_000L -> R.id.timeout2m
+                300_000L -> R.id.timeout5m
+                600_000L -> R.id.timeout10m
+                else -> R.id.timeout1m
+            }
+        )
+        syncingDisplayTimeout = false
+    }
+
+    private fun timeoutLabel(timeoutMs: Long): String = when (timeoutMs) {
+        30_000L -> getString(R.string.timeout_30s)
+        120_000L -> getString(R.string.timeout_2m)
+        300_000L -> getString(R.string.timeout_5m)
+        600_000L -> getString(R.string.timeout_10m)
+        else -> getString(R.string.timeout_1m)
+    }
+
+    // --------------------------------------------------- network & system controls
+    private fun setupNetworkSystemUi() {
+        dnsModeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (syncingDnsUi || !isChecked) return@addOnButtonCheckedListener
+            val mode = when (checkedId) {
+                R.id.dnsModeCloudflare -> KioskNetworkPolicy.DNS_MODE_CLOUDFLARE
+                R.id.dnsModeCustom -> KioskNetworkPolicy.DNS_MODE_CUSTOM
+                else -> KioskNetworkPolicy.DNS_MODE_AUTO
+            }
+            prefs.privateDnsMode = mode
+            if (mode != KioskNetworkPolicy.DNS_MODE_CUSTOM) {
+                prefs.logPolicy(getString(R.string.log_dns_updated_fmt, mode))
+                applyLocks()
+                toast(getString(R.string.dns_saved_toast))
+            }
+            renderDnsState()
+        }
+
+        dnsApplyButton.setOnClickListener {
+            val cleaned = KioskNetworkPolicy.normalizeDnsHost(dnsHostInput.text?.toString())
+            if (cleaned == null) {
+                toast(getString(R.string.dns_invalid_host))
+                dnsHostInput.requestFocus()
                 return@setOnClickListener
             }
-            showHiddenSections = !showHiddenSections
-            applySectionFilter(selectedSectionId, resetScroll = false)
+            prefs.privateDnsMode = KioskNetworkPolicy.DNS_MODE_CUSTOM
+            prefs.privateDnsHost = cleaned
+            dnsHostInput.setText(cleaned)
+            prefs.logPolicy(getString(R.string.log_dns_updated_fmt, cleaned))
+            applyLocks()
+            renderDnsState()
+            toast(getString(R.string.dns_saved_toast))
         }
     }
 
-    private fun applySectionFilter(chipId: Int, resetScroll: Boolean) {
-        selectedSectionId = chipId
-        val showAll = chipId == R.id.chipAdminAll
-        val order = prefs.adminSectionOrder()
-        val hidden = prefs.hiddenAdminSections()
-        val specMap = sectionSpecs.associateBy { it.id }
-        val orderedSpecs = order.mapNotNull { specMap[it] }
-
-        val desiredChildren = orderedSpecs.map { it.card } + adminHiddenEmptyText
-        val needsReorder = adminContent.childCount != desiredChildren.size ||
-            desiredChildren.indices.any { adminContent.getChildAt(it) !== desiredChildren[it] }
-        if (needsReorder) {
-            adminContent.removeAllViews()
-            orderedSpecs.forEach { adminContent.addView(it.card) }
-            adminContent.addView(adminHiddenEmptyText)
+    private fun renderNetworkSystem() {
+        networkSystemTogglesContainer.removeAllViews()
+        addToggle(
+            networkSystemTogglesContainer,
+            getString(R.string.lock_wifi_title),
+            getString(R.string.lock_wifi_desc),
+            prefs.wifiLocked
+        ) {
+            prefs.wifiLocked = it
+            applyLocks()
         }
-
-        if (hidden.isEmpty()) {
-            showHiddenSections = false
+        addToggle(
+            networkSystemTogglesContainer,
+            getString(R.string.lock_bluetooth_title),
+            getString(R.string.lock_bluetooth_desc),
+            prefs.bluetoothLocked
+        ) {
+            prefs.bluetoothLocked = it
+            applyLocks()
         }
+        addToggle(
+            networkSystemTogglesContainer,
+            getString(R.string.lock_usb),
+            getString(R.string.lock_usb_desc),
+            prefs.usbLocked
+        ) {
+            prefs.usbLocked = it
+            applyLocks()
+        }
+        addToggle(
+            networkSystemTogglesContainer,
+            getString(R.string.lock_adb_title),
+            getString(R.string.lock_adb_desc),
+            prefs.adbLocked
+        ) {
+            prefs.adbLocked = it
+            applyLocks()
+        }
+        renderDnsState()
+    }
 
-        var firstVisibleFound = false
-        orderedSpecs.forEach { spec ->
-            val isHidden = spec.id in hidden
-            val matches = showAll || spec.matchesChip(chipId)
-            val isVisible = matches && (!isHidden || showHiddenSections)
-
-            spec.card.visibility = if (isVisible) View.VISIBLE else View.GONE
-            syncCardHiddenBanner(spec, isHidden && showHiddenSections)
-
-            if (isVisible) {
-                (spec.card.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                    val targetMargin = if (!firstVisibleFound) 0 else dp(14)
-                    if (lp.topMargin != targetMargin) {
-                        lp.topMargin = targetMargin
-                        spec.card.layoutParams = lp
-                    }
-                }
-                firstVisibleFound = true
+    private fun renderDnsState() {
+        val mode = KioskNetworkPolicy.normalizeDnsMode(prefs.privateDnsMode)
+        syncingDnsUi = true
+        dnsModeGroup.check(
+            when (mode) {
+                KioskNetworkPolicy.DNS_MODE_CLOUDFLARE -> R.id.dnsModeCloudflare
+                KioskNetworkPolicy.DNS_MODE_CUSTOM -> R.id.dnsModeCustom
+                else -> R.id.dnsModeAuto
             }
+        )
+        if (dnsHostInput.text.isNullOrBlank() && prefs.privateDnsHost.isNotBlank()) {
+            dnsHostInput.setText(prefs.privateDnsHost)
         }
+        syncingDnsUi = false
 
-        adminHiddenEmptyText.visibility = if (firstVisibleFound) View.GONE else View.VISIBLE
-        updateHiddenSectionsButton(hidden.size)
+        val isCustom = mode == KioskNetworkPolicy.DNS_MODE_CUSTOM
+        dnsHostInputLayout.visibility = if (isCustom) View.VISIBLE else View.GONE
+        dnsApplyButton.visibility = if (isCustom) View.VISIBLE else View.GONE
 
-        if (resetScroll) {
-            adminScroll.scrollTo(0, 0)
-        }
-    }
-
-    private fun updateHiddenSectionsButton(hiddenCount: Int) {
-        toggleHiddenSectionsButton.text = when {
-            hiddenCount == 0 -> getString(R.string.admin_hidden_none)
-            showHiddenSections -> getString(R.string.admin_hide_hidden_fmt, hiddenCount)
-            else -> getString(R.string.admin_show_hidden_fmt, hiddenCount)
-        }
-    }
-
-    private fun syncCardHiddenBanner(spec: AdminSectionSpec, showBanner: Boolean) {
-        val inner = (spec.card as? ViewGroup)?.getChildAt(0) as? LinearLayout ?: return
-        var banner = inner.findViewWithTag<View>(TAG_HIDDEN_BANNER)
-        if (showBanner) {
-            if (banner == null) {
-                val row = LinearLayout(this).apply {
-                    tag = TAG_HIDDEN_BANNER
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setBackgroundResource(R.drawable.bg_pill)
-                    setPadding(dp(10), dp(4), dp(4), dp(4))
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { bottomMargin = dp(8) }
-                }
-                val label = TextView(this).apply {
-                    setText(R.string.admin_section_hidden_badge)
-                    textSize = 11f
-                    setTextColor(colorOf(R.color.text_secondary))
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                }
-                val unhideBtn = MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
-                    setText(R.string.admin_section_unhide)
-                    textSize = 11f
-                    minHeight = dp(32)
-                    minimumHeight = dp(32)
-                    setPadding(dp(8), 0, dp(8), 0)
-                    setOnClickListener {
-                        val updated = prefs.hiddenAdminSections().toMutableSet()
-                        updated.remove(spec.id)
-                        prefs.setHiddenAdminSections(updated)
-                        applySectionFilter(selectedSectionId, resetScroll = false)
-                    }
-                }
-                row.addView(label)
-                row.addView(unhideBtn)
-                inner.addView(row, 0)
-                banner = row
+        dnsStatusText.text = when (mode) {
+            KioskNetworkPolicy.DNS_MODE_CLOUDFLARE -> getString(R.string.dns_status_cloudflare)
+            KioskNetworkPolicy.DNS_MODE_CUSTOM -> {
+                val resolved = KioskNetworkPolicy.normalizeDnsHost(prefs.privateDnsHost)
+                if (resolved != null) getString(R.string.dns_status_custom_fmt, resolved)
+                else getString(R.string.dns_invalid_host)
             }
-            banner.visibility = View.VISIBLE
-            spec.card.alpha = 0.88f
-        } else {
-            banner?.visibility = View.GONE
-            spec.card.alpha = 1f
+            else -> getString(R.string.dns_status_auto)
         }
     }
 
-    private fun showOrganizeSectionsDialog() {
-        val dialogView = layoutInflater.inflate(R.layout.dialog_organize_sections, null)
-        val container = dialogView.findViewById<LinearLayout>(R.id.organizeSectionsContainer)
-        val specMap = sectionSpecs.associateBy { it.id }
-
-        var workingOrder = prefs.adminSectionOrder().toMutableList()
-        val workingHidden = prefs.hiddenAdminSections().toMutableSet()
-
-        lateinit var renderRows: () -> Unit
-        renderRows = {
-            container.removeAllViews()
-            workingOrder.forEachIndexed { index, id ->
-                val spec = specMap[id] ?: return@forEachIndexed
-                val row = layoutInflater.inflate(R.layout.item_organize_section, container, false)
-                val titleView = row.findViewById<TextView>(R.id.orgSectionTitle)
-                val categoryView = row.findViewById<TextView>(R.id.orgSectionCategory)
-                val upBtn = row.findViewById<ImageButton>(R.id.orgSectionMoveUp)
-                val downBtn = row.findViewById<ImageButton>(R.id.orgSectionMoveDown)
-                val visibleSwitch = row.findViewById<SwitchMaterial>(R.id.orgSectionVisibleSwitch)
-
-                titleView.setText(spec.titleRes)
-                categoryView.setText(spec.categoryRes)
-
-                upBtn.isEnabled = index > 0
-                upBtn.alpha = if (index > 0) 1f else 0.3f
-                upBtn.setOnClickListener {
-                    workingOrder = AdminSectionPolicy.moveSection(workingOrder, id, -1).toMutableList()
-                    renderRows()
-                }
-
-                downBtn.isEnabled = index < workingOrder.lastIndex
-                downBtn.alpha = if (index < workingOrder.lastIndex) 1f else 0.3f
-                downBtn.setOnClickListener {
-                    workingOrder = AdminSectionPolicy.moveSection(workingOrder, id, +1).toMutableList()
-                    renderRows()
-                }
-
-                visibleSwitch.setOnCheckedChangeListener(null)
-                visibleSwitch.isChecked = id !in workingHidden
-                visibleSwitch.setOnCheckedChangeListener { _, isVisible ->
-                    if (isVisible) workingHidden.remove(id) else workingHidden.add(id)
-                }
-
-                container.addView(row)
-            }
+    // --------------------------------------------------- backup & restore config
+    private fun setupBackupRestoreUi() {
+        backupExportButton.setOnClickListener {
+            val json = KioskConfigBackup.exportJson(prefs)
+            val clipboard = getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Ironclax Config JSON", json))
+            prefs.logPolicy(getString(R.string.log_backup_exported))
+            renderPolicyLog()
+            toast(getString(R.string.backup_copied_toast))
         }
+        backupImportButton.setOnClickListener { showImportConfigDialog() }
+    }
 
-        renderRows()
-
+    private fun showImportConfigDialog() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.backup_import_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 5
+            maxLines = 10
+            gravity = Gravity.TOP or Gravity.START
+            setTextColor(colorOf(R.color.text_primary))
+            textSize = 12f
+            applyMonoTypography(false)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
         MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.admin_organize_sections)
-            .setView(dialogView)
+            .setTitle(R.string.backup_import_title)
+            .setView(input)
             .setNegativeButton(R.string.cancel, null)
-            .setNeutralButton(R.string.admin_section_reset_default) { _, _ ->
-                prefs.setAdminSectionOrder(AdminSectionPolicy.DEFAULT_ORDER)
-                prefs.setHiddenAdminSections(emptySet())
-                showHiddenSections = false
-                applySectionFilter(selectedSectionId, resetScroll = false)
-                toast(getString(R.string.admin_sections_reset_toast))
-            }
-            .setPositiveButton(R.string.save) { _, _ ->
-                prefs.setAdminSectionOrder(workingOrder)
-                prefs.setHiddenAdminSections(workingHidden)
-                if (workingHidden.isEmpty()) showHiddenSections = false
-                applySectionFilter(selectedSectionId, resetScroll = false)
+            .setPositiveButton(R.string.backup_import_apply) { _, _ ->
+                when (val result = KioskConfigBackup.importJson(input.text?.toString(), prefs)) {
+                    is KioskConfigBackup.ImportResult.Success -> {
+                        ScheduleController.refresh(this)
+                        policy.applyPolicy()
+                        ScreenLockService.sync(this)
+                        prefs.logPolicy(getString(R.string.log_backup_imported_fmt, result.appliedFields))
+                        renderAllSections()
+                        toast(getString(R.string.backup_import_success_fmt, result.appliedFields))
+                    }
+                    is KioskConfigBackup.ImportResult.Invalid -> {
+                        toast(getString(R.string.backup_import_error_fmt, result.reason))
+                    }
+                }
             }
             .show()
     }
@@ -975,7 +1029,6 @@ class AdminSettingsActivity : AppCompatActivity() {
             if (adminActive) R.string.admin_active_badge else R.string.activate_admin
         )
         activateAdminButton.alpha = if (adminActive) 0.7f else 1f
-        // The way out only exists while this app really owns the device.
         releaseOwnerButton.visibility = if (policy.isDeviceOwner) View.VISIBLE else View.GONE
     }
 
@@ -1039,7 +1092,6 @@ class AdminSettingsActivity : AppCompatActivity() {
         renderKioskState()
     }
 
-    /** The explicit kiosk state, which survives a launcher change until Admin changes it. */
     private fun renderKioskState() {
         val enabled = prefs.kioskEnabled == true
         kioskStateDetail.setText(
@@ -1217,10 +1269,6 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Opens an Android Settings screen cleanly while Admin Settings is open by granting the
-     * configured temporary admin unlock window, releasing lock task mode, and re-applying policy.
-     */
     private fun openSystemSettings(
         targetIntent: Intent,
         fallbackIntent: Intent? = Intent(Settings.ACTION_SETTINGS),
@@ -1759,29 +1807,11 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
         addToggle(
             locksContainer,
-            getString(R.string.lock_usb),
-            getString(R.string.lock_usb_desc),
-            prefs.usbLocked
-        ) {
-            prefs.usbLocked = it
-            applyLocks()
-        }
-        addToggle(
-            locksContainer,
             getString(R.string.lock_date_time),
             getString(R.string.lock_date_time_desc),
             prefs.dateTimeLocked
         ) {
             prefs.dateTimeLocked = it
-            applyLocks()
-        }
-        addToggle(
-            locksContainer,
-            getString(R.string.lock_stay_awake),
-            getString(R.string.lock_stay_awake_desc),
-            prefs.stayAwake
-        ) {
-            prefs.stayAwake = it
             applyLocks()
         }
         addToggle(
@@ -1844,7 +1874,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             text = subtitle
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
             setTextColor(colorOf(R.color.text_secondary))
-            textSize = 11f
+            textSize = 11.5f
             setLineSpacing(dp(2).toFloat(), 1f)
         })
 
@@ -1858,9 +1888,6 @@ class AdminSettingsActivity : AppCompatActivity() {
         row.addView(switch)
         target.addView(row)
     }
-
-    private var syncingAdminLockSize = false
-    private var syncingAdminLockSecurity = false
 
     // -------------------------------------------------------- custom lock screen
     private fun renderCustomLockScreen() {
@@ -1879,6 +1906,15 @@ class AdminSettingsActivity : AppCompatActivity() {
             ScreenLockService.sync(this)
             renderCustomLockScreenStatus()
             renderPolicyLog()
+        }
+
+        inlineClockButtons.forEach { (style, btn) ->
+            btn.enable3DPressPhysics(0.96f, 2f)
+            btn.setOnClickListener {
+                prefs.lockClockStyle = style.id
+                renderInlineClockSelector()
+                renderCustomLockScreenSummary()
+            }
         }
 
         adminLockSecurityGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -1907,11 +1943,11 @@ class AdminSettingsActivity : AppCompatActivity() {
         adminLockGlobalSizeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (syncingAdminLockSize || !isChecked) return@addOnButtonCheckedListener
             val targetSize = when (checkedId) {
-                R.id.adminLockSizeMedium -> com.kiosk.launcher.data.LockScreenConfig.LockWidgetSize.MEDIUM
-                R.id.adminLockSizeLarge -> com.kiosk.launcher.data.LockScreenConfig.LockWidgetSize.LARGE
-                else -> com.kiosk.launcher.data.LockScreenConfig.LockWidgetSize.SMALL
+                R.id.adminLockSizeMedium -> LockScreenConfig.LockWidgetSize.MEDIUM
+                R.id.adminLockSizeLarge -> LockScreenConfig.LockWidgetSize.LARGE
+                else -> LockScreenConfig.LockWidgetSize.SMALL
             }
-            val updated = com.kiosk.launcher.data.LockScreenConfig.applyGlobalSize(
+            val updated = LockScreenConfig.applyGlobalSize(
                 prefs.lockWidgetSlots(),
                 targetSize
             )
@@ -1922,8 +1958,72 @@ class AdminSettingsActivity : AppCompatActivity() {
         lockNoteInput.setText(prefs.lockScreenNote)
         renderCustomLockScreenStatus()
         renderCustomLockScreenSummary()
+        renderInlineClockSelector()
         renderLockSecurityState()
         updateQuickAppsButtonLabel()
+    }
+
+    private fun renderInlineClockSelector() {
+        val theme = LockTheme.fromId(prefs.lockTheme)
+        val accent = LockAccent.fromId(prefs.lockAccent)
+        val activeStyle = LockClockStyle.fromId(prefs.lockClockStyle)
+        val accentInt = accent.colorArgb
+        val now = Date()
+
+        adminLockClockPreviewCard.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+        ).apply {
+            cornerRadius = dp(18).toFloat()
+            setStroke(dp(1), LockScreenCustomizerSheet.withAlpha(accentInt, 0x66))
+        }
+
+        adminLockClockPreviewBadge.text = getString(LockScreenCustomizerSheet.clockStyleLabelRes(activeStyle))
+        adminLockClockPreviewBadge.setTextColor(accentInt)
+        adminLockClockPreviewBadge.background = GradientDrawable().apply {
+            cornerRadius = dp(999).toFloat()
+            setColor(LockScreenCustomizerSheet.withAlpha(accentInt, 0x26))
+            setStroke(dp(1), LockScreenCustomizerSheet.withAlpha(accentInt, 0x66))
+        }
+
+        val secStr = if (prefs.lockShowSeconds) SimpleDateFormat(":ss", Locale.getDefault()).format(now) else ""
+        val timePattern = if (prefs.lockClock24Hour) "HH:mm" else "h:mm a"
+        val formattedTime = SimpleDateFormat(timePattern, Locale.getDefault()).format(now) + secStr
+
+        if (activeStyle == LockClockStyle.STACKED) {
+            adminLockClockPreviewTime.visibility = View.GONE
+            adminLockClockPreviewStacked.visibility = View.VISIBLE
+            adminLockClockPreviewHours.text =
+                SimpleDateFormat(if (prefs.lockClock24Hour) "HH" else "hh", Locale.getDefault()).format(now)
+            adminLockClockPreviewMinutes.text = SimpleDateFormat("mm", Locale.getDefault()).format(now)
+            UiTypography.applyClockStyle(adminLockClockPreviewHours, LockClockStyle.STACKED)
+            UiTypography.applyClockStyle(adminLockClockPreviewMinutes, LockClockStyle.STACKED)
+            adminLockClockPreviewMinutes.setTextColor(accentInt)
+        } else {
+            adminLockClockPreviewStacked.visibility = View.GONE
+            adminLockClockPreviewTime.visibility = View.VISIBLE
+            UiTypography.applyClockStyle(adminLockClockPreviewTime, activeStyle)
+            adminLockClockPreviewTime.text =
+                if (activeStyle == LockClockStyle.TECH_MONO) "[$formattedTime]" else formattedTime
+            adminLockClockPreviewTime.setTextColor(
+                if (activeStyle == LockClockStyle.RETRO) accentInt else Color.WHITE
+            )
+        }
+        adminLockClockPreviewDate.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)
+
+        val brandColor = colorOf(R.color.brand)
+        val brandSoftColor = colorOf(R.color.brand_soft)
+        val rimColor = colorOf(R.color.divider_rim)
+        val primaryText = colorOf(R.color.text_primary)
+        inlineClockButtons.forEach { (style, btn) ->
+            val selected = style == activeStyle
+            UiTypography.applyClockStyle(btn, style)
+            btn.backgroundTintList = ColorStateList.valueOf(
+                if (selected) brandSoftColor else Color.TRANSPARENT
+            )
+            btn.strokeColor = ColorStateList.valueOf(if (selected) brandColor else rimColor)
+            btn.setTextColor(if (selected) brandColor else primaryText)
+        }
     }
 
     private fun renderLockSecurityState() {
@@ -1994,26 +2094,26 @@ class AdminSettingsActivity : AppCompatActivity() {
     private fun renderCustomLockScreenSummary() {
         val slots = prefs.lockWidgetSlots()
         val enabledCount = slots.count { it.enabled }
-        val uniform = com.kiosk.launcher.data.LockScreenConfig.uniformSizeOrNull(slots)
+        val uniform = LockScreenConfig.uniformSizeOrNull(slots)
         syncingAdminLockSize = true
         when (uniform) {
-            com.kiosk.launcher.data.LockScreenConfig.LockWidgetSize.SMALL ->
+            LockScreenConfig.LockWidgetSize.SMALL ->
                 adminLockGlobalSizeGroup.check(R.id.adminLockSizeSmall)
-            com.kiosk.launcher.data.LockScreenConfig.LockWidgetSize.MEDIUM ->
+            LockScreenConfig.LockWidgetSize.MEDIUM ->
                 adminLockGlobalSizeGroup.check(R.id.adminLockSizeMedium)
-            com.kiosk.launcher.data.LockScreenConfig.LockWidgetSize.LARGE ->
+            LockScreenConfig.LockWidgetSize.LARGE ->
                 adminLockGlobalSizeGroup.check(R.id.adminLockSizeLarge)
             null -> adminLockGlobalSizeGroup.clearChecked()
         }
         syncingAdminLockSize = false
 
-        val theme = com.kiosk.launcher.data.LockScreenConfig.LockTheme.fromId(prefs.lockTheme)
+        val theme = LockTheme.fromId(prefs.lockTheme)
         val themeName = getString(LockScreenCustomizerSheet.themeLabelRes(theme))
         val sizeLabel = getString(
             when (uniform) {
-                com.kiosk.launcher.data.LockScreenConfig.LockWidgetSize.SMALL -> R.string.lock_size_mode_small
-                com.kiosk.launcher.data.LockScreenConfig.LockWidgetSize.MEDIUM -> R.string.lock_size_mode_medium
-                com.kiosk.launcher.data.LockScreenConfig.LockWidgetSize.LARGE -> R.string.lock_size_mode_large
+                LockScreenConfig.LockWidgetSize.SMALL -> R.string.lock_size_mode_small
+                LockScreenConfig.LockWidgetSize.MEDIUM -> R.string.lock_size_mode_medium
+                LockScreenConfig.LockWidgetSize.LARGE -> R.string.lock_size_mode_large
                 null -> R.string.lock_size_mode_mixed
             }
         )
@@ -2381,8 +2481,5 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_UPDATE_VERSION = "update_version_code"
-        private const val STATE_SECTION = "admin_section_id"
-        private const val STATE_SHOW_HIDDEN = "admin_show_hidden"
-        private const val TAG_HIDDEN_BANNER = "hidden_section_banner"
     }
 }

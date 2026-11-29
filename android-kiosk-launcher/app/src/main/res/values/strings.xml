@@ -770,4 +770,88 @@
     <string name="lock_detox_active_detail">Admin settings disabled</string>
     <string name="lock_detox_ready_detail">Ready to arm in Admin</string>
     <string name="lock_detox_footer_fmt">Target lock: %1$s</string>
+
+    <!-- 3D Typography & 8-Style Clock Selector -->
+    <string name="lock_cust_preview_label">LIVE PREVIEW</string>
+    <string name="lock_clock_geometric">Geometric</string>
+    <string name="lock_clock_retro">Digital</string>
+    <string name="lock_clock_serif">Serif</string>
+    <string name="lock_clock_tech_mono">Mono</string>
+    <string name="lock_clock_inline_label">Clock font &amp; live preview</string>
+
+    <!-- Admin 5-Category Vertical Architecture -->
+    <string name="admin_jump_lockdown">Lockdown</string>
+    <string name="admin_jump_apps">Apps</string>
+    <string name="admin_jump_display">Display</string>
+    <string name="admin_jump_network">Network</string>
+    <string name="admin_jump_owner">Owner &amp; Backup</string>
+
+    <string name="admin_section_01_num">01</string>
+    <string name="admin_section_01_title">Lockdown &amp; Security</string>
+    <string name="admin_section_01_sub">PINs, Digital Detox, Safe Mode, Factory Reset &amp; hardware locks</string>
+
+    <string name="admin_section_02_num">02</string>
+    <string name="admin_section_02_title">App &amp; Kiosk Management</string>
+    <string name="admin_section_02_sub">Launcher mode, allowed apps, schedules &amp; home folders</string>
+
+    <string name="admin_section_03_num">03</string>
+    <string name="admin_section_03_title">Lock Screen &amp; Display</string>
+    <string name="admin_section_03_sub">Clock font selector, lock styling, screen timeout &amp; brightness</string>
+
+    <string name="admin_section_04_num">04</string>
+    <string name="admin_section_04_title">Network &amp; System Controls</string>
+    <string name="admin_section_04_sub">Wi-Fi, Bluetooth, USB/ADB locks, Private DNS &amp; Kiosk Browser</string>
+
+    <string name="admin_section_05_num">05</string>
+    <string name="admin_section_05_title">Device Owner &amp; Maintenance</string>
+    <string name="admin_section_05_sub">Provisioning status, JSON backup/restore, guards &amp; updates</string>
+
+    <!-- Display & Brightness Controls -->
+    <string name="eyebrow_display_brightness">Display &amp; brightness</string>
+    <string name="display_desc">Control screen-off timeout and keep-awake policy when Device Owner is active.</string>
+    <string name="display_timeout_label">Screen sleep timeout</string>
+    <string name="timeout_30s">30s</string>
+    <string name="timeout_1m">1m</string>
+    <string name="timeout_2m">2m</string>
+    <string name="timeout_5m">5m</string>
+    <string name="timeout_10m">10m</string>
+    <string name="open_display_settings">Open Display &amp; Brightness</string>
+    <string name="display_timeout_saved_fmt">Screen timeout set to %1$s</string>
+    <string name="log_display_timeout_fmt">Screen timeout updated to %1$s</string>
+
+    <!-- Network & System Controls -->
+    <string name="eyebrow_network_system">Network &amp; system controls</string>
+    <string name="network_system_desc">Enforce Wi-Fi, Bluetooth, USB/ADB debugging, and Private DNS policies under Device Owner.</string>
+    <string name="lock_wifi_title">Lock Wi-Fi settings</string>
+    <string name="lock_wifi_desc">Prevent adding or editing Wi-Fi networks (DISALLOW_CONFIG_WIFI)</string>
+    <string name="lock_bluetooth_title">Lock Bluetooth settings</string>
+    <string name="lock_bluetooth_desc">Prevent pairing or modifying Bluetooth devices (DISALLOW_CONFIG_BLUETOOTH)</string>
+    <string name="lock_adb_title">Lock USB debugging (ADB)</string>
+    <string name="lock_adb_desc">Block ADB debugging and developer features (DISALLOW_DEBUGGING_FEATURES)</string>
+    <string name="network_private_dns_label">Private DNS enforcement</string>
+    <string name="dns_mode_auto">Auto</string>
+    <string name="dns_mode_cloudflare">Cloudflare</string>
+    <string name="dns_mode_custom">Custom</string>
+    <string name="dns_host_hint">Private DNS hostname (e.g. family.adguard-dns.com)</string>
+    <string name="dns_apply_button">Apply Private DNS</string>
+    <string name="dns_status_auto">Automatic — standard device DNS resolution</string>
+    <string name="dns_status_cloudflare">Enforced — Cloudflare Family malware &amp; adult filter (family.cloudflare-dns.com)</string>
+    <string name="dns_status_custom_fmt">Enforced — DoT hostname: %1$s</string>
+    <string name="dns_invalid_host">Enter a valid DNS hostname without spaces or http://</string>
+    <string name="dns_saved_toast">Private DNS policy updated</string>
+    <string name="log_dns_updated_fmt">Private DNS updated (%1$s)</string>
+
+    <!-- Backup & Restore Configuration -->
+    <string name="eyebrow_backup_restore">Backup &amp; restore config</string>
+    <string name="backup_restore_desc">Export all kiosk policies, allowed apps, DNS settings, and lock screen theme as portable JSON.</string>
+    <string name="backup_export_copy">Copy JSON backup</string>
+    <string name="backup_import_button">Import JSON</string>
+    <string name="backup_copied_toast">Configuration JSON copied to clipboard</string>
+    <string name="backup_import_title">Import configuration JSON</string>
+    <string name="backup_import_hint">Paste exported Ironclax JSON backup…</string>
+    <string name="backup_import_apply">Restore config</string>
+    <string name="backup_import_success_fmt">Restored %1$d configuration fields</string>
+    <string name="backup_import_error_fmt">Import failed: %1$s</string>
+    <string name="log_backup_exported">Configuration backup copied</string>
+    <string name="log_backup_imported_fmt">Configuration restored (%1$d fields)</string>
 </resources>

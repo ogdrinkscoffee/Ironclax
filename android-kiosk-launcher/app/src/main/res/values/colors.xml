@@ -11,7 +11,10 @@
     <color name="accent">#0D9488</color>
     <color name="accent_soft">#CCFBF1</color>
     <color name="success">#15803D</color>
-    <color name="divider">#E2E8F0</color>
+    <color name="divider">#DCE3EC</color>
+    <color name="divider_rim">#CBD5E1</color>
+    <color name="surface_elevated">#FFFFFF</color>
+    <color name="card_shadow">#1F0F172A</color>
     <color name="danger">#B42318</color>
     <color name="pill_bg">#EEF2F6</color>
     <color name="chip_bg">#EEF2F6</color>
