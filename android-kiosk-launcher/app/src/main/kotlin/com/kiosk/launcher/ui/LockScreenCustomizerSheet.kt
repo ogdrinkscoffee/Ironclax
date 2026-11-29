@@ -523,6 +523,7 @@ class LockScreenCustomizerSheet(
             LockWidgetType.SCHEDULE -> R.drawable.ic_widget_schedule
             LockWidgetType.SHIELD -> R.drawable.ic_widget_shield
             LockWidgetType.NOTE -> R.drawable.ic_widget_note
+            LockWidgetType.DETOX -> R.drawable.ic_widget_detox
         }
 
         fun widgetTitleRes(type: LockWidgetType): Int = when (type) {
@@ -535,6 +536,7 @@ class LockScreenCustomizerSheet(
             LockWidgetType.SCHEDULE -> R.string.lock_widget_schedule_title
             LockWidgetType.SHIELD -> R.string.lock_widget_shield_title
             LockWidgetType.NOTE -> R.string.lock_widget_note_title
+            LockWidgetType.DETOX -> R.string.lock_widget_detox_title
         }
 
         fun widgetDescRes(type: LockWidgetType): Int = when (type) {
@@ -547,6 +549,7 @@ class LockScreenCustomizerSheet(
             LockWidgetType.SCHEDULE -> R.string.lock_widget_schedule_desc
             LockWidgetType.SHIELD -> R.string.lock_widget_shield_desc
             LockWidgetType.NOTE -> R.string.lock_widget_note_desc
+            LockWidgetType.DETOX -> R.string.lock_widget_detox_desc
         }
 
         fun themeLabelRes(theme: LockTheme): Int = when (theme) {

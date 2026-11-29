@@ -29,7 +29,7 @@ class LockUnlockPolicyTest {
         assertFalse(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PIN, "12a4"))
         assertFalse(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PIN, "123"))
 
-        assertTrue(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "Ironclad99!"))
+        assertTrue(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "Ironclax99!"))
         assertTrue(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "ab12"))
         assertFalse(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "   "))
         assertFalse(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "abc"))
@@ -49,5 +49,27 @@ class LockUnlockPolicyTest {
 
         val two = listOf("a", "b")
         assertEquals(listOf("a", "b") to emptyList<String>(), LockUnlockPolicy.splitQuickLaunchColumns(two))
+    }
+
+    @Test
+    fun packHorizontalRowsBottomUpFillsHorizontalRowAndAddsOverflowRowsOnTop() {
+        val items = listOf("A", "B", "C", "D", "E")
+        val widths = listOf(100, 100, 100, 100, 100)
+        // maxRowWidth = 220 with spacing = 10 fits 2 items per row (100 + 10 + 100 = 210 <= 220)
+        // Bottom-first rows: [A, B], [C, D], [E] -> top-to-bottom order: [E], [C, D], [A, B]
+        val rows = LockUnlockPolicy.packHorizontalRowsBottomUp(
+            items = items,
+            itemWidthsPx = widths,
+            maxRowWidthPx = 220,
+            spacingPx = 10
+        )
+        assertEquals(
+            listOf(
+                listOf("E"),
+                listOf("C", "D"),
+                listOf("A", "B")
+            ),
+            rows
+        )
     }
 }

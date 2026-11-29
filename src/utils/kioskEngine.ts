@@ -1199,7 +1199,7 @@ export function attemptUninstallApp(
     const blocked: KioskState = {
       ...state,
       blockedNotice:
-        'Ironclad OS Launcher cannot be uninstalled while Device Owner is active (setUninstallBlocked = true).',
+        'Ironclax OS Launcher cannot be uninstalled while Device Owner is active (setUninstallBlocked = true).',
       events: appendEvent(
         state.events,
         'dpm.isUninstallBlocked("com.kiosk.launcher") -> true',

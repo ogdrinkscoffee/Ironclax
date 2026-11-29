@@ -150,7 +150,8 @@ object LockScreenConfig {
         TASKS("tasks", LockWidgetSize.MEDIUM),
         GOALS("goals", LockWidgetSize.MEDIUM),
         SCHEDULE("schedule", LockWidgetSize.SMALL),
-        SHIELD("shield", LockWidgetSize.SMALL);
+        SHIELD("shield", LockWidgetSize.SMALL),
+        DETOX("detox", LockWidgetSize.SMALL);
 
         companion object {
             fun fromId(id: String?): LockWidgetType? =
@@ -177,7 +178,8 @@ object LockScreenConfig {
         LockWidgetSlot(LockWidgetType.TASKS, enabled = false, size = LockWidgetSize.MEDIUM),
         LockWidgetSlot(LockWidgetType.GOALS, enabled = false, size = LockWidgetSize.MEDIUM),
         LockWidgetSlot(LockWidgetType.SCHEDULE, enabled = false, size = LockWidgetSize.SMALL),
-        LockWidgetSlot(LockWidgetType.SHIELD, enabled = false, size = LockWidgetSize.SMALL)
+        LockWidgetSlot(LockWidgetType.SHIELD, enabled = false, size = LockWidgetSize.SMALL),
+        LockWidgetSlot(LockWidgetType.DETOX, enabled = false, size = LockWidgetSize.SMALL)
     )
 
     fun encodeSlots(slots: List<LockWidgetSlot>): String =

@@ -116,13 +116,13 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.IroncladOS">
+        android:theme="@style/Theme.IronclaxOS">
 
         <activity
             android:name=".ui.KioskLauncherActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.IroncladOS">
+            android:theme="@style/Theme.IronclaxOS">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -165,7 +165,7 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:showWhenLocked="true"
-            android:theme="@style/Theme.IroncladOS.LockScreen"
+            android:theme="@style/Theme.IronclaxOS.LockScreen"
             android:turnScreenOn="true"
             android:windowSoftInputMode="adjustResize" />
 

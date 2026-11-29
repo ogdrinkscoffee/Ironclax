@@ -8,7 +8,7 @@
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
-        style="@style/Widget.IroncladOS.Toolbar"
+        style="@style/Widget.IronclaxOS.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="?attr/actionBarSize"
@@ -33,7 +33,7 @@
             android:paddingBottom="28dp">
 
             <com.google.android.material.card.MaterialCardView
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
@@ -47,7 +47,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_diagnostics"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:id="@+id/diagnosticsReport"
@@ -73,7 +73,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/diagnosticsRefresh"
-                    style="@style/Widget.IroncladOS.Button.Outlined"
+                    style="@style/Widget.IronclaxOS.Button.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
@@ -81,7 +81,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/diagnosticsCopy"
-                    style="@style/Widget.IroncladOS.Button.Outlined"
+                    style="@style/Widget.IronclaxOS.Button.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_marginStart="8dp"
@@ -91,7 +91,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/diagnosticsExport"
-                style="@style/Widget.IroncladOS.Button"
+                style="@style/Widget.IronclaxOS.Button"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"

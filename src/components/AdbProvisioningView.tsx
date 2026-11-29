@@ -14,14 +14,14 @@ interface CommandStep {
 const STEPS: CommandStep[] = [
   {
     id: 'install',
-    title: 'Install IroncladOS.apk on a factory-reset device',
+    title: 'Install IronclaxOS.apk on a factory-reset device',
     hint: 'Use the Download APK button first. The device must have no Google or user accounts before it can become Device Owner.',
-    command: 'adb install -r IroncladOS.apk',
+    command: 'adb install -r IronclaxOS.apk',
   },
   {
     id: 'device-owner',
     title: 'Set Device Owner',
-    hint: 'Grants the admin APIs. Kiosk locks start once Ironclad OS is the Home app (Admin → Default launcher), so a device you keep using stays untouched.',
+    hint: 'Grants the admin APIs. Kiosk locks start once Ironclax OS is the Home app (Admin → Default launcher), so a device you keep using stays untouched.',
     command: 'adb shell dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver',
   },
   {
@@ -112,7 +112,7 @@ export const AdbProvisioningView: React.FC = () => {
           {tr("Provision a device")}
         </h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          {tr("Four steps after downloading IroncladOS.apk to lock down a phone running")}{' '}
+          {tr("Four steps after downloading IronclaxOS.apk to lock down a phone running")}{' '}
           <span className="font-mono text-[13px] text-slate-800 dark:text-slate-200">
             com.kiosk.launcher
           </span>

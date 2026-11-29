@@ -1,6 +1,6 @@
 # Project notes
 
-Ironclad OS: an Android kiosk launcher (`android-kiosk-launcher/`) plus a marketing /
+Ironclax OS: an Android kiosk launcher (`android-kiosk-launcher/`) plus a marketing /
 docs site (Vite + React) that also serves the APK.
 
 ## Android policy decisions worth remembering
@@ -100,7 +100,7 @@ docs site (Vite + React) that also serves the APK.
   `public/downloads/latest.json`. `--check` fails if either disagrees with the shipped
   APK, and CI runs it.
 - The feed origin comes from `UPDATE_FEED_BASE_URL` (default
-  `https://ironclad-os.freecode.page`); the app's fallback lives in the
+  `https://ironclax-os.freecode.page`); the app's fallback lives in the
   `update_default_feed` string resource.
 
 ## Android unit tests

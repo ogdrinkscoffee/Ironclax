@@ -38,4 +38,40 @@ object LockUnlockPolicy {
         val right = capped.drop(COLUMN_CAPACITY).take(COLUMN_CAPACITY)
         return left to right
     }
+
+    /**
+     * Packs items horizontally left-to-right into rows that fit [maxRowWidthPx], and returns
+     * the rows in top-to-bottom display order so overflow rows are stacked on TOP of earlier rows
+     * without introducing any horizontal slider.
+     */
+    fun <T> packHorizontalRowsBottomUp(
+        items: List<T>,
+        itemWidthsPx: List<Int>,
+        maxRowWidthPx: Int,
+        spacingPx: Int
+    ): List<List<T>> {
+        if (items.isEmpty()) return emptyList()
+        val effectiveMaxWidth = maxRowWidthPx.coerceAtLeast(1)
+        val effectiveGap = spacingPx.coerceAtLeast(0)
+        val bottomFirstRows = mutableListOf<MutableList<T>>()
+        var currentRow = mutableListOf<T>()
+        var currentWidth = 0
+
+        items.forEachIndexed { index, item ->
+            val rawWidth = itemWidthsPx.getOrElse(index) { effectiveMaxWidth }.coerceAtLeast(1)
+            val widthWithGap = if (currentRow.isEmpty()) rawWidth else currentWidth + effectiveGap + rawWidth
+            if (currentRow.isNotEmpty() && widthWithGap > effectiveMaxWidth) {
+                bottomFirstRows += currentRow
+                currentRow = mutableListOf(item)
+                currentWidth = rawWidth
+            } else {
+                currentRow += item
+                currentWidth = widthWithGap
+            }
+        }
+        if (currentRow.isNotEmpty()) {
+            bottomFirstRows += currentRow
+        }
+        return bottomFirstRows.asReversed()
+    }
 }

@@ -74,7 +74,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/custSizeSmall"
-                style="@style/Widget.IroncladOS.SegmentedButton"
+                style="@style/Widget.IronclaxOS.SegmentedButton"
                 android:layout_width="0dp"
                 android:layout_height="34dp"
                 android:layout_weight="1"
@@ -86,7 +86,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/custSizeMedium"
-                style="@style/Widget.IroncladOS.SegmentedButton"
+                style="@style/Widget.IronclaxOS.SegmentedButton"
                 android:layout_width="0dp"
                 android:layout_height="34dp"
                 android:layout_weight="1"
@@ -98,7 +98,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/custSizeLarge"
-                style="@style/Widget.IroncladOS.SegmentedButton"
+                style="@style/Widget.IronclaxOS.SegmentedButton"
                 android:layout_width="0dp"
                 android:layout_height="34dp"
                 android:layout_weight="1"

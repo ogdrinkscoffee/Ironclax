@@ -12,16 +12,16 @@ else
 fi
 
 # Release build, signed with the committed kiosk-release.jks so the resulting
-# APK installs over earlier Ironclad OS downloads instead of asking for a reinstall.
+# APK installs over earlier Ironclax OS downloads instead of asking for a reinstall.
 $GRADLE assembleRelease
 
 APK=app/build/outputs/apk/release/app-release.apk
-cp "$APK" ../public/downloads/IroncladOS.apk
+cp "$APK" ../public/downloads/IronclaxOS.apk
 
 # Refresh the version/size the website shows from the APK that was just copied,
 # and regenerate public/downloads/latest.json — the feed installed kiosks read
 # to find and verify in-app updates.
 (cd .. && node scripts/apk-meta.mjs)
 
-echo "Signed APK built and copied to public/downloads/IroncladOS.apk"
+echo "Signed APK built and copied to public/downloads/IronclaxOS.apk"
 echo "In-app update feed written to public/downloads/latest.json"

@@ -52,7 +52,7 @@ export function resolveFeedOrigin(options: {
 export function buildUpdateFeedPayload(
   meta: UpdateFeedMeta,
   origin: string,
-  apkFileName = 'IroncladOS.apk',
+  apkFileName = 'IronclaxOS.apk',
 ): UpdateFeedPayload {
   const cleanOrigin = origin.replace(/\/+$/, '');
   return {

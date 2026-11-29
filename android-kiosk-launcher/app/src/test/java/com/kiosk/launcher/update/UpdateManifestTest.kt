@@ -26,7 +26,7 @@ class UpdateManifestTest {
     private fun json(
         version: String = "1.3.0",
         code: Int = 7,
-        url: String = "https://example.com/downloads/IroncladOS.apk",
+        url: String = "https://example.com/downloads/IronclaxOS.apk",
         hash: String = sha,
         size: Long = 5_000_000L
     ) = """
@@ -87,11 +87,11 @@ class UpdateManifestTest {
     @Test
     fun resolvesRelativeApkUrlAndSiteRootCandidates() {
         val manifest = UpdateManifest.parse(
-            json(url = "IroncladOS.apk"),
+            json(url = "IronclaxOS.apk"),
             feedUrl = "https://example.com/downloads/latest.json"
         )
         assertNotNull(manifest)
-        assertEquals("https://example.com/downloads/IroncladOS.apk", manifest!!.apkUrl)
+        assertEquals("https://example.com/downloads/IronclaxOS.apk", manifest!!.apkUrl)
 
         assertEquals(
             listOf(
@@ -110,7 +110,7 @@ class UpdateManifestTest {
         )
 
         assertEquals(
-            "https://example.com/downloads/IroncladOS.apk",
+            "https://example.com/downloads/IronclaxOS.apk",
             UpdateManifest.siblingApkUrl("https://example.com/downloads/latest.json")
         )
     }

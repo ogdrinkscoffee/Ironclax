@@ -108,7 +108,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/updateButton"
-            style="@style/Widget.IroncladOS.Button.Text"
+            style="@style/Widget.IronclaxOS.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/update_action" />
@@ -159,15 +159,80 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/modeActionButton"
-            style="@style/Widget.IroncladOS.Button.Text"
+            style="@style/Widget.IronclaxOS.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/open_kiosk_browser" />
     </LinearLayout>
 
+    <!-- Digital Detox active / preview banner -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/detoxBanner"
+        style="@style/Widget.IronclaxOS.Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="@color/accent_soft"
+        app:strokeColor="@color/accent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="10dp">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_detox"
+                app:tint="@color/accent" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/detoxBannerTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/detox_home_title"
+                    android:textAlignment="viewStart"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/detoxBannerCountdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textAlignment="viewStart"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/detoxPreviewDismiss"
+                style="@style/Widget.IronclaxOS.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/detox_preview_close"
+                android:visibility="gone" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
     <!-- Streak -->
     <com.google.android.material.card.MaterialCardView
-        style="@style/Widget.IroncladOS.Card"
+        style="@style/Widget.IronclaxOS.Card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp">
@@ -182,7 +247,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/eyebrow_recovery_streak"
-                android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -214,7 +279,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/markCleanDay"
-                    style="@style/Widget.IroncladOS.Button"
+                    style="@style/Widget.IronclaxOS.Button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
@@ -264,7 +329,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/openBrowserHomeButton"
-            style="@style/Widget.IroncladOS.Button.Outlined"
+            style="@style/Widget.IronclaxOS.Button.Outlined"
             android:layout_width="wrap_content"
             android:layout_height="34dp"
             android:layout_marginStart="8dp"
@@ -308,7 +373,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/focusButton"
-            style="@style/Widget.IroncladOS.Button.Outlined"
+            style="@style/Widget.IronclaxOS.Button.Outlined"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -316,7 +381,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/adminButton"
-            style="@style/Widget.IroncladOS.Button.Outlined"
+            style="@style/Widget.IronclaxOS.Button.Outlined"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="8dp"
@@ -325,7 +390,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/panicButton"
-            style="@style/Widget.IroncladOS.Button"
+            style="@style/Widget.IronclaxOS.Button"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginStart="8dp"

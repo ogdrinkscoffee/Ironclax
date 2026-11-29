@@ -51,7 +51,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/custResetButton"
-            style="@style/Widget.IroncladOS.Button.Text"
+            style="@style/Widget.IronclaxOS.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/lock_customizer_reset"
@@ -59,7 +59,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/custDoneButton"
-            style="@style/Widget.IroncladOS.Button.Text"
+            style="@style/Widget.IronclaxOS.Button.Text"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/done"
@@ -153,7 +153,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custClockEditorial"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -165,7 +165,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custClockBold"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -177,7 +177,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custClockStacked"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -189,7 +189,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custClockCompact"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -266,7 +266,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custCardFrosted"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -278,7 +278,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custCardTinted"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -290,7 +290,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custCardSolid"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -302,7 +302,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custCardOutline"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -323,7 +323,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custCornerSharp"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="36dp"
                     android:layout_weight="1"
@@ -335,7 +335,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custCornerRounded"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="36dp"
                     android:layout_weight="1"
@@ -347,7 +347,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custCornerPill"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="36dp"
                     android:layout_weight="1"
@@ -397,7 +397,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custAllSmall"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -409,7 +409,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custAllMedium"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -421,7 +421,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custAllLarge"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -473,7 +473,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custUnlockSwipe"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -485,7 +485,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custUnlockPin"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -497,7 +497,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/custUnlockPassword"
-                    style="@style/Widget.IroncladOS.SegmentedButton"
+                    style="@style/Widget.IronclaxOS.SegmentedButton"
                     android:layout_width="0dp"
                     android:layout_height="38dp"
                     android:layout_weight="1"
@@ -510,7 +510,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/custSetUnlockPassButton"
-                style="@style/Widget.IroncladOS.Button.Outlined"
+                style="@style/Widget.IronclaxOS.Button.Outlined"
                 android:layout_width="match_parent"
                 android:layout_height="38dp"
                 android:layout_marginTop="8dp"

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
+import com.kiosk.launcher.admin.AdminSectionPolicy
+import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.schedule.KioskSchedule
 import com.kiosk.launcher.schedule.KioskWindow
 import com.kiosk.launcher.schedule.ScheduleParse
@@ -886,6 +888,82 @@ class KioskPreferences(context: Context) {
             putRaw(KEY_HOME_ITEMS_ORDER, array.toString())
         }
 
+    // --------------------------------------------------- digital detox & admin sections
+    var digitalDetoxStartedMs: Long
+        get() = prefs.getLong(KEY_DETOX_STARTED_MS, 0L).coerceAtLeast(0L)
+        set(value) { prefs.edit().putLong(KEY_DETOX_STARTED_MS, value.coerceAtLeast(0L)).apply() }
+
+    var digitalDetoxUntilMs: Long
+        get() = prefs.getLong(KEY_DETOX_UNTIL_MS, 0L).coerceAtLeast(0L)
+        set(value) { prefs.edit().putLong(KEY_DETOX_UNTIL_MS, value.coerceAtLeast(0L)).apply() }
+
+    var digitalDetoxDurationMinutes: Int
+        get() = DigitalDetoxPolicy.clampMinutes(
+            prefs.getInt(KEY_DETOX_DURATION_MINUTES, DigitalDetoxPolicy.DEFAULT_MINUTES)
+        )
+        set(value) {
+            prefs.edit()
+                .putInt(KEY_DETOX_DURATION_MINUTES, DigitalDetoxPolicy.clampMinutes(value))
+                .apply()
+        }
+
+    var digitalDetoxShowOnHome: Boolean
+        get() = bool(KEY_DETOX_SHOW_ON_HOME, true)
+        set(value) = setBool(KEY_DETOX_SHOW_ON_HOME, value)
+
+    fun isDigitalDetoxActive(nowMs: Long = System.currentTimeMillis()): Boolean =
+        DigitalDetoxPolicy.isActive(digitalDetoxUntilMs, nowMs)
+
+    fun digitalDetoxRemainingMs(nowMs: Long = System.currentTimeMillis()): Long =
+        DigitalDetoxPolicy.remainingMs(digitalDetoxUntilMs, nowMs)
+
+    fun startDigitalDetox(
+        durationMinutes: Int = digitalDetoxDurationMinutes,
+        nowMs: Long = System.currentTimeMillis()
+    ): Long {
+        val clamped = DigitalDetoxPolicy.clampMinutes(durationMinutes)
+        val until = DigitalDetoxPolicy.computeUntilMs(nowMs, clamped)
+        prefs.edit()
+            .putInt(KEY_DETOX_DURATION_MINUTES, clamped)
+            .putLong(KEY_DETOX_STARTED_MS, nowMs)
+            .putLong(KEY_DETOX_UNTIL_MS, until)
+            .apply()
+        return until
+    }
+
+    fun clearDigitalDetox() {
+        prefs.edit()
+            .putLong(KEY_DETOX_STARTED_MS, 0L)
+            .putLong(KEY_DETOX_UNTIL_MS, 0L)
+            .apply()
+    }
+
+    fun adminSectionOrder(): List<String> {
+        val raw = prefs.getString(KEY_ADMIN_SECTION_ORDER, null) ?: return AdminSectionPolicy.DEFAULT_ORDER
+        val saved = runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { array.optString(it) }
+        }.getOrDefault(emptyList())
+        return AdminSectionPolicy.normalizeOrder(saved)
+    }
+
+    fun setAdminSectionOrder(order: List<String>) {
+        val normalized = AdminSectionPolicy.normalizeOrder(order)
+        val array = JSONArray()
+        normalized.forEach { array.put(it) }
+        putRaw(KEY_ADMIN_SECTION_ORDER, array.toString())
+    }
+
+    fun hiddenAdminSections(): Set<String> =
+        AdminSectionPolicy.normalizeHidden(
+            prefs.getStringSet(KEY_ADMIN_HIDDEN_SECTIONS, emptySet()).orEmpty()
+        )
+
+    fun setHiddenAdminSections(hidden: Set<String>) {
+        val normalized = AdminSectionPolicy.normalizeHidden(hidden)
+        prefs.edit().putStringSet(KEY_ADMIN_HIDDEN_SECTIONS, normalized.toSet()).apply()
+    }
+
     companion object {
         const val DEFAULT_PIN = "1234"
         const val MIN_PIN_LENGTH = 4
@@ -991,6 +1069,12 @@ class KioskPreferences(context: Context) {
         private const val KEY_BEST = "best_streak"
         private const val KEY_LAST_CLEAN = "last_clean_day"
         private const val KEY_POLICY_LOG = "policy_log"
+        private const val KEY_DETOX_STARTED_MS = "digital_detox_started_ms"
+        private const val KEY_DETOX_UNTIL_MS = "digital_detox_until_ms"
+        private const val KEY_DETOX_DURATION_MINUTES = "digital_detox_duration_minutes"
+        private const val KEY_DETOX_SHOW_ON_HOME = "digital_detox_show_on_home"
+        private const val KEY_ADMIN_SECTION_ORDER = "admin_section_order_json"
+        private const val KEY_ADMIN_HIDDEN_SECTIONS = "admin_hidden_sections"
 
         private val DEFAULT_DOMAINS = setOf("wikipedia.org", "khanacademy.org")
         private val DEFAULT_BLOCKED_KEYWORDS = setOf("porn", "xxx", "nsfw", "onlyfans", "hentai", "xvideos", "xnxx")

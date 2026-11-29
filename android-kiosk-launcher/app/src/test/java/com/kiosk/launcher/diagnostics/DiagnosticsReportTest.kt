@@ -9,7 +9,7 @@ import org.junit.Test
 class DiagnosticsReportTest {
 
     private val headings = DiagnosticsHeadings(
-        title = "Ironclad OS diagnostics report",
+        title = "Ironclax OS diagnostics report",
         generated = "Generated",
         guards = "GUARD LAYERS",
         restrictions = "RESTRICTIONS IN EFFECT",
@@ -139,9 +139,9 @@ class DiagnosticsReportTest {
     fun `header carries app, android and device information`() {
         val text = render()
 
-        assertTrue(text.startsWith("Ironclad OS diagnostics report"))
+        assertTrue(text.startsWith("Ironclax OS diagnostics report"))
         assertTrue(text.contains("Generated T1700000000000"))
-        assertTrue(text.contains("Ironclad OS 1.2.1 (6) · Android 14 (SDK 34) · Google Pixel 7"))
+        assertTrue(text.contains("Ironclax OS 1.2.1 (6) · Android 14 (SDK 34) · Google Pixel 7"))
     }
 
     @Test

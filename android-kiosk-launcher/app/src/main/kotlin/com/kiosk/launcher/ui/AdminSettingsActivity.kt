@@ -22,6 +22,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -41,14 +42,18 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textfield.TextInputEditText
 import com.kiosk.launcher.R
+import com.kiosk.launcher.admin.AdminSectionPolicy
 import com.kiosk.launcher.admin.AppPasswordPolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
+import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.admin.KioskDeviceAdminReceiver
 import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskFolder
 import com.kiosk.launcher.data.KioskPreferences
+import com.kiosk.launcher.data.LockScreenConfig
+import com.kiosk.launcher.data.LockScreenConfig.LockWidgetType
 import com.kiosk.launcher.data.LockScreenShortcuts
 import com.kiosk.launcher.schedule.KioskSchedule
 import com.kiosk.launcher.schedule.ScheduleController
@@ -71,9 +76,14 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var updates: UpdateManager
 
     private lateinit var adminScroll: NestedScrollView
+    private lateinit var adminContent: LinearLayout
     private lateinit var sectionChips: ChipGroup
+    private lateinit var organizeSectionsButton: MaterialButton
+    private lateinit var toggleHiddenSectionsButton: MaterialButton
+    private lateinit var adminHiddenEmptyText: TextView
 
     private lateinit var cardOwner: View
+    private lateinit var cardDigitalDetox: View
     private lateinit var cardSecurity: View
     private lateinit var cardAdminWindow: View
     private lateinit var cardGuardPermissions: View
@@ -86,6 +96,23 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var cardSchedule: View
     private lateinit var cardStrongRestrictions: View
     private lateinit var cardLocks: View
+
+    private lateinit var detoxStatusText: TextView
+    private lateinit var detoxDurationValue: TextView
+    private lateinit var detoxMinusDayButton: MaterialButton
+    private lateinit var detoxMinusHourButton: MaterialButton
+    private lateinit var detoxPlusHourButton: MaterialButton
+    private lateinit var detoxPlusDayButton: MaterialButton
+    private lateinit var detoxPreset1h: MaterialButton
+    private lateinit var detoxPreset6h: MaterialButton
+    private lateinit var detoxPreset1d: MaterialButton
+    private lateinit var detoxPreset7d: MaterialButton
+    private lateinit var detoxPreset30d: MaterialButton
+    private lateinit var detoxPreset90d: MaterialButton
+    private lateinit var detoxShowHomeSwitch: SwitchMaterial
+    private lateinit var detoxWidgetSwitch: SwitchMaterial
+    private lateinit var detoxPreviewHomeButton: MaterialButton
+    private lateinit var detoxEnableSwitch: SwitchMaterial
 
     private lateinit var adminWindowStatus: TextView
     private lateinit var adminWindowMinusButton: MaterialButton
@@ -163,7 +190,18 @@ class AdminSettingsActivity : AppCompatActivity() {
     private var appSearchQuery: String = ""
     private var editingWeekendAllowlist = false
     private var syncingScheduleSwitch = false
+    private var syncingDetoxUi = false
     private var selectedSectionId: Int = R.id.chipAdminAll
+    private var showHiddenSections = false
+    private lateinit var sectionSpecs: List<AdminSectionSpec>
+
+    private data class AdminSectionSpec(
+        val id: String,
+        val titleRes: Int,
+        val categoryRes: Int,
+        val card: View,
+        val matchesChip: (Int) -> Boolean
+    )
 
     private val homeRoleLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -190,9 +228,15 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        prefs = KioskPreferences(this)
+        if (prefs.isDigitalDetoxActive()) {
+            val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs())
+            toast(getString(R.string.detox_admin_locked_toast_fmt, remaining))
+            finish()
+            return
+        }
         setContentView(R.layout.activity_admin_settings)
 
-        prefs = KioskPreferences(this)
         policy = DevicePolicyHelper(this)
         appRepo = InstalledAppsRepository(this)
         updates = UpdateManager(this)
@@ -210,11 +254,17 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
 
         adminScroll = findViewById(R.id.adminScroll)
+        adminContent = findViewById(R.id.adminContent)
         applyEdgeToEdge(toolbar, adminScroll)
         applyResponsiveWidth()
 
         sectionChips = findViewById(R.id.adminSectionChips)
+        organizeSectionsButton = findViewById(R.id.organizeSectionsButton)
+        toggleHiddenSectionsButton = findViewById(R.id.toggleHiddenSectionsButton)
+        adminHiddenEmptyText = findViewById(R.id.adminHiddenEmptyText)
+
         cardOwner = findViewById(R.id.cardOwner)
+        cardDigitalDetox = findViewById(R.id.cardDigitalDetox)
         cardSecurity = findViewById(R.id.cardSecurity)
         cardAdminWindow = findViewById(R.id.cardAdminWindow)
         cardGuardPermissions = findViewById(R.id.cardGuardPermissions)
@@ -227,6 +277,23 @@ class AdminSettingsActivity : AppCompatActivity() {
         cardSchedule = findViewById(R.id.cardSchedule)
         cardStrongRestrictions = findViewById(R.id.cardStrongRestrictions)
         cardLocks = findViewById(R.id.cardLocks)
+
+        detoxStatusText = findViewById(R.id.detoxStatusText)
+        detoxDurationValue = findViewById(R.id.detoxDurationValue)
+        detoxMinusDayButton = findViewById(R.id.detoxMinusDayButton)
+        detoxMinusHourButton = findViewById(R.id.detoxMinusHourButton)
+        detoxPlusHourButton = findViewById(R.id.detoxPlusHourButton)
+        detoxPlusDayButton = findViewById(R.id.detoxPlusDayButton)
+        detoxPreset1h = findViewById(R.id.detoxPreset1h)
+        detoxPreset6h = findViewById(R.id.detoxPreset6h)
+        detoxPreset1d = findViewById(R.id.detoxPreset1d)
+        detoxPreset7d = findViewById(R.id.detoxPreset7d)
+        detoxPreset30d = findViewById(R.id.detoxPreset30d)
+        detoxPreset90d = findViewById(R.id.detoxPreset90d)
+        detoxShowHomeSwitch = findViewById(R.id.detoxShowHomeSwitch)
+        detoxWidgetSwitch = findViewById(R.id.detoxWidgetSwitch)
+        detoxPreviewHomeButton = findViewById(R.id.detoxPreviewHomeButton)
+        detoxEnableSwitch = findViewById(R.id.detoxEnableSwitch)
 
         adminWindowStatus = findViewById(R.id.adminWindowStatus)
         adminWindowMinusButton = findViewById(R.id.adminWindowMinusButton)
@@ -284,6 +351,8 @@ class AdminSettingsActivity : AppCompatActivity() {
         setupAdminWindowUi()
         setupGuardPermissionsUi()
         setupHomeLayoutUi()
+        setupDigitalDetoxUi()
+        setupSectionOrganization()
         updateStatus = findViewById(R.id.updateStatus)
         updateDetail = findViewById(R.id.updateDetail)
         updateProgress = findViewById(R.id.updateProgress)
@@ -320,6 +389,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             LockScreenCustomizerSheet(this, prefs) {
                 renderCustomLockScreenSummary()
                 renderLockSecurityState()
+                renderDigitalDetox()
                 renderPolicyLog()
             }.show()
         }
@@ -360,6 +430,7 @@ class AdminSettingsActivity : AppCompatActivity() {
 
         if (savedInstanceState != null) {
             selectedSectionId = savedInstanceState.getInt(STATE_SECTION, R.id.chipAdminAll)
+            showHiddenSections = savedInstanceState.getBoolean(STATE_SHOW_HIDDEN, false)
         }
         sectionChips.setOnCheckedStateChangeListener { _, checkedIds ->
             val chipId = checkedIds.firstOrNull() ?: R.id.chipAdminAll
@@ -372,6 +443,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         applySectionFilter(restoredChip, resetScroll = false)
 
         renderOwner()
+        renderDigitalDetox()
         renderDefaultLauncher()
         renderRecoveryState()
         renderAdminWindow()
@@ -428,10 +500,17 @@ class AdminSettingsActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(STATE_SECTION, selectedSectionId)
+        outState.putBoolean(STATE_SHOW_HIDDEN, showHiddenSections)
     }
 
     override fun onResume() {
         super.onResume()
+        if (prefs.isDigitalDetoxActive()) {
+            val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs())
+            toast(getString(R.string.detox_admin_locked_toast_fmt, remaining))
+            finish()
+            return
+        }
         // Adopt the opt-in only once Android really resolves Home to this app, so a
         // dismissed system prompt cannot leave an enabled kiosk that owns nothing.
         if (pendingHomeRequest) {
@@ -442,6 +521,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             policy.applyPolicy()
             ScreenLockService.sync(this)
             renderOwner()
+            renderDigitalDetox()
             renderDefaultLauncher()
             renderCustomLockScreenStatus()
             renderCustomLockScreenSummary()
@@ -480,52 +560,402 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupSectionOrganization() {
+        sectionSpecs = listOf(
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_OWNER,
+                titleRes = R.string.eyebrow_device_owner,
+                categoryRes = R.string.admin_cat_device,
+                card = cardOwner,
+                matchesChip = { it == R.id.chipAdminDevice }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_DIGITAL_DETOX,
+                titleRes = R.string.eyebrow_digital_detox,
+                categoryRes = R.string.admin_cat_security,
+                card = cardDigitalDetox,
+                matchesChip = { it == R.id.chipAdminSecurity }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_SECURITY,
+                titleRes = R.string.eyebrow_security,
+                categoryRes = R.string.admin_cat_security,
+                card = cardSecurity,
+                matchesChip = { it == R.id.chipAdminSecurity }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_ADMIN_WINDOW,
+                titleRes = R.string.eyebrow_admin_window,
+                categoryRes = R.string.admin_cat_device_security,
+                card = cardAdminWindow,
+                matchesChip = { it == R.id.chipAdminDevice || it == R.id.chipAdminSecurity }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_GUARD_PERMISSIONS,
+                titleRes = R.string.eyebrow_guard_permissions,
+                categoryRes = R.string.admin_cat_security,
+                card = cardGuardPermissions,
+                matchesChip = { it == R.id.chipAdminSecurity }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_HOME_LAYOUT,
+                titleRes = R.string.eyebrow_home_layout,
+                categoryRes = R.string.admin_cat_security,
+                card = cardHomeLayout,
+                matchesChip = { it == R.id.chipAdminSecurity }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_UPDATE,
+                titleRes = R.string.eyebrow_update,
+                categoryRes = R.string.admin_cat_security,
+                card = cardUpdate,
+                matchesChip = { it == R.id.chipAdminSecurity }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_MODE,
+                titleRes = R.string.eyebrow_kiosk_mode,
+                categoryRes = R.string.admin_cat_browser,
+                card = cardMode,
+                matchesChip = { it == R.id.chipAdminBrowser }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_BROWSER,
+                titleRes = R.string.eyebrow_kiosk_browser,
+                categoryRes = R.string.admin_cat_browser,
+                card = cardBrowser,
+                matchesChip = { it == R.id.chipAdminBrowser }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_CUSTOM_LOCK,
+                titleRes = R.string.eyebrow_custom_lock_screen,
+                categoryRes = R.string.admin_cat_lock_screen,
+                card = cardCustomLockScreen,
+                matchesChip = { it == R.id.chipAdminLockScreen }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_ALLOWLIST,
+                titleRes = R.string.eyebrow_allowed_apps,
+                categoryRes = R.string.admin_cat_apps,
+                card = cardAllowlist,
+                matchesChip = { it == R.id.chipAdminApps }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_SCHEDULE,
+                titleRes = R.string.eyebrow_schedule,
+                categoryRes = R.string.admin_cat_apps,
+                card = cardSchedule,
+                matchesChip = { it == R.id.chipAdminApps }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_STRONG_RESTRICTIONS,
+                titleRes = R.string.eyebrow_strong_restrictions,
+                categoryRes = R.string.admin_cat_locks,
+                card = cardStrongRestrictions,
+                matchesChip = { it == R.id.chipAdminLocks }
+            ),
+            AdminSectionSpec(
+                id = AdminSectionPolicy.SECTION_LOCKS,
+                titleRes = R.string.eyebrow_device_locks,
+                categoryRes = R.string.admin_cat_locks,
+                card = cardLocks,
+                matchesChip = { it == R.id.chipAdminLocks }
+            )
+        )
+
+        organizeSectionsButton.setOnClickListener { showOrganizeSectionsDialog() }
+        toggleHiddenSectionsButton.setOnClickListener {
+            val hiddenCount = prefs.hiddenAdminSections().size
+            if (hiddenCount == 0 && !showHiddenSections) {
+                toast(getString(R.string.admin_no_hidden_toast))
+                return@setOnClickListener
+            }
+            showHiddenSections = !showHiddenSections
+            applySectionFilter(selectedSectionId, resetScroll = false)
+        }
+    }
+
     private fun applySectionFilter(chipId: Int, resetScroll: Boolean) {
         selectedSectionId = chipId
         val showAll = chipId == R.id.chipAdminAll
-        val showDevice = showAll || chipId == R.id.chipAdminDevice
-        val showSecurity = showAll || chipId == R.id.chipAdminSecurity
-        val showBrowser = showAll || chipId == R.id.chipAdminBrowser
-        val showLockScreen = showAll || chipId == R.id.chipAdminLockScreen
-        val showApps = showAll || chipId == R.id.chipAdminApps
-        val showLocks = showAll || chipId == R.id.chipAdminLocks
+        val order = prefs.adminSectionOrder()
+        val hidden = prefs.hiddenAdminSections()
+        val specMap = sectionSpecs.associateBy { it.id }
+        val orderedSpecs = order.mapNotNull { specMap[it] }
 
-        cardOwner.visibility = if (showDevice) View.VISIBLE else View.GONE
+        val desiredChildren = orderedSpecs.map { it.card } + adminHiddenEmptyText
+        val needsReorder = adminContent.childCount != desiredChildren.size ||
+            desiredChildren.indices.any { adminContent.getChildAt(it) !== desiredChildren[it] }
+        if (needsReorder) {
+            adminContent.removeAllViews()
+            orderedSpecs.forEach { adminContent.addView(it.card) }
+            adminContent.addView(adminHiddenEmptyText)
+        }
 
-        cardSecurity.visibility = if (showSecurity) View.VISIBLE else View.GONE
-        cardAdminWindow.visibility = if (showDevice || showSecurity) View.VISIBLE else View.GONE
-        cardGuardPermissions.visibility = if (showSecurity) View.VISIBLE else View.GONE
-        cardHomeLayout.visibility = if (showSecurity) View.VISIBLE else View.GONE
-        cardUpdate.visibility = if (showSecurity) View.VISIBLE else View.GONE
+        if (hidden.isEmpty()) {
+            showHiddenSections = false
+        }
 
-        cardMode.visibility = if (showBrowser) View.VISIBLE else View.GONE
-        cardBrowser.visibility = if (showBrowser) View.VISIBLE else View.GONE
+        var firstVisibleFound = false
+        orderedSpecs.forEach { spec ->
+            val isHidden = spec.id in hidden
+            val matches = showAll || spec.matchesChip(chipId)
+            val isVisible = matches && (!isHidden || showHiddenSections)
 
-        cardCustomLockScreen.visibility = if (showLockScreen) View.VISIBLE else View.GONE
+            spec.card.visibility = if (isVisible) View.VISIBLE else View.GONE
+            syncCardHiddenBanner(spec, isHidden && showHiddenSections)
 
-        cardAllowlist.visibility = if (showApps) View.VISIBLE else View.GONE
-        cardSchedule.visibility = if (showApps) View.VISIBLE else View.GONE
-
-        cardStrongRestrictions.visibility = if (showLocks) View.VISIBLE else View.GONE
-        cardLocks.visibility = if (showLocks) View.VISIBLE else View.GONE
-
-        val visibleCards = listOf(
-            cardOwner, cardSecurity, cardAdminWindow, cardGuardPermissions, cardHomeLayout, cardUpdate,
-            cardMode, cardBrowser, cardCustomLockScreen,
-            cardAllowlist, cardSchedule, cardStrongRestrictions, cardLocks
-        )
-        val firstVisible = visibleCards.firstOrNull { it.visibility == View.VISIBLE }
-
-        visibleCards.forEach { card ->
-            (card.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-                lp.topMargin = if (card === firstVisible) 0 else dp(14)
-                card.layoutParams = lp
+            if (isVisible) {
+                (spec.card.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                    val targetMargin = if (!firstVisibleFound) 0 else dp(14)
+                    if (lp.topMargin != targetMargin) {
+                        lp.topMargin = targetMargin
+                        spec.card.layoutParams = lp
+                    }
+                }
+                firstVisibleFound = true
             }
         }
+
+        adminHiddenEmptyText.visibility = if (firstVisibleFound) View.GONE else View.VISIBLE
+        updateHiddenSectionsButton(hidden.size)
 
         if (resetScroll) {
             adminScroll.scrollTo(0, 0)
         }
+    }
+
+    private fun updateHiddenSectionsButton(hiddenCount: Int) {
+        toggleHiddenSectionsButton.text = when {
+            hiddenCount == 0 -> getString(R.string.admin_hidden_none)
+            showHiddenSections -> getString(R.string.admin_hide_hidden_fmt, hiddenCount)
+            else -> getString(R.string.admin_show_hidden_fmt, hiddenCount)
+        }
+    }
+
+    private fun syncCardHiddenBanner(spec: AdminSectionSpec, showBanner: Boolean) {
+        val inner = (spec.card as? ViewGroup)?.getChildAt(0) as? LinearLayout ?: return
+        var banner = inner.findViewWithTag<View>(TAG_HIDDEN_BANNER)
+        if (showBanner) {
+            if (banner == null) {
+                val row = LinearLayout(this).apply {
+                    tag = TAG_HIDDEN_BANNER
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setBackgroundResource(R.drawable.bg_pill)
+                    setPadding(dp(10), dp(4), dp(4), dp(4))
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(8) }
+                }
+                val label = TextView(this).apply {
+                    setText(R.string.admin_section_hidden_badge)
+                    textSize = 11f
+                    setTextColor(colorOf(R.color.text_secondary))
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                val unhideBtn = MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                    setText(R.string.admin_section_unhide)
+                    textSize = 11f
+                    minHeight = dp(32)
+                    minimumHeight = dp(32)
+                    setPadding(dp(8), 0, dp(8), 0)
+                    setOnClickListener {
+                        val updated = prefs.hiddenAdminSections().toMutableSet()
+                        updated.remove(spec.id)
+                        prefs.setHiddenAdminSections(updated)
+                        applySectionFilter(selectedSectionId, resetScroll = false)
+                    }
+                }
+                row.addView(label)
+                row.addView(unhideBtn)
+                inner.addView(row, 0)
+                banner = row
+            }
+            banner.visibility = View.VISIBLE
+            spec.card.alpha = 0.88f
+        } else {
+            banner?.visibility = View.GONE
+            spec.card.alpha = 1f
+        }
+    }
+
+    private fun showOrganizeSectionsDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_organize_sections, null)
+        val container = dialogView.findViewById<LinearLayout>(R.id.organizeSectionsContainer)
+        val specMap = sectionSpecs.associateBy { it.id }
+
+        var workingOrder = prefs.adminSectionOrder().toMutableList()
+        val workingHidden = prefs.hiddenAdminSections().toMutableSet()
+
+        lateinit var renderRows: () -> Unit
+        renderRows = {
+            container.removeAllViews()
+            workingOrder.forEachIndexed { index, id ->
+                val spec = specMap[id] ?: return@forEachIndexed
+                val row = layoutInflater.inflate(R.layout.item_organize_section, container, false)
+                val titleView = row.findViewById<TextView>(R.id.orgSectionTitle)
+                val categoryView = row.findViewById<TextView>(R.id.orgSectionCategory)
+                val upBtn = row.findViewById<ImageButton>(R.id.orgSectionMoveUp)
+                val downBtn = row.findViewById<ImageButton>(R.id.orgSectionMoveDown)
+                val visibleSwitch = row.findViewById<SwitchMaterial>(R.id.orgSectionVisibleSwitch)
+
+                titleView.setText(spec.titleRes)
+                categoryView.setText(spec.categoryRes)
+
+                upBtn.isEnabled = index > 0
+                upBtn.alpha = if (index > 0) 1f else 0.3f
+                upBtn.setOnClickListener {
+                    workingOrder = AdminSectionPolicy.moveSection(workingOrder, id, -1).toMutableList()
+                    renderRows()
+                }
+
+                downBtn.isEnabled = index < workingOrder.lastIndex
+                downBtn.alpha = if (index < workingOrder.lastIndex) 1f else 0.3f
+                downBtn.setOnClickListener {
+                    workingOrder = AdminSectionPolicy.moveSection(workingOrder, id, +1).toMutableList()
+                    renderRows()
+                }
+
+                visibleSwitch.setOnCheckedChangeListener(null)
+                visibleSwitch.isChecked = id !in workingHidden
+                visibleSwitch.setOnCheckedChangeListener { _, isVisible ->
+                    if (isVisible) workingHidden.remove(id) else workingHidden.add(id)
+                }
+
+                container.addView(row)
+            }
+        }
+
+        renderRows()
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.admin_organize_sections)
+            .setView(dialogView)
+            .setNegativeButton(R.string.cancel, null)
+            .setNeutralButton(R.string.admin_section_reset_default) { _, _ ->
+                prefs.setAdminSectionOrder(AdminSectionPolicy.DEFAULT_ORDER)
+                prefs.setHiddenAdminSections(emptySet())
+                showHiddenSections = false
+                applySectionFilter(selectedSectionId, resetScroll = false)
+                toast(getString(R.string.admin_sections_reset_toast))
+            }
+            .setPositiveButton(R.string.save) { _, _ ->
+                prefs.setAdminSectionOrder(workingOrder)
+                prefs.setHiddenAdminSections(workingHidden)
+                if (workingHidden.isEmpty()) showHiddenSections = false
+                applySectionFilter(selectedSectionId, resetScroll = false)
+            }
+            .show()
+    }
+
+    // --------------------------------------------------------------- digital detox
+    private fun setupDigitalDetoxUi() {
+        val adjustDuration: (Int) -> Unit = { deltaMinutes ->
+            prefs.digitalDetoxDurationMinutes =
+                DigitalDetoxPolicy.clampMinutes(prefs.digitalDetoxDurationMinutes + deltaMinutes)
+            renderDigitalDetox()
+        }
+        val setDuration: (Int) -> Unit = { minutes ->
+            prefs.digitalDetoxDurationMinutes = DigitalDetoxPolicy.clampMinutes(minutes)
+            renderDigitalDetox()
+        }
+
+        detoxMinusDayButton.setOnClickListener { adjustDuration(-DigitalDetoxPolicy.MINUTES_PER_DAY) }
+        detoxMinusHourButton.setOnClickListener { adjustDuration(-DigitalDetoxPolicy.MINUTES_PER_HOUR) }
+        detoxPlusHourButton.setOnClickListener { adjustDuration(DigitalDetoxPolicy.MINUTES_PER_HOUR) }
+        detoxPlusDayButton.setOnClickListener { adjustDuration(DigitalDetoxPolicy.MINUTES_PER_DAY) }
+
+        detoxPreset1h.setOnClickListener { setDuration(60) }
+        detoxPreset6h.setOnClickListener { setDuration(6 * 60) }
+        detoxPreset1d.setOnClickListener { setDuration(DigitalDetoxPolicy.MINUTES_PER_DAY) }
+        detoxPreset7d.setOnClickListener { setDuration(7 * DigitalDetoxPolicy.MINUTES_PER_DAY) }
+        detoxPreset30d.setOnClickListener { setDuration(30 * DigitalDetoxPolicy.MINUTES_PER_DAY) }
+        detoxPreset90d.setOnClickListener { setDuration(90 * DigitalDetoxPolicy.MINUTES_PER_DAY) }
+
+        findViewById<View>(R.id.detoxShowHomeRow).setOnClickListener { detoxShowHomeSwitch.toggle() }
+        detoxShowHomeSwitch.setOnCheckedChangeListener { _, checked ->
+            if (syncingDetoxUi) return@setOnCheckedChangeListener
+            prefs.digitalDetoxShowOnHome = checked
+        }
+
+        findViewById<View>(R.id.detoxWidgetRow).setOnClickListener { detoxWidgetSwitch.toggle() }
+        detoxWidgetSwitch.setOnCheckedChangeListener { _, checked ->
+            if (syncingDetoxUi) return@setOnCheckedChangeListener
+            val updated = LockScreenConfig.setSlotEnabled(
+                prefs.lockWidgetSlots(),
+                LockWidgetType.DETOX,
+                checked
+            )
+            prefs.setLockWidgetSlots(updated)
+            renderCustomLockScreenSummary()
+        }
+
+        detoxPreviewHomeButton.setOnClickListener {
+            startActivity(
+                Intent(this, KioskLauncherActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(KioskLauncherActivity.EXTRA_PREVIEW_DETOX, true)
+            )
+        }
+
+        findViewById<View>(R.id.detoxEnableRow).setOnClickListener { detoxEnableSwitch.toggle() }
+        detoxEnableSwitch.setOnCheckedChangeListener { _, checked ->
+            if (syncingDetoxUi || !checked) return@setOnCheckedChangeListener
+            confirmStartDigitalDetox()
+        }
+    }
+
+    private fun renderDigitalDetox() {
+        syncingDetoxUi = true
+        val mins = prefs.digitalDetoxDurationMinutes
+        val formatted = DigitalDetoxPolicy.formatDurationShort(mins)
+        detoxDurationValue.text = getString(R.string.detox_duration_fmt, formatted)
+        detoxMinusDayButton.isEnabled = mins > DigitalDetoxPolicy.MIN_MINUTES
+        detoxMinusHourButton.isEnabled = mins > DigitalDetoxPolicy.MIN_MINUTES
+        detoxPlusHourButton.isEnabled = mins < DigitalDetoxPolicy.MAX_MINUTES
+        detoxPlusDayButton.isEnabled = mins < DigitalDetoxPolicy.MAX_MINUTES
+
+        val active = prefs.isDigitalDetoxActive()
+        if (active) {
+            val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs())
+            detoxStatusText.text = getString(R.string.detox_status_active_fmt, remaining)
+            detoxStatusText.setTextColor(colorOf(R.color.danger))
+        } else {
+            detoxStatusText.setText(R.string.detox_status_off)
+            detoxStatusText.setTextColor(colorOf(R.color.text_primary))
+        }
+
+        detoxShowHomeSwitch.isChecked = prefs.digitalDetoxShowOnHome
+        detoxWidgetSwitch.isChecked =
+            prefs.lockWidgetSlots().firstOrNull { it.type == LockWidgetType.DETOX }?.enabled == true
+        detoxEnableSwitch.isChecked = active
+        syncingDetoxUi = false
+    }
+
+    private fun confirmStartDigitalDetox() {
+        val mins = prefs.digitalDetoxDurationMinutes
+        val formatted = DigitalDetoxPolicy.formatDurationShort(mins)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.detox_confirm_title_fmt, formatted))
+            .setMessage(getString(R.string.detox_confirm_body_fmt, formatted))
+            .setOnCancelListener {
+                syncingDetoxUi = true
+                detoxEnableSwitch.isChecked = false
+                syncingDetoxUi = false
+            }
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                syncingDetoxUi = true
+                detoxEnableSwitch.isChecked = false
+                syncingDetoxUi = false
+            }
+            .setPositiveButton(R.string.detox_confirm_action) { _, _ ->
+                prefs.startDigitalDetox(mins)
+                prefs.logPolicy(getString(R.string.log_detox_started_fmt, formatted))
+                toast(getString(R.string.detox_started_toast_fmt, formatted))
+                finish()
+            }
+            .show()
     }
 
     // ---------------------------------------------------------------- provisioning
@@ -1952,5 +2382,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_UPDATE_VERSION = "update_version_code"
         private const val STATE_SECTION = "admin_section_id"
+        private const val STATE_SHOW_HIDDEN = "admin_show_hidden"
+        private const val TAG_HIDDEN_BANNER = "hidden_section_banner"
     }
 }

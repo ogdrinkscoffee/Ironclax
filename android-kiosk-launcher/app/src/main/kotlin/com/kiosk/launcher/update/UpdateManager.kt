@@ -125,7 +125,7 @@ class UpdateManager(private val context: Context) {
                 is UpdateInstaller.Event.ReadyToInstall -> {
                     val file = java.io.File(
                         activity.cacheDir,
-                        "IroncladOS-${manifest.versionCode}.apk"
+                        "IronclaxOS-${manifest.versionCode}.apk"
                     )
                     // Mark update install active BEFORE refreshing lock task packages so
                     // INSTALLER_PACKAGES are always included.

@@ -150,7 +150,7 @@
 }
 
 /* Compositor-only 60fps graphic keyframes */
-@keyframes ironclad-orbit-cw {
+@keyframes ironclax-orbit-cw {
   from {
     transform: rotate(0deg);
   }
@@ -159,7 +159,7 @@
   }
 }
 
-@keyframes ironclad-orbit-ccw {
+@keyframes ironclax-orbit-ccw {
   from {
     transform: rotate(360deg);
   }
@@ -168,7 +168,7 @@
   }
 }
 
-@keyframes ironclad-sweep {
+@keyframes ironclax-sweep {
   0% {
     transform: translate3d(0, -100%, 0);
     opacity: 0;
@@ -186,17 +186,17 @@
 }
 
 .gpu-orbit-cw {
-  animation: ironclad-orbit-cw 18s linear infinite;
+  animation: ironclax-orbit-cw 18s linear infinite;
   will-change: transform;
 }
 
 .gpu-orbit-ccw {
-  animation: ironclad-orbit-ccw 26s linear infinite;
+  animation: ironclax-orbit-ccw 26s linear infinite;
   will-change: transform;
 }
 
 .gpu-sweep {
-  animation: ironclad-sweep 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: ironclax-sweep 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: transform, opacity;
 }
 

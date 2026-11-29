@@ -66,7 +66,7 @@ object DiagnosticsReport {
         appendLine(snapshot.headings.title)
         appendLine("${snapshot.headings.generated} ${formatTime(snapshot.generatedAt)}")
         appendLine(
-            "Ironclad OS ${snapshot.appVersion} (${snapshot.versionCode}) · " +
+            "Ironclax OS ${snapshot.appVersion} (${snapshot.versionCode}) · " +
                 "Android ${snapshot.androidRelease} (SDK ${snapshot.sdkInt}) · ${snapshot.deviceModel}"
         )
         appendLine()

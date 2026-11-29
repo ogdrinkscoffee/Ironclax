@@ -108,8 +108,8 @@ data class UpdateManifest(
             return candidates.distinct()
         }
 
-        /** Resolves `IroncladOS.apk` next to [feedUrl] as a verified fallback when `apkUrl` 404s. */
-        fun siblingApkUrl(feedUrl: String, fileName: String = "IroncladOS.apk"): String? =
+        /** Resolves `IronclaxOS.apk` next to [feedUrl] as a verified fallback when `apkUrl` 404s. */
+        fun siblingApkUrl(feedUrl: String, fileName: String = "IronclaxOS.apk"): String? =
             runCatching { URI(feedUrl).resolve(fileName).toString() }
                 .getOrNull()
                 ?.takeIf { it.startsWith("https://") }

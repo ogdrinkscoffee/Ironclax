@@ -21,7 +21,7 @@ export const panelAr: Record<string, string> = {
   '(Discharging)': '(بيفرّغ)',
   '(Fully Charged)': '(البطارية مليانة)',
   '(Low Battery)': '(البطارية ضعيفة)',
-  '© 2026 Ironclad OS. All rights reserved.': '© 2026 Ironclad OS. كل الحقوق محفوظة.',
+  '© 2026 Ironclax OS. All rights reserved.': '© 2026 Ironclax OS. كل الحقوق محفوظة.',
   '+ Col': '+ عمود',
   '+ Diary Template': '+ قالب المفكرة',
   '+ Row': '+ صف',
@@ -321,8 +321,8 @@ export const panelAr: Record<string, string> = {
   'Kiosk Operation Mode': 'وضع تشغيل الكشك',
   'Kiosk Operation Mode & Branding': 'وضع تشغيل الكشك والعلامة',
   'Kiosk Owner': 'صاحب الكشك',
-  'Ironclad OS app icon': 'أيقونة تطبيق Ironclad OS',
-  'Ironclad OS Launcher (Device Owner)': 'مشغّل Ironclad OS (مالك الجهاز)',
+  'Ironclax OS app icon': 'أيقونة تطبيق Ironclax OS',
+  'Ironclax OS Launcher (Device Owner)': 'مشغّل Ironclax OS (مالك الجهاز)',
   'Kotlin Policy Execution Trace': 'أثر تنفيذ سياسات Kotlin',
   'Launched via': 'اتشغّل عن طريق',
   'left of': 'فاضل من',
@@ -644,16 +644,16 @@ export const panelAr: Record<string, string> = {
   'Copy command for': 'انسخ الأمر الخاص بـ',
 
   // Provisioning steps.
-  'Four steps after downloading IroncladOS.apk to lock down a phone running':
-    'أربع خطوات بعد ما تنزّل IroncladOS.apk عشان تقفل موبايل شغال بـ',
-  'Install IroncladOS.apk on a factory-reset device': 'سطّب IroncladOS.apk على جهاز متصفّر من المصنع',
+  'Four steps after downloading IronclaxOS.apk to lock down a phone running':
+    'أربع خطوات بعد ما تنزّل IronclaxOS.apk عشان تقفل موبايل شغال بـ',
+  'Install IronclaxOS.apk on a factory-reset device': 'سطّب IronclaxOS.apk على جهاز متصفّر من المصنع',
   'Use the Download APK button first. The device must have no Google or user accounts before it can become Device Owner.':
     'دوس على زرار تنزيل APK الأول. الجهاز لازم يكون مفيهوش حسابات Google ولا حسابات مستخدمين عشان يقدر يبقى مالك الجهاز.',
   'Set Device Owner': 'ظبط مالك الجهاز',
   'Enable the window guard': 'شغّل حارس النوافذ',
   'Reboot and verify': 'اعيد التشغيل وتأكد',
-  'Grants the admin APIs. Kiosk locks start once Ironclad OS is the Home app (Admin → Default launcher), so a device you keep using stays untouched.':
-    'بيدي صلاحيات الإدارة. قيود الكشك بتبدأ لما Ironclad OS يبقى تطبيق الشاشة الرئيسية (الإدارة ← المشغّل الافتراضي)، فالجهاز اللي بتستخدمه عادي بيفضل زي ما هو.',
+  'Grants the admin APIs. Kiosk locks start once Ironclax OS is the Home app (Admin → Default launcher), so a device you keep using stays untouched.':
+    'بيدي صلاحيات الإدارة. قيود الكشك بتبدأ لما Ironclax OS يبقى تطبيق الشاشة الرئيسية (الإدارة ← المشغّل الافتراضي)، فالجهاز اللي بتستخدمه عادي بيفضل زي ما هو.',
   'Optional. Blocks Settings and package-installer dialogs while the admin passcode is locked.':
     'اختياري. بيقفل نوافذ الإعدادات ومثبّت الحزم طول ما رمز مرور الإدارة مقفول.',
   'BootCompletedReceiver restores the kiosk home screen with all restrictions intact.':
@@ -688,20 +688,20 @@ export const panelAr: Record<string, string> = {
 
   // Legal & Terms modal
   'Intellectual property': 'الملكية الفكرية',
-  'All software, simulators, APK packages, source code, graphics and branding associated with Ironclad OS are the exclusive property of the creator and are protected by copyright law. All rights reserved.':
-    'كل البرامج والمحاكيات وحزم APK والكود المصدري والرسومات والعلامة التجارية الخاصة بـ Ironclad OS ملك للمطور لوحده ومحمية بقوانين حقوق النشر. كل الحقوق محفوظة.',
+  'All software, simulators, APK packages, source code, graphics and branding associated with Ironclax OS are the exclusive property of the creator and are protected by copyright law. All rights reserved.':
+    'كل البرامج والمحاكيات وحزم APK والكود المصدري والرسومات والعلامة التجارية الخاصة بـ Ironclax OS ملك للمطور لوحده ومحمية بقوانين حقوق النشر. كل الحقوق محفوظة.',
   'Permitted licence': 'الترخيص المسموح',
-  'You are granted a limited, personal, non-exclusive, non-transferable licence to use this web application and install the official Ironclad OS APK on Android devices that you own or are explicitly authorised to manage.':
-    'بيتمنحلك ترخيص محدود وشخصي وغير حصري ومش بيتنقل، عشان تستخدم التطبيق ده وتسطّب حزمة Ironclad OS APK الرسمية على أجهزة أندرويد تملكها أو مصرّح لك تديرها.',
+  'You are granted a limited, personal, non-exclusive, non-transferable licence to use this web application and install the official Ironclax OS APK on Android devices that you own or are explicitly authorised to manage.':
+    'بيتمنحلك ترخيص محدود وشخصي وغير حصري ومش بيتنقل، عشان تستخدم التطبيق ده وتسطّب حزمة Ironclax OS APK الرسمية على أجهزة أندرويد تملكها أو مصرّح لك تديرها.',
   'Usage restrictions': 'قيود الاستخدام',
-  'You may not copy, clone, scrape, modify, rebrand, decompile, reverse-engineer, mirror, sublicense or commercially distribute Ironclad OS, its UI design or its APK, in whole or in part, without prior written consent.':
-    'مينفعش تنسخ أو تستنسخ أو تسحب أو تعدّل أو تغيّر الاسم أو تفكّك أو تعمل هندسة عكسية أو تنشر أو ترخّص أو توزّع Ironclad OS أو تصميم واجهته أو ملف APK تجاريًا، كله أو جزء منه، من غير موافقة مكتوبة قبلها.',
+  'You may not copy, clone, scrape, modify, rebrand, decompile, reverse-engineer, mirror, sublicense or commercially distribute Ironclax OS, its UI design or its APK, in whole or in part, without prior written consent.':
+    'مينفعش تنسخ أو تستنسخ أو تسحب أو تعدّل أو تغيّر الاسم أو تفكّك أو تعمل هندسة عكسية أو تنشر أو ترخّص أو توزّع Ironclax OS أو تصميم واجهته أو ملف APK تجاريًا، كله أو جزء منه، من غير موافقة مكتوبة قبلها.',
   'Device Owner responsibility': 'مسؤولية مالك الجهاز',
-  'Ironclad OS uses Android Device Owner and DevicePolicyManager lockdown APIs. You are solely responsible for securing your administrator passcode, backing up your device before provisioning, and complying with applicable law.':
-    'Ironclad OS بيستخدم واجهات أندرويد بتاعة مالك الجهاز وقفل DevicePolicyManager. انت لوحدك المسؤول إنك تحافظ على رمز مرور المدير، وتاخد نسخة احتياطية قبل التهيئة، وتلتزم بالقانون.',
+  'Ironclax OS uses Android Device Owner and DevicePolicyManager lockdown APIs. You are solely responsible for securing your administrator passcode, backing up your device before provisioning, and complying with applicable law.':
+    'Ironclax OS بيستخدم واجهات أندرويد بتاعة مالك الجهاز وقفل DevicePolicyManager. انت لوحدك المسؤول إنك تحافظ على رمز مرور المدير، وتاخد نسخة احتياطية قبل التهيئة، وتلتزم بالقانون.',
   Disclaimer: 'إخلاء المسؤولية',
-  'Ironclad OS is provided “as is”, without warranties of any kind. The copyright holder assumes no liability for device lockouts, data loss or system issues resulting from installation or use.':
-    'Ironclad OS بيتم تقديمه «زي ما هو» من غير أي ضمانات. صاحب حقوق النشر مش مسؤول عن قفل الأجهزة ولا فقدان البيانات ولا أي مشاكل في النظام بتحصل بسبب التسطيب أو الاستخدام.',
+  'Ironclax OS is provided “as is”, without warranties of any kind. The copyright holder assumes no liability for device lockouts, data loss or system issues resulting from installation or use.':
+    'Ironclax OS بيتم تقديمه «زي ما هو» من غير أي ضمانات. صاحب حقوق النشر مش مسؤول عن قفل الأجهزة ولا فقدان البيانات ولا أي مشاكل في النظام بتحصل بسبب التسطيب أو الاستخدام.',
 
   // Policy inspector details & status formatting
   'Blocks booting into Android Safe Mode to bypass the kiosk launcher.':

@@ -193,7 +193,7 @@
                 android:orientation="vertical" />
         </ScrollView>
 
-        <!-- Quick-launch dock (non-swiping 4 left + 4 right vertical columns) -->
+        <!-- Quick-launch dock (horizontal rows, adding new rows on top without slider) -->
         <LinearLayout
             android:id="@+id/quickDockSection"
             android:layout_width="match_parent"
@@ -214,32 +214,13 @@
                 android:textStyle="bold" />
 
             <LinearLayout
-                android:id="@+id/quickAppsColumns"
+                android:id="@+id/quickAppsRowsContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:baselineAligned="false"
+                android:gravity="center_horizontal"
                 android:layoutDirection="ltr"
-                android:orientation="horizontal">
-
-                <LinearLayout
-                    android:id="@+id/quickAppsLeftColumn"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical" />
-
-                <Space
-                    android:layout_width="14dp"
-                    android:layout_height="1dp" />
-
-                <LinearLayout
-                    android:id="@+id/quickAppsRightColumn"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical" />
-            </LinearLayout>
+                android:orientation="vertical" />
         </LinearLayout>
 
         <!-- Swipe up or tap Unlock -->
@@ -277,7 +258,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/unlockButton"
-                style="@style/Widget.IroncladOS.Button.Outlined"
+                style="@style/Widget.IronclaxOS.Button.Outlined"
                 android:layout_width="wrap_content"
                 android:layout_height="44dp"
                 android:layout_marginTop="8dp"
@@ -373,7 +354,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/lockUnlockShowToggle"
-                    style="@style/Widget.IroncladOS.Button.Text"
+                    style="@style/Widget.IronclaxOS.Button.Text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/show"
@@ -399,7 +380,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/lockUnlockCancel"
-                    style="@style/Widget.IroncladOS.Button.Text"
+                    style="@style/Widget.IronclaxOS.Button.Text"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/cancel"
@@ -407,7 +388,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/lockUnlockSubmit"
-                    style="@style/Widget.IroncladOS.Button"
+                    style="@style/Widget.IronclaxOS.Button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"

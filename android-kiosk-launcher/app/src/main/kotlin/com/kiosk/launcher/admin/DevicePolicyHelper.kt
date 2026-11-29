@@ -463,7 +463,7 @@ class DevicePolicyHelper(context: Context) {
         get() = homePackage?.let { it != appContext.packageName && it != ANDROID_RESOLVER_PACKAGE } == true
 
     /**
-     * Pins Ironclad OS as Home. Only a device owner can do this silently; returns false
+     * Pins Ironclax OS as Home. Only a device owner can do this silently; returns false
      * otherwise, when Android refuses, or when Android still does not resolve Home to this app,
      * so callers can fall back to the system picker UI.
      */

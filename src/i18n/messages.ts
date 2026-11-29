@@ -1,5 +1,5 @@
 /**
- * UI strings for the Ironclad OS web console.
+ * UI strings for the Ironclax OS web console.
  *
  * English is the source of truth: `MessageKey` is derived from it, and the Arabic
  * dictionary is typed as `Record<MessageKey, string>`, so a missing translation is a
@@ -37,17 +37,17 @@ const en = {
   'theme.lightMode': 'Light mode',
   'theme.darkMode': 'Dark mode',
 
-  'download.apk': 'Download Ironclad OS',
-  'download.apkAria': 'Download the Ironclad OS Android APK',
+  'download.apk': 'Download Ironclax OS',
+  'download.apkAria': 'Download the Ironclax OS Android APK',
   // {size} and {version} are filled from src/generated/apkMeta.ts.
-  'download.apkTitle': 'Download the Ironclad OS APK ({size} MB, v{version})',
+  'download.apkTitle': 'Download the Ironclax OS APK ({size} MB, v{version})',
   'download.apkNotes': 'Free download · v{version} · Works offline · No account needed',
 
   'hero.eyebrow': 'System-level Android lockdown',
   'hero.title': 'Quit doomscrolling and porn or buy a new phone',
   'hero.lead':
-    'Ironclad OS locks down your Android device at the system level—permanently blocking porn, social media, and unwanted apps. Not even a factory reset can undo it (toggleable).',
-  'hero.cta': 'Download Ironclad OS APK',
+    'Ironclax OS locks down your Android device at the system level—permanently blocking porn, social media, and unwanted apps. Not even a factory reset can undo it (toggleable).',
+  'hero.cta': 'Download Ironclax OS APK',
   'hero.meta': 'v{version} · {size} MB · Android',
   'hero.bullet.reset': 'Survives factory resets',
   'hero.bullet.block': 'Porn & social media blocked',
@@ -55,7 +55,7 @@ const en = {
   'hero.bullet.bypass': 'No bypass, no off switch',
   'hero.imageAlt': 'A phone sealed inside a steel shield vault',
 
-  'features.eyebrow': 'Why Ironclad OS',
+  'features.eyebrow': 'Why Ironclax OS',
   'features.title': 'Six locks. No back doors.',
   'features.lead': 'Set your rules once, lock them in, and get your attention back.',
   'features.tag': 'Permanent',
@@ -80,9 +80,9 @@ const en = {
 
   'notice.title': 'Warning',
   'notice.body':
-    'Ironclad OS is permanent by design. Make sure you are ready before installing—not even a factory reset will revert your device.',
+    'Ironclax OS is permanent by design. Make sure you are ready before installing—not even a factory reset will revert your device.',
 
-  'footer.copyright': '© 2026 Ironclad OS · Proprietary software and UI.',
+  'footer.copyright': '© 2026 Ironclax OS · Proprietary software and UI.',
   'footer.terms': 'Terms',
   'footer.licensing': 'Licensing',
 } as const;
@@ -116,16 +116,16 @@ const ar: Record<MessageKey, string> = {
   'theme.lightMode': 'الوضع الفاتح',
   'theme.darkMode': 'الوضع الغامق',
 
-  'download.apk': 'نزّل Ironclad OS',
-  'download.apkAria': 'نزّل تطبيق Ironclad OS لأندرويد',
-  'download.apkTitle': 'نزّل ملف Ironclad OS APK ({size} ميجا، إصدار {version})',
+  'download.apk': 'نزّل Ironclax OS',
+  'download.apkAria': 'نزّل تطبيق Ironclax OS لأندرويد',
+  'download.apkTitle': 'نزّل ملف Ironclax OS APK ({size} ميجا، إصدار {version})',
   'download.apkNotes': 'تنزيل مجاني · إصدار {version} · شغال من غير نت · من غير حساب',
 
   'hero.eyebrow': 'قفل على مستوى نظام أندرويد',
   'hero.title': 'اطلع من الدوم سكرولنج والإباحية… أو اشتري موبايل جديد',
   'hero.lead':
-    'Ironclad OS بيقفل موبايلك على مستوى النظام، وبيمنع الإباحية والسوشيال ميديا والتطبيقات اللي مش عايزها بشكل دايم. حتى ضبط المصنع مش هيرجّع القفل (وتقدر تقفله).',
-  'hero.cta': 'نزّل Ironclad OS APK',
+    'Ironclax OS بيقفل موبايلك على مستوى النظام، وبيمنع الإباحية والسوشيال ميديا والتطبيقات اللي مش عايزها بشكل دايم. حتى ضبط المصنع مش هيرجّع القفل (وتقدر تقفله).',
+  'hero.cta': 'نزّل Ironclax OS APK',
   'hero.meta': 'إصدار {version} · {size} ميجا · أندرويد',
   'hero.bullet.reset': 'بيفضل بعد ضبط المصنع',
   'hero.bullet.block': 'الإباحية والسوشيال ميديا مقفولين',
@@ -133,7 +133,7 @@ const ar: Record<MessageKey, string> = {
   'hero.bullet.bypass': 'مفيش تجاوز ولا زرار إيقاف',
   'hero.imageAlt': 'موبايل مقفول جوه خزنة درع صلب',
 
-  'features.eyebrow': 'ليه Ironclad OS',
+  'features.eyebrow': 'ليه Ironclax OS',
   'features.title': 'ستة أقفال. مفيش أبواب ورا.',
   'features.lead': 'ظبط قواعدك مرة واحدة، اقفلها، وارجّع تركيزك.',
   'features.tag': 'دايم',
@@ -158,9 +158,9 @@ const ar: Record<MessageKey, string> = {
 
   'notice.title': 'خد بالك',
   'notice.body':
-    'Ironclad OS دايم بالتصميم. اتأكد إنك جاهز قبل ما تسطّبه — حتى ضبط المصنع مش هيرجّع موبايلك.',
+    'Ironclax OS دايم بالتصميم. اتأكد إنك جاهز قبل ما تسطّبه — حتى ضبط المصنع مش هيرجّع موبايلك.',
 
-  'footer.copyright': '© 2026 Ironclad OS · برنامج وواجهة مملوكة.',
+  'footer.copyright': '© 2026 Ironclax OS · برنامج وواجهة مملوكة.',
   'footer.terms': 'الشروط',
   'footer.licensing': 'الترخيص',
 };

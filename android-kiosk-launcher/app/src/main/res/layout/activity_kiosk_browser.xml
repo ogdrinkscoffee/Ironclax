@@ -16,7 +16,7 @@
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
-            style="@style/Widget.IroncladOS.Toolbar"
+            style="@style/Widget.IronclaxOS.Toolbar"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -25,7 +25,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/browserPanicButton"
-            style="@style/Widget.IroncladOS.Button"
+            style="@style/Widget.IronclaxOS.Button"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:backgroundTint="@color/danger"
@@ -64,7 +64,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/browserGoButton"
-            style="@style/Widget.IroncladOS.Button"
+            style="@style/Widget.IronclaxOS.Button"
             android:layout_width="wrap_content"
             android:layout_height="46dp"
             android:layout_marginStart="8dp"
@@ -84,7 +84,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/browserBackButton"
-            style="@style/Widget.IroncladOS.Button.Outlined"
+            style="@style/Widget.IronclaxOS.Button.Outlined"
             android:layout_width="wrap_content"
             android:layout_height="38dp"
             android:minWidth="0dp"
@@ -96,7 +96,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/browserForwardButton"
-            style="@style/Widget.IroncladOS.Button.Outlined"
+            style="@style/Widget.IronclaxOS.Button.Outlined"
             android:layout_width="wrap_content"
             android:layout_height="38dp"
             android:layout_marginStart="6dp"
@@ -109,7 +109,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/browserReloadButton"
-            style="@style/Widget.IroncladOS.Button.Outlined"
+            style="@style/Widget.IronclaxOS.Button.Outlined"
             android:layout_width="wrap_content"
             android:layout_height="38dp"
             android:layout_marginStart="6dp"

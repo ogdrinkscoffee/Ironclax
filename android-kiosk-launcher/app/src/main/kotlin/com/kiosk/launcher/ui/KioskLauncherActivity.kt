@@ -27,6 +27,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.DevicePolicyHelper
+import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskPreferences
@@ -60,6 +61,10 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var modeBannerRow: View
     private lateinit var modeBannerText: TextView
     private lateinit var modeActionButton: Button
+    private lateinit var detoxBanner: View
+    private lateinit var detoxBannerTitle: TextView
+    private lateinit var detoxBannerCountdown: TextView
+    private lateinit var detoxPreviewDismiss: Button
     private lateinit var streakValue: TextView
     private lateinit var streakMeta: TextView
     private lateinit var appCount: TextView
@@ -71,6 +76,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     private var appsRequest = 0
     private var lastLoadedApps: List<AppEntry> = emptyList()
     private var hasAutoLaunchedMode = false
+    private var previewDetoxMode = false
 
     private lateinit var updateManager: UpdateManager
     private var pendingUpdate: UpdateManifest? = null
@@ -81,6 +87,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         override fun run() {
             renderClock()
             renderPanicBanner()
+            renderDetoxBanner()
             handler.postDelayed(this, 20_000L)
         }
     }
@@ -109,6 +116,17 @@ class KioskLauncherActivity : AppCompatActivity() {
         modeBannerRow = findViewById(R.id.modeBannerRow)
         modeBannerText = findViewById(R.id.modeBannerText)
         modeActionButton = findViewById(R.id.modeActionButton)
+        detoxBanner = findViewById(R.id.detoxBanner)
+        detoxBannerTitle = findViewById(R.id.detoxBannerTitle)
+        detoxBannerCountdown = findViewById(R.id.detoxBannerCountdown)
+        detoxPreviewDismiss = findViewById(R.id.detoxPreviewDismiss)
+        previewDetoxMode = intent?.getBooleanExtra(EXTRA_PREVIEW_DETOX, false) == true
+        detoxPreviewDismiss.setOnClickListener {
+            previewDetoxMode = false
+            intent?.removeExtra(EXTRA_PREVIEW_DETOX)
+            renderDetoxBanner()
+            startActivity(Intent(this, AdminSettingsActivity::class.java))
+        }
         streakValue = findViewById(R.id.streakValue)
         streakMeta = findViewById(R.id.streakMeta)
         appCount = findViewById(R.id.appCount)
@@ -278,6 +296,7 @@ class KioskLauncherActivity : AppCompatActivity() {
             startActivity(Intent(this, SelfImprovementActivity::class.java))
         }
         findViewById<View>(R.id.adminButton).setOnClickListener {
+            if (showDigitalDetoxLockIfActive()) return@setOnClickListener
             PinGate.prompt(this, getString(R.string.pin_title_admin)) {
                 startActivity(Intent(this, AdminSettingsActivity::class.java))
             }
@@ -288,6 +307,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         }
         // Dismissing a new-build prompt keeps the launcher quiet about that version.
         findViewById<View>(R.id.updateButton).setOnClickListener {
+            if (showDigitalDetoxLockIfActive()) return@setOnClickListener
             pendingUpdate?.let { manifest ->
                 startActivity(
                     Intent(this, AdminSettingsActivity::class.java)
@@ -307,6 +327,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         setIntent(intent)
         // A Home press must always reach the grid rather than bouncing straight back into the pinned app.
         hasAutoLaunchedMode = true
+        previewDetoxMode = intent.getBooleanExtra(EXTRA_PREVIEW_DETOX, false)
     }
 
     override fun onResume() {
@@ -383,9 +404,46 @@ class KioskLauncherActivity : AppCompatActivity() {
         renderClock()
         renderOwnerPill()
         renderPanicBanner()
+        renderDetoxBanner()
         renderStreak()
         renderApps()
         renderUpdateBanner()
+    }
+
+    private fun renderDetoxBanner() {
+        val now = System.currentTimeMillis()
+        val active = prefs.isDigitalDetoxActive(now)
+        when {
+            active && prefs.digitalDetoxShowOnHome -> {
+                val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs(now))
+                detoxBanner.visibility = View.VISIBLE
+                detoxBannerTitle.setText(R.string.detox_home_title)
+                detoxBannerCountdown.text = getString(R.string.detox_home_countdown_fmt, remaining)
+                detoxPreviewDismiss.visibility = View.GONE
+            }
+            previewDetoxMode -> {
+                val duration = DigitalDetoxPolicy.formatDurationShort(prefs.digitalDetoxDurationMinutes)
+                detoxBanner.visibility = View.VISIBLE
+                detoxBannerTitle.setText(R.string.detox_home_preview_title)
+                detoxBannerCountdown.text = getString(R.string.detox_home_preview_fmt, duration)
+                detoxPreviewDismiss.visibility = View.VISIBLE
+            }
+            else -> {
+                detoxBanner.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun showDigitalDetoxLockIfActive(): Boolean {
+        val now = System.currentTimeMillis()
+        if (!prefs.isDigitalDetoxActive(now)) return false
+        val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs(now))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.detox_admin_locked_title)
+            .setMessage(getString(R.string.detox_admin_locked_body_fmt, remaining))
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+        return true
     }
 
     /**
@@ -687,11 +745,12 @@ class KioskLauncherActivity : AppCompatActivity() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
-    private companion object {
-        const val STATE_AUTO_LAUNCHED_MODE = "auto_launched_mode"
+    companion object {
+        const val EXTRA_PREVIEW_DETOX = "preview_detox"
+        private const val STATE_AUTO_LAUNCHED_MODE = "auto_launched_mode"
 
         /** Launcher-side update check is quiet and rate-limited; Admin can force one. */
-        const val UPDATE_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
+        private const val UPDATE_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
     }
 
     private class GridSpacing(context: Context) : RecyclerView.ItemDecoration() {

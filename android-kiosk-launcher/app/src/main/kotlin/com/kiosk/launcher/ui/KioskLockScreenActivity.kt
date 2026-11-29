@@ -48,6 +48,7 @@ import com.google.android.material.button.MaterialButton
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.AppPasswordPolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
+import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
@@ -96,8 +97,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
     private lateinit var lockWidgetsScroll: ScrollView
     private lateinit var lockWidgetsContainer: LinearLayout
     private lateinit var quickDockSection: View
-    private lateinit var quickAppsLeftColumn: LinearLayout
-    private lateinit var quickAppsRightColumn: LinearLayout
+    private lateinit var quickAppsRowsContainer: LinearLayout
+    private var lastQuickDockWidthPx = 0
     private lateinit var swipeUnlockHint: TextView
     private lateinit var unlockButton: MaterialButton
     private lateinit var lockPasswordOverlay: View
@@ -177,8 +178,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         lockWidgetsScroll = findViewById(R.id.lockWidgetsScroll)
         lockWidgetsContainer = findViewById(R.id.lockWidgetsContainer)
         quickDockSection = findViewById(R.id.quickDockSection)
-        quickAppsLeftColumn = findViewById(R.id.quickAppsLeftColumn)
-        quickAppsRightColumn = findViewById(R.id.quickAppsRightColumn)
+        quickAppsRowsContainer = findViewById(R.id.quickAppsRowsContainer)
         swipeUnlockHint = findViewById(R.id.swipeUnlockHint)
         unlockButton = findViewById(R.id.unlockButton)
         lockPasswordOverlay = findViewById(R.id.lockPasswordOverlay)
@@ -343,6 +343,13 @@ class KioskLockScreenActivity : AppCompatActivity() {
         }
         if (isPreviewMode) {
             launchSheet()
+        } else if (prefs.isDigitalDetoxActive()) {
+            val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs())
+            Toast.makeText(
+                this,
+                getString(R.string.detox_admin_locked_toast_fmt, remaining),
+                Toast.LENGTH_LONG
+            ).show()
         } else {
             PinGate.prompt(this, getString(R.string.pin_title_admin)) {
                 launchSheet()
@@ -707,6 +714,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
             LockWidgetType.SCHEDULE -> bindScheduleWidget(slot.size, value, detail, ::showBadge, ::showFooter)
             LockWidgetType.SHIELD -> bindShieldWidget(slot.size, value, detail, ::showBadge, ::showFooter)
             LockWidgetType.NOTE -> bindNoteWidget(slot.size, value, detail, ::showFooter)
+            LockWidgetType.DETOX -> bindDetoxWidget(slot.size, value, detail, ::showBadge, ::showProgress, ::showFooter)
         }
 
         root.setOnClickListener { view ->
@@ -986,6 +994,44 @@ class KioskLockScreenActivity : AppCompatActivity() {
         }
     }
 
+    private fun bindDetoxWidget(
+        size: LockWidgetSize,
+        value: TextView,
+        detail: TextView,
+        showBadge: (String) -> Unit,
+        showProgress: (Int) -> Unit,
+        showFooter: (String) -> Unit
+    ) {
+        val now = System.currentTimeMillis()
+        if (prefs.isDigitalDetoxActive(now)) {
+            val remainingMs = prefs.digitalDetoxRemainingMs(now)
+            value.text = DigitalDetoxPolicy.formatRemaining(remainingMs)
+            detail.setText(R.string.lock_detox_active_detail)
+            showBadge(getString(R.string.lock_badge_active))
+            val startedMs = prefs.digitalDetoxStartedMs
+            val untilMs = prefs.digitalDetoxUntilMs
+            if (startedMs > 0L && untilMs > startedMs && size != LockWidgetSize.SMALL) {
+                showProgress(DigitalDetoxPolicy.elapsedPercent(startedMs, untilMs, now))
+            }
+            if (size == LockWidgetSize.LARGE) {
+                showFooter(
+                    getString(
+                        R.string.lock_detox_footer_fmt,
+                        DigitalDetoxPolicy.formatDurationShort(prefs.digitalDetoxDurationMinutes)
+                    )
+                )
+            }
+        } else {
+            val formattedDuration = DigitalDetoxPolicy.formatDurationShort(prefs.digitalDetoxDurationMinutes)
+            value.text = formattedDuration
+            detail.setText(R.string.lock_detox_ready_detail)
+            showBadge(getString(R.string.lock_badge_ready))
+            if (size == LockWidgetSize.LARGE) {
+                showFooter(getString(R.string.lock_detox_footer_fmt, formattedDuration))
+            }
+        }
+    }
+
     private fun buildCardDrawable(): Drawable {
         val cardStyle = LockCardStyle.fromId(prefs.lockCardStyle)
         val cornerStyle = LockCornerStyle.fromId(prefs.lockCornerStyle)
@@ -1075,8 +1121,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         )
         if (filteredPackages.isEmpty()) {
             quickDockSection.visibility = View.GONE
-            quickAppsLeftColumn.removeAllViews()
-            quickAppsRightColumn.removeAllViews()
+            quickAppsRowsContainer.removeAllViews()
             return
         }
         apps.launchableAsync { installed ->
@@ -1084,34 +1129,82 @@ class KioskLockScreenActivity : AppCompatActivity() {
             val byPkg = installed.associateBy { it.packageName }
             val resolvedPackages = LockScreenShortcuts.resolve(filteredPackages, byPkg.keys)
             val dockEntries = resolvedPackages.mapNotNull { byPkg[it] }
-            quickAppsLeftColumn.removeAllViews()
-            quickAppsRightColumn.removeAllViews()
+            quickAppsRowsContainer.removeAllViews()
             if (dockEntries.isEmpty()) {
                 quickDockSection.visibility = View.GONE
                 return@launchableAsync
             }
             quickDockSection.visibility = View.VISIBLE
-            val (leftEntries, rightEntries) = LockUnlockPolicy.splitQuickLaunchColumns(dockEntries)
+
+            val availableWidth = quickAppsRowsContainer.width.takeIf { it > 0 }
+                ?: (resources.displayMetrics.widthPixels - dp(40)).coerceAtLeast(dp(180))
+            lastQuickDockWidthPx = availableWidth
+
             val protectedSet = prefs.passwordProtectedPackages()
             val inflater = LayoutInflater.from(this)
-            leftEntries.forEach { entry ->
-                bindQuickAppTile(inflater, quickAppsLeftColumn, entry, protectedSet)
+            val gapPx = dp(6)
+            val widthSpec = View.MeasureSpec.makeMeasureSpec(availableWidth, View.MeasureSpec.AT_MOST)
+            val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+
+            val tiles = dockEntries.map { entry ->
+                createQuickAppTile(inflater, quickAppsRowsContainer, entry, protectedSet).also { tile ->
+                    tile.measure(widthSpec, heightSpec)
+                }
             }
-            quickAppsRightColumn.visibility =
-                if (rightEntries.isEmpty()) View.INVISIBLE else View.VISIBLE
-            rightEntries.forEach { entry ->
-                bindQuickAppTile(inflater, quickAppsRightColumn, entry, protectedSet)
+            val widths = tiles.map { it.measuredWidth.coerceAtLeast(dp(56)) }
+            val topToBottomRows = LockUnlockPolicy.packHorizontalRowsBottomUp(
+                items = tiles,
+                itemWidthsPx = widths,
+                maxRowWidthPx = availableWidth,
+                spacingPx = gapPx
+            )
+
+            topToBottomRows.forEachIndexed { rowIndex, rowTiles ->
+                val rowLayout = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    layoutDirection = View.LAYOUT_DIRECTION_LTR
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        if (rowIndex < topToBottomRows.lastIndex) {
+                            bottomMargin = dp(6)
+                        }
+                    }
+                }
+                rowTiles.forEachIndexed { colIndex, tile ->
+                    tile.layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        if (colIndex > 0) marginStart = gapPx
+                    }
+                    rowLayout.addView(tile)
+                }
+                quickAppsRowsContainer.addView(rowLayout)
+            }
+
+            if (quickAppsRowsContainer.width == 0) {
+                quickAppsRowsContainer.post {
+                    if (!isFinishing && !isDestroyed &&
+                        quickAppsRowsContainer.width > 0 &&
+                        quickAppsRowsContainer.width != lastQuickDockWidthPx
+                    ) {
+                        renderQuickLaunchDock()
+                    }
+                }
             }
         }
     }
 
-    private fun bindQuickAppTile(
+    private fun createQuickAppTile(
         inflater: LayoutInflater,
-        column: LinearLayout,
+        parent: LinearLayout,
         entry: AppEntry,
         protectedSet: Set<String>
-    ) {
-        val tile = inflater.inflate(R.layout.item_lock_quick_app, column, false)
+    ): View {
+        val tile = inflater.inflate(R.layout.item_lock_quick_app, parent, false)
         val icon = tile.findViewById<ImageView>(R.id.quickAppIcon)
         val lockBadge = tile.findViewById<ImageView>(R.id.quickLockBadge)
         val label = tile.findViewById<TextView>(R.id.quickAppLabel)
@@ -1127,7 +1220,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
             entry.label
         }
         tile.setOnClickListener { onQuickLaunchTap(entry) }
-        column.addView(tile)
+        return tile
     }
 
     private fun onQuickLaunchTap(entry: AppEntry) {
@@ -1339,6 +1432,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context?, intent: Intent?) {
                     renderClock()
+                    renderWidgets()
                 }
             }
             timeReceiver = receiver

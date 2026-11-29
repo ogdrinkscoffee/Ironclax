@@ -57,7 +57,7 @@ class UpdateInstaller(context: Context) {
         fun emit(event: Event) = mainHandler.post { onEvent(event) }
 
         worker.execute {
-            val target = File(appContext.cacheDir, "IroncladOS-${manifest.versionCode}.apk")
+            val target = File(appContext.cacheDir, "IronclaxOS-${manifest.versionCode}.apk")
             val cached = target.isFile &&
                 target.length() == manifest.sizeBytes &&
                 checksum(target) == manifest.sha256

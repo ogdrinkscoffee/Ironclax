@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ironclad OS</string>
-    <string name="accessibility_description">بيسيب مشغّل الكشك فوق لما تفتح تطبيق مقفول. Ironclad OS عمره ما بيقرا اللي على الشاشة.</string>
+    <string name="app_name">Ironclax OS</string>
+    <string name="accessibility_description">بيسيب مشغّل الكشك فوق لما تفتح تطبيق مقفول. Ironclax OS عمره ما بيقرا اللي على الشاشة.</string>
 
     <!-- Common actions -->
     <string name="cancel">إلغاء</string>
@@ -61,33 +61,33 @@
     <string name="owner_preview_title">وضع المعاينة</string>
     <string name="owner_preview_detail_fmt">المشغّل شغال، بس أندرويد بيفرض أقفال الكشك بالكامل لما مالك الجهاز يتفعّل. على جهاز متصفّر من المصنع، شغّل خيارات المطور ← تصحيح USB ونفّذ:\n\n%1$s</string>
     <string name="default_launcher_title">المشغّل الافتراضي</string>
-    <string name="default_launcher_on">مفعّل — زرار Home وبدء التشغيل بيفتحوا Ironclad OS.</string>
+    <string name="default_launcher_on">مفعّل — زرار Home وبدء التشغيل بيفتحوا Ironclax OS.</string>
     <string name="default_launcher_off">مقفول — مشغّل الجهاز الأصلي هو اللي بياخد زرار Home.</string>
-    <string name="default_launcher_set">Ironclad OS بقى المشغّل الافتراضي</string>
+    <string name="default_launcher_set">Ironclax OS بقى المشغّل الافتراضي</string>
     <string name="default_launcher_cleared">المشغّل الافتراضي اتقفل</string>
-    <string name="default_launcher_confirm">اختار Ironclad OS في نافذة النظام</string>
-    <string name="default_launcher_manual">اختار Ironclad OS من الإعدادات ← التطبيقات ← التطبيقات الافتراضية ← الشاشة الرئيسية.</string>
+    <string name="default_launcher_confirm">اختار Ironclax OS في نافذة النظام</string>
+    <string name="default_launcher_manual">اختار Ironclax OS من الإعدادات ← التطبيقات ← التطبيقات الافتراضية ← الشاشة الرئيسية.</string>
     <string name="default_launcher_manual_off">اختار تطبيق شاشة رئيسية تاني من الإعدادات ← التطبيقات ← التطبيقات الافتراضية ← الشاشة الرئيسية.</string>
-    <string name="log_default_launcher_on">Ironclad OS اتعيّن مشغّل افتراضي</string>
+    <string name="log_default_launcher_on">Ironclax OS اتعيّن مشغّل افتراضي</string>
     <string name="log_default_launcher_off">المشغّل الافتراضي اتقفل</string>
     <string name="kiosk_state_on">حالة الكشك: مفعّلة — الجهاز ده متظبّط ككشك.</string>
-    <string name="kiosk_state_pending">حالة الكشك: مفعّلة — مستنيين Ironclad OS يبقى تطبيق الشاشة الرئيسية.</string>
+    <string name="kiosk_state_pending">حالة الكشك: مفعّلة — مستنيين Ironclax OS يبقى تطبيق الشاشة الرئيسية.</string>
     <string name="kiosk_state_off">حالة الكشك: مقفولة — الجهاز ده مش شغال ككشك.</string>
     <string name="copy_command">انسخ الأمر</string>
     <string name="clipboard_label_provision">تجهيز الكشك</string>
     <string name="provision_copied">أمر التجهيز اتنسخ</string>
     <string name="activate_admin">فعّل الإدارة</string>
     <string name="admin_already_active">مدير الجهاز مفعّل خلاص</string>
-    <string name="admin_explanation">بيسمح لـ Ironclad OS يخلي الجهاز ده في وضع الكشك.</string>
+    <string name="admin_explanation">بيسمح لـ Ironclax OS يخلي الجهاز ده في وضع الكشك.</string>
     <string name="release_owner_button">شيل ملكية الجهاز…</string>
     <string name="release_owner_confirm_title">تشيل ملكية الجهاز؟</string>
-    <string name="release_owner_confirm_body">ده بيقفل وضع الكشك وبيمسح كل القيود اللي Ironclad OS حطها، وبعدها التطبيق بيتنازل عن ملكية الموبايل. بعد كده تقدر تحذف التطبيق زي أي تطبيق تاني. لو عايز ترجّع الموبايل كشك تاني هتحتاج تصفير مصنع وتجهيز من جديد.</string>
+    <string name="release_owner_confirm_body">ده بيقفل وضع الكشك وبيمسح كل القيود اللي Ironclax OS حطها، وبعدها التطبيق بيتنازل عن ملكية الموبايل. بعد كده تقدر تحذف التطبيق زي أي تطبيق تاني. لو عايز ترجّع الموبايل كشك تاني هتحتاج تصفير مصنع وتجهيز من جديد.</string>
     <string name="release_owner_confirm_action">شيل الملكية</string>
     <string name="release_owner_done_title">ملكية الجهاز اتشالت</string>
-    <string name="release_owner_done_body">الموبايل ده مش تحت إدارة Ironclad OS خلاص. تقدر تحذف التطبيق دلوقتي، أو تكمّل استخدامه كمشغّل عادي.</string>
-    <string name="release_owner_uninstall">احذف Ironclad OS</string>
+    <string name="release_owner_done_body">الموبايل ده مش تحت إدارة Ironclax OS خلاص. تقدر تحذف التطبيق دلوقتي، أو تكمّل استخدامه كمشغّل عادي.</string>
+    <string name="release_owner_uninstall">احذف Ironclax OS</string>
     <string name="release_owner_later">مش دلوقتي</string>
-    <string name="release_owner_uninstall_manual">افتح الإعدادات ← التطبيقات ← Ironclad OS عشان تحذفه.</string>
+    <string name="release_owner_uninstall_manual">افتح الإعدادات ← التطبيقات ← Ironclax OS عشان تحذفه.</string>
     <string name="release_owner_failed_title">مقدرناش نشيل ملكية الجهاز</string>
     <string name="release_owner_failed_body">أندرويد رفض يشيل مالك الجهاز. وضع الكشك والقيود اتقفلوا، بس التطبيق ممكن يفضل مقفول على الموبايل ده ومحتاج تصفير مصنع عشان يتشال.</string>
     <string name="release_owner_not_owner">التطبيق ده مش مالك الجهاز</string>
@@ -158,7 +158,7 @@
     <string name="lock_short_feeds_desc">بيقفل /shorts و/reels وTikTok جوه متصفح الكشك</string>
     <string name="lock_window_guard">حارس النوافذ</string>
     <string name="lock_window_guard_desc">بيرجعك للكشك على طول لو فتحت تطبيق مقفول (محتاج إمكانية الوصول)</string>
-    <string name="accessibility_prompt_toast">فعّل Ironclad OS من إعدادات إمكانية الوصول</string>
+    <string name="accessibility_prompt_toast">فعّل Ironclax OS من إعدادات إمكانية الوصول</string>
 
     <string name="eyebrow_allowed_apps">التطبيقات المسموحة</string>
     <string name="allow_every_app">اسمح بكل التطبيقات</string>
@@ -359,9 +359,9 @@
     <string name="diagnostics_copied">تقرير التشخيص اتنسخ</string>
     <string name="diagnostics_saved">تقرير التشخيص اتحفظ</string>
     <string name="diagnostics_save_failed">معرفناش نكتب الملف</string>
-    <string name="diagnostics_copy_label">تشخيص Ironclad OS</string>
-    <string name="diagnostics_file_name_fmt">ironclad-diagnostics-%1$s.txt</string>
-    <string name="diag_report_title">تقرير تشخيص Ironclad OS</string>
+    <string name="diagnostics_copy_label">تشخيص Ironclax OS</string>
+    <string name="diagnostics_file_name_fmt">ironclax-diagnostics-%1$s.txt</string>
+    <string name="diag_report_title">تقرير تشخيص Ironclax OS</string>
     <string name="diag_generated">اتعمل في</string>
     <string name="diag_section_guards">طبقات الحماية</string>
     <string name="diag_section_restrictions">القيود الشغالة</string>
@@ -376,13 +376,13 @@
     <string name="diag_guard_boot_receiver">مستقبل رجوع التشغيل</string>
     <string name="diag_guard_window_setting">حارس النوافذ شغال في الإعدادات</string>
     <string name="diag_detail_accessibility_off">مقفولة في إعدادات إمكانية الوصول في أندرويد</string>
-    <string name="diag_detail_accessibility_master_off">شغالة لـ Ironclad OS بس إمكانية الوصول مقفولة على مستوى النظام</string>
+    <string name="diag_detail_accessibility_master_off">شغالة لـ Ironclax OS بس إمكانية الوصول مقفولة على مستوى النظام</string>
     <string name="diag_detail_boot_component_disabled">مكوّن المستقبل مقفول</string>
     <string name="diag_detail_boot_permission">إذن RECEIVE_BOOT_COMPLETED مش متديّ</string>
     <string name="diag_detail_guard_setting_off">مقفول في الإدارة، فمهما يحصل الخدمة مش هترجّعك للرئيسية</string>
     <string name="diag_detail_lock_task_packages_fmt">%1$d تطبيق مسموح في وضع التثبيت</string>
     <string name="diag_detail_lock_task_needs_owner">محتاج مالك الجهاز؛ مش هينفع يبدأ وضع التثبيت من غيره</string>
-    <string name="diag_detail_lock_task_not_allowed">Ironclad OS مش مسموح في وضع تثبيت المهمة (طبّق السياسة تاني)</string>
+    <string name="diag_detail_lock_task_not_allowed">Ironclax OS مش مسموح في وضع تثبيت المهمة (طبّق السياسة تاني)</string>
     <string name="diag_detail_lock_task_idle">جاهز؛ هيبدأ لما الكشك يتقفل</string>
     <string name="diag_detail_lock_task_unavailable">لسه مش متاح على الجهاز ده</string>
     <string name="diag_restrictions_unreadable">القيود</string>
@@ -404,7 +404,7 @@
     <string name="update_available_fmt">فيه تحديث: v%1$s</string>
     <string name="update_available_title">فيه إصدار أحدث متاح</string>
     <string name="update_available_detail_fmt">v%1$s (بناء %2$d) · %3$d ميجا · بيتنزّل عبر HTTPS وبيتأكد من البصمة قبل التسطيب.</string>
-    <string name="update_installed_fmt">المسطّب: Ironclad OS v%1$s (بناء %2$d)</string>
+    <string name="update_installed_fmt">المسطّب: Ironclax OS v%1$s (بناء %2$d)</string>
     <string name="update_up_to_date">محدّث. التحديثات بتتسطّب تلقائيًا فوق التطبيق الحالي وبتسيب كل الإعدادات.</string>
     <string name="update_checking">بيدوّر على تحديثات…</string>
     <string name="update_check_failed">مقدرناش نوصل لخادم التحديثات</string>
@@ -413,15 +413,15 @@
     <string name="update_now">حدّث دلوقتي</string>
     <string name="update_later">بعدين</string>
     <string name="update_confirm_title">تسطّب التحديث ده؟</string>
-    <string name="update_confirm_body_fmt">Ironclad OS v%1$s (بناء %2$d) هيتنزّل ويتسطّب فوق التطبيق الحالي. الإعدادات وقائمة المسموح هتفضل زي ما هي.</string>
+    <string name="update_confirm_body_fmt">Ironclax OS v%1$s (بناء %2$d) هيتنزّل ويتسطّب فوق التطبيق الحالي. الإعدادات وقائمة المسموح هتفضل زي ما هي.</string>
     <string name="update_downloading">بينزّل التحديث…</string>
     <string name="update_progress_fmt">اتنزّل %1$d%%</string>
     <string name="update_installing">بيسطّب…</string>
     <string name="update_installed_again">التحديث اتسطّب. افتح التطبيق تاني عشان يتفعّل.</string>
     <string name="update_failed">التحديث فشل</string>
     <string name="update_needs_confirm">أكّد التسطيب على الشاشة</string>
-    <string name="update_needs_confirm_detail">أندرويد بيطلب ضغطة واحدة. اقبلها عشان يخلص. لو طلب منك تسمح بالتسطيب من Ironclad OS، شغّلها واضغط تحديث تاني.</string>
-    <string name="update_install_permission">اسمح بـ "تسطيب تطبيقات مش معروفة" لـ Ironclad OS وبعدين دوّر على تحديث تاني.</string>
+    <string name="update_needs_confirm_detail">أندرويد بيطلب ضغطة واحدة. اقبلها عشان يخلص. لو طلب منك تسمح بالتسطيب من Ironclax OS، شغّلها واضغط تحديث تاني.</string>
+    <string name="update_install_permission">اسمح بـ "تسطيب تطبيقات مش معروفة" لـ Ironclax OS وبعدين دوّر على تحديث تاني.</string>
     <string name="update_custom_source">مصدر تحديث مخصص (اختياري)</string>
     <string name="update_feed_hint">اختياري. سيبه فاضي عشان التطبيق يحدّث تلقائيًا من مصدر الإصدار الرسمي.</string>
     <string name="update_feed_hint_label">رابط تحديث مخصص (اختياري)</string>
@@ -464,9 +464,9 @@
     <string name="lock_quick_apps_max_toast">تقدر تثبّت لحد %1$d تطبيقات في التشغيل السريع</string>
     <string name="lock_quick_apps_saved_fmt">اتحفظ %1$d تطبيق للتشغيل السريع</string>
     <string name="lock_preview_button">عاين شاشة القفل</string>
-    <string name="lock_service_notification_title">شاشة قفل Ironclad شغالة</string>
+    <string name="lock_service_notification_title">شاشة قفل Ironclax شغالة</string>
     <string name="lock_service_notification_text">بتستنى إضاءة الشاشة طول ما وضع الكشك شغال.</string>
-    <string name="lock_pill_active">قفل IRONCLAD</string>
+    <string name="lock_pill_active">قفل IRONCLAX</string>
     <string name="lock_pill_panic">قفل الطوارئ</string>
     <string name="lock_battery_label">البطارية</string>
     <string name="lock_battery_charging_fmt">%1$d%% · بيشحن</string>
@@ -702,4 +702,71 @@
     <string name="lock_swipe_unlock_pin_hint">اسحب لفوق أو اضغط فتح عشان تدخل PIN</string>
     <string name="lock_swipe_unlock_password_hint">اسحب لفوق أو اضغط فتح عشان تدخل كلمة المرور</string>
     <string name="log_lock_security_changed">إعداد أمان شاشة القفل اتحدّث</string>
+
+    <!-- Admin Section Organization & Visibility -->
+    <string name="admin_organize_sections">تنظيم الأقسام</string>
+    <string name="admin_organize_sections_desc">رتّب الأقسام بالأسهم أو اقفل المفتاح لإخفاء أي قسم من إعدادات الإدارة.</string>
+    <string name="admin_section_move_up">طلّع القسم لفوق</string>
+    <string name="admin_section_move_down">نزّل القسم لتحت</string>
+    <string name="admin_show_hidden_fmt">إظهار المخفي (%1$d)</string>
+    <string name="admin_hide_hidden_fmt">إخفاء المخفي (%1$d)</string>
+    <string name="admin_hidden_none">المخفي (0)</string>
+    <string name="admin_no_hidden_toast">مفيش أقسام مخفية دلوقتي. استخدم تنظيم الأقسام لإخفاء أي قسم.</string>
+    <string name="admin_section_hidden_badge">قسم مخفي</string>
+    <string name="admin_section_unhide">إظهار</string>
+    <string name="admin_section_reset_default">رجّع الافتراضي</string>
+    <string name="admin_sections_reset_toast">اترجّع الترتيب والظهور الافتراضي للأقسام</string>
+    <string name="admin_hidden_all_filtered">كل الأقسام في التبويب ده مخفية. اضغط إظهار المخفي فوق عشان تشوفها أو ترجعها.</string>
+    <string name="admin_cat_device">الجهاز</string>
+    <string name="admin_cat_security">الأمان</string>
+    <string name="admin_cat_device_security">الجهاز والأمان</string>
+    <string name="admin_cat_browser">الوضع والمتصفح</string>
+    <string name="admin_cat_lock_screen">شاشة القفل</string>
+    <string name="admin_cat_apps">التطبيقات والجدول</string>
+    <string name="admin_cat_locks">الأقفال</string>
+
+    <!-- Digital Detox -->
+    <string name="eyebrow_digital_detox">ديتوكس رقمي</string>
+    <string name="detox_status_off">مقفول — تقدر تفتح إعدادات الإدارة بالرمز</string>
+    <string name="detox_status_active_fmt">شغال — الإدارة مقفولة لمدة %1$s</string>
+    <string name="detox_desc">قفل اختياري بيمنع فتح إعدادات الإدارة تمامًا—حتى لو معاك رمز المرور—من ساعة واحدة لحد 90 يوم.</string>
+    <string name="detox_duration_fmt">مدة القفل: %1$s</string>
+    <string name="detox_bounds_hint">الحد الأدنى ساعة واحدة · الحد الأقصى 90 يوم</string>
+    <string name="detox_step_minus_1d">−1ي</string>
+    <string name="detox_step_minus_1h">−1س</string>
+    <string name="detox_step_plus_1h">+1س</string>
+    <string name="detox_step_plus_1d">+1ي</string>
+    <string name="detox_preset_1h">1س</string>
+    <string name="detox_preset_6h">6س</string>
+    <string name="detox_preset_1d">1ي</string>
+    <string name="detox_preset_7d">7ي</string>
+    <string name="detox_preset_30d">30ي</string>
+    <string name="detox_preset_90d">90ي</string>
+    <string name="detox_show_home_title">إظهار على الشاشة الرئيسية</string>
+    <string name="detox_show_home_desc">عرض عداد الديتوكس الرقمي على الشاشة الرئيسية للكشك</string>
+    <string name="detox_widget_title">إظهار كودجت على شاشة القفل</string>
+    <string name="detox_widget_desc">إضافة بطاقة مؤقت الديتوكس الرقمي على شاشة القفل المخصصة</string>
+    <string name="detox_preview_home">معاينة على الشاشة الرئيسية</string>
+    <string name="detox_enable_title">تفعيل قفل الديتوكس الرقمي</string>
+    <string name="detox_enable_desc">يمنع فتح إعدادات الإدارة نهائيًا—حتى برمز الإدارة—لحد ما الوقت يخلص</string>
+    <string name="detox_confirm_title_fmt">قفل إعدادات الإدارة لمدة %1$s؟</string>
+    <string name="detox_confirm_body_fmt">بمجرد التفعيل، هتتقفل إعدادات الإدارة تمامًا—حتى لو دخلت رمز الإدارة—لمدة %1$s ومش هتقدر تلغيها قبل ما الوقت يخلص.</string>
+    <string name="detox_confirm_action">ابدأ الديتوكس الرقمي</string>
+    <string name="detox_started_toast_fmt">الديتوكس الرقمي اشتغل — الإدارة مقفولة لمدة %1$s</string>
+    <string name="detox_admin_locked_title">الديتوكس الرقمي شغال</string>
+    <string name="detox_admin_locked_body_fmt">إعدادات الإدارة مقفولة تمامًا—حتى برمز الإدارة—لمدة %1$s.</string>
+    <string name="detox_admin_locked_toast_fmt">الديتوكس شغال: الإدارة مقفولة لمدة %1$s</string>
+    <string name="detox_home_title">الديتوكس الرقمي شغال</string>
+    <string name="detox_home_preview_title">معاينة الديتوكس الرقمي</string>
+    <string name="detox_home_countdown_fmt">الإدارة متعطلة · فاضل %1$s</string>
+    <string name="detox_home_preview_fmt">المدة المحددة %1$s · معاينة على الرئيسية</string>
+    <string name="detox_preview_close">إنهاء المعاينة</string>
+    <string name="log_detox_started_fmt">بدأ الديتوكس الرقمي (%1$s)</string>
+
+    <!-- Digital Detox Lock Screen Widget -->
+    <string name="lock_widget_detox_title">ديتوكس رقمي</string>
+    <string name="lock_widget_detox_desc">بيعرض الوقت الفاضل لقفل الإدارة أو المدة المضبوطة للديتوكس الرقمي</string>
+    <string name="lock_detox_active_detail">إعدادات الإدارة مقفولة</string>
+    <string name="lock_detox_ready_detail">جاهز للتشغيل من الإدارة</string>
+    <string name="lock_detox_footer_fmt">مدة القفل المستهدفة: %1$s</string>
 </resources>

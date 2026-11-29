@@ -5,10 +5,10 @@ import { buildUpdateFeedPayload, resolveFeedOrigin } from './updateFeed.ts';
 test('resolveFeedOrigin uses forwarded host over https', () => {
   const origin = resolveFeedOrigin({
     forwardedProto: 'http',
-    forwardedHost: 'ironclad.example.com',
+    forwardedHost: 'ironclax.example.com',
     host: 'internal:3000',
   });
-  assert.equal(origin, 'https://ironclad.example.com');
+  assert.equal(origin, 'https://ironclax.example.com');
 });
 
 test('resolveFeedOrigin falls back to hosted https origin for localhost requests', () => {
@@ -45,7 +45,7 @@ test('buildUpdateFeedPayload constructs valid HTTPS manifest matching APK metada
 
   assert.equal(payload.version, '1.3.4');
   assert.equal(payload.versionCode, 11);
-  assert.equal(payload.apkUrl, 'https://example.org/downloads/IroncladOS.apk');
+  assert.equal(payload.apkUrl, 'https://example.org/downloads/IronclaxOS.apk');
   assert.equal(payload.sha256.length, 64);
   assert.equal(payload.sizeBytes, 5098200);
 });

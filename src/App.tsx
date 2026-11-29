@@ -1348,7 +1348,7 @@ export default function App() {
                 aria-hidden="true"
               />
             )}
-            <span>Ironclad OS</span>
+            <span>Ironclax OS</span>
           </motion.a>
 
           <nav
@@ -1516,8 +1516,8 @@ export default function App() {
               </AnimatePresence>
             </motion.button>
             <motion.a
-              href="/downloads/IroncladOS.apk"
-              download="Ironclad-OS.apk"
+              href="/downloads/IronclaxOS.apk"
+              download="Ironclax-OS.apk"
               aria-label={t('download.apkAria')}
               title={t('download.apkTitle', APK_META_VARS)}
               whileHover={{ y: -0.5 }}
@@ -1558,8 +1558,8 @@ export default function App() {
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
               <motion.a
-                href="/downloads/IroncladOS.apk"
-                download="Ironclad-OS.apk"
+                href="/downloads/IronclaxOS.apk"
+                download="Ironclax-OS.apk"
                 title={t('download.apkTitle', APK_META_VARS)}
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.97 }}
@@ -1602,7 +1602,7 @@ export default function App() {
           >
             {!heroImageError ? (
               <img
-                src="/brand/ironclad-shield.jpg"
+                src="/brand/ironclax-shield.jpg"
                 alt={t('hero.imageAlt')}
                 width={1024}
                 height={1024}

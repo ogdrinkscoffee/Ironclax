@@ -16,7 +16,7 @@ import org.junit.Test
 class LockScreenConfigTest {
 
     @Test
-    fun `default slots include all 9 widget types`() {
+    fun `default slots include all widget types`() {
         val defaults = LockScreenConfig.defaultSlots()
         assertEquals(LockWidgetType.entries.size, defaults.size)
         assertEquals(LockWidgetType.entries.toSet(), defaults.map { it.type }.toSet())

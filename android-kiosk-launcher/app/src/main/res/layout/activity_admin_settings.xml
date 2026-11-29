@@ -8,7 +8,7 @@
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
-        style="@style/Widget.IroncladOS.Toolbar"
+        style="@style/Widget.IronclaxOS.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="?attr/actionBarSize"
@@ -84,6 +84,43 @@
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
 
+    <LinearLayout
+        android:id="@+id/adminSectionControlsBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/si_gutter"
+        android:paddingEnd="@dimen/si_gutter">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/organizeSectionsButton"
+            style="@style/Widget.IronclaxOS.Button.Outlined"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:minHeight="38dp"
+            android:text="@string/admin_organize_sections"
+            android:textSize="12sp"
+            app:icon="@drawable/ic_tune"
+            app:iconGravity="textStart"
+            app:iconPadding="6dp"
+            app:iconSize="15dp"
+            app:iconTint="@color/text_primary" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/toggleHiddenSectionsButton"
+            style="@style/Widget.IronclaxOS.Button.Outlined"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:minHeight="38dp"
+            android:text="@string/admin_hidden_none"
+            android:textSize="12sp" />
+    </LinearLayout>
+
     <androidx.core.widget.NestedScrollView
         android:id="@+id/adminScroll"
         android:layout_width="match_parent"
@@ -107,7 +144,7 @@
             <!-- Provisioning -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardOwner"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
@@ -121,7 +158,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_device_owner"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:id="@+id/ownerStatus"
@@ -209,7 +246,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/copyCommandButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -217,7 +254,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/activateAdminButton"
-                            style="@style/Widget.IroncladOS.Button"
+                            style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_marginStart="8dp"
@@ -227,7 +264,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/releaseOwnerButton"
-                        style="@style/Widget.IroncladOS.Button.Outlined"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
@@ -236,7 +273,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/diagnosticsButton"
-                        style="@style/Widget.IroncladOS.Button.Outlined"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
@@ -244,10 +281,317 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Digital Detox (locks Admin Settings for 1h - 90d) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardDigitalDetox"
+                style="@style/Widget.IronclaxOS.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/si_card_padding">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/eyebrow_digital_detox"
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
+
+                    <TextView
+                        android:id="@+id/detoxStatusText"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/detox_status_off"
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:lineSpacingExtra="3dp"
+                        android:text="@string/detox_desc"
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/detoxDurationValue"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:gravity="center"
+                        android:text="@string/detox_bounds_hint"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+
+                    <!-- Stepper buttons: -1d, -1h, +1h, +1d -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detoxMinusDayButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:text="@string/detox_step_minus_1d" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detoxMinusHourButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:text="@string/detox_step_minus_1h" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detoxPlusHourButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:text="@string/detox_step_plus_1h" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detoxPlusDayButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:text="@string/detox_step_plus_1d" />
+                    </LinearLayout>
+
+                    <!-- Quick duration presets: 1h, 6h, 1d, 7d, 30d, 90d -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detoxPreset1h"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:text="@string/detox_preset_1h" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detoxPreset6h"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/detox_preset_6h" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detoxPreset1d"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/detox_preset_1d" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detoxPreset7d"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/detox_preset_7d" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detoxPreset30d"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/detox_preset_30d" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detoxPreset90d"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:text="@string/detox_preset_90d" />
+                    </LinearLayout>
+
+                    <!-- Show on main kiosk screen toggle -->
+                    <LinearLayout
+                        android:id="@+id/detoxShowHomeRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingEnd="12dp">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detox_show_home_title"
+                                android:textAlignment="viewStart"
+                                android:textColor="@color/text_primary"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detox_show_home_desc"
+                                android:textAlignment="viewStart"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/detoxShowHomeSwitch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <!-- Show as lock screen widget toggle -->
+                    <LinearLayout
+                        android:id="@+id/detoxWidgetRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingEnd="12dp">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detox_widget_title"
+                                android:textAlignment="viewStart"
+                                android:textColor="@color/text_primary"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detox_widget_desc"
+                                android:textAlignment="viewStart"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/detoxWidgetSwitch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <!-- Preview on main kiosk screen -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/detoxPreviewHomeButton"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/detox_preview_home" />
+
+                    <!-- Optional master switch to arm & lock Admin Settings -->
+                    <LinearLayout
+                        android:id="@+id/detoxEnableRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingEnd="12dp">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detox_enable_title"
+                                android:textAlignment="viewStart"
+                                android:textColor="@color/danger"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/detox_enable_desc"
+                                android:textAlignment="viewStart"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/detoxEnableSwitch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Security & Recovery -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardSecurity"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -262,7 +606,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_security"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -291,7 +635,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/changePinButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="@string/change_passcode" />
@@ -299,7 +643,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/clearPanicButton"
-                        style="@style/Widget.IroncladOS.Button.Outlined"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
@@ -311,7 +655,7 @@
             <!-- Temporary system access window -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardAdminWindow"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -326,7 +670,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_admin_window"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -358,7 +702,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/adminWindowMinusButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="48dp"
                             android:layout_height="44dp"
                             android:contentDescription="@string/admin_window_minus"
@@ -381,7 +725,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/adminWindowPlusButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="48dp"
                             android:layout_height="44dp"
                             android:contentDescription="@string/admin_window_plus"
@@ -395,7 +739,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/openSystemSettingsButton"
-                        style="@style/Widget.IroncladOS.Button"
+                        style="@style/Widget.IronclaxOS.Button"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
@@ -408,7 +752,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/relockSystemAccessButton"
-                        style="@style/Widget.IroncladOS.Button.Outlined"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
@@ -419,7 +763,7 @@
             <!-- Guard Permissions & Services -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardGuardPermissions"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -434,7 +778,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_guard_permissions"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -484,7 +828,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/permOverlayButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/perm_grant_action" />
@@ -528,7 +872,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/permAccessibilityButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/perm_grant_action" />
@@ -572,7 +916,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/permUsageButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/perm_grant_action" />
@@ -616,7 +960,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/permBatteryButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/perm_grant_action" />
@@ -627,7 +971,7 @@
             <!-- Home Folders & Layout -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardHomeLayout"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -642,7 +986,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_home_layout"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -662,7 +1006,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/manageFoldersButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -670,7 +1014,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/reorderHomeIconsButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
@@ -683,7 +1027,7 @@
             <!-- In-app update -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardUpdate"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -698,7 +1042,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_update"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:id="@+id/updateStatus"
@@ -740,7 +1084,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/updateCheckButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -748,7 +1092,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/updateInstallButton"
-                            style="@style/Widget.IroncladOS.Button"
+                            style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_marginStart="8dp"
@@ -802,7 +1146,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/updateFeedSave"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
@@ -814,7 +1158,7 @@
             <!-- Mode -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardMode"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -829,7 +1173,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_kiosk_mode"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/modeGroup"
@@ -841,7 +1185,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/modeMulti"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -849,7 +1193,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/modeSingle"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -857,7 +1201,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/modeBrowser"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -879,7 +1223,7 @@
             <!-- Browser -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardBrowser"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -894,7 +1238,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_kiosk_browser"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <LinearLayout
                         android:id="@+id/browserTogglesContainer"
@@ -966,7 +1310,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/openBrowserButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -974,7 +1318,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/domainsSave"
-                            style="@style/Widget.IroncladOS.Button"
+                            style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_marginStart="8dp"
@@ -987,7 +1331,7 @@
             <!-- Custom Lock Screen -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardCustomLockScreen"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -1002,7 +1346,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_custom_lock_screen"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:id="@+id/customLockStatus"
@@ -1042,7 +1386,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:text="@string/lock_security_eyebrow"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/adminLockSecurityGroup"
@@ -1054,7 +1398,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/adminLockSecuritySwipe"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -1062,7 +1406,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/adminLockSecurityPin"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -1070,7 +1414,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/adminLockSecurityPassword"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -1096,7 +1440,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/adminLockPassButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
@@ -1108,7 +1452,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:text="@string/lock_cust_global_size_label"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/adminLockGlobalSizeGroup"
@@ -1120,7 +1464,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/adminLockSizeSmall"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -1128,7 +1472,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/adminLockSizeMedium"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -1136,7 +1480,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/adminLockSizeLarge"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -1145,7 +1489,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/lockCustomizeSheetButton"
-                        style="@style/Widget.IroncladOS.Button.Outlined"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
@@ -1178,7 +1522,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/lockNoteSave"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -1186,7 +1530,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/lockQuickAppsButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_marginStart="8dp"
@@ -1196,7 +1540,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/lockPreviewButton"
-                        style="@style/Widget.IroncladOS.Button"
+                        style="@style/Widget.IronclaxOS.Button"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
@@ -1207,7 +1551,7 @@
             <!-- Allowlist -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardAllowlist"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -1222,7 +1566,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_allowed_apps"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <LinearLayout
                         android:id="@+id/allowAllRow"
@@ -1263,7 +1607,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/allowListWeekdays"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -1271,7 +1615,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/allowListWeekends"
-                            style="@style/Widget.IroncladOS.SegmentedButton"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -1323,7 +1667,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/appPinButton"
-                            style="@style/Widget.IroncladOS.Button.Outlined"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
@@ -1369,7 +1713,7 @@
             <!-- Kiosk schedule -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardSchedule"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -1384,7 +1728,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_schedule"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -1452,7 +1796,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/scheduleSave"
-                        style="@style/Widget.IroncladOS.Button"
+                        style="@style/Widget.IronclaxOS.Button"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
@@ -1463,7 +1807,7 @@
             <!-- Strong Admin Restrictions (UserManager) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardStrongRestrictions"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -1478,7 +1822,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_strong_restrictions"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -1501,7 +1845,7 @@
             <!-- Locks -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardLocks"
-                style="@style/Widget.IroncladOS.Card"
+                style="@style/Widget.IronclaxOS.Card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp">
@@ -1516,7 +1860,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/eyebrow_device_locks"
-                        android:textAppearance="@style/TextAppearance.IroncladOS.Eyebrow" />
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
                         android:layout_width="match_parent"
@@ -1535,6 +1879,17 @@
                         android:orientation="vertical" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:id="@+id/adminHiddenEmptyText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:text="@string/admin_hidden_all_filtered"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                android:visibility="gone" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

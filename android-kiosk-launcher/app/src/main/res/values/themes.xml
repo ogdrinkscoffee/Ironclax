@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
 
-    <style name="Theme.IroncladOS" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.IronclaxOS" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:colorBackground">@color/bg</item>
         <item name="colorSurface">@color/surface</item>
         <item name="colorSurfaceVariant">@color/surface_alt</item>
@@ -17,11 +17,11 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
-        <item name="materialAlertDialogTheme">@style/ThemeOverlay.IroncladOS.Dialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.IronclaxOS.Dialog</item>
     </style>
 
     <!-- Always dark: the lock screen is a fixed, full-screen surface. -->
-    <style name="Theme.IroncladOS.LockScreen" parent="Theme.IroncladOS">
+    <style name="Theme.IronclaxOS.LockScreen" parent="Theme.IronclaxOS">
         <item name="android:windowBackground">@drawable/bg_lockscreen_backdrop</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
@@ -33,12 +33,12 @@
         <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
     </style>
 
-    <style name="ThemeOverlay.IroncladOS.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+    <style name="ThemeOverlay.IronclaxOS.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="colorSurface">@color/surface</item>
         <item name="colorOnSurface">@color/text_primary</item>
     </style>
 
-    <style name="Widget.IroncladOS.Card" parent="Widget.Material3.CardView.Elevated">
+    <style name="Widget.IronclaxOS.Card" parent="Widget.Material3.CardView.Elevated">
         <item name="cardBackgroundColor">@color/surface</item>
         <item name="cardCornerRadius">18dp</item>
         <item name="cardElevation">0dp</item>
@@ -46,7 +46,7 @@
         <item name="strokeWidth">1dp</item>
     </style>
 
-    <style name="Widget.IroncladOS.Button" parent="Widget.Material3.Button">
+    <style name="Widget.IronclaxOS.Button" parent="Widget.Material3.Button">
         <item name="cornerRadius">12dp</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:textAllCaps">false</item>
@@ -55,7 +55,7 @@
         <item name="android:insetBottom">0dp</item>
     </style>
 
-    <style name="Widget.IroncladOS.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+    <style name="Widget.IronclaxOS.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
         <item name="cornerRadius">12dp</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:textAllCaps">false</item>
@@ -66,13 +66,13 @@
         <item name="android:insetBottom">0dp</item>
     </style>
 
-    <style name="Widget.IroncladOS.Button.Text" parent="Widget.Material3.Button.TextButton">
+    <style name="Widget.IronclaxOS.Button.Text" parent="Widget.Material3.Button.TextButton">
         <item name="android:textAllCaps">false</item>
         <item name="android:minHeight">40dp</item>
         <item name="android:textSize">12sp</item>
     </style>
 
-    <style name="Widget.IroncladOS.SegmentedButton" parent="Widget.Material3.Button.OutlinedButton">
+    <style name="Widget.IronclaxOS.SegmentedButton" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:minHeight">44dp</item>
         <item name="android:minWidth">0dp</item>
         <item name="android:paddingStart">6dp</item>
@@ -86,27 +86,27 @@
         <item name="strokeColor">@color/divider</item>
     </style>
 
-    <style name="TextAppearance.IroncladOS.Eyebrow" parent="TextAppearance.Material3.LabelSmall">
+    <style name="TextAppearance.IronclaxOS.Eyebrow" parent="TextAppearance.Material3.LabelSmall">
         <item name="android:textSize">10sp</item>
         <item name="android:letterSpacing">0.12</item>
         <item name="android:textColor">@color/text_secondary</item>
         <item name="android:textAllCaps">true</item>
     </style>
 
-    <style name="TextAppearance.IroncladOS.Title" parent="TextAppearance.Material3.TitleMedium">
+    <style name="TextAppearance.IronclaxOS.Title" parent="TextAppearance.Material3.TitleMedium">
         <item name="android:textSize">15sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:textColor">@color/text_primary</item>
     </style>
 
-    <style name="TextAppearance.IroncladOS.Body" parent="TextAppearance.Material3.BodySmall">
+    <style name="TextAppearance.IronclaxOS.Body" parent="TextAppearance.Material3.BodySmall">
         <item name="android:textSize">12sp</item>
         <item name="android:textColor">@color/text_secondary</item>
     </style>
 
-    <style name="Widget.IroncladOS.Toolbar" parent="Widget.Material3.Toolbar">
+    <style name="Widget.IronclaxOS.Toolbar" parent="Widget.Material3.Toolbar">
         <item name="android:background">@color/bg</item>
-        <item name="titleTextAppearance">@style/TextAppearance.IroncladOS.Title</item>
+        <item name="titleTextAppearance">@style/TextAppearance.IronclaxOS.Title</item>
         <item name="navigationIconTint">@color/text_primary</item>
         <item name="titleCentered">false</item>
     </style>

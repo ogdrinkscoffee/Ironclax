@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ironclad OS</string>
-    <string name="accessibility_description">Keeps the kiosk launcher in front when a blocked app is opened. Ironclad OS never reads screen content.</string>
+    <string name="app_name">Ironclax OS</string>
+    <string name="accessibility_description">Keeps the kiosk launcher in front when a blocked app is opened. Ironclax OS never reads screen content.</string>
 
     <!-- Common actions -->
     <string name="cancel">Cancel</string>
@@ -61,33 +61,33 @@
     <string name="owner_preview_title">Preview mode</string>
     <string name="owner_preview_detail_fmt">The launcher works, but Android only enforces kiosk locks for a device owner app. On a freshly reset device, enable Developer options → USB debugging and run:\n\n%1$s</string>
     <string name="default_launcher_title">Default launcher</string>
-    <string name="default_launcher_on">Active — Home and startup open Ironclad OS.</string>
+    <string name="default_launcher_on">Active — Home and startup open Ironclax OS.</string>
     <string name="default_launcher_off">Off — the stock launcher handles Home.</string>
-    <string name="default_launcher_set">Ironclad OS is now the default launcher</string>
+    <string name="default_launcher_set">Ironclax OS is now the default launcher</string>
     <string name="default_launcher_cleared">Default launcher turned off</string>
-    <string name="default_launcher_confirm">Choose Ironclad OS in the system prompt</string>
-    <string name="default_launcher_manual">Choose Ironclad OS under Settings → Apps → Default apps → Home.</string>
+    <string name="default_launcher_confirm">Choose Ironclax OS in the system prompt</string>
+    <string name="default_launcher_manual">Choose Ironclax OS under Settings → Apps → Default apps → Home.</string>
     <string name="default_launcher_manual_off">Pick another Home app under Settings → Apps → Default apps → Home.</string>
-    <string name="log_default_launcher_on">Default launcher set to Ironclad OS</string>
+    <string name="log_default_launcher_on">Default launcher set to Ironclax OS</string>
     <string name="log_default_launcher_off">Default launcher turned off</string>
     <string name="kiosk_state_on">Kiosk state: On — this device is set up as a kiosk.</string>
-    <string name="kiosk_state_pending">Kiosk state: On — waiting for Ironclad OS to become the Home app.</string>
+    <string name="kiosk_state_pending">Kiosk state: On — waiting for Ironclax OS to become the Home app.</string>
     <string name="kiosk_state_off">Kiosk state: Off — this device is not running as a kiosk.</string>
     <string name="copy_command">Copy command</string>
     <string name="clipboard_label_provision">Kiosk provisioning</string>
     <string name="provision_copied">Provisioning command copied</string>
     <string name="activate_admin">Activate admin</string>
     <string name="admin_already_active">Device admin is already active</string>
-    <string name="admin_explanation">Lets Ironclad OS keep this device in kiosk mode.</string>
+    <string name="admin_explanation">Lets Ironclax OS keep this device in kiosk mode.</string>
     <string name="release_owner_button">Remove device ownership…</string>
     <string name="release_owner_confirm_title">Remove device ownership?</string>
-    <string name="release_owner_confirm_body">This turns off kiosk mode and clears every restriction Ironclad OS applied, then gives up ownership of this phone. After that you can uninstall the app like any other app. Turning the phone back into a kiosk needs a factory reset and provisioning again.</string>
+    <string name="release_owner_confirm_body">This turns off kiosk mode and clears every restriction Ironclax OS applied, then gives up ownership of this phone. After that you can uninstall the app like any other app. Turning the phone back into a kiosk needs a factory reset and provisioning again.</string>
     <string name="release_owner_confirm_action">Remove ownership</string>
     <string name="release_owner_done_title">Device ownership removed</string>
-    <string name="release_owner_done_body">This phone is no longer managed by Ironclad OS. You can uninstall it now, or keep using it as a normal launcher.</string>
-    <string name="release_owner_uninstall">Uninstall Ironclad OS</string>
+    <string name="release_owner_done_body">This phone is no longer managed by Ironclax OS. You can uninstall it now, or keep using it as a normal launcher.</string>
+    <string name="release_owner_uninstall">Uninstall Ironclax OS</string>
     <string name="release_owner_later">Not now</string>
-    <string name="release_owner_uninstall_manual">Open Settings → Apps → Ironclad OS to uninstall it.</string>
+    <string name="release_owner_uninstall_manual">Open Settings → Apps → Ironclax OS to uninstall it.</string>
     <string name="release_owner_failed_title">Could not remove device ownership</string>
     <string name="release_owner_failed_body">Android refused to clear the device owner. Kiosk mode and its restrictions are off, but the app may still be locked on this phone and need a factory reset to remove.</string>
     <string name="release_owner_not_owner">This app is not the device owner</string>
@@ -158,7 +158,7 @@
     <string name="lock_short_feeds_desc">Block /shorts, /reels, and TikTok inside Kiosk Browser</string>
     <string name="lock_window_guard">Window guard</string>
     <string name="lock_window_guard_desc">Jump back to kiosk if a blocked app opens (needs accessibility)</string>
-    <string name="accessibility_prompt_toast">Enable Ironclad OS under Accessibility</string>
+    <string name="accessibility_prompt_toast">Enable Ironclax OS under Accessibility</string>
 
     <string name="eyebrow_allowed_apps">Allowed apps</string>
     <string name="allow_every_app">Allow every app</string>
@@ -359,9 +359,9 @@
     <string name="diagnostics_copied">Diagnostics report copied</string>
     <string name="diagnostics_saved">Diagnostics report saved</string>
     <string name="diagnostics_save_failed">Could not write the file</string>
-    <string name="diagnostics_copy_label">Ironclad OS diagnostics</string>
-    <string name="diagnostics_file_name_fmt">ironclad-diagnostics-%1$s.txt</string>
-    <string name="diag_report_title">Ironclad OS diagnostics report</string>
+    <string name="diagnostics_copy_label">Ironclax OS diagnostics</string>
+    <string name="diagnostics_file_name_fmt">ironclax-diagnostics-%1$s.txt</string>
+    <string name="diag_report_title">Ironclax OS diagnostics report</string>
     <string name="diag_generated">Generated</string>
     <string name="diag_section_guards">GUARD LAYERS</string>
     <string name="diag_section_restrictions">RESTRICTIONS IN EFFECT</string>
@@ -376,13 +376,13 @@
     <string name="diag_guard_boot_receiver">Boot restore receiver</string>
     <string name="diag_guard_window_setting">Window guard switched on in settings</string>
     <string name="diag_detail_accessibility_off">Not enabled in Android accessibility settings</string>
-    <string name="diag_detail_accessibility_master_off">Enabled for Ironclad OS, but accessibility is switched off system-wide</string>
+    <string name="diag_detail_accessibility_master_off">Enabled for Ironclax OS, but accessibility is switched off system-wide</string>
     <string name="diag_detail_boot_component_disabled">Receiver component is disabled</string>
     <string name="diag_detail_boot_permission">RECEIVE_BOOT_COMPLETED is not granted</string>
     <string name="diag_detail_guard_setting_off">Off in Admin, so the service never returns home</string>
     <string name="diag_detail_lock_task_packages_fmt">%1$d app(s) allowed in lock task</string>
     <string name="diag_detail_lock_task_needs_owner">Needs device owner; lock task cannot start without it</string>
-    <string name="diag_detail_lock_task_not_allowed">Ironclad OS is not allowed in lock task (re-apply the policy)</string>
+    <string name="diag_detail_lock_task_not_allowed">Ironclax OS is not allowed in lock task (re-apply the policy)</string>
     <string name="diag_detail_lock_task_idle">Configured; engages when the kiosk locks</string>
     <string name="diag_detail_lock_task_unavailable">Not available on this device yet</string>
     <string name="diag_restrictions_unreadable">Restrictions</string>
@@ -404,7 +404,7 @@
     <string name="update_available_fmt">Update available: v%1$s</string>
     <string name="update_available_title">A newer build is available</string>
     <string name="update_available_detail_fmt">v%1$s (build %2$d) · %3$d MB · downloaded over HTTPS and checksum-verified before installing.</string>
-    <string name="update_installed_fmt">Installed: Ironclad OS v%1$s (build %2$d)</string>
+    <string name="update_installed_fmt">Installed: Ironclax OS v%1$s (build %2$d)</string>
     <string name="update_up_to_date">Up to date. Updates install automatically over the existing app and keep all settings.</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_check_failed">Could not reach the update server</string>
@@ -413,15 +413,15 @@
     <string name="update_now">Update now</string>
     <string name="update_later">Later</string>
     <string name="update_confirm_title">Install this update?</string>
-    <string name="update_confirm_body_fmt">Ironclad OS v%1$s (build %2$d) will download and install over the current app. Your settings and allowlist are kept.</string>
+    <string name="update_confirm_body_fmt">Ironclax OS v%1$s (build %2$d) will download and install over the current app. Your settings and allowlist are kept.</string>
     <string name="update_downloading">Downloading update…</string>
     <string name="update_progress_fmt">%1$d%% downloaded</string>
     <string name="update_installing">Installing…</string>
     <string name="update_installed_again">Update installed. Reopening the app applies it.</string>
     <string name="update_failed">Update failed</string>
     <string name="update_needs_confirm">Confirm the install on screen</string>
-    <string name="update_needs_confirm_detail">Android is asking for one tap. Allow it to finish. If Android asks to allow installs from Ironclad OS, turn that on, then press Check for update again.</string>
-    <string name="update_install_permission">Allow "Install unknown apps" for Ironclad OS, then press Check for update again.</string>
+    <string name="update_needs_confirm_detail">Android is asking for one tap. Allow it to finish. If Android asks to allow installs from Ironclax OS, turn that on, then press Check for update again.</string>
+    <string name="update_install_permission">Allow "Install unknown apps" for Ironclax OS, then press Check for update again.</string>
     <string name="update_custom_source">Custom update source (optional)</string>
     <string name="update_feed_hint">Optional override. Leave blank to update automatically from the built-in release feed.</string>
     <string name="update_feed_hint_label">Custom update URL (optional)</string>
@@ -465,9 +465,9 @@
     <string name="lock_quick_apps_max_toast">You can pin up to %1$d quick-launch apps</string>
     <string name="lock_quick_apps_saved_fmt">Saved %1$d quick-launch app(s)</string>
     <string name="lock_preview_button">Preview lock screen</string>
-    <string name="lock_service_notification_title">Ironclad Lock Screen active</string>
+    <string name="lock_service_notification_title">Ironclax Lock Screen active</string>
     <string name="lock_service_notification_text">Listening for screen wake events while kiosk mode is running.</string>
-    <string name="lock_pill_active">IRONCLAD LOCK</string>
+    <string name="lock_pill_active">IRONCLAX LOCK</string>
     <string name="lock_pill_panic">PANIC LOCKDOWN</string>
     <string name="lock_battery_label">Battery</string>
     <string name="lock_battery_charging_fmt">%1$d%% · Charging</string>
@@ -703,4 +703,71 @@
     <string name="lock_swipe_unlock_pin_hint">Swipe up or tap Unlock to enter PIN</string>
     <string name="lock_swipe_unlock_password_hint">Swipe up or tap Unlock to enter password</string>
     <string name="log_lock_security_changed">Lock screen security mode updated</string>
+
+    <!-- Admin Section Organization & Visibility -->
+    <string name="admin_organize_sections">Organize sections</string>
+    <string name="admin_organize_sections_desc">Reorder cards using arrows or switch sections off to hide them from Admin Settings.</string>
+    <string name="admin_section_move_up">Move section up</string>
+    <string name="admin_section_move_down">Move section down</string>
+    <string name="admin_show_hidden_fmt">Show hidden (%1$d)</string>
+    <string name="admin_hide_hidden_fmt">Hide hidden (%1$d)</string>
+    <string name="admin_hidden_none">Hidden (0)</string>
+    <string name="admin_no_hidden_toast">No sections are currently hidden. Use Organize sections to hide cards.</string>
+    <string name="admin_section_hidden_badge">Hidden section</string>
+    <string name="admin_section_unhide">Unhide</string>
+    <string name="admin_section_reset_default">Reset layout</string>
+    <string name="admin_sections_reset_toast">Admin section order and visibility restored</string>
+    <string name="admin_hidden_all_filtered">All sections in this tab are hidden. Tap Show hidden above to view or unhide them.</string>
+    <string name="admin_cat_device">Device</string>
+    <string name="admin_cat_security">Security</string>
+    <string name="admin_cat_device_security">Device &amp; Security</string>
+    <string name="admin_cat_browser">Mode &amp; Browser</string>
+    <string name="admin_cat_lock_screen">Lock Screen</string>
+    <string name="admin_cat_apps">Apps &amp; Schedule</string>
+    <string name="admin_cat_locks">Locks</string>
+
+    <!-- Digital Detox -->
+    <string name="eyebrow_digital_detox">Digital detox</string>
+    <string name="detox_status_off">Off — Admin settings can be unlocked with passcode</string>
+    <string name="detox_status_active_fmt">Active — Locked for %1$s</string>
+    <string name="detox_desc">Optional hard lock that completely disables opening Admin Settings—even with your passcode—for 1 hour up to 90 days.</string>
+    <string name="detox_duration_fmt">Lock duration: %1$s</string>
+    <string name="detox_bounds_hint">Minimum 1 hour · Maximum 90 days</string>
+    <string name="detox_step_minus_1d">−1d</string>
+    <string name="detox_step_minus_1h">−1h</string>
+    <string name="detox_step_plus_1h">+1h</string>
+    <string name="detox_step_plus_1d">+1d</string>
+    <string name="detox_preset_1h">1h</string>
+    <string name="detox_preset_6h">6h</string>
+    <string name="detox_preset_1d">1d</string>
+    <string name="detox_preset_7d">7d</string>
+    <string name="detox_preset_30d">30d</string>
+    <string name="detox_preset_90d">90d</string>
+    <string name="detox_show_home_title">Show on main kiosk screen</string>
+    <string name="detox_show_home_desc">Display live Digital Detox countdown banner on the launcher home screen</string>
+    <string name="detox_widget_title">Show as lock screen widget</string>
+    <string name="detox_widget_desc">Add the Digital Detox timer tile to your custom kiosk lock screen</string>
+    <string name="detox_preview_home">Preview on main kiosk screen</string>
+    <string name="detox_enable_title">Enable Digital Detox lock</string>
+    <string name="detox_enable_desc">Completely blocks opening Admin Settings—even with passcode—until timer ends</string>
+    <string name="detox_confirm_title_fmt">Lock Admin Settings for %1$s?</string>
+    <string name="detox_confirm_body_fmt">Once enabled, Admin Settings will be completely disabled—even with your Admin passcode—for %1$s. It cannot be canceled early.</string>
+    <string name="detox_confirm_action">Start Digital Detox</string>
+    <string name="detox_started_toast_fmt">Digital Detox active — Admin Settings locked for %1$s</string>
+    <string name="detox_admin_locked_title">Digital Detox Active</string>
+    <string name="detox_admin_locked_body_fmt">Admin Settings are completely disabled—even with your passcode—for %1$s.</string>
+    <string name="detox_admin_locked_toast_fmt">Digital Detox active: Admin locked for %1$s</string>
+    <string name="detox_home_title">Digital Detox Active</string>
+    <string name="detox_home_preview_title">Digital Detox Preview</string>
+    <string name="detox_home_countdown_fmt">Admin disabled · %1$s remaining</string>
+    <string name="detox_home_preview_fmt">Configured for %1$s · Preview on main screen</string>
+    <string name="detox_preview_close">End preview</string>
+    <string name="log_detox_started_fmt">Digital Detox started (%1$s)</string>
+
+    <!-- Digital Detox Lock Screen Widget -->
+    <string name="lock_widget_detox_title">Digital detox</string>
+    <string name="lock_widget_detox_desc">Shows remaining Admin lockout time or configured Digital Detox duration</string>
+    <string name="lock_detox_active_detail">Admin settings disabled</string>
+    <string name="lock_detox_ready_detail">Ready to arm in Admin</string>
+    <string name="lock_detox_footer_fmt">Target lock: %1$s</string>
 </resources>

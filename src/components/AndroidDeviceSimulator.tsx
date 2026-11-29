@@ -982,7 +982,7 @@ export const AndroidDeviceSimulator: React.FC<AndroidDeviceSimulatorProps> = ({
                     ) : (
                       <img
                         src="/app-icon.svg"
-                        alt={tr("Ironclad OS app icon")}
+                        alt={tr("Ironclax OS app icon")}
                         width={32}
                         height={32}
                         onError={() => setSimIconError(true)}
@@ -2898,7 +2898,7 @@ export const AndroidDeviceSimulator: React.FC<AndroidDeviceSimulatorProps> = ({
                             {app.label} ({app.packageName})
                           </option>
                         ))}
-                      <option value="com.kiosk.launcher">{tr("Ironclad OS Launcher (Device Owner)")}</option>
+                      <option value="com.kiosk.launcher">{tr("Ironclax OS Launcher (Device Owner)")}</option>
                     </select>
                     <button
                       type="button"

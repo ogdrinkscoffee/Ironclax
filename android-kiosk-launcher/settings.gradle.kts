@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "IroncladOSLauncher"
+rootProject.name = "IronclaxOSLauncher"
 include(":app")
