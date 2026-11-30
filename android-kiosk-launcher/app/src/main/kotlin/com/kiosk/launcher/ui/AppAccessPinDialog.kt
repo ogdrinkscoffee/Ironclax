@@ -10,10 +10,10 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
-import android.widget.EditText
 import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiosk.launcher.R
+import com.kiosk.launcher.admin.ClipboardGuardPolicy
 import com.kiosk.launcher.data.KioskPreferences
 
 /**
@@ -29,10 +29,16 @@ object AppAccessPinGate {
 
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_pin_entry, null)
         val inputRow = view.findViewById<View>(R.id.pinInputRow)
-        val input = view.findViewById<EditText>(R.id.pinInput)
+        val input = view.findViewById<PinEditText>(R.id.pinInput)
         val toggle = view.findViewById<Button>(R.id.pinShowToggle)
         val error = view.findViewById<TextView>(R.id.pinError)
         val helper = view.findViewById<TextView>(R.id.pinHelper)
+
+        input.configureClipboardAndSelection(
+            ClipboardGuardPolicy.allowsClipboardAndSelection(
+                ClipboardGuardPolicy.EntryPurpose.UNLOCK_APP
+            )
+        )
 
         view.findViewById<TextView>(R.id.pinFieldLabel).setText(R.string.app_pin_label)
         input.setHint(R.string.app_pin_hint)

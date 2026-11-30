@@ -12,10 +12,10 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
-import android.widget.EditText
 import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiosk.launcher.R
+import com.kiosk.launcher.admin.ClipboardGuardPolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.KioskPreferences
 
@@ -29,6 +29,7 @@ object PinGate {
         val prefs = KioskPreferences(activity)
         showDialog(
             activity = activity,
+            purpose = ClipboardGuardPolicy.EntryPurpose.UNLOCK_ADMIN,
             title = title,
             helperText = activity.getString(R.string.pin_helper_default),
             lockoutSeconds = { prefs.pinLockoutRemainingSeconds() },
@@ -52,6 +53,7 @@ object PinGate {
         }
         showDialog(
             activity = activity,
+            purpose = ClipboardGuardPolicy.EntryPurpose.UNLOCK_APP,
             title = activity.getString(R.string.app_pin_title_fmt, appLabel),
             helperText = activity.getString(helperRes),
             lockoutSeconds = { prefs.appPinLockoutRemainingSeconds() },
@@ -77,11 +79,16 @@ object PinGate {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_pin_entry, null)
         val inputRow = view.findViewById<View>(R.id.pinInputRow)
         val fieldLabelView = view.findViewById<TextView>(R.id.pinFieldLabel)
-        val input = view.findViewById<EditText>(R.id.pinInput)
+        val input = view.findViewById<PinEditText>(R.id.pinInput)
         val toggle = view.findViewById<Button>(R.id.pinShowToggle)
         val error = view.findViewById<TextView>(R.id.pinError)
         val helper = view.findViewById<TextView>(R.id.pinHelper)
 
+        input.configureClipboardAndSelection(
+            ClipboardGuardPolicy.allowsClipboardAndSelection(
+                ClipboardGuardPolicy.EntryPurpose.SETUP_SECRET
+            )
+        )
         fieldLabelView.text = fieldLabel
         input.hint = hint
         helper.text = helperText
@@ -153,6 +160,7 @@ object PinGate {
 
     private fun showDialog(
         activity: Activity,
+        purpose: ClipboardGuardPolicy.EntryPurpose,
         title: String,
         helperText: String,
         lockoutSeconds: () -> Int,
@@ -163,10 +171,13 @@ object PinGate {
     ) {
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_pin_entry, null)
         val inputRow = view.findViewById<View>(R.id.pinInputRow)
-        val input = view.findViewById<EditText>(R.id.pinInput)
+        val input = view.findViewById<PinEditText>(R.id.pinInput)
         val toggle = view.findViewById<Button>(R.id.pinShowToggle)
         val error = view.findViewById<TextView>(R.id.pinError)
         val helper = view.findViewById<TextView>(R.id.pinHelper)
+        input.configureClipboardAndSelection(
+            ClipboardGuardPolicy.allowsClipboardAndSelection(purpose)
+        )
         helper.text = helperText
 
         var revealed = false

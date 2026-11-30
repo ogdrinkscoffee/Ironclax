@@ -29,7 +29,7 @@
         android:paddingEnd="6dp"
         android:paddingBottom="4dp">
 
-        <EditText
+        <com.kiosk.launcher.ui.PinEditText
             android:id="@+id/pinInput"
             android:layout_width="0dp"
             android:layout_height="wrap_content"

@@ -1,0 +1,102 @@
+package com.kiosk.launcher.admin
+
+import android.view.KeyEvent
+
+/**
+ * Controls when clipboard and text-selection actions (copy, cut, paste, select all,
+ * autofill, drag-and-drop) are permitted on PIN / password fields.
+ *
+ * Setup dialogs allow standard editing convenience (copy, paste, select all, clipboard),
+ * while verification prompts to access Admin Settings or locked apps block them.
+ */
+object ClipboardGuardPolicy {
+
+    enum class EntryPurpose {
+        SETUP_SECRET,
+        UNLOCK_ADMIN,
+        UNLOCK_APP
+    }
+
+    private val BLOCKED_MENU_IDS: Set<Int> = setOf(
+        android.R.id.cut,
+        android.R.id.copy,
+        android.R.id.paste,
+        android.R.id.pasteAsPlainText,
+        android.R.id.selectAll,
+        android.R.id.shareText,
+        android.R.id.autofill
+    )
+
+    fun allowsClipboardAndSelection(purpose: EntryPurpose): Boolean =
+        purpose == EntryPurpose.SETUP_SECRET
+
+    fun isBlockedTextContextMenuAction(menuItemId: Int): Boolean =
+        menuItemId in BLOCKED_MENU_IDS
+
+    fun isBlockedClipboardShortcut(
+        keyCode: Int,
+        isCtrlPressed: Boolean,
+        isShiftPressed: Boolean
+    ): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_COPY ||
+            keyCode == KeyEvent.KEYCODE_CUT ||
+            keyCode == KeyEvent.KEYCODE_PASTE
+        ) {
+            return true
+        }
+        if (isCtrlPressed && (
+                keyCode == KeyEvent.KEYCODE_A ||
+                    keyCode == KeyEvent.KEYCODE_C ||
+                    keyCode == KeyEvent.KEYCODE_X ||
+                    keyCode == KeyEvent.KEYCODE_V ||
+                    keyCode == KeyEvent.KEYCODE_INSERT
+                )
+        ) {
+            return true
+        }
+        if (isShiftPressed && (
+                keyCode == KeyEvent.KEYCODE_INSERT ||
+                    keyCode == KeyEvent.KEYCODE_FORWARD_DEL
+                )
+        ) {
+            return true
+        }
+        return false
+    }
+
+    /**
+     * Rejects multi-character clipboard/IME pastes while preserving single-character typing,
+     * deletions, and single-codepoint IME composition updates.
+     */
+    fun shouldRejectBulkPaste(
+        inserted: CharSequence,
+        start: Int,
+        end: Int,
+        replacedSlice: CharSequence,
+        clipboardText: CharSequence?
+    ): Boolean {
+        if (end <= start) return false
+        val insertedSlice = inserted.subSequence(start, end).toString()
+        val replacedStr = replacedSlice.toString()
+        if (insertedSlice == replacedStr) return false
+
+        val insertedCodePoints = Character.codePointCount(insertedSlice, 0, insertedSlice.length)
+        if (insertedCodePoints <= 1) return false
+
+        if (!clipboardText.isNullOrEmpty() && insertedSlice == clipboardText.toString()) {
+            return true
+        }
+
+        // Allow an IME that re-commits the existing composing token plus at most 1 new codepoint.
+        if (replacedStr.isNotEmpty() && insertedSlice.startsWith(replacedStr)) {
+            val deltaCodePoints = Character.codePointCount(
+                insertedSlice,
+                replacedStr.length,
+                insertedSlice.length
+            )
+            if (deltaCodePoints <= 1) return false
+        }
+
+        return true
+    }
+}
