@@ -4,6 +4,8 @@ import {
   Cloud,
   CloudOff,
   Copy,
+  Eye,
+  EyeOff,
   Flame,
   KeyRound,
   Laptop,
@@ -179,6 +181,9 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
 
   const [newPinDraft, setNewPinDraft] = useState('');
   const [confirmPinDraft, setConfirmPinDraft] = useState('');
+  const [showAdminPasswordInput, setShowAdminPasswordInput] = useState(false);
+  const [showNewPinDraft, setShowNewPinDraft] = useState(false);
+  const [showConfirmPinDraft, setShowConfirmPinDraft] = useState(false);
   const [titleDraft, setTitleDraft] = useState(remoteDevice?.kioskTitle ?? localKioskState.kioskTitle);
   const [downtimeStartDraft, setDowntimeStartDraft] = useState(
     String((remoteDevice?.downtimeSchedule ?? localKioskState.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE).startHour)
@@ -854,34 +859,53 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 className="max-w-md space-y-3"
               >
                 <p className="text-xs text-slate-700 dark:text-slate-300">{"\n                  "}{tr("Enter the device's Admin Password (default")}{" "}<code className="font-mono font-semibold">1234</code>{' '}{"\n                  "}{tr("unless changed on phone) verified via salted SHA-256 hash:")}{"\n                "}</p>
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1">
-                    <KeyRound
-                      className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute start-3 top-1/2 -translate-y-1/2"
-                      aria-hidden="true"
-                    />
-                    <input
-                      type="password"
-                      aria-label={tr("Remote Admin Password")}
-                      data-testid="pc-admin-password-input"
-                      maxLength={MAX_ADMIN_PIN_LENGTH}
-                      value={adminPasswordInput}
-                      onChange={(e) => {
-                        setPasswordError(null);
-                        setAdminPasswordInput(e.target.value);
-                      }}
-                      placeholder={tr("Enter Admin Password (4–50 chars)")}
-                      className="w-full h-10 ps-8 pe-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs focus:outline-2 focus:outline-sky-600"
-                    />
+                <div className="space-y-1">
+                  <div className="flex items-center justify-end">
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                      {adminPasswordInput.length}/{MAX_ADMIN_PIN_LENGTH}
+                    </span>
                   </div>
-                  <button
-                    type="submit"
-                    disabled={remoteUnlockBusy || !remoteDevice}
-                    data-testid="pc-admin-unlock-button"
-                    className="h-10 px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0"
-                  >
-                    {remoteUnlockBusy ? tr("Verifying...") : tr("Unlock Settings")}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <KeyRound
+                        className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute start-3 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                      <input
+                        type={showAdminPasswordInput ? 'text' : 'password'}
+                        aria-label={tr("Remote Admin Password")}
+                        data-testid="pc-admin-password-input"
+                        maxLength={MAX_ADMIN_PIN_LENGTH}
+                        value={adminPasswordInput}
+                        onChange={(e) => {
+                          setPasswordError(null);
+                          setAdminPasswordInput(e.target.value);
+                        }}
+                        placeholder={tr("Enter Admin Password (4–50 chars)")}
+                        className="w-full h-10 ps-8 pe-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs focus:outline-2 focus:outline-sky-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminPasswordInput((prev) => !prev)}
+                        aria-label={showAdminPasswordInput ? tr('Hide PIN') : tr('Show PIN')}
+                        className="absolute end-1 top-1/2 -translate-y-1/2 min-h-[32px] min-w-[32px] flex items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                      >
+                        {showAdminPasswordInput ? (
+                          <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={remoteUnlockBusy || !remoteDevice}
+                      data-testid="pc-admin-unlock-button"
+                      className="h-10 px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                    >
+                      {remoteUnlockBusy ? tr("Verifying...") : tr("Unlock Settings")}
+                    </button>
+                  </div>
                 </div>
                 {passwordError && (
                   <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
@@ -1543,30 +1567,63 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   }}
                   className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2.5"
                 >
-                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                    {tr("Rotate Device Admin Password (4–50 chars)")}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {tr("Rotate Device Admin Password (4–50 chars)")}
+                    </div>
+                    <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                      {newPinDraft.length}/{MAX_ADMIN_PIN_LENGTH}
+                    </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                      type="password"
-                      aria-label={tr("New Admin Password")}
-                      disabled={remoteSavingBusy}
-                      maxLength={MAX_ADMIN_PIN_LENGTH}
-                      value={newPinDraft}
-                      onChange={(e) => setNewPinDraft(e.target.value)}
-                      placeholder={tr("New password (4–50 chars)")}
-                      className="h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs disabled:opacity-50"
-                    />
-                    <input
-                      type="password"
-                      aria-label={tr("Confirm new Admin Password")}
-                      disabled={remoteSavingBusy}
-                      maxLength={MAX_ADMIN_PIN_LENGTH}
-                      value={confirmPinDraft}
-                      onChange={(e) => setConfirmPinDraft(e.target.value)}
-                      placeholder={tr("Confirm password")}
-                      className="h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs disabled:opacity-50"
-                    />
+                    <div className="relative">
+                      <input
+                        type={showNewPinDraft ? 'text' : 'password'}
+                        aria-label={tr("New Admin Password")}
+                        disabled={remoteSavingBusy}
+                        maxLength={MAX_ADMIN_PIN_LENGTH}
+                        value={newPinDraft}
+                        onChange={(e) => setNewPinDraft(e.target.value)}
+                        placeholder={tr("New password (4–50 chars)")}
+                        className="w-full h-9 ps-3 pe-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs disabled:opacity-50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowNewPinDraft((prev) => !prev)}
+                        aria-label={showNewPinDraft ? tr('Hide PIN') : tr('Show PIN')}
+                        className="absolute end-1 top-1/2 -translate-y-1/2 min-h-[28px] min-w-[28px] flex items-center justify-center rounded text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                      >
+                        {showNewPinDraft ? (
+                          <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type={showConfirmPinDraft ? 'text' : 'password'}
+                        aria-label={tr("Confirm new Admin Password")}
+                        disabled={remoteSavingBusy}
+                        maxLength={MAX_ADMIN_PIN_LENGTH}
+                        value={confirmPinDraft}
+                        onChange={(e) => setConfirmPinDraft(e.target.value)}
+                        placeholder={tr("Confirm password")}
+                        className="w-full h-9 ps-3 pe-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs disabled:opacity-50"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPinDraft((prev) => !prev)}
+                        aria-label={showConfirmPinDraft ? tr('Hide PIN') : tr('Show PIN')}
+                        className="absolute end-1 top-1/2 -translate-y-1/2 min-h-[28px] min-w-[28px] flex items-center justify-center rounded text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                      >
+                        {showConfirmPinDraft ? (
+                          <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
                     <button
                       type="submit"
                       disabled={remoteSavingBusy}

@@ -51,6 +51,7 @@
     <string name="pin_error_locked_fmt">محاولات غلط كتير. مقفول لمدة %1$d ث.</string>
     <string name="pin_error_length">رمز المرور لازم يكون من 4 لـ 50 حرف ومش فاضي.</string>
     <string name="pin_helper_default">الرمز الافتراضي 1234 لحد ما تغيّره من الإدارة.</string>
+    <string name="pin_char_count_fmt" translatable="false">%1$d / %2$d</string>
 
     <!-- Admin Settings -->
     <string name="admin_title">الإدارة</string>
@@ -428,6 +429,7 @@
     <string name="update_feed_save">احفظ الرابط</string>
     <string name="update_feed_saved">رابط التحديث المخصص اتحفظ</string>
     <string name="update_feed_cleared">رجعنا لمصدر التحديث التلقائي الرسمي</string>
+    <string name="update_default_feed" translatable="false">https://ais-pre-u5dgsx5axes4w2tjefjlrb-528486795455.europe-west1.run.app/downloads/latest.json</string>
 
     <!-- Per-app password protection -->
     <string name="require_password_short">محتاج رمز</string>

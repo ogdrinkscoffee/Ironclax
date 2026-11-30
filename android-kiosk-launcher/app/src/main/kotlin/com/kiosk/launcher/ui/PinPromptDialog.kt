@@ -4,13 +4,16 @@ import android.animation.ObjectAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.DialogInterface
+import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -79,6 +82,7 @@ object PinGate {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_pin_entry, null)
         val inputRow = view.findViewById<View>(R.id.pinInputRow)
         val fieldLabelView = view.findViewById<TextView>(R.id.pinFieldLabel)
+        val charCount = view.findViewById<TextView>(R.id.pinCharCount)
         val input = view.findViewById<PinEditText>(R.id.pinInput)
         val toggle = view.findViewById<Button>(R.id.pinShowToggle)
         val error = view.findViewById<TextView>(R.id.pinError)
@@ -93,8 +97,11 @@ object PinGate {
         input.hint = hint
         helper.text = helperText
         input.filters = arrayOf(InputFilter.LengthFilter(LockUnlockPolicy.MAX_SECRET_LENGTH))
+        attachCharCounter(context, input, charCount, LockUnlockPolicy.MAX_SECRET_LENGTH)
 
         fun applyInputType(revealed: Boolean) {
+            val len = input.text?.length ?: 0
+            val cursor = (input.selectionEnd.takeIf { it >= 0 } ?: len).coerceIn(0, len)
             input.inputType = when {
                 numericOnly && revealed ->
                     InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_NORMAL
@@ -105,7 +112,10 @@ object PinGate {
                 else ->
                     InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             }
-            input.setSelection(input.text?.length ?: 0)
+            input.isSingleLine = true
+            input.setHorizontallyScrolling(true)
+            input.applyMonoTypography()
+            input.setSelection(cursor.coerceIn(0, input.text?.length ?: 0))
         }
 
         var revealed = false
@@ -152,9 +162,9 @@ object PinGate {
                     false
                 }
             }
+            focusAndShowKeyboard(context, input)
         }
 
-        input.requestFocus()
         dialog.show()
     }
 
@@ -171,24 +181,38 @@ object PinGate {
     ) {
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_pin_entry, null)
         val inputRow = view.findViewById<View>(R.id.pinInputRow)
+        val charCount = view.findViewById<TextView>(R.id.pinCharCount)
         val input = view.findViewById<PinEditText>(R.id.pinInput)
         val toggle = view.findViewById<Button>(R.id.pinShowToggle)
         val error = view.findViewById<TextView>(R.id.pinError)
         val helper = view.findViewById<TextView>(R.id.pinHelper)
+
+        input.filters = arrayOf(InputFilter.LengthFilter(KioskPreferences.MAX_PIN_LENGTH))
         input.configureClipboardAndSelection(
             ClipboardGuardPolicy.allowsClipboardAndSelection(purpose)
         )
         helper.text = helperText
+        attachCharCounter(activity, input, charCount, KioskPreferences.MAX_PIN_LENGTH)
 
-        var revealed = false
-        toggle.setOnClickListener {
-            revealed = !revealed
+        fun applyInputType(revealed: Boolean) {
+            val len = input.text?.length ?: 0
+            val cursor = (input.selectionEnd.takeIf { it >= 0 } ?: len).coerceIn(0, len)
             input.inputType = if (revealed) {
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             } else {
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             }
-            input.setSelection(input.text?.length ?: 0)
+            input.isSingleLine = true
+            input.setHorizontallyScrolling(true)
+            input.applyMonoTypography()
+            input.setSelection(cursor.coerceIn(0, input.text?.length ?: 0))
+        }
+
+        var revealed = false
+        applyInputType(false)
+        toggle.setOnClickListener {
+            revealed = !revealed
+            applyInputType(revealed)
             toggle.setText(if (revealed) R.string.hide else R.string.show)
         }
 
@@ -255,10 +279,41 @@ object PinGate {
                     false
                 }
             }
+            focusAndShowKeyboard(activity, input)
         }
 
-        input.requestFocus()
         dialog.show()
+    }
+
+    private fun attachCharCounter(
+        context: Context,
+        input: PinEditText,
+        counterView: TextView,
+        maxLength: Int
+    ) {
+        counterView.applyMonoTypography()
+        fun updateCount(length: Int) {
+            counterView.text = context.getString(R.string.pin_char_count_fmt, length, maxLength)
+            counterView.setTextColor(
+                context.colorOf(if (length >= maxLength) R.color.accent else R.color.text_secondary)
+            )
+        }
+        updateCount(input.text?.length ?: 0)
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                updateCount(s?.length ?: 0)
+            }
+        })
+    }
+
+    private fun focusAndShowKeyboard(context: Context, input: PinEditText) {
+        input.requestFocus()
+        input.post {
+            val imm = context.getSystemService(InputMethodManager::class.java)
+            imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     private fun shake(target: View) {

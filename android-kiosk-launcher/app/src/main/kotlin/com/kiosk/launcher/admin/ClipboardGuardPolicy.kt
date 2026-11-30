@@ -14,7 +14,8 @@ object ClipboardGuardPolicy {
     enum class EntryPurpose {
         SETUP_SECRET,
         UNLOCK_ADMIN,
-        UNLOCK_APP
+        UNLOCK_APP,
+        UNLOCK_LOCK_SCREEN
     }
 
     private val BLOCKED_MENU_IDS: Set<Int> = setOf(
@@ -66,7 +67,7 @@ object ClipboardGuardPolicy {
 
     /**
      * Rejects multi-character clipboard/IME pastes while preserving single-character typing,
-     * deletions, and single-codepoint IME composition updates.
+     * backspace deletions, and single-codepoint IME composition updates anywhere in a token.
      */
     fun shouldRejectBulkPaste(
         inserted: CharSequence,
@@ -76,7 +77,11 @@ object ClipboardGuardPolicy {
         clipboardText: CharSequence?
     ): Boolean {
         if (end <= start) return false
-        val insertedSlice = inserted.subSequence(start, end).toString()
+        val safeStart = start.coerceIn(0, inserted.length)
+        val safeEnd = end.coerceIn(safeStart, inserted.length)
+        if (safeEnd <= safeStart) return false
+
+        val insertedSlice = inserted.subSequence(safeStart, safeEnd).toString()
         val replacedStr = replacedSlice.toString()
         if (insertedSlice == replacedStr) return false
 
@@ -87,13 +92,33 @@ object ClipboardGuardPolicy {
             return true
         }
 
-        // Allow an IME that re-commits the existing composing token plus at most 1 new codepoint.
-        if (replacedStr.isNotEmpty() && insertedSlice.startsWith(replacedStr)) {
-            val deltaCodePoints = Character.codePointCount(
-                insertedSlice,
-                replacedStr.length,
-                insertedSlice.length
-            )
+        // Preserve IME composing updates (backspace inside a multi-char token, or 1-char edit at start/middle/end).
+        if (replacedStr.isNotEmpty()) {
+            val minLen = minOf(replacedStr.length, insertedSlice.length)
+            var prefix = 0
+            while (prefix < minLen && replacedStr[prefix] == insertedSlice[prefix]) {
+                prefix++
+            }
+            if (prefix > 0 && Character.isHighSurrogate(insertedSlice[prefix - 1])) {
+                prefix--
+            }
+            var suffix = 0
+            val maxSuffix = minLen - prefix
+            while (
+                suffix < maxSuffix &&
+                replacedStr[replacedStr.length - 1 - suffix] == insertedSlice[insertedSlice.length - 1 - suffix]
+            ) {
+                suffix++
+            }
+            if (suffix > 0 && Character.isLowSurrogate(insertedSlice[insertedSlice.length - suffix])) {
+                suffix--
+            }
+            val insertedMidEnd = insertedSlice.length - suffix
+            val deltaCodePoints = if (insertedMidEnd <= prefix) {
+                0
+            } else {
+                Character.codePointCount(insertedSlice, prefix, insertedMidEnd)
+            }
             if (deltaCodePoints <= 1) return false
         }
 

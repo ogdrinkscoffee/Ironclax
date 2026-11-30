@@ -17,6 +17,7 @@ class ClipboardGuardPolicyTest {
         assertTrue(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.SETUP_SECRET))
         assertFalse(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_ADMIN))
         assertFalse(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_APP))
+        assertFalse(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_LOCK_SCREEN))
     }
 
     @Test
@@ -52,8 +53,17 @@ class ClipboardGuardPolicyTest {
         assertFalse(ClipboardGuardPolicy.shouldRejectBulkPaste("\uD83D\uDD12", 0, 2, "", "secret123"))
         // IME composing extension of existing text by 1 char
         assertFalse(ClipboardGuardPolicy.shouldRejectBulkPaste("abcd", 0, 4, "abc", "secret123"))
-        // Multi-character clipboard paste into empty field
+        // IME Backspace inside a long 49-character composing token
+        val fortyEight = "a".repeat(48)
+        val fortyNine = "a".repeat(49)
+        assertFalse(ClipboardGuardPolicy.shouldRejectBulkPaste(fortyEight, 0, 48, fortyNine, "secret123"))
+        // IME mid-token backspace and 1-char mid-token insertion
+        assertFalse(ClipboardGuardPolicy.shouldRejectBulkPaste("12346789", 0, 8, "123456789", null))
+        assertFalse(ClipboardGuardPolicy.shouldRejectBulkPaste("1234X56789", 0, 10, "123456789", null))
+        // Multi-character clipboard paste into empty field (including 50-char secret)
+        val fifty = "K".repeat(50)
         assertTrue(ClipboardGuardPolicy.shouldRejectBulkPaste("secret123", 0, 9, "", "secret123"))
+        assertTrue(ClipboardGuardPolicy.shouldRejectBulkPaste(fifty, 0, 50, "", fifty))
         // Multi-character bulk commit from keyboard clipboard strip even without exact clip match
         assertTrue(ClipboardGuardPolicy.shouldRejectBulkPaste("pasted", 0, 6, "", null))
         // Replacing existing slice with clipboard content

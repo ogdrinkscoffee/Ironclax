@@ -286,114 +286,144 @@
         android:background="#CC050A12"
         android:clickable="true"
         android:focusable="true"
-        android:paddingStart="24dp"
-        android:paddingTop="24dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="24dp"
         android:visibility="gone">
 
-        <LinearLayout
-            android:id="@+id/lockPasswordCard"
+        <ScrollView
+            android:id="@+id/lockPasswordScroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:background="@drawable/bg_glass_card"
-            android:orientation="vertical"
-            android:padding="22dp">
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:scrollbars="none">
 
-            <TextView
-                android:id="@+id/lockPasswordTitle"
+            <FrameLayout
+                android:id="@+id/lockPasswordBackdrop"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/lock_unlock_prompt_password_title"
-                android:textAlignment="viewStart"
-                android:textColor="#FFFFFF"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingStart="24dp"
+                android:paddingTop="24dp"
+                android:paddingEnd="24dp"
+                android:paddingBottom="24dp">
 
-            <TextView
-                android:id="@+id/lockPasswordHelper"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/lock_unlock_prompt_password_helper"
-                android:textAlignment="viewStart"
-                android:textColor="#94A3B8"
-                android:textSize="12sp" />
-
-            <LinearLayout
-                android:id="@+id/lockPasswordInputRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/bg_glass_card"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="14dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="6dp"
-                android:paddingBottom="4dp">
-
-                <EditText
-                    android:id="@+id/lockUnlockInput"
-                    android:layout_width="0dp"
+                <LinearLayout
+                    android:id="@+id/lockPasswordCard"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:background="@null"
-                    android:gravity="center_vertical|start"
-                    android:hint="@string/lock_unlock_password_hint"
-                    android:imeOptions="actionDone"
-                    android:inputType="textPassword"
-                    android:maxLength="50"
-                    android:minHeight="44dp"
-                    android:textAlignment="viewStart"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#94A3B8"
-                    android:textDirection="ltr"
-                    android:textSize="16sp" />
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_glass_card"
+                    android:orientation="vertical"
+                    android:padding="22dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/lockUnlockShowToggle"
-                    style="@style/Widget.IronclaxOS.Button.Text"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/show"
-                    android:textColor="#2DD4BF" />
-            </LinearLayout>
+                    <TextView
+                        android:id="@+id/lockPasswordTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/lock_unlock_prompt_password_title"
+                        android:textAlignment="viewStart"
+                        android:textColor="#FFFFFF"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/lockUnlockError"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textAlignment="viewStart"
-                android:textColor="#F87171"
-                android:textSize="12sp"
-                android:visibility="gone" />
+                    <TextView
+                        android:id="@+id/lockPasswordHelper"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/lock_unlock_prompt_password_helper"
+                        android:textAlignment="viewStart"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:gravity="end"
-                android:orientation="horizontal">
+                    <LinearLayout
+                        android:id="@+id/lockPasswordInputRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/bg_glass_card"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="14dp"
+                        android:paddingTop="4dp"
+                        android:paddingEnd="6dp"
+                        android:paddingBottom="4dp">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/lockUnlockCancel"
-                    style="@style/Widget.IronclaxOS.Button.Text"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/cancel"
-                    android:textColor="#CBD5E1" />
+                        <com.kiosk.launcher.ui.PinEditText
+                            android:id="@+id/lockUnlockInput"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:background="@null"
+                            android:ellipsize="none"
+                            android:gravity="center_vertical|start"
+                            android:hint="@string/lock_unlock_password_hint"
+                            android:imeOptions="actionDone"
+                            android:inputType="textPassword"
+                            android:maxLength="50"
+                            android:maxLines="1"
+                            android:minHeight="44dp"
+                            android:scrollHorizontally="true"
+                            android:singleLine="true"
+                            android:textAlignment="viewStart"
+                            android:textColor="#FFFFFF"
+                            android:textColorHint="#94A3B8"
+                            android:textDirection="ltr"
+                            android:textSize="16sp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/lockUnlockSubmit"
-                    style="@style/Widget.IronclaxOS.Button"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="@string/unlock" />
-            </LinearLayout>
-        </LinearLayout>
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/lockUnlockShowToggle"
+                            style="@style/Widget.IronclaxOS.Button.Text"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/show"
+                            android:textColor="#2DD4BF" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/lockUnlockCharCount"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="end"
+                        android:textColor="#94A3B8"
+                        android:textDirection="ltr"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/lockUnlockError"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textAlignment="viewStart"
+                        android:textColor="#F87171"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:gravity="end"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/lockUnlockCancel"
+                            style="@style/Widget.IronclaxOS.Button.Text"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/cancel"
+                            android:textColor="#CBD5E1" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/lockUnlockSubmit"
+                            style="@style/Widget.IronclaxOS.Button"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/unlock" />
+                    </LinearLayout>
+                </LinearLayout>
+            </FrameLayout>
+        </ScrollView>
     </FrameLayout>
 </FrameLayout>

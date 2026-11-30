@@ -21,7 +21,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.Editable
+import android.text.InputFilter
 import android.text.InputType
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -30,7 +33,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -49,6 +51,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButton
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.AppPasswordPolicy
+import com.kiosk.launcher.admin.ClipboardGuardPolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
@@ -104,12 +107,14 @@ class KioskLockScreenActivity : AppCompatActivity() {
     private lateinit var swipeUnlockHint: TextView
     private lateinit var unlockButton: MaterialButton
     private lateinit var lockPasswordOverlay: View
+    private lateinit var lockPasswordBackdrop: View
     private lateinit var lockPasswordCard: View
     private lateinit var lockPasswordTitle: TextView
     private lateinit var lockPasswordHelper: TextView
     private lateinit var lockPasswordInputRow: View
-    private lateinit var lockUnlockInput: EditText
+    private lateinit var lockUnlockInput: PinEditText
     private lateinit var lockUnlockShowToggle: MaterialButton
+    private lateinit var lockUnlockCharCount: TextView
     private lateinit var lockUnlockError: TextView
     private lateinit var lockUnlockCancel: MaterialButton
     private lateinit var lockUnlockSubmit: MaterialButton
@@ -184,12 +189,14 @@ class KioskLockScreenActivity : AppCompatActivity() {
         swipeUnlockHint = findViewById(R.id.swipeUnlockHint)
         unlockButton = findViewById(R.id.unlockButton)
         lockPasswordOverlay = findViewById(R.id.lockPasswordOverlay)
+        lockPasswordBackdrop = findViewById(R.id.lockPasswordBackdrop)
         lockPasswordCard = findViewById(R.id.lockPasswordCard)
         lockPasswordTitle = findViewById(R.id.lockPasswordTitle)
         lockPasswordHelper = findViewById(R.id.lockPasswordHelper)
         lockPasswordInputRow = findViewById(R.id.lockPasswordInputRow)
         lockUnlockInput = findViewById(R.id.lockUnlockInput)
         lockUnlockShowToggle = findViewById(R.id.lockUnlockShowToggle)
+        lockUnlockCharCount = findViewById(R.id.lockUnlockCharCount)
         lockUnlockError = findViewById(R.id.lockUnlockError)
         lockUnlockCancel = findViewById(R.id.lockUnlockCancel)
         lockUnlockSubmit = findViewById(R.id.lockUnlockSubmit)
@@ -1305,7 +1312,25 @@ class KioskLockScreenActivity : AppCompatActivity() {
 
     private fun setupLockPasswordOverlay() {
         lockPasswordOverlay.setOnClickListener { hideLockPasswordOverlay() }
+        lockPasswordBackdrop.setOnClickListener { hideLockPasswordOverlay() }
         lockPasswordCard.setOnClickListener { /* Keep clicks inside card from dismissing overlay */ }
+
+        lockUnlockInput.filters = arrayOf(InputFilter.LengthFilter(LockUnlockPolicy.MAX_SECRET_LENGTH))
+        lockUnlockInput.configureClipboardAndSelection(
+            ClipboardGuardPolicy.allowsClipboardAndSelection(
+                ClipboardGuardPolicy.EntryPurpose.UNLOCK_LOCK_SCREEN
+            )
+        )
+        lockUnlockCharCount.applyMonoTypography()
+        updateLockUnlockCharCount(lockUnlockInput.text?.length ?: 0)
+        lockUnlockInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                updateLockUnlockCharCount(s?.length ?: 0)
+            }
+        })
+
         lockUnlockShowToggle.setOnClickListener {
             passwordRevealed = !passwordRevealed
             applyUnlockInputType()
@@ -1325,7 +1350,20 @@ class KioskLockScreenActivity : AppCompatActivity() {
         }
     }
 
+    private fun updateLockUnlockCharCount(length: Int) {
+        lockUnlockCharCount.text = getString(
+            R.string.pin_char_count_fmt,
+            length,
+            LockUnlockPolicy.MAX_SECRET_LENGTH
+        )
+        lockUnlockCharCount.setTextColor(
+            if (length >= LockUnlockPolicy.MAX_SECRET_LENGTH) 0xFF2DD4BF.toInt() else 0xFF94A3B8.toInt()
+        )
+    }
+
     private fun applyUnlockInputType() {
+        val len = lockUnlockInput.text?.length ?: 0
+        val cursor = (lockUnlockInput.selectionEnd.takeIf { it >= 0 } ?: len).coerceIn(0, len)
         val isPin = LockUnlockPolicy.normalizeMode(prefs.lockUnlockMode) == LockUnlockPolicy.MODE_PIN
         lockUnlockInput.inputType = when {
             isPin && passwordRevealed ->
@@ -1337,7 +1375,10 @@ class KioskLockScreenActivity : AppCompatActivity() {
             else ->
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
         }
-        lockUnlockInput.setSelection(lockUnlockInput.text?.length ?: 0)
+        lockUnlockInput.isSingleLine = true
+        lockUnlockInput.setHorizontallyScrolling(true)
+        lockUnlockInput.applyMonoTypography()
+        lockUnlockInput.setSelection(cursor.coerceIn(0, lockUnlockInput.text?.length ?: 0))
     }
 
     private fun showLockPasswordOverlay() {
@@ -1356,6 +1397,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         )
         lockUnlockInput.setHint(if (isPin) R.string.lock_unlock_pin_hint else R.string.lock_unlock_password_hint)
         lockUnlockInput.text?.clear()
+        updateLockUnlockCharCount(0)
         applyUnlockInputType()
 
         val lockSecs = prefs.lockPasscodeLockoutRemainingSeconds()

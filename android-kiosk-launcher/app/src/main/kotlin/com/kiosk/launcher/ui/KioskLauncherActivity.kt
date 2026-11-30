@@ -762,6 +762,13 @@ class KioskLauncherActivity : AppCompatActivity() {
             if (HoldToRemovePolicy.isHoldComplete(prefs.holdToRemoveApps, elapsed)) {
                 holdRemovedThisGesture = true
                 grid.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                val now = SystemClock.uptimeMillis()
+                val cancelTouch = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+                try {
+                    grid.dispatchTouchEvent(cancelTouch)
+                } finally {
+                    cancelTouch.recycle()
+                }
                 cancelHoldToRemove()
                 removeAppByHold(entry)
                 return

@@ -143,6 +143,9 @@ test('Zod API and form schemas reject invalid payloads and normalize valid ones'
   assert.equal(downtimeHoursSchema.safeParse({ startHour: 24, endHour: 6 }).success, false);
   assert.equal(adminPinValueSchema.safeParse('12').success, false);
   assert.equal(adminPinValueSchema.safeParse('    ').success, false);
+  assert.equal(adminPinValueSchema.safeParse(' '.repeat(50)).success, false);
+  assert.equal(adminPinValueSchema.safeParse('A1!b2@C3#d'.repeat(5)).success, true);
+  assert.equal(adminPinValueSchema.safeParse(`${'A1!b2@C3#d'.repeat(5)}Z`).success, false);
   assert.equal(quickDiaryFormSchema.safeParse({ title: 'Note', body: '   ' }).success, false);
 });
 

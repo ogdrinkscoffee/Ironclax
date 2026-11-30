@@ -159,7 +159,7 @@ class PinEditText @JvmOverloads constructor(
         val combined = if (allowClipboardAndSelection) {
             clean
         } else {
-            clean + bulkPasteBlockingFilter
+            arrayOf(bulkPasteBlockingFilter) + clean
         }
         super.setFilters(combined)
     }

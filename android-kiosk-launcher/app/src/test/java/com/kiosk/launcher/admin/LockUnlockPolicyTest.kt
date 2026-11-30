@@ -31,6 +31,10 @@ class LockUnlockPolicyTest {
 
         assertTrue(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "Ironclax99!"))
         assertTrue(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "ab12"))
+        assertTrue(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PIN, "9".repeat(50)))
+        assertFalse(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PIN, "9".repeat(51)))
+        assertTrue(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "K!9#".repeat(12) + "xy"))
+        assertFalse(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "K!9#".repeat(12) + "xyz"))
         assertFalse(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "   "))
         assertFalse(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_PASSWORD, "abc"))
         assertFalse(LockUnlockPolicy.isValidSecret(LockUnlockPolicy.MODE_SWIPE, "1234"))

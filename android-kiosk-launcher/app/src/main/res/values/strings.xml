@@ -51,6 +51,7 @@
     <string name="pin_error_locked_fmt">Too many failed attempts. Locked for %1$ds.</string>
     <string name="pin_error_length">Passcode must be 4 to 50 non-blank characters.</string>
     <string name="pin_helper_default">Default passcode is 1234 until you change it in Admin.</string>
+    <string name="pin_char_count_fmt" translatable="false">%1$d / %2$d</string>
 
     <!-- Admin Settings -->
     <string name="admin_title">Admin</string>

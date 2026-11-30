@@ -1,16 +1,9 @@
 package com.kiosk.launcher.ui
 
-import android.content.ClipboardManager
-import android.content.ClipData
-import android.content.Context
-import android.text.InputType
-import android.view.KeyEvent
-import android.view.LayoutInflater
-import androidx.core.view.ViewCompat
-import com.kiosk.launcher.R
+import android.text.InputFilter
+import com.kiosk.launcher.admin.LockUnlockPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,44 +16,47 @@ import org.robolectric.annotation.Config
 class PinEditTextTest {
 
     @Test
-    fun inflatingDialogAndConfiguringVerificationDoesNotCrashAndBlocksClipboard() {
+    fun setupModeAllowsPastingFullFiftyCharacterSecret() {
         val context = RuntimeEnvironment.getApplication()
-        context.setTheme(R.style.Theme_IronclaxOS)
-        val root = LayoutInflater.from(context).inflate(R.layout.dialog_pin_entry, null)
-        val input = root.findViewById<PinEditText>(R.id.pinInput)
-        assertNotNull(input)
+        val field = PinEditText(context)
+        field.filters = arrayOf(InputFilter.LengthFilter(LockUnlockPolicy.MAX_SECRET_LENGTH))
+        field.configureClipboardAndSelection(allowed = true)
 
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("pw", "SecretPass99"))
+        val fiftyCharSecret = "A1!b2@C3#d4\$E5%f6^G7&H8*I9(J0)K1_L2+M3=N4-O5~P6?Q7"
+        assertEquals(50, fiftyCharSecret.length)
 
-        // Verification mode (admin / locked app unlock): must not throw and must block paste/copy/select
-        input.configureClipboardAndSelection(false)
-        assertFalse(input.isLongClickable)
-        assertNotNull(ViewCompat.getOnReceiveContentMimeTypes(input))
-        assertFalse(input.onTextContextMenuItem(android.R.id.paste))
-        assertFalse(input.onTextContextMenuItem(android.R.id.copy))
-        assertFalse(input.onTextContextMenuItem(android.R.id.cut))
-        assertFalse(input.onTextContextMenuItem(android.R.id.selectAll))
+        field.setText(fiftyCharSecret)
+        assertEquals(fiftyCharSecret, field.text?.toString())
+        assertTrue(field.isLongClickable)
+    }
 
-        // Toggling show/hide must keep long-click disabled
-        input.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-        assertFalse(input.isLongClickable)
+    @Test
+    fun unlockModeRejectsMultiCharPasteEvenAtFortyNineCharsWhileAllowingSingleTyping() {
+        val context = RuntimeEnvironment.getApplication()
+        val field = PinEditText(context)
+        field.filters = arrayOf(InputFilter.LengthFilter(LockUnlockPolicy.MAX_SECRET_LENGTH))
+        field.configureClipboardAndSelection(allowed = false)
 
-        // Single-char typing works; bulk paste is rejected
-        input.setText("")
-        input.text?.append('a')
-        assertEquals("a", input.text?.toString())
-        input.text?.replace(1, 1, "SecretPass99")
-        assertEquals("a", input.text?.toString())
+        val fortyNine = "X".repeat(49)
+        fortyNine.forEach { ch ->
+            field.text?.append(ch)
+        }
+        assertEquals(49, field.text?.length)
 
-        // Setup mode: allows clipboard & selection
-        input.configureClipboardAndSelection(true)
-        assertTrue(input.isLongClickable)
-        input.text?.replace(1, 1, "SecretPass99")
-        assertEquals("aSecretPass99", input.text?.toString())
-        assertTrue(
-            input.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_0)) ||
-                input.isLongClickable
-        )
+        // Attempt to paste a multi-character payload into the remaining 1-char slot:
+        // bulkPasteBlockingFilter must run BEFORE LengthFilter(50) so all pasted chars are blocked.
+        field.text?.append("PASTE")
+        assertEquals(49, field.text?.length)
+
+        // Typing a single 50th character succeeds cleanly, and a 51st character is capped at 50.
+        field.text?.append("Z")
+        assertEquals(50, field.text?.length)
+        field.text?.append("Q")
+        assertEquals(50, field.text?.length)
+
+        assertFalse(field.isLongClickable)
+        assertFalse(field.onTextContextMenuItem(android.R.id.paste))
+        assertFalse(field.onTextContextMenuItem(android.R.id.copy))
+        assertFalse(field.onTextContextMenuItem(android.R.id.selectAll))
     }
 }

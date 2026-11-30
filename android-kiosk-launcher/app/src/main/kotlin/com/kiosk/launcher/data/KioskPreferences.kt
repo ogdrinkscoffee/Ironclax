@@ -827,6 +827,11 @@ class KioskPreferences(context: Context) {
         get() = prefs.getLong(KEY_LAUNCHER_HEARTBEAT, 0L)
         set(value) { prefs.edit().putLong(KEY_LAUNCHER_HEARTBEAT, value).apply() }
 
+    /** Flushed synchronously from the uncaught exception handler so the crash retry restores immediately. */
+    fun recordProcessCrashForWatchdog() {
+        prefs.edit().putLong(KEY_LAUNCHER_HEARTBEAT, 0L).commit()
+    }
+
     fun passwordProtectedPackages(): Set<String> {
         val primary = prefs.getStringSet(KEY_APP_PASSWORD_PACKAGES, null)
         if (primary != null) return primary.toSet()
