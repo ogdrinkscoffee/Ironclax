@@ -197,6 +197,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var appsSummaryHint: TextView
     private lateinit var appsContainer: LinearLayout
     private lateinit var allowAllSwitch: SwitchMaterial
+    private lateinit var holdToRemoveSwitch: SwitchMaterial
     private lateinit var allowListDayGroup: MaterialButtonToggleGroup
     private lateinit var allowListScopeHint: TextView
     private lateinit var scheduleSwitch: SwitchMaterial
@@ -231,6 +232,7 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     /** Guards listeners while syncing UI widgets with stored state. */
     private var syncingLauncherSwitch = false
+    private var syncingHoldToRemoveSwitch = false
     private var syncingScheduleSwitch = false
     private var syncingDetoxUi = false
     private var syncingDisplayTimeout = false
@@ -450,6 +452,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         appsSummaryHint = findViewById(R.id.appsSummaryHint)
         appsContainer = findViewById(R.id.appsContainer)
         allowAllSwitch = findViewById(R.id.allowAllSwitch)
+        holdToRemoveSwitch = findViewById(R.id.holdToRemoveSwitch)
         allowListDayGroup = findViewById(R.id.allowListDayGroup)
         allowListScopeHint = findViewById(R.id.allowListScopeHint)
         scheduleSwitch = findViewById(R.id.scheduleSwitch)
@@ -504,6 +507,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.allowAllRow).setOnClickListener { allowAllSwitch.toggle() }
+        findViewById<View>(R.id.holdToRemoveRow).setOnClickListener { holdToRemoveSwitch.toggle() }
         findViewById<View>(R.id.scheduleSwitchRow).setOnClickListener { scheduleSwitch.toggle() }
 
         findViewById<View>(R.id.changePinButton).setOnClickListener { changePin() }
@@ -569,6 +573,17 @@ class AdminSettingsActivity : AppCompatActivity() {
             prefs.allowAllApps = checked
             policy.applyPolicy()
             if (loadedApps.isEmpty()) renderAllowList() else renderAllowListRows(loadedApps)
+        }
+
+        holdToRemoveSwitch.setOnCheckedChangeListener { _, checked ->
+            if (syncingHoldToRemoveSwitch) return@setOnCheckedChangeListener
+            prefs.holdToRemoveApps = checked
+            prefs.logPolicy(
+                getString(
+                    if (checked) R.string.log_hold_remove_enabled else R.string.log_hold_remove_disabled
+                )
+            )
+            renderPolicyLog()
         }
 
         allowListDayGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -2320,6 +2335,9 @@ class AdminSettingsActivity : AppCompatActivity() {
         val request = ++allowListRequest
         appsContainer.removeAllViews()
         allowAllSwitch.isChecked = prefs.allowAllApps
+        syncingHoldToRemoveSwitch = true
+        holdToRemoveSwitch.isChecked = prefs.holdToRemoveApps
+        syncingHoldToRemoveSwitch = false
 
         appRepo.launchableAsync { installed ->
             if (request != allowListRequest || isFinishing || isDestroyed) return@launchableAsync

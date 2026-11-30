@@ -11,6 +11,9 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
@@ -25,9 +28,11 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
+import com.kiosk.launcher.admin.HoldToRemovePolicy
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskPreferences
@@ -69,6 +74,10 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var streakMeta: TextView
     private lateinit var appCount: TextView
     private lateinit var openBrowserHomeButton: View
+    private lateinit var appsHeaderRow: View
+    private lateinit var holdRemoveBanner: View
+    private lateinit var holdRemoveText: TextView
+    private lateinit var holdRemoveProgress: LinearProgressIndicator
     private lateinit var emptyApps: TextView
     private lateinit var grid: RecyclerView
 
@@ -77,6 +86,15 @@ class KioskLauncherActivity : AppCompatActivity() {
     private var lastLoadedApps: List<AppEntry> = emptyList()
     private var hasAutoLaunchedMode = false
     private var previewDetoxMode = false
+
+    // 10-second steady hold-to-remove tracking for the main kiosk grid
+    private var holdDownX = 0f
+    private var holdDownY = 0f
+    private var holdDownTimeMs = 0L
+    private var holdCandidate: HomeItem.App? = null
+    private var holdActiveEntry: AppEntry? = null
+    private var holdRemovedThisGesture = false
+    private var activeFolderHoldCancel: (() -> Unit)? = null
 
     private lateinit var updateManager: UpdateManager
     private var pendingUpdate: UpdateManifest? = null
@@ -131,12 +149,56 @@ class KioskLauncherActivity : AppCompatActivity() {
         streakMeta = findViewById(R.id.streakMeta)
         appCount = findViewById<TextView>(R.id.appCount).apply { applyMonoTypography() }
         openBrowserHomeButton = findViewById(R.id.openBrowserHomeButton)
+        appsHeaderRow = findViewById(R.id.appsHeaderRow)
+        holdRemoveBanner = findViewById(R.id.holdRemoveBanner)
+        holdRemoveText = findViewById(R.id.holdRemoveText)
+        holdRemoveProgress = findViewById(R.id.holdRemoveProgress)
         emptyApps = findViewById(R.id.emptyApps)
 
         grid = findViewById(R.id.appGrid)
         grid.layoutManager = GridLayoutManager(this, gridColumns())
         grid.adapter = adapter
         grid.addItemDecoration(GridSpacing(this))
+
+        val maxHoldDriftPx = HoldToRemovePolicy.MAX_DRAG_DRIFT_DP * resources.displayMetrics.density
+        grid.addOnItemTouchListener(object : RecyclerView.OnItemTouchListener {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        cancelHoldToRemove()
+                        holdRemovedThisGesture = false
+                        if (prefs.holdToRemoveApps) {
+                            val child = rv.findChildViewUnder(e.x, e.y)
+                            val pos = child?.let { rv.getChildAdapterPosition(it) } ?: RecyclerView.NO_POSITION
+                            val item = adapter.getItem(pos) as? HomeItem.App
+                            if (item != null) {
+                                holdCandidate = item
+                                holdDownX = e.x
+                                holdDownY = e.y
+                                holdDownTimeMs = SystemClock.uptimeMillis()
+                            }
+                        }
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (holdCandidate != null && HoldToRemovePolicy.shouldCancelForMovement(
+                                e.x - holdDownX,
+                                e.y - holdDownY,
+                                maxHoldDriftPx
+                            )
+                        ) {
+                            holdCandidate = null
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        holdCandidate = null
+                    }
+                }
+                return false
+            }
+
+            override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) = Unit
+            override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) = Unit
+        })
 
         val touchHelper = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
             ItemTouchHelper.UP or ItemTouchHelper.DOWN or ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
@@ -148,6 +210,16 @@ class KioskLauncherActivity : AppCompatActivity() {
                 super.onSelectedChanged(viewHolder, actionState)
                 if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
                     viewHolder.itemView.animate().scaleX(1.08f).scaleY(1.08f).alpha(0.92f).setDuration(90L).start()
+                    val pos = viewHolder.bindingAdapterPosition
+                    val dragged = adapter.getItem(pos) as? HomeItem.App
+                    val candidate = holdCandidate
+                    if (prefs.holdToRemoveApps && dragged != null && candidate != null && dragged.id == candidate.id) {
+                        beginHoldToRemove(dragged.entry)
+                    } else {
+                        cancelHoldToRemove()
+                    }
+                } else if (actionState == ItemTouchHelper.ACTION_STATE_IDLE) {
+                    cancelHoldToRemove()
                 }
             }
 
@@ -162,6 +234,11 @@ class KioskLauncherActivity : AppCompatActivity() {
             ) {
                 super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
                 if (actionState != ItemTouchHelper.ACTION_STATE_DRAG || !isCurrentlyActive) return
+                if (holdRemovedThisGesture) return
+
+                if (HoldToRemovePolicy.shouldCancelForMovement(dX, dY, maxHoldDriftPx)) {
+                    cancelHoldToRemove()
+                }
 
                 val fromPos = viewHolder.bindingAdapterPosition
                 val dragged = adapter.getItem(fromPos)
@@ -195,6 +272,9 @@ class KioskLauncherActivity : AppCompatActivity() {
                     }
                 }
                 hoveredMergeTargetPos = bestTargetPos
+                if (bestTargetPos != RecyclerView.NO_POSITION) {
+                    cancelHoldToRemove()
+                }
                 adapter.setMergeTarget(bestTargetPos)
             }
 
@@ -203,6 +283,7 @@ class KioskLauncherActivity : AppCompatActivity() {
                 viewHolder: RecyclerView.ViewHolder,
                 target: RecyclerView.ViewHolder
             ): Boolean {
+                if (holdRemovedThisGesture) return false
                 val fromPos = viewHolder.bindingAdapterPosition
                 val toPos = target.bindingAdapterPosition
                 if (fromPos == RecyclerView.NO_POSITION || toPos == RecyclerView.NO_POSITION) return false
@@ -218,12 +299,14 @@ class KioskLauncherActivity : AppCompatActivity() {
                     if (dist <= target.itemView.width * 0.42f || hoveredMergeTargetPos == toPos) {
                         hoveredMergeTargetPos = toPos
                         adapter.setMergeTarget(toPos)
+                        cancelHoldToRemove()
                         return false
                     }
                 }
 
                 hoveredMergeTargetPos = RecyclerView.NO_POSITION
                 adapter.setMergeTarget(RecyclerView.NO_POSITION)
+                cancelHoldToRemove()
                 adapter.moveItem(fromPos, toPos)
                 prefs.homeItemsOrder = adapter.getCurrentItemIds()
                 return true
@@ -232,6 +315,14 @@ class KioskLauncherActivity : AppCompatActivity() {
             override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
                 super.clearView(recyclerView, viewHolder)
                 viewHolder.itemView.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(90L).start()
+                cancelHoldToRemove()
+
+                if (holdRemovedThisGesture) {
+                    holdRemovedThisGesture = false
+                    hoveredMergeTargetPos = RecyclerView.NO_POSITION
+                    adapter.setMergeTarget(RecyclerView.NO_POSITION)
+                    return
+                }
 
                 val mergePos = hoveredMergeTargetPos
                 val fromPos = viewHolder.bindingAdapterPosition
@@ -387,12 +478,20 @@ class KioskLauncherActivity : AppCompatActivity() {
         handler.post(clockTick)
     }
 
+    override fun onPause() {
+        super.onPause()
+        cancelHoldToRemove()
+        activeFolderHoldCancel?.invoke()
+    }
+
     override fun onStop() {
         super.onStop()
         val power = getSystemService(PowerManager::class.java)
         if (power != null && !power.isInteractive) {
             LockScreenController.onScreenOff(this)
         }
+        cancelHoldToRemove()
+        activeFolderHoldCancel?.invoke()
         handler.removeCallbacks(clockTick)
         handler.removeCallbacks(unlockExpiryTick)
         batteryReceiver?.let { receiver -> runCatching { unregisterReceiver(receiver) } }
@@ -629,9 +728,72 @@ class KioskLauncherActivity : AppCompatActivity() {
         }
     }
 
+    private fun beginHoldToRemove(entry: AppEntry) {
+        handler.removeCallbacks(holdProgressTick)
+        holdActiveEntry = entry
+        if (holdDownTimeMs == 0L) {
+            holdDownTimeMs = SystemClock.uptimeMillis()
+        }
+        handler.post(holdProgressTick)
+    }
+
+    private fun cancelHoldToRemove() {
+        handler.removeCallbacks(holdProgressTick)
+        holdCandidate = null
+        holdActiveEntry = null
+        if (::holdRemoveBanner.isInitialized) {
+            holdRemoveBanner.visibility = View.GONE
+            holdRemoveProgress.progress = 0
+        }
+        if (::appsHeaderRow.isInitialized) {
+            appsHeaderRow.visibility = View.VISIBLE
+        }
+    }
+
+    private val holdProgressTick = object : Runnable {
+        override fun run() {
+            val entry = holdActiveEntry ?: return
+            if (!prefs.holdToRemoveApps || isFinishing || isDestroyed) {
+                cancelHoldToRemove()
+                return
+            }
+            val elapsed = (SystemClock.uptimeMillis() - holdDownTimeMs).coerceAtLeast(0L)
+            if (HoldToRemovePolicy.isHoldComplete(prefs.holdToRemoveApps, elapsed)) {
+                holdRemovedThisGesture = true
+                grid.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                cancelHoldToRemove()
+                removeAppByHold(entry)
+                return
+            }
+            if (HoldToRemovePolicy.shouldRevealCountdown(prefs.holdToRemoveApps, elapsed)) {
+                val remaining = HoldToRemovePolicy.remainingSeconds(elapsed)
+                val progress = HoldToRemovePolicy.progressPercent(elapsed)
+                appsHeaderRow.visibility = View.INVISIBLE
+                holdRemoveBanner.visibility = View.VISIBLE
+                holdRemoveText.text = getString(R.string.hold_remove_countdown_fmt, entry.label, remaining)
+                holdRemoveProgress.progress = progress
+            }
+            handler.postDelayed(this, HOLD_TICK_MS)
+        }
+    }
+
+    private fun removeAppByHold(entry: AppEntry) {
+        val visibleSnapshot = lastLoadedApps
+            .filter { prefs.isAllowed(it.packageName) }
+            .map { it.packageName }
+        if (!prefs.removeAppFromKioskScreen(entry.packageName, visibleSnapshot)) return
+        prefs.logPolicy(getString(R.string.log_app_removed_hold_fmt, entry.label))
+        policy.applyPolicy()
+        toast(getString(R.string.app_removed_hold_toast_fmt, entry.label))
+        renderAppGrid(lastLoadedApps)
+    }
+
     private fun openFolder(folderItem: HomeItem.Folder) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_folder_contents, null)
         val titleView = dialogView.findViewById<TextView>(R.id.folderTitle)
+        val folderHoldBanner = dialogView.findViewById<View>(R.id.folderHoldRemoveBanner)
+        val folderHoldText = dialogView.findViewById<TextView>(R.id.folderHoldRemoveText)
+        val folderHoldProgress = dialogView.findViewById<LinearProgressIndicator>(R.id.folderHoldRemoveProgress)
         val gridView = dialogView.findViewById<RecyclerView>(R.id.folderAppGrid)
         titleView.text = folderItem.folder.name
         val folderDialog = MaterialAlertDialogBuilder(this)
@@ -639,9 +801,73 @@ class KioskLauncherActivity : AppCompatActivity() {
             .setPositiveButton(R.string.done, null)
             .create()
 
-        val folderAdapter = KioskAppAdapter(
+        var folderHoldDownX = 0f
+        var folderHoldDownY = 0f
+        var folderHoldDownTimeMs = 0L
+        var folderHoldTarget: AppEntry? = null
+        var folderHoldTargetView: View? = null
+        var folderHoldIntercepted = false
+        val maxHoldDriftPx = HoldToRemovePolicy.MAX_DRAG_DRIFT_DP * resources.displayMetrics.density
+
+        lateinit var folderAdapter: KioskAppAdapter
+        var folderTick: Runnable? = null
+
+        val cancelFolderHold = {
+            folderTick?.let { handler.removeCallbacks(it) }
+            folderHoldTargetView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(80L)?.start()
+            folderHoldTarget = null
+            folderHoldTargetView = null
+            folderHoldIntercepted = false
+            folderHoldBanner.visibility = View.GONE
+            folderHoldProgress.progress = 0
+            titleView.visibility = View.VISIBLE
+        }
+        activeFolderHoldCancel = cancelFolderHold
+
+        folderTick = object : Runnable {
+            override fun run() {
+                val target = folderHoldTarget ?: return
+                if (!prefs.holdToRemoveApps || !folderDialog.isShowing || isFinishing || isDestroyed) {
+                    cancelFolderHold()
+                    return
+                }
+                val elapsed = (SystemClock.uptimeMillis() - folderHoldDownTimeMs).coerceAtLeast(0L)
+                if (HoldToRemovePolicy.isHoldComplete(prefs.holdToRemoveApps, elapsed)) {
+                    gridView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    cancelFolderHold()
+                    removeAppByHold(target)
+                    val remainingFolder = prefs.homeFolders().firstOrNull { it.id == folderItem.folder.id }
+                    val remainingApps = remainingFolder?.packageNames
+                        ?.mapNotNull { pkg -> lastLoadedApps.firstOrNull { it.packageName == pkg } }
+                        .orEmpty()
+                    if (remainingApps.isEmpty()) {
+                        folderDialog.dismiss()
+                    } else {
+                        folderAdapter.submit(remainingApps)
+                    }
+                    return
+                }
+                if (HoldToRemovePolicy.shouldRevealCountdown(prefs.holdToRemoveApps, elapsed)) {
+                    if (!folderHoldIntercepted) {
+                        folderHoldIntercepted = true
+                        folderHoldTargetView?.animate()?.scaleX(1.06f)?.scaleY(1.06f)?.setDuration(90L)?.start()
+                    }
+                    val remaining = HoldToRemovePolicy.remainingSeconds(elapsed)
+                    val progress = HoldToRemovePolicy.progressPercent(elapsed)
+                    titleView.visibility = View.INVISIBLE
+                    folderHoldBanner.visibility = View.VISIBLE
+                    folderHoldText.text = getString(R.string.hold_remove_countdown_fmt, target.label, remaining)
+                    folderHoldProgress.progress = progress
+                }
+                handler.postDelayed(this, HOLD_TICK_MS)
+            }
+        }
+
+        folderAdapter = KioskAppAdapter(
             isProtected = { pkg -> prefs.isAppPasswordRequired(pkg) },
             onAppClick = { app ->
+                if (folderHoldIntercepted) return@KioskAppAdapter
+                cancelFolderHold()
                 folderDialog.dismiss()
                 open(app)
             }
@@ -649,6 +875,69 @@ class KioskLauncherActivity : AppCompatActivity() {
         gridView.layoutManager = GridLayoutManager(this, gridColumns())
         gridView.adapter = folderAdapter
         folderAdapter.submit(folderItem.entries)
+
+        gridView.addOnItemTouchListener(object : RecyclerView.OnItemTouchListener {
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        cancelFolderHold()
+                        if (prefs.holdToRemoveApps) {
+                            val child = rv.findChildViewUnder(e.x, e.y)
+                            val pos = child?.let { rv.getChildAdapterPosition(it) } ?: RecyclerView.NO_POSITION
+                            val item = folderAdapter.getItem(pos) as? HomeItem.App
+                            if (item != null) {
+                                folderHoldTarget = item.entry
+                                folderHoldTargetView = child
+                                folderHoldDownX = e.x
+                                folderHoldDownY = e.y
+                                folderHoldDownTimeMs = SystemClock.uptimeMillis()
+                                folderTick?.let { handler.postDelayed(it, HOLD_TICK_MS) }
+                            }
+                        }
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (folderHoldTarget != null && HoldToRemovePolicy.shouldCancelForMovement(
+                                e.x - folderHoldDownX,
+                                e.y - folderHoldDownY,
+                                maxHoldDriftPx
+                            )
+                        ) {
+                            cancelFolderHold()
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        val wasIntercepted = folderHoldIntercepted
+                        cancelFolderHold()
+                        if (wasIntercepted) return true
+                    }
+                }
+                return folderHoldIntercepted
+            }
+
+            override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+                if (e.actionMasked == MotionEvent.ACTION_MOVE && folderHoldTarget != null) {
+                    if (HoldToRemovePolicy.shouldCancelForMovement(
+                            e.x - folderHoldDownX,
+                            e.y - folderHoldDownY,
+                            maxHoldDriftPx
+                        )
+                    ) {
+                        cancelFolderHold()
+                    }
+                } else if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    cancelFolderHold()
+                }
+            }
+
+            override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) = Unit
+        })
+
+        folderDialog.setOnDismissListener {
+            cancelFolderHold()
+            if (activeFolderHoldCancel === cancelFolderHold) {
+                activeFolderHoldCancel = null
+            }
+        }
         folderDialog.show()
     }
 
@@ -751,6 +1040,7 @@ class KioskLauncherActivity : AppCompatActivity() {
 
         /** Launcher-side update check is quiet and rate-limited; Admin can force one. */
         private const val UPDATE_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
+        private const val HOLD_TICK_MS = 100L
     }
 
     private class GridSpacing(context: Context) : RecyclerView.ItemDecoration() {

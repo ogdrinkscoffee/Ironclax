@@ -28,6 +28,8 @@ class KioskConfigBackupTest {
         source.privateDnsHost = "dns.quad9.net"
         source.screenTimeoutMs = 300_000L
         source.lockClockStyle = LockScreenConfig.LockClockStyle.RETRO.id
+        assertTrue(source.holdToRemoveApps)
+        source.holdToRemoveApps = false
         source.setAppAllowed("org.wikipedia", true)
 
         val json = KioskConfigBackup.exportJson(source)
@@ -40,6 +42,7 @@ class KioskConfigBackupTest {
         source.adbLocked = false
         source.privateDnsMode = KioskNetworkPolicy.DNS_MODE_AUTO
         source.lockClockStyle = LockScreenConfig.LockClockStyle.EDITORIAL.id
+        source.holdToRemoveApps = true
         source.setAppAllowed("org.wikipedia", false)
 
         val result = KioskConfigBackup.importJson(json, source)
@@ -51,6 +54,7 @@ class KioskConfigBackupTest {
         assertEquals("dns.quad9.net", source.privateDnsHost)
         assertEquals(300_000L, source.screenTimeoutMs)
         assertEquals(LockScreenConfig.LockClockStyle.RETRO.id, source.lockClockStyle)
+        assertFalse(source.holdToRemoveApps)
         assertTrue("org.wikipedia" in source.allowedPackages())
     }
 

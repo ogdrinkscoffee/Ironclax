@@ -833,4 +833,13 @@
     <string name="backup_import_error_fmt">فشل الاستيراد: %1$s</string>
     <string name="log_backup_exported">تم نسخ النسخة الاحتياطية</string>
     <string name="log_backup_imported_fmt">تمت استعادة الإعدادات (%1$d بند)</string>
+
+    <!-- Hold 10s to remove apps from kiosk screen -->
+    <string name="hold_to_remove_title">الضغط المطوّل 10 ثواني لإزالة التطبيقات</string>
+    <string name="hold_to_remove_desc">اضغط مطوّلًا بثبات على أي تطبيق في شاشة الكشك لمدة 10 ثواني لإزالته بدون فتح الإدارة</string>
+    <string name="hold_remove_countdown_fmt">استمر %2$dث لإزالة %1$s…</string>
+    <string name="app_removed_hold_toast_fmt">تمت إزالة %1$s من شاشة الكشك</string>
+    <string name="log_hold_remove_enabled">تم تفعيل إزالة التطبيقات بالضغط المطوّل</string>
+    <string name="log_hold_remove_disabled">تم تعطيل إزالة التطبيقات بالضغط المطوّل</string>
+    <string name="log_app_removed_hold_fmt">تمت إزالة %1$s من شاشة الكشك (ضغط مطوّل 10ث)</string>
 </resources>

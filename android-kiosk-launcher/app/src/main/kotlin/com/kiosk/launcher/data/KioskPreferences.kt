@@ -174,6 +174,11 @@ class KioskPreferences(context: Context) {
         get() = bool(KEY_ALLOW_ALL, false)
         set(value) = setBool(KEY_ALLOW_ALL, value)
 
+    /** Enabled by default: holding an app icon for 10 seconds on the kiosk screen removes it. */
+    var holdToRemoveApps: Boolean
+        get() = bool(KEY_HOLD_TO_REMOVE_APPS, true)
+        set(value) = setBool(KEY_HOLD_TO_REMOVE_APPS, value)
+
     // Toggleable strong UserManager restrictions (Device Owner)
     var disallowSafeBoot: Boolean
         get() = bool(KEY_DISALLOW_SAFE_BOOT, true)
@@ -592,6 +597,74 @@ class KioskPreferences(context: Context) {
         val next = allowedPackages().toMutableSet()
         if (allowed) next.add(packageName) else next.remove(packageName)
         prefs.edit().putStringSet(KEY_ALLOWED, next).apply()
+    }
+
+    /**
+     * Removes an app directly from the kiosk screen (allowlist, folders, home order, and
+     * lock-screen quick-launch dock). If "Allow every app" is on and [visiblePackagesSnapshot]
+     * is supplied, transitions cleanly to an explicit allowlist containing the remaining apps.
+     */
+    fun removeAppFromKioskScreen(
+        packageName: String,
+        visiblePackagesSnapshot: Collection<String> = emptyList(),
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (packageName.isBlank()) return false
+
+        if (allowAllApps) {
+            val remaining = visiblePackagesSnapshot
+                .filter { it.isNotBlank() && it != packageName }
+                .toSet()
+            if (remaining.isNotEmpty() || visiblePackagesSnapshot.isNotEmpty()) {
+                if (scheduleEnabled) {
+                    val weekday = (weekdayPackages().ifEmpty { remaining } - packageName).toMutableSet()
+                    val weekend = (weekendPackages().ifEmpty { remaining } - packageName).toMutableSet()
+                    prefs.edit()
+                        .putStringSet(KEY_WEEKDAY_ALLOWED, weekday)
+                        .putStringSet(KEY_WEEKEND_ALLOWED, weekend)
+                        .apply()
+                } else {
+                    prefs.edit().putStringSet(KEY_ALLOWED, remaining.toMutableSet()).apply()
+                }
+                allowAllApps = false
+            } else {
+                setAppAllowed(packageName, false)
+                setDayAllowed(packageName, false, weekend = false)
+                setDayAllowed(packageName, false, weekend = true)
+            }
+        } else if (scheduleEnabled) {
+            if (isWithinKioskHours(nowMs)) {
+                setDayAllowed(packageName, false, KioskSchedule.isWeekend(nowMs))
+            } else {
+                setDayAllowed(packageName, false, weekend = false)
+                setDayAllowed(packageName, false, weekend = true)
+            }
+        } else {
+            setAppAllowed(packageName, false)
+        }
+
+        val updatedFolders = mutableListOf<KioskFolder>()
+        val removedFolderIds = mutableSetOf<String>()
+        for (folder in homeFolders()) {
+            val filtered = folder.packageNames.filter { it != packageName }
+            if (filtered.isEmpty()) {
+                removedFolderIds.add("folder:${folder.id}")
+            } else {
+                updatedFolders.add(folder.copy(packageNames = filtered))
+            }
+        }
+        saveHomeFolders(updatedFolders)
+
+        val currentOrder = homeItemsOrder
+        if (currentOrder.isNotEmpty()) {
+            homeItemsOrder = currentOrder.filter { it != "app:$packageName" && it !in removedFolderIds }
+        }
+
+        val quickApps = lockScreenQuickApps()
+        if (packageName in quickApps) {
+            setLockScreenQuickApps(quickApps.filter { it != packageName })
+        }
+        return true
     }
 
     /**
@@ -1121,6 +1194,7 @@ class KioskPreferences(context: Context) {
         private const val KEY_DETOX_SHOW_ON_HOME = "digital_detox_show_on_home"
         private const val KEY_ADMIN_SECTION_ORDER = "admin_section_order_json"
         private const val KEY_ADMIN_HIDDEN_SECTIONS = "admin_hidden_sections"
+        private const val KEY_HOLD_TO_REMOVE_APPS = "hold_to_remove_apps"
 
         private val DEFAULT_DOMAINS = setOf("wikipedia.org", "khanacademy.org")
         private val DEFAULT_BLOCKED_KEYWORDS = setOf("porn", "xxx", "nsfw", "onlyfans", "hentai", "xvideos", "xnxx")

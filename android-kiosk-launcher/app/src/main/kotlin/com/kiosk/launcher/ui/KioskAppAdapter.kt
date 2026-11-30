@@ -80,6 +80,10 @@ class KioskAppAdapter(
     override fun getItemCount(): Int = items.size
 
     override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
+        holder.itemView.animate().cancel()
+        holder.itemView.scaleX = 1f
+        holder.itemView.scaleY = 1f
+        holder.itemView.alpha = 1f
         val isMergeTarget = position == mergeTargetPosition
         val ctx = holder.itemView.context
         if (isMergeTarget) {

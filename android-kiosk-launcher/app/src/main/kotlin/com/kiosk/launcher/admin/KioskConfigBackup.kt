@@ -19,6 +19,7 @@ object KioskConfigBackup {
             put("version", FORMAT_VERSION)
             put("kioskMode", prefs.kioskMode)
             put("allowAllApps", prefs.allowAllApps)
+            put("holdToRemoveApps", prefs.holdToRemoveApps)
             put("disallowSafeBoot", prefs.disallowSafeBoot)
             put("disallowFactoryReset", prefs.disallowFactoryReset)
             put("disallowAddUser", prefs.disallowAddUser)
@@ -94,6 +95,7 @@ object KioskConfigBackup {
         }
 
         applyBool("allowAllApps") { prefs.allowAllApps = it }
+        applyBool("holdToRemoveApps") { prefs.holdToRemoveApps = it }
         applyBool("disallowSafeBoot") { prefs.disallowSafeBoot = it }
         applyBool("disallowFactoryReset") { prefs.disallowFactoryReset = it }
         applyBool("disallowAddUser") { prefs.disallowAddUser = it }

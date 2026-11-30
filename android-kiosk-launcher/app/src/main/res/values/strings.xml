@@ -834,4 +834,13 @@
     <string name="backup_import_error_fmt">Import failed: %1$s</string>
     <string name="log_backup_exported">Configuration backup copied</string>
     <string name="log_backup_imported_fmt">Configuration restored (%1$d fields)</string>
+
+    <!-- Hold 10s to remove apps from kiosk screen -->
+    <string name="hold_to_remove_title">Hold 10s to remove apps</string>
+    <string name="hold_to_remove_desc">Hold any app icon on the kiosk screen steadily for 10 seconds to remove it without opening Admin</string>
+    <string name="hold_remove_countdown_fmt">Hold %2$ds to remove %1$s…</string>
+    <string name="app_removed_hold_toast_fmt">Removed %1$s from kiosk screen</string>
+    <string name="log_hold_remove_enabled">Hold-to-remove apps enabled</string>
+    <string name="log_hold_remove_disabled">Hold-to-remove apps disabled</string>
+    <string name="log_app_removed_hold_fmt">Removed %1$s from kiosk screen (10s hold)</string>
 </resources>
