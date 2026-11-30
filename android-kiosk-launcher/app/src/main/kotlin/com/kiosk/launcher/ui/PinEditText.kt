@@ -78,7 +78,7 @@ class PinEditText @JvmOverloads constructor(
                 importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             }
             imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-            ViewCompat.setOnReceiveContentListener(this, ALL_MIME_TYPES) { _, _ -> null }
+            ViewCompat.setOnReceiveContentListener(this, BLOCKED_MIME_TYPES) { _, _ -> null }
         }
         applyEffectiveFilters(filters)
     }
@@ -128,7 +128,7 @@ class PinEditText @JvmOverloads constructor(
         if (allowClipboardAndSelection) return base
 
         outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-        EditorInfoCompat.setContentMimeTypes(outAttrs, null)
+        EditorInfoCompat.setContentMimeTypes(outAttrs, emptyArray())
 
         return object : InputConnectionWrapper(base, true) {
             override fun performContextMenuAction(id: Int): Boolean {
@@ -178,7 +178,14 @@ class PinEditText @JvmOverloads constructor(
     }.getOrNull()
 
     private companion object {
-        val ALL_MIME_TYPES = arrayOf("*/*")
+        // ViewCompat.setOnReceiveContentListener forbids MIME types starting with '*'.
+        val BLOCKED_MIME_TYPES = arrayOf(
+            "text/*",
+            "image/*",
+            "audio/*",
+            "video/*",
+            "application/*"
+        )
 
         val NO_OP_ACTION_MODE = object : ActionMode.Callback {
             override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean = false

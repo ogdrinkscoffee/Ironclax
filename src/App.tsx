@@ -1494,11 +1494,11 @@ export default function App() {
         </section>
 
         <ErrorBoundary
-          key={activeTab}
+          resetKey={activeTab}
           sectionName={tr('Active Workspace')}
           onReset={() => setSyncRetryNonce((n) => n + 1)}
         >
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <MotionWorkspacePanel key={activeTab}>
               {activeTab === 'features' && <FeaturesView />}
 

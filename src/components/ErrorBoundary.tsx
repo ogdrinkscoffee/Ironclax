@@ -4,6 +4,7 @@ import { RefreshCw, ShieldAlert } from 'lucide-react';
 interface ErrorBoundaryProps {
   children: React.ReactNode;
   sectionName?: string;
+  resetKey?: string | number;
   onReset?: () => void;
 }
 
@@ -26,6 +27,12 @@ export class ErrorBoundary extends React.Component<
       hasError: true,
       message: error?.message || 'Unexpected application error.',
     };
+  }
+
+  override componentDidUpdate(prevProps: ErrorBoundaryProps): void {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, message: '' });
+    }
   }
 
   override componentDidCatch(error: Error, _info: React.ErrorInfo): void {
