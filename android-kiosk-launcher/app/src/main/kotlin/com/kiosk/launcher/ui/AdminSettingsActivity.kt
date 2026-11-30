@@ -160,6 +160,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var timeoutGroup: MaterialButtonToggleGroup
     private lateinit var openDisplaySettingsButton: MaterialButton
     private lateinit var networkSystemTogglesContainer: LinearLayout
+    private lateinit var dnsFilterSwitch: SwitchMaterial
     private lateinit var dnsModeGroup: MaterialButtonToggleGroup
     private lateinit var dnsStatusText: TextView
     private lateinit var dnsHostInputLayout: TextInputLayout
@@ -412,6 +413,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         openDisplaySettingsButton = findViewById(R.id.openDisplaySettingsButton)
 
         networkSystemTogglesContainer = findViewById(R.id.networkSystemTogglesContainer)
+        dnsFilterSwitch = findViewById(R.id.dnsFilterSwitch)
         dnsModeGroup = findViewById(R.id.dnsModeGroup)
         dnsStatusText = findViewById(R.id.dnsStatusText)
         dnsHostInputLayout = findViewById(R.id.dnsHostInputLayout)
@@ -809,16 +811,46 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     // --------------------------------------------------- network & system controls
     private fun setupNetworkSystemUi() {
+        findViewById<View>(R.id.dnsToggleRow).setOnClickListener { dnsFilterSwitch.toggle() }
+        dnsFilterSwitch.setOnCheckedChangeListener { _, checked ->
+            if (syncingDnsUi) return@setOnCheckedChangeListener
+            if (!checked) {
+                prefs.privateDnsMode = KioskNetworkPolicy.DNS_MODE_AUTO
+                prefs.logPolicy(getString(R.string.log_dns_disabled))
+                applyLocks()
+                toast(getString(R.string.dns_saved_toast))
+                renderDnsState()
+                return@setOnCheckedChangeListener
+            }
+
+            val targetMode = prefs.privateDnsLastPreset
+            val customInvalid = targetMode == KioskNetworkPolicy.DNS_MODE_CUSTOM &&
+                KioskNetworkPolicy.normalizeDnsHost(prefs.privateDnsHost) == null
+            val resolvedMode = if (customInvalid) {
+                KioskNetworkPolicy.DNS_MODE_CLEANBROWSING
+            } else {
+                targetMode
+            }
+            prefs.privateDnsMode = resolvedMode
+            val hostLabel = KioskNetworkPolicy.resolvedDnsHost(resolvedMode, prefs.privateDnsHost)
+                ?: KioskNetworkPolicy.CLEANBROWSING_FAMILY_HOST
+            prefs.logPolicy(getString(R.string.log_dns_updated_fmt, hostLabel))
+            applyLocks()
+            toast(getString(R.string.dns_saved_toast))
+            renderDnsState()
+        }
+
         dnsModeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (syncingDnsUi || !isChecked) return@addOnButtonCheckedListener
             val mode = when (checkedId) {
                 R.id.dnsModeCloudflare -> KioskNetworkPolicy.DNS_MODE_CLOUDFLARE
                 R.id.dnsModeCustom -> KioskNetworkPolicy.DNS_MODE_CUSTOM
-                else -> KioskNetworkPolicy.DNS_MODE_AUTO
+                else -> KioskNetworkPolicy.DNS_MODE_CLEANBROWSING
             }
             prefs.privateDnsMode = mode
             if (mode != KioskNetworkPolicy.DNS_MODE_CUSTOM) {
-                prefs.logPolicy(getString(R.string.log_dns_updated_fmt, mode))
+                val hostLabel = KioskNetworkPolicy.resolvedDnsHost(mode, prefs.privateDnsHost) ?: mode
+                prefs.logPolicy(getString(R.string.log_dns_updated_fmt, hostLabel))
                 applyLocks()
                 toast(getString(R.string.dns_saved_toast))
             }
@@ -885,12 +917,16 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     private fun renderDnsState() {
         val mode = KioskNetworkPolicy.normalizeDnsMode(prefs.privateDnsMode)
+        val enabled = mode != KioskNetworkPolicy.DNS_MODE_AUTO
+        val presetMode = if (enabled) mode else prefs.privateDnsLastPreset
+
         syncingDnsUi = true
+        dnsFilterSwitch.isChecked = enabled
         dnsModeGroup.check(
-            when (mode) {
+            when (presetMode) {
                 KioskNetworkPolicy.DNS_MODE_CLOUDFLARE -> R.id.dnsModeCloudflare
                 KioskNetworkPolicy.DNS_MODE_CUSTOM -> R.id.dnsModeCustom
-                else -> R.id.dnsModeAuto
+                else -> R.id.dnsModeCleanBrowsing
             }
         )
         if (dnsHostInput.text.isNullOrBlank() && prefs.privateDnsHost.isNotBlank()) {
@@ -898,11 +934,13 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
         syncingDnsUi = false
 
-        val isCustom = mode == KioskNetworkPolicy.DNS_MODE_CUSTOM
+        dnsModeGroup.visibility = if (enabled) View.VISIBLE else View.GONE
+        val isCustom = enabled && presetMode == KioskNetworkPolicy.DNS_MODE_CUSTOM
         dnsHostInputLayout.visibility = if (isCustom) View.VISIBLE else View.GONE
         dnsApplyButton.visibility = if (isCustom) View.VISIBLE else View.GONE
 
-        dnsStatusText.text = when (mode) {
+        val baseStatus = when (mode) {
+            KioskNetworkPolicy.DNS_MODE_CLEANBROWSING -> getString(R.string.dns_status_cleanbrowsing)
             KioskNetworkPolicy.DNS_MODE_CLOUDFLARE -> getString(R.string.dns_status_cloudflare)
             KioskNetworkPolicy.DNS_MODE_CUSTOM -> {
                 val resolved = KioskNetworkPolicy.normalizeDnsHost(prefs.privateDnsHost)
@@ -910,6 +948,16 @@ class AdminSettingsActivity : AppCompatActivity() {
                 else getString(R.string.dns_invalid_host)
             }
             else -> getString(R.string.dns_status_auto)
+        }
+
+        dnsStatusText.text = when {
+            !enabled -> baseStatus
+            !policy.isDeviceOwner -> getString(R.string.dns_status_preview_fmt, baseStatus)
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ->
+                getString(R.string.dns_status_sdk_note_fmt, baseStatus)
+            prefs.privateDnsLastApplyResult > DevicePolicyManager.PRIVATE_DNS_SET_NO_ERROR ->
+                getString(R.string.dns_status_retry_note_fmt, baseStatus)
+            else -> baseStatus
         }
     }
 

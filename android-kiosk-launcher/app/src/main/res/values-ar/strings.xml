@@ -808,17 +808,25 @@
     <string name="lock_adb_title">قفل تصحيح USB (ADB)</string>
     <string name="lock_adb_desc">منع تصحيح أخطاء USB وميزات المطورين</string>
     <string name="network_private_dns_label">فرض نظام DNS الخاص</string>
-    <string name="dns_mode_auto">تلقائي</string>
+    <string name="dns_toggle_title">فلتر DNS العائلي التلقائي</string>
+    <string name="dns_toggle_desc">بيفعّل فلتر CleanBrowsing العائلي على الواي فاي والبيانات تلقائيًا من غير VPN</string>
+    <string name="dns_mode_auto">مقفول</string>
+    <string name="dns_mode_cleanbrowsing">CleanBrowsing</string>
     <string name="dns_mode_cloudflare">Cloudflare</string>
     <string name="dns_mode_custom">مخصص</string>
     <string name="dns_host_hint">مضيف DNS الخاص (مثال: family.adguard-dns.com)</string>
     <string name="dns_apply_button">تطبيق DNS الخاص</string>
-    <string name="dns_status_auto">تلقائي — استخدام إعدادات الشبكة الافتراضية</string>
+    <string name="dns_status_auto">مقفول — استخدام إعدادات DNS التلقائية بدون فلترة</string>
+    <string name="dns_status_cleanbrowsing">مُفعّل — فلتر CleanBrowsing العائلي (family-filter-dns.cleanbrowsing.org)</string>
     <string name="dns_status_cloudflare">مُفعّل — فلتر Cloudflare Family للحماية (family.cloudflare-dns.com)</string>
     <string name="dns_status_custom_fmt">مُفعّل — مضيف DoT: %1$s</string>
+    <string name="dns_status_preview_fmt">%1$s · وضع المعاينة (يحتاج مالك الجهاز لفرض DNS على الواي فاي)</string>
+    <string name="dns_status_sdk_note_fmt">%1$s · يحتاج أندرويد 10 أو أحدث لتطبيق DNS الخاص</string>
+    <string name="dns_status_retry_note_fmt">%1$s · في انتظار اتصال الواي فاي لتأكيد الخادم</string>
     <string name="dns_invalid_host">أدخل اسم مضيف صحيح بدون مسافات أو http://</string>
     <string name="dns_saved_toast">تم تحديث سياسة DNS الخاص</string>
     <string name="log_dns_updated_fmt">تم تحديث DNS الخاص (%1$s)</string>
+    <string name="log_dns_disabled">تم إيقاف فلتر DNS الخاص</string>
 
     <!-- Backup & Restore Configuration -->
     <string name="eyebrow_backup_restore">النسخ الاحتياطي والاستعادة</string>

@@ -131,14 +131,7 @@ class DevicePolicyHelper(context: Context) {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val dnsHost = KioskNetworkPolicy.resolvedDnsHost(prefs.privateDnsMode, prefs.privateDnsHost)
-            runCatching {
-                if (!prefs.isAdminTemporarilyUnlocked() && dnsHost != null) {
-                    dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, dnsHost)
-                } else {
-                    dpm.setGlobalPrivateDnsModeOpportunistic(admin)
-                }
-            }
+            applyPrivateDnsPolicy()
         }
 
         // DISALLOW_APPS_CONTROL alone only hides the buttons in Settings on some builds;
@@ -177,6 +170,55 @@ class DevicePolicyHelper(context: Context) {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching { dpm.setGlobalPrivateDnsModeOpportunistic(admin) }
+            runCatching { dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS) }
+        }
+    }
+
+    /**
+     * Re-applies Private DNS if Device Owner policy should be enforced right now but the
+     * system Private DNS setting drifted (for example, if boot ran before Wi-Fi connected).
+     */
+    fun syncPrivateDnsIfNeeded() {
+        if (!isDeviceOwner || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        if (PolicyGate.decide(
+                kioskEnabled = prefs.kioskEnabled,
+                isDefaultLauncher = isDefaultLauncher,
+                anotherLauncherOwnsHome = anotherLauncherOwnsHome,
+                scheduleKioskActive = prefs.isWithinKioskHours()
+            ) != PolicyGate.Action.ENFORCE
+        ) {
+            return
+        }
+        val dnsHost = KioskNetworkPolicy.resolvedDnsHost(prefs.privateDnsMode, prefs.privateDnsHost)
+        val shouldPinHost = !prefs.isAdminTemporarilyUnlocked() && dnsHost != null
+        val currentMode = runCatching { dpm.getGlobalPrivateDnsMode(admin) }.getOrNull()
+        val currentHost = runCatching { dpm.getGlobalPrivateDnsHost(admin) }.getOrNull()
+        val needsSync = if (shouldPinHost) {
+            currentMode != DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME ||
+                currentHost != dnsHost
+        } else {
+            currentMode == DevicePolicyManager.PRIVATE_DNS_MODE_PROVIDER_HOSTNAME
+        }
+        if (needsSync) {
+            applyPrivateDnsPolicy()
+        }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.Q)
+    private fun applyPrivateDnsPolicy() {
+        val dnsHost = KioskNetworkPolicy.resolvedDnsHost(prefs.privateDnsMode, prefs.privateDnsHost)
+        if (!prefs.isAdminTemporarilyUnlocked() && dnsHost != null) {
+            val result = runCatching {
+                dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, dnsHost)
+            }.getOrDefault(DevicePolicyManager.PRIVATE_DNS_ERROR_OTHER)
+            prefs.privateDnsLastApplyResult = result
+            runCatching { dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS) }
+        } else {
+            val result = runCatching {
+                dpm.setGlobalPrivateDnsModeOpportunistic(admin)
+            }.getOrDefault(DevicePolicyManager.PRIVATE_DNS_ERROR_OTHER)
+            prefs.privateDnsLastApplyResult = result
+            runCatching { dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS) }
         }
     }
 

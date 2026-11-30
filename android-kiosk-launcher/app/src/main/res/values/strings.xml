@@ -809,17 +809,25 @@
     <string name="lock_adb_title">Lock USB debugging (ADB)</string>
     <string name="lock_adb_desc">Block USB debugging and Android developer features</string>
     <string name="network_private_dns_label">Private DNS enforcement</string>
-    <string name="dns_mode_auto">Auto</string>
+    <string name="dns_toggle_title">Automatic Family DNS filter</string>
+    <string name="dns_toggle_desc">Applies CleanBrowsing Family DNS across Wi-Fi and mobile data with no VPN needed</string>
+    <string name="dns_mode_auto">Off</string>
+    <string name="dns_mode_cleanbrowsing">CleanBrowsing</string>
     <string name="dns_mode_cloudflare">Cloudflare</string>
     <string name="dns_mode_custom">Custom</string>
     <string name="dns_host_hint">Private DNS hostname (e.g. family.adguard-dns.com)</string>
     <string name="dns_apply_button">Apply Private DNS</string>
-    <string name="dns_status_auto">Automatic — standard device DNS resolution</string>
+    <string name="dns_status_auto">Off — automatic device DNS (no content filter)</string>
+    <string name="dns_status_cleanbrowsing">Enforced — CleanBrowsing Family filter (family-filter-dns.cleanbrowsing.org)</string>
     <string name="dns_status_cloudflare">Enforced — Cloudflare Family malware &amp; adult filter (family.cloudflare-dns.com)</string>
     <string name="dns_status_custom_fmt">Enforced — DoT hostname: %1$s</string>
+    <string name="dns_status_preview_fmt">%1$s · Preview mode (needs Device Owner to lock Wi-Fi DNS)</string>
+    <string name="dns_status_sdk_note_fmt">%1$s · Requires Android 10 or newer for system Private DNS</string>
+    <string name="dns_status_retry_note_fmt">%1$s · Waiting for Wi-Fi connection to confirm host</string>
     <string name="dns_invalid_host">Enter a valid DNS hostname without spaces or http://</string>
     <string name="dns_saved_toast">Private DNS policy updated</string>
     <string name="log_dns_updated_fmt">Private DNS updated (%1$s)</string>
+    <string name="log_dns_disabled">Private DNS filter turned off</string>
 
     <!-- Backup & Restore Configuration -->
     <string name="eyebrow_backup_restore">Backup &amp; restore config</string>

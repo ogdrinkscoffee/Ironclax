@@ -6,8 +6,11 @@ package com.kiosk.launcher.admin
 object KioskNetworkPolicy {
 
     const val DNS_MODE_AUTO = "auto"
+    const val DNS_MODE_CLEANBROWSING = "cleanbrowsing"
     const val DNS_MODE_CLOUDFLARE = "cloudflare"
     const val DNS_MODE_CUSTOM = "host"
+    const val DEFAULT_DNS_MODE = DNS_MODE_CLEANBROWSING
+    const val CLEANBROWSING_FAMILY_HOST = "family-filter-dns.cleanbrowsing.org"
     const val CLOUDFLARE_FAMILY_HOST = "family.cloudflare-dns.com"
 
     val TIMEOUT_PRESETS_MS: List<Long> = listOf(
@@ -19,9 +22,18 @@ object KioskNetworkPolicy {
     )
 
     fun normalizeDnsMode(mode: String?): String = when (mode?.trim()?.lowercase()) {
+        DNS_MODE_AUTO -> DNS_MODE_AUTO
+        DNS_MODE_CLEANBROWSING -> DNS_MODE_CLEANBROWSING
         DNS_MODE_CLOUDFLARE -> DNS_MODE_CLOUDFLARE
         DNS_MODE_CUSTOM -> DNS_MODE_CUSTOM
-        else -> DNS_MODE_AUTO
+        else -> DEFAULT_DNS_MODE
+    }
+
+    /** Normalizes the active (non-auto) DNS provider so toggling off/on restores the admin's choice. */
+    fun normalizeActivePresetMode(mode: String?): String = when (mode?.trim()?.lowercase()) {
+        DNS_MODE_CLOUDFLARE -> DNS_MODE_CLOUDFLARE
+        DNS_MODE_CUSTOM -> DNS_MODE_CUSTOM
+        else -> DNS_MODE_CLEANBROWSING
     }
 
     /**
@@ -42,6 +54,7 @@ object KioskNetworkPolicy {
     }
 
     fun resolvedDnsHost(mode: String?, customHost: String?): String? = when (normalizeDnsMode(mode)) {
+        DNS_MODE_CLEANBROWSING -> CLEANBROWSING_FAMILY_HOST
         DNS_MODE_CLOUDFLARE -> CLOUDFLARE_FAMILY_HOST
         DNS_MODE_CUSTOM -> normalizeDnsHost(customHost)
         else -> null

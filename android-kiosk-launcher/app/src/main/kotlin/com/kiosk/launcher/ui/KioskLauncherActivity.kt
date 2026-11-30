@@ -435,6 +435,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         // Idempotent: only enters when this is a device owner kiosk with no admin
         // unlock window open, and does nothing while lock task is already held.
         policy.enterLockTask(this)
+        policy.syncPrivateDnsIfNeeded()
         // The window must close on its own even if the admin never returns to Home, so a
         // "5 minute" unlock cannot silently stay open for the rest of the session.
         scheduleUnlockExpiry()

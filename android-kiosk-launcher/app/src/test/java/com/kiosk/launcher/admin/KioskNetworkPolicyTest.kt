@@ -16,8 +16,24 @@ class KioskNetworkPolicyTest {
     }
 
     @Test
+    fun cleanBrowsingIsDefaultAndUnknownModesFallBackToCleanBrowsing() {
+        assertEquals(KioskNetworkPolicy.DNS_MODE_CLEANBROWSING, KioskNetworkPolicy.DEFAULT_DNS_MODE)
+        assertEquals("family-filter-dns.cleanbrowsing.org", KioskNetworkPolicy.CLEANBROWSING_FAMILY_HOST)
+        assertEquals(KioskNetworkPolicy.DNS_MODE_CLEANBROWSING, KioskNetworkPolicy.normalizeDnsMode(null))
+        assertEquals(KioskNetworkPolicy.DNS_MODE_CLEANBROWSING, KioskNetworkPolicy.normalizeDnsMode("unknown"))
+        assertEquals(KioskNetworkPolicy.DNS_MODE_AUTO, KioskNetworkPolicy.normalizeDnsMode("auto"))
+        assertEquals(KioskNetworkPolicy.DNS_MODE_CLOUDFLARE, KioskNetworkPolicy.normalizeDnsMode("cloudflare"))
+        assertEquals(KioskNetworkPolicy.DNS_MODE_CLEANBROWSING, KioskNetworkPolicy.normalizeActivePresetMode("auto"))
+        assertEquals(KioskNetworkPolicy.DNS_MODE_CLOUDFLARE, KioskNetworkPolicy.normalizeActivePresetMode("cloudflare"))
+    }
+
+    @Test
     fun resolvedDnsHostHandlesPresetsAndAuto() {
         assertNull(KioskNetworkPolicy.resolvedDnsHost(KioskNetworkPolicy.DNS_MODE_AUTO, "one.one.one.one"))
+        assertEquals(
+            KioskNetworkPolicy.CLEANBROWSING_FAMILY_HOST,
+            KioskNetworkPolicy.resolvedDnsHost(KioskNetworkPolicy.DNS_MODE_CLEANBROWSING, "")
+        )
         assertEquals(
             KioskNetworkPolicy.CLOUDFLARE_FAMILY_HOST,
             KioskNetworkPolicy.resolvedDnsHost(KioskNetworkPolicy.DNS_MODE_CLOUDFLARE, "")

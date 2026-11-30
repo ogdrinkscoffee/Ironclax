@@ -1475,6 +1475,50 @@
                         android:text="@string/network_private_dns_label"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
+                    <LinearLayout
+                        android:id="@+id/dnsToggleRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingEnd="8dp">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/dns_toggle_title"
+                                android:textAlignment="viewStart"
+                                android:textColor="@color/text_primary"
+                                android:textSize="14sp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/dns_toggle_desc"
+                                android:textAlignment="viewStart"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/dnsFilterSwitch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/dnsModeGroup"
                         android:layout_width="match_parent"
@@ -1484,12 +1528,12 @@
                         app:singleSelection="true">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/dnsModeAuto"
+                            android:id="@+id/dnsModeCleanBrowsing"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="@string/dns_mode_auto" />
+                            android:text="@string/dns_mode_cleanbrowsing" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/dnsModeCloudflare"

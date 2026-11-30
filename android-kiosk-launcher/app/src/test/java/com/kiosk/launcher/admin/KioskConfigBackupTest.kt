@@ -20,6 +20,7 @@ class KioskConfigBackupTest {
     fun exportAndImportRoundTripsNonSecretSettings() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val source = KioskPreferences(context)
+        assertEquals(KioskNetworkPolicy.DNS_MODE_CLEANBROWSING, source.privateDnsMode)
         source.setPin("9988")
         source.wifiLocked = true
         source.bluetoothLocked = true

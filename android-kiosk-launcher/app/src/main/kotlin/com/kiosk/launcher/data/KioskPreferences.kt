@@ -239,19 +239,50 @@ class KioskPreferences(context: Context) {
 
     var privateDnsMode: String
         get() = com.kiosk.launcher.admin.KioskNetworkPolicy.normalizeDnsMode(
-            prefs.getString(KEY_PRIVATE_DNS_MODE, com.kiosk.launcher.admin.KioskNetworkPolicy.DNS_MODE_AUTO)
+            prefs.getString(
+                KEY_PRIVATE_DNS_MODE,
+                com.kiosk.launcher.admin.KioskNetworkPolicy.DEFAULT_DNS_MODE
+            )
+        )
+        set(value) {
+            val normalized = com.kiosk.launcher.admin.KioskNetworkPolicy.normalizeDnsMode(value)
+            val editor = prefs.edit().putString(KEY_PRIVATE_DNS_MODE, normalized)
+            if (normalized != com.kiosk.launcher.admin.KioskNetworkPolicy.DNS_MODE_AUTO) {
+                editor.putString(
+                    KEY_PRIVATE_DNS_LAST_PRESET,
+                    com.kiosk.launcher.admin.KioskNetworkPolicy.normalizeActivePresetMode(normalized)
+                )
+            }
+            editor.apply()
+        }
+
+    var privateDnsLastPreset: String
+        get() = com.kiosk.launcher.admin.KioskNetworkPolicy.normalizeActivePresetMode(
+            prefs.getString(
+                KEY_PRIVATE_DNS_LAST_PRESET,
+                com.kiosk.launcher.admin.KioskNetworkPolicy.DNS_MODE_CLEANBROWSING
+            )
         )
         set(value) {
             prefs.edit().putString(
-                KEY_PRIVATE_DNS_MODE,
-                com.kiosk.launcher.admin.KioskNetworkPolicy.normalizeDnsMode(value)
+                KEY_PRIVATE_DNS_LAST_PRESET,
+                com.kiosk.launcher.admin.KioskNetworkPolicy.normalizeActivePresetMode(value)
             ).apply()
         }
+
+    val isPrivateDnsEnabled: Boolean
+        get() = privateDnsMode != com.kiosk.launcher.admin.KioskNetworkPolicy.DNS_MODE_AUTO
 
     var privateDnsHost: String
         get() = prefs.getString(KEY_PRIVATE_DNS_HOST, "") ?: ""
         set(value) {
             prefs.edit().putString(KEY_PRIVATE_DNS_HOST, value.trim()).apply()
+        }
+
+    var privateDnsLastApplyResult: Int
+        get() = prefs.getInt(KEY_PRIVATE_DNS_LAST_RESULT, -1)
+        set(value) {
+            prefs.edit().putInt(KEY_PRIVATE_DNS_LAST_RESULT, value).apply()
         }
 
     var screenTimeoutMs: Long
@@ -1157,7 +1188,9 @@ class KioskPreferences(context: Context) {
         private const val KEY_BLUETOOTH_LOCKED = "lock_bluetooth"
         private const val KEY_ADB_LOCKED = "lock_adb_debugging"
         private const val KEY_PRIVATE_DNS_MODE = "private_dns_mode"
+        private const val KEY_PRIVATE_DNS_LAST_PRESET = "private_dns_last_preset"
         private const val KEY_PRIVATE_DNS_HOST = "private_dns_host"
+        private const val KEY_PRIVATE_DNS_LAST_RESULT = "private_dns_last_result"
         private const val KEY_SCREEN_TIMEOUT_MS = "screen_timeout_ms"
         private const val KEY_GUARD = "guard_enabled"
         private const val KEY_KIOSK_ENABLED = "kiosk_enabled"
