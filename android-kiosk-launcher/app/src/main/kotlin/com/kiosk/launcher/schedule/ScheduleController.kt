@@ -42,6 +42,13 @@ object ScheduleController {
  */
 object ScheduleAlarm {
 
+    fun cancel(context: Context) {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        pendingIntent(context, PendingIntent.FLAG_NO_CREATE)?.let { pending ->
+            runCatching { manager.cancel(pending) }
+        }
+    }
+
     fun sync(context: Context) {
         val prefs = KioskPreferences(context)
         val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -54,9 +61,7 @@ object ScheduleAlarm {
         }
 
         if (next == null) {
-            pendingIntent(context, PendingIntent.FLAG_NO_CREATE)?.let { pending ->
-                runCatching { manager.cancel(pending) }
-            }
+            cancel(context)
             return
         }
 

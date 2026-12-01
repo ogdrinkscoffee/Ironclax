@@ -406,7 +406,7 @@
     <string name="update_available_title">فيه إصدار أحدث متاح</string>
     <string name="update_available_detail_fmt">v%1$s (بناء %2$d) · %3$d ميجا · بيتنزّل عبر HTTPS وبيتأكد من البصمة قبل التسطيب.</string>
     <string name="update_installed_fmt">المسطّب: Ironclax OS v%1$s (بناء %2$d)</string>
-    <string name="update_up_to_date">محدّث. التحديثات بتتسطّب تلقائيًا فوق التطبيق الحالي وبتسيب كل الإعدادات.</string>
+    <string name="update_up_to_date">محدّث. تسطيب تحديث جديد بيصفّر إعدادات الكيوسك وبيطبّق الافتراضيات الجديدة بنضافة.</string>
     <string name="update_checking">بيدوّر على تحديثات…</string>
     <string name="update_check_failed">مقدرناش نوصل لخادم التحديثات</string>
     <string name="update_check_failed_detail_fmt">تعذر التحقق من التحديثات (%1$s). اتأكد من الإنترنت وحاول تاني.</string>
@@ -414,7 +414,7 @@
     <string name="update_now">حدّث دلوقتي</string>
     <string name="update_later">بعدين</string>
     <string name="update_confirm_title">تسطّب التحديث ده؟</string>
-    <string name="update_confirm_body_fmt">Ironclax OS v%1$s (بناء %2$d) هيتنزّل ويتسطّب فوق التطبيق الحالي. الإعدادات وقائمة المسموح هتفضل زي ما هي.</string>
+    <string name="update_confirm_body_fmt">Ironclax OS v%1$s (بناء %2$d) هيتنزّل ويتسطّب فوق التطبيق الحالي، وبعدين هيصفّر كل إعدادات الكيوسك والأرقام السرية وقائمة المسموح عشان افتراضيات التحديث الجديد تتطبّق بنضافة (مع الإبقاء على مالك الجهاز).</string>
     <string name="update_downloading">بينزّل التحديث…</string>
     <string name="update_progress_fmt">اتنزّل %1$d%%</string>
     <string name="update_installing">بيسطّب…</string>

@@ -15,6 +15,8 @@ import android.os.Looper
 import android.os.Process
 import androidx.core.content.ContextCompat
 import com.kiosk.launcher.admin.DevicePolicyHelper
+import com.kiosk.launcher.admin.KioskUpdateResetPolicy
+import com.kiosk.launcher.admin.KioskUpdateResetter
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.recovery.KioskWatchdog
 import com.kiosk.launcher.recovery.RecoveryPolicy
@@ -47,24 +49,36 @@ class KioskApplication : Application() {
         // state no longer wants; re-pinning here would silently undo an admin who made another
         // launcher Home, which is exactly what the "waiting for Home" state reports.
         val prefs = KioskPreferences(this)
-        AppearanceController.applyOnAppStart(prefs)
-        val currentVersionCode = runCatching {
-            val info = packageManager.getPackageInfo(packageName, 0)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                info.longVersionCode.toInt()
-            } else {
-                @Suppress("DEPRECATION")
-                info.versionCode
-            }
-        }.getOrDefault(0)
-        if (currentVersionCode > 0 && prefs.lastAppliedVersionCode != currentVersionCode) {
-            prefs.finishUpdateInstall()
-            // Re-run the uninstall-block release sweep once on every upgrade so any leftover
-            // locks from earlier builds or updates are cleaned up automatically.
-            prefs.uninstallReleaseSwept = false
-            prefs.lastAppliedVersionCode = currentVersionCode
-        }
         val policy = DevicePolicyHelper(this)
+        val currentVersionCode = KioskUpdateResetter.installedVersionCode(this)
+        val currentVersionName = KioskUpdateResetter.installedVersionName(this)
+
+        when (
+            KioskUpdateResetPolicy.decide(
+                installedVersionCode = currentVersionCode,
+                lastAppliedVersionCode = prefs.lastAppliedVersionCode,
+                hasExistingPrefs = prefs.hasAnyPersistedState()
+            )
+        ) {
+            KioskUpdateResetPolicy.Action.RECORD_FRESH_INSTALL -> {
+                prefs.setLastAppliedVersionCodeNow(currentVersionCode)
+                AppearanceController.applyOnAppStart(prefs)
+            }
+            KioskUpdateResetPolicy.Action.RESET_AND_REAPPLY -> {
+                KioskUpdateResetter.performReset(
+                    context = this,
+                    prefs = prefs,
+                    policy = policy,
+                    newVersionCode = currentVersionCode,
+                    newVersionName = currentVersionName
+                )
+                AppearanceController.applyAll(prefs)
+            }
+            KioskUpdateResetPolicy.Action.NONE -> {
+                AppearanceController.applyOnAppStart(prefs)
+            }
+        }
+
         if (!prefs.migrateKioskState(homeIsKiosk = policy.isDefaultLauncher).enabled) {
             policy.clearHomeLauncher()
         }

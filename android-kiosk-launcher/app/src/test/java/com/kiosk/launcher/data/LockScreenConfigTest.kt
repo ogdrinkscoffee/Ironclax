@@ -39,7 +39,8 @@ class LockScreenConfigTest {
         assertEquals(LockWidgetSize.MEDIUM, decoded[1].size)
 
         assertEquals(LockWidgetType.NOTE, decoded[2].type)
-        assertEquals(LockWidgetSize.entries.size, decoded.size)
+        assertEquals(LockWidgetSize.SMALL, decoded[2].size)
+        assertEquals(LockWidgetType.entries.size, decoded.size)
     }
 
     @Test

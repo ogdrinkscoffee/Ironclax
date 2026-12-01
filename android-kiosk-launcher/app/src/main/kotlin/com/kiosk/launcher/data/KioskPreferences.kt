@@ -650,6 +650,38 @@ class KioskPreferences(context: Context) {
         get() = prefs.getInt(KEY_LAST_APPLIED_VERSION_CODE, 0)
         set(value) { prefs.edit().putInt(KEY_LAST_APPLIED_VERSION_CODE, value).apply() }
 
+    /**
+     * True if any setting, allowlist, passcode, or log key other than [KEY_LAST_APPLIED_VERSION_CODE]
+     * exists yet — used to distinguish an upgrade from an older version without a version marker
+     * from a genuinely blank fresh install.
+     */
+    fun hasAnyPersistedState(): Boolean = runCatching {
+        prefs.all.keys.any { it != KEY_LAST_APPLIED_VERSION_CODE }
+    }.getOrDefault(false)
+
+    fun setLastAppliedVersionCodeNow(versionCode: Int) {
+        if (versionCode > 0) {
+            prefs.edit().putInt(KEY_LAST_APPLIED_VERSION_CODE, versionCode).commit()
+        }
+    }
+
+    /**
+     * Synchronously wipes all persisted kiosk preferences, allowlists, passcodes, schedules,
+     * appearance overrides, and self-improvement data so an app update cleanly applies fresh
+     * defaults, while preserving optional [preservedKioskEnabled] opt-in continuity and recording
+     * [versionCode] so the reset happens once per upgrade.
+     */
+    fun clearAllForUpdate(versionCode: Int, preservedKioskEnabled: Boolean? = null) {
+        val editor = prefs.edit().clear()
+        if (preservedKioskEnabled != null) {
+            editor.putBoolean(KEY_KIOSK_ENABLED, preservedKioskEnabled)
+        }
+        if (versionCode > 0) {
+            editor.putInt(KEY_LAST_APPLIED_VERSION_CODE, versionCode)
+        }
+        editor.commit()
+    }
+
     // ----------------------------------------------------------------- allowlist
     fun allowedPackages(): Set<String> =
         prefs.getStringSet(KEY_ALLOWED, emptySet())?.toSet() ?: emptySet()

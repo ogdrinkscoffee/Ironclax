@@ -51,11 +51,34 @@ class PinEditText @JvmOverloads constructor(
         pasteGuardReady = true
     }
 
+    override fun isLongClickable(): Boolean {
+        if (pasteGuardReady && !allowClipboardAndSelection) return false
+        return super.isLongClickable()
+    }
+
+    override fun setLongClickable(longClickable: Boolean) {
+        if (pasteGuardReady && !allowClipboardAndSelection) {
+            super.setLongClickable(false)
+            return
+        }
+        super.setLongClickable(longClickable)
+    }
+
+    override fun performLongClick(): Boolean {
+        if (pasteGuardReady && !allowClipboardAndSelection) return false
+        return super.performLongClick()
+    }
+
+    override fun performLongClick(x: Float, y: Float): Boolean {
+        if (pasteGuardReady && !allowClipboardAndSelection) return false
+        return super.performLongClick(x, y)
+    }
+
     fun configureClipboardAndSelection(allowed: Boolean) {
         allowClipboardAndSelection = allowed
         if (allowed) {
             setOnLongClickListener(null)
-            isLongClickable = true
+            super.setLongClickable(true)
             setOnDragListener(null)
             customSelectionActionModeCallback = null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -67,8 +90,8 @@ class PinEditText @JvmOverloads constructor(
             imeOptions = EditorInfo.IME_ACTION_DONE
             ViewCompat.setOnReceiveContentListener(this, null, null)
         } else {
-            isLongClickable = false
             setOnLongClickListener { true }
+            super.setLongClickable(false)
             setOnDragListener { _, _ -> true }
             customSelectionActionModeCallback = NO_OP_ACTION_MODE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -95,17 +118,17 @@ class PinEditText @JvmOverloads constructor(
         super.setInputType(type)
         if (!pasteGuardReady) return
         if (allowClipboardAndSelection) {
-            isLongClickable = true
+            super.setLongClickable(true)
             customSelectionActionModeCallback = null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 customInsertionActionModeCallback = null
             }
         } else {
-            isLongClickable = false
             customSelectionActionModeCallback = NO_OP_ACTION_MODE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 customInsertionActionModeCallback = NO_OP_ACTION_MODE
             }
+            super.setLongClickable(false)
         }
     }
 

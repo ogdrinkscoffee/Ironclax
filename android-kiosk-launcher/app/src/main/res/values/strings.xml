@@ -406,7 +406,7 @@
     <string name="update_available_title">A newer build is available</string>
     <string name="update_available_detail_fmt">v%1$s (build %2$d) · %3$d MB · downloaded over HTTPS and checksum-verified before installing.</string>
     <string name="update_installed_fmt">Installed: Ironclax OS v%1$s (build %2$d)</string>
-    <string name="update_up_to_date">Up to date. Updates install automatically over the existing app and keep all settings.</string>
+    <string name="update_up_to_date">Up to date. Installing a new update resets kiosk settings and applies the release defaults cleanly.</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_check_failed">Could not reach the update server</string>
     <string name="update_check_failed_detail_fmt">Could not check for updates (%1$s). Verify internet access and try again.</string>
@@ -414,7 +414,7 @@
     <string name="update_now">Update now</string>
     <string name="update_later">Later</string>
     <string name="update_confirm_title">Install this update?</string>
-    <string name="update_confirm_body_fmt">Ironclax OS v%1$s (build %2$d) will download and install over the current app. Your settings and allowlist are kept.</string>
+    <string name="update_confirm_body_fmt">Ironclax OS v%1$s (build %2$d) will download and install over the current app, then reset all kiosk settings, passcodes, and allowlists so the new update defaults take effect cleanly (Device Owner stays active).</string>
     <string name="update_downloading">Downloading update…</string>
     <string name="update_progress_fmt">%1$d%% downloaded</string>
     <string name="update_installing">Installing…</string>

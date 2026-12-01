@@ -52,7 +52,8 @@ import { AdbProvisioningView } from './components/AdbProvisioningView';
 import { PcRemoteWorkspace } from './components/PcRemoteWorkspace';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useI18n } from './i18n/LocaleProvider';
-import { APK_META_VARS } from './generated/apkMeta';
+import { APK_META, APK_META_VARS } from './generated/apkMeta';
+import { evaluateSimulatorVersionReset } from './utils/stateReset';
 import {
   User,
   auth,
@@ -130,6 +131,7 @@ type WorkspaceTab = 'features' | 'growth' | 'policy' | 'pc' | 'adb';
 type ThemeMode = 'light' | 'dark';
 
 const STORAGE_KEY = 'kioskos_simulator_state_v1';
+const STORAGE_VERSION_KEY = 'kioskos_state_version_v1';
 const SI_STORAGE_KEY = 'kioskos_self_improvement_v1';
 const PIN_SALT_STORAGE_KEY = 'kioskos_pin_salt_v1';
 const THEME_STORAGE_KEY = 'kioskos_theme_v1';
@@ -186,6 +188,19 @@ function loadInitialState(): KioskState {
   }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
+    const storedVersion = window.localStorage.getItem(STORAGE_VERSION_KEY);
+    const resetCheck = evaluateSimulatorVersionReset({
+      storedVersion,
+      currentVersion: `${APK_META.version}+${APK_META.versionCode}`,
+      hasStoredSimulatorState: Boolean(raw),
+    });
+    if (storedVersion !== resetCheck.nextVersionMarker) {
+      window.localStorage.setItem(STORAGE_VERSION_KEY, resetCheck.nextVersionMarker);
+    }
+    if (resetCheck.shouldResetKioskState) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      return createInitialKioskState();
+    }
     if (!raw) return createInitialKioskState();
     const parsed: unknown = JSON.parse(raw);
     const validatedState = parseStoredKioskPayload(parsed, createInitialKioskState());

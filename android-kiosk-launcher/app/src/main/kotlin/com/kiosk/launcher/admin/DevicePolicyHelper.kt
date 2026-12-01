@@ -151,6 +151,21 @@ class DevicePolicyHelper(context: Context) {
         applyUninstallPolicy(block = false)
     }
 
+    /**
+     * Releases alarms, enforced DevicePolicyManager restrictions, Private DNS locks,
+     * lock-task packages, and recorded uninstall blocks synchronously before preferences
+     * are wiped on an app update. Preserves Device Owner and Home ownership.
+     */
+    fun resetEnforcedStateBeforePrefsWipe() {
+        AdminWindowExpiry.cancel(appContext)
+        KioskWatchdog.sync(appContext, watch = false)
+        ScheduleAlarm.cancel(appContext)
+        if (!isDeviceOwner) return
+        systemResolver.invalidateCache()
+        clearEnforcedState()
+        releaseUninstallBlocksNow()
+    }
+
     /** Undoes the fast policy calls; shared by turning the kiosk off and handing back ownership. */
     private fun clearEnforcedState() {
         runCatching { dpm.setStatusBarDisabled(admin, false) }
@@ -210,13 +225,13 @@ class DevicePolicyHelper(context: Context) {
         if (!prefs.isAdminTemporarilyUnlocked() && dnsHost != null) {
             val result = runCatching {
                 dpm.setGlobalPrivateDnsModeSpecifiedHost(admin, dnsHost)
-            }.getOrDefault(DevicePolicyManager.PRIVATE_DNS_ERROR_OTHER)
+            }.getOrDefault(DevicePolicyManager.PRIVATE_DNS_SET_ERROR_FAILURE_SETTING)
             prefs.privateDnsLastApplyResult = result
             runCatching { dpm.addUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS) }
         } else {
             val result = runCatching {
                 dpm.setGlobalPrivateDnsModeOpportunistic(admin)
-            }.getOrDefault(DevicePolicyManager.PRIVATE_DNS_ERROR_OTHER)
+            }.getOrDefault(DevicePolicyManager.PRIVATE_DNS_SET_ERROR_FAILURE_SETTING)
             prefs.privateDnsLastApplyResult = result
             runCatching { dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS) }
         }

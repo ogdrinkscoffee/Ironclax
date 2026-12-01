@@ -23,15 +23,21 @@ import com.kiosk.launcher.receiver.AdminWindowReceiver
  */
 object AdminWindowExpiry {
 
+    /** Cancels any scheduled admin-window expiry alarm. */
+    fun cancel(context: Context) {
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        pendingIntent(context, PendingIntent.FLAG_NO_CREATE)?.let { pending ->
+            runCatching { manager.cancel(pending) }
+        }
+    }
+
     /** Schedules or cancels the alarm so it matches [KioskPreferences.adminUnlockedUntilMs]. */
     fun sync(context: Context, prefs: KioskPreferences) {
         val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val until = prefs.adminUnlockedUntilMs
         if (until <= System.currentTimeMillis()) {
             // FLAG_NO_CREATE so a kiosk that never opens the window never allocates one.
-            pendingIntent(context, PendingIntent.FLAG_NO_CREATE)?.let { pending ->
-                runCatching { manager.cancel(pending) }
-            }
+            cancel(context)
             return
         }
         val pending = pendingIntent(context, PendingIntent.FLAG_UPDATE_CURRENT) ?: return

@@ -5,6 +5,7 @@ import android.text.InputType
 import android.view.KeyEvent
 import com.kiosk.launcher.admin.ClipboardGuardPolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,10 +15,16 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class PinEditTextTest {
+
+    @After
+    fun tearDown() {
+        ShadowLooper.idleMainLooper()
+    }
 
     @Test
     fun setupModeAllowsPastingFullFiftyCharacterSecret() {

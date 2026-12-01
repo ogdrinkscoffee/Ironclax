@@ -25,18 +25,18 @@ class AdminSectionPolicyTest {
     fun moveSectionSwapsWithinBounds() {
         val movedUp = AdminSectionPolicy.moveSection(
             AdminSectionPolicy.DEFAULT_ORDER,
-            AdminSectionPolicy.SECTION_DIGITAL_DETOX,
+            AdminSectionPolicy.SECTION_STRONG_RESTRICTIONS,
             -1
         )
-        assertEquals(AdminSectionPolicy.SECTION_DIGITAL_DETOX, movedUp[0])
-        assertEquals(AdminSectionPolicy.SECTION_OWNER, movedUp[1])
+        assertEquals(AdminSectionPolicy.SECTION_STRONG_RESTRICTIONS, movedUp[0])
+        assertEquals(AdminSectionPolicy.SECTION_SECURITY, movedUp[1])
 
         val clampedTop = AdminSectionPolicy.moveSection(
             movedUp,
-            AdminSectionPolicy.SECTION_DIGITAL_DETOX,
+            AdminSectionPolicy.SECTION_STRONG_RESTRICTIONS,
             -5
         )
-        assertEquals(AdminSectionPolicy.SECTION_DIGITAL_DETOX, clampedTop[0])
+        assertEquals(AdminSectionPolicy.SECTION_STRONG_RESTRICTIONS, clampedTop[0])
     }
 
     @Test
