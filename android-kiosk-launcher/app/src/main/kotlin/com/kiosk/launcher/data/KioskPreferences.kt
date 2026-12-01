@@ -179,6 +179,28 @@ class KioskPreferences(context: Context) {
         get() = bool(KEY_HOLD_TO_REMOVE_APPS, true)
         set(value) = setBool(KEY_HOLD_TO_REMOVE_APPS, value)
 
+    var themeMode: String
+        get() = com.kiosk.launcher.admin.AppearancePolicy.normalizeThemeMode(
+            prefs.getString(KEY_THEME_MODE, com.kiosk.launcher.admin.AppearancePolicy.DEFAULT_THEME_MODE)
+        )
+        set(value) {
+            prefs.edit().putString(
+                KEY_THEME_MODE,
+                com.kiosk.launcher.admin.AppearancePolicy.normalizeThemeMode(value)
+            ).apply()
+        }
+
+    var appLocale: String
+        get() = com.kiosk.launcher.admin.AppearancePolicy.normalizeLocale(
+            prefs.getString(KEY_APP_LOCALE, com.kiosk.launcher.admin.AppearancePolicy.DEFAULT_LOCALE)
+        )
+        set(value) {
+            prefs.edit().putString(
+                KEY_APP_LOCALE,
+                com.kiosk.launcher.admin.AppearancePolicy.normalizeLocale(value)
+            ).apply()
+        }
+
     // Toggleable strong UserManager restrictions (Device Owner)
     var disallowSafeBoot: Boolean
         get() = bool(KEY_DISALLOW_SAFE_BOOT, true)
@@ -1243,6 +1265,8 @@ class KioskPreferences(context: Context) {
         private const val KEY_ADMIN_SECTION_ORDER = "admin_section_order_json"
         private const val KEY_ADMIN_HIDDEN_SECTIONS = "admin_hidden_sections"
         private const val KEY_HOLD_TO_REMOVE_APPS = "hold_to_remove_apps"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_APP_LOCALE = "app_locale"
 
         private val DEFAULT_DOMAINS = setOf("wikipedia.org", "khanacademy.org")
         private val DEFAULT_BLOCKED_KEYWORDS = setOf("porn", "xxx", "nsfw", "onlyfans", "hentai", "xvideos", "xnxx")

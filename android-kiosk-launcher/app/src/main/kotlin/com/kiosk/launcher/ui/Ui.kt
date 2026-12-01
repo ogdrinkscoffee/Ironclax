@@ -14,6 +14,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig.LockClockStyle
 import kotlin.math.roundToInt
 
@@ -174,8 +176,16 @@ internal fun applyTypographyHierarchy(root: View) {
  * the status bar/display cutout and the bottom scrollable/content view clear of the
  * navigation bar and IME.
  */
+internal fun AppCompatActivity.syncSystemBarAppearance(prefs: KioskPreferences = KioskPreferences(this)) {
+    val controller = WindowInsetsControllerCompat(window, window.decorView)
+    val isDark = AppearanceController.isEffectiveDark(this, prefs)
+    controller.isAppearanceLightStatusBars = !isDark
+    controller.isAppearanceLightNavigationBars = !isDark
+}
+
 internal fun AppCompatActivity.applyEdgeToEdge(topView: View, bottomView: View) {
     WindowCompat.setDecorFitsSystemWindows(window, false)
+    syncSystemBarAppearance()
     val topBaseLeft = topView.paddingLeft
     val topBaseTop = topView.paddingTop
     val topBaseRight = topView.paddingRight

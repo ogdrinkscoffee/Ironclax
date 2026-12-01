@@ -91,7 +91,7 @@ class KioskAppAdapter(
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = ctx.dp(18).toFloat()
                 setColor(0x2E2DD4BF)
-                setStroke(ctx.dp(2), Color.WHITE)
+                setStroke(ctx.dp(2), ContextCompat.getColor(ctx, R.color.accent))
             }
             holder.iconFrame.animate().scaleX(1.14f).scaleY(1.14f).setDuration(100L).start()
         } else {

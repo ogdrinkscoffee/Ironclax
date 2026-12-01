@@ -24,12 +24,15 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import android.content.res.Configuration
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.kiosk.launcher.R
+import com.kiosk.launcher.admin.AppearancePolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.admin.HoldToRemovePolicy
@@ -60,6 +63,8 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     private lateinit var clock: TextView
     private lateinit var dateLabel: TextView
+    private lateinit var themeToggleButton: MaterialButton
+    private lateinit var localeToggleButton: MaterialButton
     private lateinit var batteryLabel: TextView
     private lateinit var ownerPill: TextView
     private lateinit var panicBanner: TextView
@@ -111,9 +116,6 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
     private var batteryReceiver: BroadcastReceiver? = null
 
-    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-    private val dateFormat = SimpleDateFormat("EEE, d MMM", Locale.getDefault())
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hasAutoLaunchedMode = savedInstanceState?.getBoolean(STATE_AUTO_LAUNCHED_MODE, false) ?: false
@@ -128,6 +130,8 @@ class KioskLauncherActivity : AppCompatActivity() {
 
         clock = findViewById<TextView>(R.id.clock).apply { applyMonoTypography(bold = true) }
         dateLabel = findViewById(R.id.dateLabel)
+        themeToggleButton = findViewById(R.id.themeToggleButton)
+        localeToggleButton = findViewById(R.id.localeToggleButton)
         batteryLabel = findViewById<TextView>(R.id.batteryLabel).apply { applyMonoTypography() }
         ownerPill = findViewById<TextView>(R.id.ownerPill).apply { applyMonoTypography(bold = true) }
         panicBanner = findViewById(R.id.panicBanner)
@@ -378,6 +382,8 @@ class KioskLauncherActivity : AppCompatActivity() {
         openBrowserHomeButton.setOnClickListener {
             startActivity(Intent(this, KioskBrowserActivity::class.java))
         }
+        themeToggleButton.setOnClickListener { toggleThemeMode() }
+        localeToggleButton.setOnClickListener { toggleLocaleMode() }
         findViewById<View>(R.id.markCleanDay).setOnClickListener {
             val logged = prefs.markTodayClean()
             toast(getString(if (logged) R.string.streak_logged_today else R.string.streak_already_logged))
@@ -502,6 +508,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     // -------------------------------------------------------------------- render
     private fun renderAll() {
         renderClock()
+        renderAppearanceToggles()
         renderOwnerPill()
         renderPanicBanner()
         renderDetoxBanner()
@@ -581,8 +588,59 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     private fun renderClock() {
-        clock.text = timeFormat.format(Date())
-        dateLabel.text = dateFormat.format(Date())
+        val now = Date()
+        val locale = AppearanceController.currentLocale(this)
+        clock.text = SimpleDateFormat("HH:mm", locale).format(now)
+        dateLabel.text = SimpleDateFormat("EEE, d MMM", locale).format(now)
+    }
+
+    private fun renderAppearanceToggles() {
+        val isDark = AppearanceController.isEffectiveDark(this, prefs)
+        if (isDark) {
+            themeToggleButton.setText(R.string.theme_switch_to_light)
+            themeToggleButton.setIconResource(R.drawable.ic_theme_light)
+            themeToggleButton.contentDescription = getString(R.string.theme_switch_to_light_desc)
+        } else {
+            themeToggleButton.setText(R.string.theme_switch_to_dark)
+            themeToggleButton.setIconResource(R.drawable.ic_theme_dark)
+            themeToggleButton.contentDescription = getString(R.string.theme_switch_to_dark_desc)
+        }
+
+        val isArabic = AppearanceController.isEffectiveArabic(this, prefs)
+        if (isArabic) {
+            localeToggleButton.setText(R.string.locale_switch_to_english)
+            localeToggleButton.contentDescription = getString(R.string.locale_switch_to_english_desc)
+        } else {
+            localeToggleButton.setText(R.string.locale_switch_to_arabic)
+            localeToggleButton.contentDescription = getString(R.string.locale_switch_to_arabic_desc)
+        }
+    }
+
+    private fun toggleThemeMode() {
+        val systemIsNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val next = AppearancePolicy.nextToggledTheme(prefs.themeMode, systemIsNight)
+        prefs.themeMode = next
+        prefs.logPolicy(
+            getString(
+                if (next == AppearancePolicy.THEME_LIGHT) R.string.log_theme_light else R.string.log_theme_dark
+            )
+        )
+        hasAutoLaunchedMode = true
+        AppearanceController.applyTheme(next)
+    }
+
+    private fun toggleLocaleMode() {
+        val currentLang = AppearanceController.currentLocale(this).language
+        val next = AppearancePolicy.nextToggledLocale(prefs.appLocale, currentLang)
+        prefs.appLocale = next
+        prefs.logPolicy(
+            getString(
+                if (next == AppearancePolicy.LOCALE_AR) R.string.log_locale_arabic else R.string.log_locale_english
+            )
+        )
+        hasAutoLaunchedMode = true
+        AppearanceController.applyLocale(next)
     }
 
     private fun renderOwnerPill() {
@@ -1004,6 +1062,7 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     private fun syncSystemBars() {
         val controller = WindowInsetsControllerCompat(window, window.decorView)
+        syncSystemBarAppearance(prefs)
         // Never hide the navigation bar: under lock task it is the Home button SystemUI offers.
         controller.show(WindowInsetsCompat.Type.navigationBars())
         if (!prefs.statusBarLocked || prefs.isAdminTemporarilyUnlocked()) {

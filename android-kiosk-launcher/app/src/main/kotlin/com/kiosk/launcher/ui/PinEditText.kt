@@ -19,9 +19,9 @@ import androidx.core.view.inputmethod.EditorInfoCompat
 import com.kiosk.launcher.admin.ClipboardGuardPolicy
 
 /**
- * Password/PIN field that supports full copy/paste/select-all/clipboard during setup,
- * and locks down copy, cut, paste, select-all, drag/autofill, and clipboard insertion
- * when verifying credentials to unlock Admin Settings or locked apps.
+ * Password/PIN field that allows copy/cut/paste/select-all/clipboard by default (so users
+ * can paste long passcodes right away), and locks down copy, cut, paste, select-all,
+ * drag/autofill, and clipboard insertion when blocked on unlock prompts via Admin Settings.
  */
 class PinEditText @JvmOverloads constructor(
     context: Context,
@@ -93,7 +93,14 @@ class PinEditText @JvmOverloads constructor(
 
     override fun setInputType(type: Int) {
         super.setInputType(type)
-        if (pasteGuardReady && !allowClipboardAndSelection) {
+        if (!pasteGuardReady) return
+        if (allowClipboardAndSelection) {
+            isLongClickable = true
+            customSelectionActionModeCallback = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                customInsertionActionModeCallback = null
+            }
+        } else {
             isLongClickable = false
             customSelectionActionModeCallback = NO_OP_ACTION_MODE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

@@ -35,6 +35,8 @@ class KioskConfigBackupTest {
         assertFalse(source.blockPasswordClipboard)
         source.blockAllInAppBrowsers = true
         source.blockPasswordClipboard = true
+        source.themeMode = AppearancePolicy.THEME_LIGHT
+        source.appLocale = AppearancePolicy.LOCALE_AR
         source.setAppAllowed("org.wikipedia", true)
 
         val json = KioskConfigBackup.exportJson(source)
@@ -50,6 +52,8 @@ class KioskConfigBackupTest {
         source.holdToRemoveApps = true
         source.blockAllInAppBrowsers = false
         source.blockPasswordClipboard = false
+        source.themeMode = AppearancePolicy.THEME_DARK
+        source.appLocale = AppearancePolicy.LOCALE_EN
         source.setAppAllowed("org.wikipedia", false)
 
         val result = KioskConfigBackup.importJson(json, source)
@@ -64,6 +68,8 @@ class KioskConfigBackupTest {
         assertFalse(source.holdToRemoveApps)
         assertTrue(source.blockAllInAppBrowsers)
         assertTrue(source.blockPasswordClipboard)
+        assertEquals(AppearancePolicy.THEME_LIGHT, source.themeMode)
+        assertEquals(AppearancePolicy.LOCALE_AR, source.appLocale)
         assertTrue("org.wikipedia" in source.allowedPackages())
     }
 

@@ -142,13 +142,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
         }
     }
 
-    private val time24Format = SimpleDateFormat("HH:mm", Locale.getDefault())
-    private val time12Format = SimpleDateFormat("h:mm a", Locale.getDefault())
-    private val hour24Format = SimpleDateFormat("HH", Locale.getDefault())
-    private val hour12Format = SimpleDateFormat("hh", Locale.getDefault())
-    private val minuteFormat = SimpleDateFormat("mm", Locale.getDefault())
-    private val secondFormat = SimpleDateFormat(":ss", Locale.getDefault())
-    private val dateFormat = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault())
+    private fun formatNow(pattern: String, date: Date): String =
+        SimpleDateFormat(pattern, AppearanceController.currentLocale(this)).format(date)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -529,6 +524,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         val use24 = prefs.lockClock24Hour
         val showSeconds = prefs.lockShowSeconds
 
+        val timePattern = if (use24) "HH:mm" else "h:mm a"
         when (style) {
             LockClockStyle.STACKED -> {
                 lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
@@ -536,8 +532,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 lockClockStacked.visibility = View.VISIBLE
                 UiTypography.applyClockStyle(lockClockHours, LockClockStyle.STACKED)
                 UiTypography.applyClockStyle(lockClockMinutes, LockClockStyle.STACKED)
-                lockClockHours.text = (if (use24) hour24Format else hour12Format).format(now)
-                lockClockMinutes.text = minuteFormat.format(now)
+                lockClockHours.text = formatNow(if (use24) "HH" else "hh", now)
+                lockClockMinutes.text = formatNow("mm", now)
                 lockClockMinutes.setTextColor(accent.colorArgb)
             }
             LockClockStyle.COMPACT -> {
@@ -547,7 +543,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 UiTypography.applyClockStyle(lockClock, style)
                 lockClock.textSize = 46f
                 lockClock.setTextColor(Color.WHITE)
-                lockClock.text = (if (use24) time24Format else time12Format).format(now)
+                lockClock.text = formatNow(timePattern, now)
             }
             LockClockStyle.RETRO -> {
                 lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
@@ -556,7 +552,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 UiTypography.applyClockStyle(lockClock, style)
                 lockClock.textSize = 56f
                 lockClock.setTextColor(accent.colorArgb)
-                lockClock.text = (if (use24) time24Format else time12Format).format(now)
+                lockClock.text = formatNow(timePattern, now)
             }
             LockClockStyle.TECH_MONO -> {
                 lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
@@ -565,7 +561,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 UiTypography.applyClockStyle(lockClock, style)
                 lockClock.textSize = 54f
                 lockClock.setTextColor(Color.WHITE)
-                val baseTime = (if (use24) time24Format else time12Format).format(now)
+                val baseTime = formatNow(timePattern, now)
                 lockClock.text = "[$baseTime]"
             }
             LockClockStyle.SERIF -> {
@@ -575,7 +571,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 UiTypography.applyClockStyle(lockClock, style)
                 lockClock.textSize = 62f
                 lockClock.setTextColor(Color.WHITE)
-                lockClock.text = (if (use24) time24Format else time12Format).format(now)
+                lockClock.text = formatNow(timePattern, now)
             }
             LockClockStyle.GEOMETRIC -> {
                 lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
@@ -584,7 +580,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 UiTypography.applyClockStyle(lockClock, style)
                 lockClock.textSize = 62f
                 lockClock.setTextColor(Color.WHITE)
-                lockClock.text = (if (use24) time24Format else time12Format).format(now)
+                lockClock.text = formatNow(timePattern, now)
             }
             LockClockStyle.BOLD -> {
                 lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
@@ -593,7 +589,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 UiTypography.applyClockStyle(lockClock, style)
                 lockClock.textSize = 62f
                 lockClock.setTextColor(Color.WHITE)
-                lockClock.text = (if (use24) time24Format else time12Format).format(now)
+                lockClock.text = formatNow(timePattern, now)
             }
             LockClockStyle.EDITORIAL -> {
                 lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
@@ -602,14 +598,14 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 UiTypography.applyClockStyle(lockClock, style)
                 lockClock.textSize = 66f
                 lockClock.setTextColor(Color.WHITE)
-                lockClock.text = (if (use24) time24Format else time12Format).format(now)
+                lockClock.text = formatNow(timePattern, now)
             }
         }
 
-        lockDate.text = dateFormat.format(now)
+        lockDate.text = formatNow("EEEE, d MMMM", now)
         if (showSeconds) {
             lockSecondsTag.visibility = View.VISIBLE
-            lockSecondsTag.text = secondFormat.format(now)
+            lockSecondsTag.text = formatNow(":ss", now)
             lockSecondsTag.applyMonoTypography(bold = true)
             lockSecondsTag.setTextColor(accent.colorArgb)
         } else {
@@ -990,7 +986,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         val parsed = prefs.scheduleWindowsParsed() as? ScheduleParse.Parsed
         val nextFlip = parsed?.let { KioskSchedule.nextChangeAt(it.windows, now) }
         detail.text = if (nextFlip != null) {
-            val formatted = (if (prefs.lockClock24Hour) time24Format else time12Format).format(Date(nextFlip))
+            val formatted = formatNow(if (prefs.lockClock24Hour) "HH:mm" else "h:mm a", Date(nextFlip))
             getString(R.string.lock_schedule_next_flip_fmt, formatted)
         } else {
             getString(R.string.lock_schedule_no_flip)

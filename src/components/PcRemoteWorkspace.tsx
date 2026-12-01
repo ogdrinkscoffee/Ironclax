@@ -124,7 +124,11 @@ const ADMIN_RESTRICTION_TOGGLES: { key: RestrictionKey; label: string }[] = [
   { key: 'DISALLOW_APPS_CONTROL', label: 'Disable App Control & Uninstall' },
 ];
 
-const HARDWARE_LOCK_TOGGLES: { key: HardwareLockPolicyKey; label: string }[] = [
+const HARDWARE_LOCK_TOGGLES: {
+  key: HardwareLockPolicyKey;
+  label: string;
+  invertDisplay?: boolean;
+}[] = [
   { key: 'statusBarDisabled', label: 'Block Status Bar Shade' },
   { key: 'usbTransferBlocked', label: 'Block USB & External Media' },
   { key: 'dateTimeLocked', label: 'Lock Date & Time (Anti-Tamper)' },
@@ -132,7 +136,11 @@ const HARDWARE_LOCK_TOGGLES: { key: HardwareLockPolicyKey; label: string }[] = [
   { key: 'keyguardDisabled', label: 'Skip Lockscreen Keyguard' },
   { key: 'screenCaptureDisabled', label: 'Block Screenshots' },
   { key: 'keepScreenAwake', label: 'Keep Kiosk Screen Awake' },
-  { key: 'blockPasswordClipboard', label: 'Block Clipboard on Password Unlock' },
+  {
+    key: 'blockPasswordClipboard',
+    label: 'Allow Copy & Paste on Password Screens',
+    invertDisplay: true,
+  },
 ];
 
 export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
@@ -1250,8 +1258,9 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {HARDWARE_LOCK_TOGGLES.map((item) => {
-                      const active =
+                      const rawValue =
                         (effectiveKioskForReadout.hardwareLocks ?? DEFAULT_HARDWARE_LOCKS)[item.key];
+                      const active = item.invertDisplay ? !rawValue : rawValue;
                       return (
                         <div
                           key={item.key}
@@ -1270,7 +1279,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                                   ...curr,
                                   hardwareLocks: {
                                     ...(curr.hardwareLocks ?? DEFAULT_HARDWARE_LOCKS),
-                                    [item.key]: !active,
+                                    [item.key]: !rawValue,
                                   },
                                 }),
                                 tr('{label} {state} remotely.', {

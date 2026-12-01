@@ -44,6 +44,8 @@ object KioskConfigBackup {
             put("blockPasswordClipboard", prefs.blockPasswordClipboard)
             put("blockShortFormFeeds", prefs.blockShortFormFeeds)
             put("adminUnlockMinutes", prefs.adminUnlockMinutes)
+            put("themeMode", prefs.themeMode)
+            put("appLocale", prefs.appLocale)
             put("customLockScreenEnabled", prefs.customLockScreenEnabled)
             put("lockTheme", prefs.lockTheme)
             put("lockAccent", prefs.lockAccent)
@@ -138,6 +140,14 @@ object KioskConfigBackup {
         }
         if (obj.has("adminUnlockMinutes")) {
             prefs.adminUnlockMinutes = obj.optInt("adminUnlockMinutes", KioskPreferences.DEFAULT_ADMIN_UNLOCK_MINUTES)
+            count++
+        }
+        if (obj.has("themeMode")) {
+            prefs.themeMode = AppearancePolicy.normalizeThemeMode(obj.optString("themeMode"))
+            count++
+        }
+        if (obj.has("appLocale")) {
+            prefs.appLocale = AppearancePolicy.normalizeLocale(obj.optString("appLocale"))
             count++
         }
         if (obj.has("lockTheme")) {

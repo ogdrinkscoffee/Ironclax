@@ -1,0 +1,77 @@
+package com.kiosk.launcher.admin
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppearancePolicyTest {
+
+    @Test
+    fun normalizeThemeModeDefaultsToSystemForUnknownValues() {
+        assertEquals(AppearancePolicy.THEME_SYSTEM, AppearancePolicy.normalizeThemeMode(null))
+        assertEquals(AppearancePolicy.THEME_SYSTEM, AppearancePolicy.normalizeThemeMode(""))
+        assertEquals(AppearancePolicy.THEME_SYSTEM, AppearancePolicy.normalizeThemeMode("oled"))
+        assertEquals(AppearancePolicy.THEME_LIGHT, AppearancePolicy.normalizeThemeMode("LIGHT"))
+        assertEquals(AppearancePolicy.THEME_DARK, AppearancePolicy.normalizeThemeMode(" dark "))
+    }
+
+    @Test
+    fun themeToggleFlipsFromSystemDarkToLightAndBackToDark() {
+        assertTrue(AppearancePolicy.isEffectiveDark(AppearancePolicy.THEME_SYSTEM, systemIsNight = true))
+        assertFalse(AppearancePolicy.isEffectiveDark(AppearancePolicy.THEME_SYSTEM, systemIsNight = false))
+
+        assertEquals(
+            AppearancePolicy.THEME_LIGHT,
+            AppearancePolicy.nextToggledTheme(AppearancePolicy.THEME_SYSTEM, systemIsNight = true)
+        )
+        assertEquals(
+            AppearancePolicy.THEME_DARK,
+            AppearancePolicy.nextToggledTheme(AppearancePolicy.THEME_SYSTEM, systemIsNight = false)
+        )
+        assertEquals(
+            AppearancePolicy.THEME_DARK,
+            AppearancePolicy.nextToggledTheme(AppearancePolicy.THEME_LIGHT, systemIsNight = true)
+        )
+        assertEquals(
+            AppearancePolicy.THEME_LIGHT,
+            AppearancePolicy.nextToggledTheme(AppearancePolicy.THEME_DARK, systemIsNight = false)
+        )
+    }
+
+    @Test
+    fun normalizeLocaleHandlesArabicAndEnglishTags() {
+        assertEquals(AppearancePolicy.LOCALE_SYSTEM, AppearancePolicy.normalizeLocale(null))
+        assertEquals(AppearancePolicy.LOCALE_AR, AppearancePolicy.normalizeLocale("ar"))
+        assertEquals(AppearancePolicy.LOCALE_AR, AppearancePolicy.normalizeLocale("ar-EG"))
+        assertEquals(AppearancePolicy.LOCALE_AR, AppearancePolicy.normalizeLocale("ar_EG"))
+        assertEquals(AppearancePolicy.LOCALE_EN, AppearancePolicy.normalizeLocale("EN-us"))
+        assertEquals(AppearancePolicy.LOCALE_SYSTEM, AppearancePolicy.normalizeLocale("fr"))
+    }
+
+    @Test
+    fun localeToggleFlipsBetweenEnglishAndEgyptianArabic() {
+        assertFalse(AppearancePolicy.isEffectiveArabic(AppearancePolicy.LOCALE_SYSTEM, "en"))
+        assertTrue(AppearancePolicy.isEffectiveArabic(AppearancePolicy.LOCALE_SYSTEM, "ar-EG"))
+
+        assertEquals(
+            AppearancePolicy.LOCALE_AR,
+            AppearancePolicy.nextToggledLocale(AppearancePolicy.LOCALE_SYSTEM, "en")
+        )
+        assertEquals(
+            AppearancePolicy.LOCALE_EN,
+            AppearancePolicy.nextToggledLocale(AppearancePolicy.LOCALE_SYSTEM, "ar")
+        )
+        assertEquals(
+            AppearancePolicy.LOCALE_EN,
+            AppearancePolicy.nextToggledLocale(AppearancePolicy.LOCALE_AR, "en")
+        )
+        assertEquals(
+            AppearancePolicy.LOCALE_AR,
+            AppearancePolicy.nextToggledLocale(AppearancePolicy.LOCALE_EN, "ar")
+        )
+        assertEquals("ar", AppearancePolicy.toLanguageTag(AppearancePolicy.LOCALE_AR))
+        assertEquals("en", AppearancePolicy.toLanguageTag(AppearancePolicy.LOCALE_EN))
+        assertEquals("", AppearancePolicy.toLanguageTag(AppearancePolicy.LOCALE_SYSTEM))
+    }
+}

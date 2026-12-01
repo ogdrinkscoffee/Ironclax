@@ -71,7 +71,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -80,9 +80,32 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text=""
+            android:textAlignment="viewStart"
             android:textColor="@color/text_secondary"
             android:textSize="11sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/themeToggleButton"
+            style="@style/Widget.IronclaxOS.Button.CompactPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/theme_switch_to_light_desc"
+            android:text="@string/theme_switch_to_light"
+            app:icon="@drawable/ic_theme_light" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/localeToggleButton"
+            style="@style/Widget.IronclaxOS.Button.CompactPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:contentDescription="@string/locale_switch_to_arabic_desc"
+            android:text="@string/locale_switch_to_arabic"
+            app:icon="@drawable/ic_language" />
 
     </LinearLayout>
 

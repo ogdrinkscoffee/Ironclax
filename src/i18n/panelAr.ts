@@ -948,4 +948,7 @@ export const panelAr: Record<string, string> = {
   'DNS Off': 'DNS مقفول',
   'No policy execution events recorded yet. Toggle policies above to inspect live Android DPM traces.':
     'لسه مفيش أحداث سياسات متسجلة. بدّل السياسات اللي فوق عشان تشوف سجل تنفيذ Android DPM.',
+  'Allow Copy & Paste on Password Screens': 'السماح بالنسخ واللصق في شاشات كلمات السر',
+  'Allow copy, cut, paste, select all, and clipboard bar on Admin, locked app, and lock screen password prompts. Turn Off to block them later.':
+    'السماح بالنسخ والقص واللصق وتحديد الكل وشريط الحافظة عند فتح الإدارة والتطبيقات المقفولة وشاشة القفل. أوقفه لاحقًا لمنعها.',
 };

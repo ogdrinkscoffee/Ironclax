@@ -854,8 +854,8 @@
     <string name="log_app_removed_hold_fmt">Removed %1$s from kiosk screen (10s hold)</string>
 
     <!-- Password clipboard bar toggle & all in-app browsers toggle -->
-    <string name="block_password_clipboard_title">Block copy &amp; paste bar on passwords</string>
-    <string name="block_password_clipboard_desc">Hide copy, cut, paste, and clipboard bar when unlocking Admin Settings, locked apps, or lock screen</string>
+    <string name="allow_password_clipboard_title">Allow copy &amp; paste on passwords</string>
+    <string name="allow_password_clipboard_desc">Allow copy, cut, paste, select all, and clipboard bar when unlocking Admin Settings, locked apps, or lock screen. Turn off to block them later.</string>
     <string name="log_password_clipboard_blocked">Password unlock clipboard bar blocked</string>
     <string name="log_password_clipboard_allowed">Password unlock clipboard bar allowed</string>
     <string name="lock_all_in_app_browsers">Disable all in-app browsers</string>
@@ -863,4 +863,22 @@
     <string name="log_all_in_app_browsers_on">All in-app browsers disabled</string>
     <string name="log_all_in_app_browsers_off">In-app browsers allowed in allowlisted apps</string>
     <string name="in_app_browser_accessibility_toast">Enable Ironclax Window Guard in Accessibility so in-app browsers can be closed automatically</string>
+
+    <!-- Main screen Light Mode & Egyptian Arabic dialect toggles -->
+    <string name="theme_switch_to_light">Light</string>
+    <string name="theme_switch_to_dark">Dark</string>
+    <string name="theme_switch_to_light_desc">Switch to light mode</string>
+    <string name="theme_switch_to_dark_desc">Switch to dark mode</string>
+    <string name="locale_switch_to_arabic">عربي</string>
+    <string name="locale_switch_to_english">EN</string>
+    <string name="locale_switch_to_arabic_desc">Switch to Egyptian Arabic</string>
+    <string name="locale_switch_to_english_desc">Switch to English</string>
+    <string name="display_light_mode_title">Light mode</string>
+    <string name="display_light_mode_desc">Use light appearance across launcher, Admin, and Focus screens</string>
+    <string name="display_arabic_title">Egyptian Arabic dialect</string>
+    <string name="display_arabic_desc">Display launcher, Admin, Focus, and lock screen in Egyptian Arabic</string>
+    <string name="log_theme_light">Switched appearance to Light mode</string>
+    <string name="log_theme_dark">Switched appearance to Dark mode</string>
+    <string name="log_locale_arabic">Switched language to Egyptian Arabic</string>
+    <string name="log_locale_english">Switched language to English</string>
 </resources>

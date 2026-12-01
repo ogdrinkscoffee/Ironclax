@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -45,6 +46,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.AppPasswordPolicy
+import com.kiosk.launcher.admin.AppearancePolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.admin.KioskConfigBackup
@@ -255,7 +257,6 @@ class AdminSettingsActivity : AppCompatActivity() {
             reconcileDefaultLauncherResult()
         }
 
-    private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val handler = Handler(Looper.getMainLooper())
     private val adminWindowTick = object : Runnable {
         override fun run() {
@@ -642,6 +643,7 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        syncSystemBarAppearance(prefs)
         if (prefs.isDigitalDetoxActive()) {
             val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs())
             toast(getString(R.string.detox_admin_locked_toast_fmt, remaining))
@@ -774,6 +776,43 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     private fun renderDisplay() {
         displayTogglesContainer.removeAllViews()
+        val systemIsNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val isDark = AppearancePolicy.isEffectiveDark(prefs.themeMode, systemIsNight)
+        addToggle(
+            displayTogglesContainer,
+            getString(R.string.display_light_mode_title),
+            getString(R.string.display_light_mode_desc),
+            !isDark
+        ) { enableLight ->
+            val nextTheme = if (enableLight) AppearancePolicy.THEME_LIGHT else AppearancePolicy.THEME_DARK
+            prefs.themeMode = nextTheme
+            prefs.logPolicy(
+                getString(
+                    if (enableLight) R.string.log_theme_light else R.string.log_theme_dark
+                )
+            )
+            AppearanceController.applyTheme(nextTheme)
+        }
+        val isArabic = AppearancePolicy.isEffectiveArabic(
+            prefs.appLocale,
+            AppearanceController.currentLocale(this).language
+        )
+        addToggle(
+            displayTogglesContainer,
+            getString(R.string.display_arabic_title),
+            getString(R.string.display_arabic_desc),
+            isArabic
+        ) { enableArabic ->
+            val nextLocale = if (enableArabic) AppearancePolicy.LOCALE_AR else AppearancePolicy.LOCALE_EN
+            prefs.appLocale = nextLocale
+            prefs.logPolicy(
+                getString(
+                    if (enableArabic) R.string.log_locale_arabic else R.string.log_locale_english
+                )
+            )
+            AppearanceController.applyLocale(nextLocale)
+        }
         addToggle(
             displayTogglesContainer,
             getString(R.string.lock_stay_awake),
@@ -993,6 +1032,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             .setPositiveButton(R.string.backup_import_apply) { _, _ ->
                 when (val result = KioskConfigBackup.importJson(input.text?.toString(), prefs)) {
                     is KioskConfigBackup.ImportResult.Success -> {
+                        AppearanceController.applyAll(prefs)
                         ScheduleController.refresh(this)
                         policy.applyPolicy()
                         ScreenLockService.sync(this)
@@ -1934,15 +1974,15 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
         addToggle(
             locksContainer,
-            getString(R.string.block_password_clipboard_title),
-            getString(R.string.block_password_clipboard_desc),
-            prefs.blockPasswordClipboard
-        ) { enabled ->
-            prefs.blockPasswordClipboard = enabled
+            getString(R.string.allow_password_clipboard_title),
+            getString(R.string.allow_password_clipboard_desc),
+            !prefs.blockPasswordClipboard
+        ) { allowed ->
+            prefs.blockPasswordClipboard = !allowed
             prefs.logPolicy(
                 getString(
-                    if (enabled) R.string.log_password_clipboard_blocked
-                    else R.string.log_password_clipboard_allowed
+                    if (allowed) R.string.log_password_clipboard_allowed
+                    else R.string.log_password_clipboard_blocked
                 )
             )
             renderPolicyLog()
@@ -2613,10 +2653,11 @@ class AdminSettingsActivity : AppCompatActivity() {
     // ----------------------------------------------------------------- policy log
     private fun renderPolicyLog() {
         val events = prefs.policyEvents().take(6)
+        val fmt = SimpleDateFormat("HH:mm", AppearanceController.currentLocale(this))
         policyLog.text = if (events.isEmpty()) {
             getString(R.string.no_policy_events)
         } else {
-            events.joinToString("\n") { "${timeFormat.format(Date(it.time))}  ${it.label}" }
+            events.joinToString("\n") { "${fmt.format(Date(it.time))}  ${it.label}" }
         }
     }
 

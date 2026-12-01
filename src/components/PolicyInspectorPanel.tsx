@@ -97,6 +97,7 @@ const HARDWARE_POLICY_ROWS: {
   apiCall: string;
   detail: string;
   requiresDeviceOwner: boolean;
+  invertDisplay?: boolean;
 }[] = [
   {
     key: 'statusBarDisabled',
@@ -142,9 +143,10 @@ const HARDWARE_POLICY_ROWS: {
   },
   {
     key: 'blockPasswordClipboard',
-    apiCall: 'PinEditText.blockUnlockClipboard(false by default)',
-    detail: 'When enabled, hides copy/cut/paste/select-all and blocks clipboard pasting on unlock prompts (setup stays editable).',
+    apiCall: 'PinEditText.allowUnlockClipboard(true by default)',
+    detail: 'Allow copy, cut, paste, select all, and clipboard bar on Admin, locked app, and lock screen password prompts. Turn Off to block them later.',
     requiresDeviceOwner: false,
+    invertDisplay: true,
   },
 ];
 
@@ -233,9 +235,10 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
   const escalationTier = state.tamperEscalationTier ?? 0;
   const hiddenScore = state.distrustScore ?? 0;
 
-  const activeHardwareCount = HARDWARE_POLICY_ROWS.filter(
-    (row) => hardwareLocks[row.key] && (!row.requiresDeviceOwner || state.isDeviceOwner)
-  ).length;
+  const activeHardwareCount = HARDWARE_POLICY_ROWS.filter((row) => {
+    const enabled = row.invertDisplay ? !hardwareLocks[row.key] : hardwareLocks[row.key];
+    return enabled && (!row.requiresDeviceOwner || state.isDeviceOwner);
+  }).length;
 
   const activeBlockerCount = BLOCKER_SHIELD_ROWS.filter((row) => shields[row.key]).length;
   const [policySection, setPolicySection] = useState<PolicySection>('device');
@@ -797,7 +800,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
 
         <div className="divide-y divide-slate-100 dark:divide-slate-800 mt-2">
           {HARDWARE_POLICY_ROWS.map((row) => {
-            const checked = hardwareLocks[row.key];
+            const checked = row.invertDisplay ? !hardwareLocks[row.key] : hardwareLocks[row.key];
             const enforced = checked && (!row.requiresDeviceOwner || state.isDeviceOwner);
             return (
               <div key={row.key} className="py-2.5 flex items-start justify-between gap-4">

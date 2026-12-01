@@ -1,9 +1,13 @@
 package com.kiosk.launcher.ui
 
 import android.text.InputFilter
+import android.text.InputType
+import android.view.KeyEvent
+import com.kiosk.launcher.admin.ClipboardGuardPolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +32,39 @@ class PinEditTextTest {
         field.setText(fiftyCharSecret)
         assertEquals(fiftyCharSecret, field.text?.toString())
         assertTrue(field.isLongClickable)
+    }
+
+    @Test
+    fun unlockPromptsAllowCopyPasteAndPreserveLongClickAcrossInputTypeTogglesByDefault() {
+        val context = RuntimeEnvironment.getApplication()
+        val field = PinEditText(context)
+        field.filters = arrayOf(InputFilter.LengthFilter(LockUnlockPolicy.MAX_SECRET_LENGTH))
+
+        // First restrict, then switch back to default (blockUnlockClipboard = false)
+        field.configureClipboardAndSelection(allowed = false)
+        assertFalse(field.isLongClickable)
+
+        val defaultAdminAllowed = ClipboardGuardPolicy.allowsClipboardAndSelection(
+            ClipboardGuardPolicy.EntryPurpose.UNLOCK_ADMIN,
+            blockUnlockClipboard = false
+        )
+        assertTrue(defaultAdminAllowed)
+        field.configureClipboardAndSelection(defaultAdminAllowed)
+
+        field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        assertTrue(field.isLongClickable)
+        assertNull(field.customSelectionActionModeCallback)
+
+        field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        assertTrue(field.isLongClickable)
+        assertNull(field.customSelectionActionModeCallback)
+
+        val fiftyCharSecret = "A1!b2@C3#d4\$E5%f6^G7&H8*I9(J0)K1_L2+M3=N4-O5~P6?Q7"
+        field.text?.append(fiftyCharSecret)
+        assertEquals(fiftyCharSecret, field.text?.toString())
+
+        val ctrlV = KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_V, 0, KeyEvent.META_CTRL_ON)
+        assertFalse(field.onKeyShortcut(KeyEvent.KEYCODE_V, ctrlV))
     }
 
     @Test

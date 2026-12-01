@@ -9,6 +9,7 @@ interface AppAccessPinModalProps {
   app: SimulatedAndroidApp | null;
   isOpen: boolean;
   lockoutSeconds: number;
+  blockClipboard?: boolean;
   onVerifyPin: (packageName: string, pin: string) => { verified: boolean; lockedOutSeconds?: number };
   onSuccess: (packageName: string) => void;
   onClose: () => void;
@@ -18,6 +19,7 @@ export const AppAccessPinModal: React.FC<AppAccessPinModalProps> = ({
   app,
   isOpen,
   lockoutSeconds,
+  blockClipboard = false,
   onVerifyPin,
   onSuccess,
   onClose,
@@ -199,6 +201,10 @@ export const AppAccessPinModal: React.FC<AppAccessPinModalProps> = ({
                   setErrorMessage(null);
                   setPinEntry(e.target.value);
                 }}
+                onCopy={blockClipboard ? (e) => e.preventDefault() : undefined}
+                onCut={blockClipboard ? (e) => e.preventDefault() : undefined}
+                onPaste={blockClipboard ? (e) => e.preventDefault() : undefined}
+                onContextMenu={blockClipboard ? (e) => e.preventDefault() : undefined}
                 placeholder={tr('Enter App Access PIN...')}
                 className="w-full h-11 ps-3 pe-11 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-sm focus:outline-2 focus:outline-sky-600 disabled:bg-slate-100 dark:disabled:bg-slate-800"
               />

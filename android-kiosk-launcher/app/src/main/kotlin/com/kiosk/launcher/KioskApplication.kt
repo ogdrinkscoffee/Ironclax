@@ -19,6 +19,7 @@ import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.recovery.KioskWatchdog
 import com.kiosk.launcher.recovery.RecoveryPolicy
 import com.kiosk.launcher.service.ScreenLockService
+import com.kiosk.launcher.ui.AppearanceController
 
 class KioskApplication : Application() {
 
@@ -46,6 +47,7 @@ class KioskApplication : Application() {
         // state no longer wants; re-pinning here would silently undo an admin who made another
         // launcher Home, which is exactly what the "waiting for Home" state reports.
         val prefs = KioskPreferences(this)
+        AppearanceController.applyOnAppStart(prefs)
         val currentVersionCode = runCatching {
             val info = packageManager.getPackageInfo(packageName, 0)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

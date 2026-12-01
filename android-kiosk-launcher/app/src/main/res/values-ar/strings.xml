@@ -854,8 +854,8 @@
     <string name="log_app_removed_hold_fmt">تمت إزالة %1$s من شاشة الكشك (ضغط مطوّل 10ث)</string>
 
     <!-- Password clipboard bar toggle & all in-app browsers toggle -->
-    <string name="block_password_clipboard_title">منع شريط النسخ واللصق لكلمات السر</string>
-    <string name="block_password_clipboard_desc">إخفاء النسخ والقص واللصق وشريط الحافظة عند إدخال كلمة سر الإدارة أو التطبيقات المقفولة أو شاشة القفل</string>
+    <string name="allow_password_clipboard_title">السماح بالنسخ واللصق في شاشات كلمات السر</string>
+    <string name="allow_password_clipboard_desc">السماح بالنسخ والقص واللصق وتحديد الكل وشريط الحافظة عند فتح الإدارة أو التطبيقات المقفولة أو شاشة القفل. أوقفه لاحقًا لمنعها.</string>
     <string name="log_password_clipboard_blocked">تم منع شريط النسخ واللصق عند فتح القفل</string>
     <string name="log_password_clipboard_allowed">تم السماح بشريط النسخ واللصق عند فتح القفل</string>
     <string name="lock_all_in_app_browsers">تعطيل جميع المتصفحات داخل التطبيقات</string>
@@ -863,4 +863,22 @@
     <string name="log_all_in_app_browsers_on">تم تعطيل جميع المتصفحات داخل التطبيقات</string>
     <string name="log_all_in_app_browsers_off">تم السماح بالمتصفحات داخل التطبيقات المسموحة</string>
     <string name="in_app_browser_accessibility_toast">فعّل حارس النوافذ من إمكانية الوصول لإغلاق المتصفحات داخل التطبيقات تلقائيًا</string>
+
+    <!-- Main screen Light Mode & Egyptian Arabic dialect toggles -->
+    <string name="theme_switch_to_light">فاتح</string>
+    <string name="theme_switch_to_dark">غامق</string>
+    <string name="theme_switch_to_light_desc">حوّل للوضع الفاتح</string>
+    <string name="theme_switch_to_dark_desc">حوّل للوضع الغامق</string>
+    <string name="locale_switch_to_arabic">عربي</string>
+    <string name="locale_switch_to_english">EN</string>
+    <string name="locale_switch_to_arabic_desc">غيّر للعربي المصري</string>
+    <string name="locale_switch_to_english_desc">غيّر للإنجليزي</string>
+    <string name="display_light_mode_title">الوضع الفاتح</string>
+    <string name="display_light_mode_desc">شغّل المظهر الفاتح في الشاشة الرئيسية والإدارة والتركيز</string>
+    <string name="display_arabic_title">اللهجة المصرية (عربي)</string>
+    <string name="display_arabic_desc">اعرض الشاشة الرئيسية والإدارة والتركيز وشاشة القفل بالمصري</string>
+    <string name="log_theme_light">تم التحويل للوضع الفاتح</string>
+    <string name="log_theme_dark">تم التحويل للوضع الغامق</string>
+    <string name="log_locale_arabic">تم التحويل للعربي المصري</string>
+    <string name="log_locale_english">تم التحويل للإنجليزي</string>
 </resources>
