@@ -508,6 +508,7 @@ export const panelAr: Record<string, string> = {
   'Simulate +5m Usage': 'جرّب +5 د استخدام',
   'Simulate Device Reboot': 'جرّب إعادة تشغيل الجهاز',
   'Simulate Instagram In-App Link': 'جرّب رابط إنستغرام جوه التطبيق',
+  'Simulate Slack In-App Link': 'جرّب رابط Slack جوه التطبيق',
   'Simulate Now': 'جرّب دلوقتي',
   'Simulate Quiet Hours active right now (test mode)': 'جرّب ساعات الهدوء شغالة دلوقتي (وضع اختبار)',
   'Simulate Rapid Admin Toggles (4x)': 'جرّب تبديل سريع لإعدادات الإدارة (4 مرات)',
@@ -746,6 +747,14 @@ export const panelAr: Record<string, string> = {
   'Skip Lockscreen Keyguard': 'اتجاوز شاشة القفل',
   'Block Screenshots': 'اقفل لقطات الشاشة',
   'Keep Kiosk Screen Awake': 'خلي شاشة الكشك منورة',
+  'Block Clipboard on Password Unlock': 'امنع الحافظة والنسخ واللصق عند فتح كلمة السر',
+  'Disable ALL In-App Browsers': 'عطّل كل المتصفحات جوه التطبيقات',
+  'Closes CustomTabs & embedded WebViews in every external app':
+    'بيقفل CustomTabs وWebView المدمجة جوه كل التطبيقات الخارجية',
+  'When enabled, hides copy/cut/paste/select-all and blocks clipboard pasting on unlock prompts (setup stays editable).':
+    'لما يكون شغال، بيخفي النسخ والقص واللصق وتحديد الكل وبيمنع اللصق من الحافظة في شاشات فتح القفل (شاشات الإعداد بتفضل شغالة عادي).',
+  'Disables ALL CustomTabs, Trusted Web Activities, and embedded in-app WebViews across every external app (ignores whitelist).':
+    'بيعطّل كل CustomTabs وTrusted Web Activities وWebView المدمجة جوه كل التطبيقات الخارجية (بيتجاهل القائمة المسموحة).',
   Cloudflare: 'Cloudflare',
   On: 'شغال',
   pkgs: 'حزم',
@@ -881,6 +890,7 @@ export const panelAr: Record<string, string> = {
   'Last synced {t}': 'آخر مزامنة {t}',
   'Last write: {src}': 'آخر تعديل: {src}',
   '{n} / 4 Active': '{n}/4 شغال',
+  '{n} / {total} Active': '{n} / {total} شغال',
   'Strict {m}m': 'صارم {m} د',
   'Panic Lock ({m}m)': 'قفل الطوارئ ({m} د)',
   'Focus Lock ({m}m)': 'قفل التركيز ({m} د)',

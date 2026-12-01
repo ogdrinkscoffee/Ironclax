@@ -35,6 +35,7 @@ object PinGate {
             purpose = ClipboardGuardPolicy.EntryPurpose.UNLOCK_ADMIN,
             title = title,
             helperText = activity.getString(R.string.pin_helper_default),
+            blockUnlockClipboard = prefs.blockPasswordClipboard,
             lockoutSeconds = { prefs.pinLockoutRemainingSeconds() },
             verifyPin = { prefs.checkPin(it) },
             onSuccessVerified = { prefs.resetPinFailures() },
@@ -59,6 +60,7 @@ object PinGate {
             purpose = ClipboardGuardPolicy.EntryPurpose.UNLOCK_APP,
             title = activity.getString(R.string.app_pin_title_fmt, appLabel),
             helperText = activity.getString(helperRes),
+            blockUnlockClipboard = prefs.blockPasswordClipboard,
             lockoutSeconds = { prefs.appPinLockoutRemainingSeconds() },
             verifyPin = { prefs.checkAppAccessPin(it) },
             onSuccessVerified = { prefs.resetAppPinFailures() },
@@ -173,6 +175,7 @@ object PinGate {
         purpose: ClipboardGuardPolicy.EntryPurpose,
         title: String,
         helperText: String,
+        blockUnlockClipboard: Boolean,
         lockoutSeconds: () -> Int,
         verifyPin: (String) -> Boolean,
         onSuccessVerified: () -> Unit,
@@ -189,7 +192,7 @@ object PinGate {
 
         input.filters = arrayOf(InputFilter.LengthFilter(KioskPreferences.MAX_PIN_LENGTH))
         input.configureClipboardAndSelection(
-            ClipboardGuardPolicy.allowsClipboardAndSelection(purpose)
+            ClipboardGuardPolicy.allowsClipboardAndSelection(purpose, blockUnlockClipboard)
         )
         helper.text = helperText
         attachCharCounter(activity, input, charCount, KioskPreferences.MAX_PIN_LENGTH)

@@ -852,4 +852,15 @@
     <string name="log_hold_remove_enabled">تم تفعيل إزالة التطبيقات بالضغط المطوّل</string>
     <string name="log_hold_remove_disabled">تم تعطيل إزالة التطبيقات بالضغط المطوّل</string>
     <string name="log_app_removed_hold_fmt">تمت إزالة %1$s من شاشة الكشك (ضغط مطوّل 10ث)</string>
+
+    <!-- Password clipboard bar toggle & all in-app browsers toggle -->
+    <string name="block_password_clipboard_title">منع شريط النسخ واللصق لكلمات السر</string>
+    <string name="block_password_clipboard_desc">إخفاء النسخ والقص واللصق وشريط الحافظة عند إدخال كلمة سر الإدارة أو التطبيقات المقفولة أو شاشة القفل</string>
+    <string name="log_password_clipboard_blocked">تم منع شريط النسخ واللصق عند فتح القفل</string>
+    <string name="log_password_clipboard_allowed">تم السماح بشريط النسخ واللصق عند فتح القفل</string>
+    <string name="lock_all_in_app_browsers">تعطيل جميع المتصفحات داخل التطبيقات</string>
+    <string name="lock_all_in_app_browsers_desc">إغلاق علامات Chrome المخصصة ومتصفحات WebView المدمجة داخل أي تطبيق</string>
+    <string name="log_all_in_app_browsers_on">تم تعطيل جميع المتصفحات داخل التطبيقات</string>
+    <string name="log_all_in_app_browsers_off">تم السماح بالمتصفحات داخل التطبيقات المسموحة</string>
+    <string name="in_app_browser_accessibility_toast">فعّل حارس النوافذ من إمكانية الوصول لإغلاق المتصفحات داخل التطبيقات تلقائيًا</string>
 </resources>

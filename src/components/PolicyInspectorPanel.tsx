@@ -140,6 +140,12 @@ const HARDWARE_POLICY_ROWS: {
     detail: 'Keeps display awake during continuous kiosk check-in or deep focus timers.',
     requiresDeviceOwner: false,
   },
+  {
+    key: 'blockPasswordClipboard',
+    apiCall: 'PinEditText.blockUnlockClipboard(false by default)',
+    detail: 'When enabled, hides copy/cut/paste/select-all and blocks clipboard pasting on unlock prompts (setup stays editable).',
+    requiresDeviceOwner: false,
+  },
 ];
 
 const BLOCKER_SHIELD_ROWS: {
@@ -156,6 +162,11 @@ const BLOCKER_SHIELD_ROWS: {
     key: 'blockInAppBrowsers',
     apiCall: 'KioskGuardAccessibilityService.blockInAppBrowsers(whitelistOnly=true)',
     detail: 'Blocks CustomTabs and embedded WebViews inside social/messaging apps unless whitelisted.',
+  },
+  {
+    key: 'blockAllInAppBrowsers',
+    apiCall: 'KioskGuardAccessibilityService.blockAllInAppBrowsers(allApps=true)',
+    detail: 'Disables ALL CustomTabs, Trusted Web Activities, and embedded in-app WebViews across every external app (ignores whitelist).',
   },
   {
     key: 'blockUnsupportedBrowsers',
@@ -521,7 +532,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
             {tr("Keywords:")} <strong className="text-slate-900 dark:text-slate-100">{shields.blockedKeywords.length}</strong> ·{' '}
             {tr("Blocked Browsers:")} <strong className="text-slate-900 dark:text-slate-100">{UNSUPPORTED_BROWSER_PACKAGES.size}</strong>
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -530,6 +541,14 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
               }}
               className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
             >{"\n              "}{tr("Simulate Instagram In-App Link")}{"\n            "}</button>
+            <button
+              type="button"
+              onClick={() => {
+                const res = onTestInAppBrowser('com.Slack');
+                setBlockerAlert(res.reason);
+              }}
+              className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
+            >{"\n              "}{tr("Simulate Slack In-App Link")}{"\n            "}</button>
             {strictLockRemaining > 0 && (
               <span className="font-mono text-[11px] font-semibold text-amber-800 dark:text-amber-300 tabular-nums">{"\n                "}{tr("Strict Lock:")}{" "}{strictLockRemaining}m
               </span>

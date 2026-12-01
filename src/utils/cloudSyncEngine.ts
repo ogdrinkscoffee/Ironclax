@@ -246,10 +246,12 @@ export function buildDeviceSyncPayload(params: {
       dateTimeLocked: Boolean(hw.dateTimeLocked),
       screenCaptureDisabled: Boolean(hw.screenCaptureDisabled),
       keepScreenAwake: Boolean(hw.keepScreenAwake),
+      blockPasswordClipboard: Boolean(hw.blockPasswordClipboard),
     },
     blockerShields: {
       disablePornOnBrowsers: Boolean(bs.disablePornOnBrowsers),
       blockInAppBrowsers: Boolean(bs.blockInAppBrowsers),
+      blockAllInAppBrowsers: Boolean(bs.blockAllInAppBrowsers),
       inAppBrowserWhitelist: clampStringList(bs.inAppBrowserWhitelist, 60),
       blockUnsupportedBrowsers: Boolean(bs.blockUnsupportedBrowsers),
       blockShortFormFeeds: Boolean(bs.blockShortFormFeeds),

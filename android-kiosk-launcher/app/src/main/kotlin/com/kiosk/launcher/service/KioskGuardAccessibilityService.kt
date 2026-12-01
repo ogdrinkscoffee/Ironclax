@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import com.kiosk.launcher.admin.DevicePolicyHelper
+import com.kiosk.launcher.admin.InAppBrowserPolicy
 import com.kiosk.launcher.data.KioskPreferences
 
 /**
@@ -28,7 +29,7 @@ class KioskGuardAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val store = prefs ?: return
-        if (!store.guardEnabled && !store.isPanicLocked()) return
+        if (!store.guardEnabled && !store.blockAllInAppBrowsers && !store.isPanicLocked()) return
         // The system installer has to stay reachable while an in-app update runs.
         if (!store.isPanicLocked() && store.isInstallingUpdate()) return
         // The guard belongs to the kiosk. While another launcher owns Home the kiosk is
@@ -50,12 +51,26 @@ class KioskGuardAccessibilityService : AccessibilityService() {
 
         if (store.isAdminTemporarilyUnlocked()) return
 
-        if (store.blockUnsupportedBrowsers && packageName in DevicePolicyHelper.UNSUPPORTED_BROWSERS) {
+        val windowClassName = event.className?.toString().orEmpty()
+        if (InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = store.blockAllInAppBrowsers,
+                packageName = packageName,
+                className = windowClassName,
+                ownPackage = this.packageName
+            )
+        ) {
             performGlobalAction(GLOBAL_ACTION_HOME)
             return
         }
 
         if (store.isPanicLocked()) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            return
+        }
+
+        if (!store.guardEnabled) return
+
+        if (store.blockUnsupportedBrowsers && packageName in DevicePolicyHelper.UNSUPPORTED_BROWSERS) {
             performGlobalAction(GLOBAL_ACTION_HOME)
             return
         }

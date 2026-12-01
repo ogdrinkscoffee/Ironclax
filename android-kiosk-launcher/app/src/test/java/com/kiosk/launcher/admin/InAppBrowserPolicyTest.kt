@@ -1,0 +1,126 @@
+package com.kiosk.launcher.admin
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InAppBrowserPolicyTest {
+
+    private val ownPkg = "com.kiosk.launcher"
+
+    @Test
+    fun allowsEverythingWhenToggleIsOff() {
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = false,
+                packageName = "com.android.chrome",
+                className = "org.chromium.chrome.browser.customtabs.CustomTabActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = false,
+                packageName = "com.google.android.webview",
+                className = "org.chromium.android_webview.devui.MainActivity",
+                ownPackage = ownPkg
+            )
+        )
+    }
+
+    @Test
+    fun blocksCustomTabsTwasWebViewsAndInAppBrowsersWhenToggleIsOn() {
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.android.chrome",
+                className = "org.chromium.chrome.browser.customtabs.CustomTabActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.sec.android.app.sbrowser",
+                className = "com.sec.android.app.sbrowser.customtabs.CustomTabActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.instagram.android",
+                className = "com.facebook.browser.lite.BrowserLiteActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.reddit.frontpage",
+                className = "com.reddit.frontpage.presentation.inappbrowser.InAppBrowserActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.Slack",
+                className = "slack.features.webview.WebViewActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.google.android.webview",
+                className = "android.app.Activity",
+                ownPackage = ownPkg
+            )
+        )
+    }
+
+    @Test
+    fun exemptsOwnLauncherNormalAppActivitiesAndSystemUi() {
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = ownPkg,
+                className = "com.kiosk.launcher.ui.KioskBrowserActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = ownPkg,
+                className = "com.kiosk.launcher.ui.WebViewActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.Slack",
+                className = "slack.features.home.MainActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.android.settings",
+                className = "com.android.settings.Settings\$WebViewActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.android.systemui",
+                className = "com.android.systemui.qs.QSTileActivity",
+                ownPackage = ownPkg
+            )
+        )
+    }
+}

@@ -604,4 +604,29 @@ test('Per-app password protection toggles cleanly on allowed apps, verifies PIN 
   assert.equal('com.enterprise.pos' in hidden.allowedApps, false);
 });
 
+test('blockPasswordClipboard and blockAllInAppBrowsers default to false and enforce cleanly when toggled on', () => {
+  let state = createInitialKioskState();
+  assert.equal(state.hardwareLocks.blockPasswordClipboard, false);
+  assert.equal(state.blockerShields.blockAllInAppBrowsers, false);
+
+  // Whitelisted com.Slack is allowed by default
+  assert.equal(testInAppBrowserAccess(state, 'com.Slack').allowed, true);
+
+  // Enabling Disable ALL In-App Browsers blocks even whitelisted apps like com.Slack, while preserving Ironclax OS launcher
+  const enabledAllInApp = toggleBlockerShield(state, 'blockAllInAppBrowsers', true, '09:20:00');
+  assert.equal(enabledAllInApp.ok, true);
+  state = enabledAllInApp.nextState;
+  assert.equal(state.blockerShields.blockAllInAppBrowsers, true);
+
+  const slackBlocked = testInAppBrowserAccess(state, 'com.Slack', '09:20:01');
+  assert.equal(slackBlocked.allowed, false);
+  assert.ok(slackBlocked.reason.includes('Disable All In-App Browsers is active'));
+
+  const ownAllowed = testInAppBrowserAccess(state, 'com.kiosk.launcher', '09:20:02');
+  assert.equal(ownAllowed.allowed, true);
+
+  // Toggling blockPasswordClipboard updates hardwareLocks state cleanly
+  const clipboardBlocked = toggleHardwarePolicy(state, 'blockPasswordClipboard', true, '09:20:03');
+  assert.equal(clipboardBlocked.hardwareLocks.blockPasswordClipboard, true);
+});
 

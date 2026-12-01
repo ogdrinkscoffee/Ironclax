@@ -31,6 +31,10 @@ class KioskConfigBackupTest {
         source.lockClockStyle = LockScreenConfig.LockClockStyle.RETRO.id
         assertTrue(source.holdToRemoveApps)
         source.holdToRemoveApps = false
+        assertFalse(source.blockAllInAppBrowsers)
+        assertFalse(source.blockPasswordClipboard)
+        source.blockAllInAppBrowsers = true
+        source.blockPasswordClipboard = true
         source.setAppAllowed("org.wikipedia", true)
 
         val json = KioskConfigBackup.exportJson(source)
@@ -44,6 +48,8 @@ class KioskConfigBackupTest {
         source.privateDnsMode = KioskNetworkPolicy.DNS_MODE_AUTO
         source.lockClockStyle = LockScreenConfig.LockClockStyle.EDITORIAL.id
         source.holdToRemoveApps = true
+        source.blockAllInAppBrowsers = false
+        source.blockPasswordClipboard = false
         source.setAppAllowed("org.wikipedia", false)
 
         val result = KioskConfigBackup.importJson(json, source)
@@ -56,6 +62,8 @@ class KioskConfigBackupTest {
         assertEquals(300_000L, source.screenTimeoutMs)
         assertEquals(LockScreenConfig.LockClockStyle.RETRO.id, source.lockClockStyle)
         assertFalse(source.holdToRemoveApps)
+        assertTrue(source.blockAllInAppBrowsers)
+        assertTrue(source.blockPasswordClipboard)
         assertTrue("org.wikipedia" in source.allowedPackages())
     }
 

@@ -113,10 +113,12 @@
           "type": "object"
         },
         "hardwareLocks": {
-          "type": "object"
+          "type": "object",
+          "description": "Hardware and unlock-input lock flags including optional blockPasswordClipboard (default false)."
         },
         "blockerShields": {
-          "type": "object"
+          "type": "object",
+          "description": "Browser, DNS, and in-app WebView protection shields including optional blockAllInAppBrowsers (default false)."
         },
         "appTimeLimits": {
           "type": "object"

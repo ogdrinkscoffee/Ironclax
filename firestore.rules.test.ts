@@ -107,4 +107,8 @@ test('device and growth sync payloads satisfy every required key in firebase-blu
   assert.match(rulesContent, /isValidNotesList/);
   assert.match(rulesContent, /isValidNoteEntry/);
   assert.match(rulesContent, /arr\[arr\.size\(\) - 1\]/);
+  assert.match(rulesContent, /\(!\('blockPasswordClipboard' in hw\) \|\| hw\.blockPasswordClipboard is bool\)/);
+  assert.match(rulesContent, /\(!\('blockAllInAppBrowsers' in bs\) \|\| bs\.blockAllInAppBrowsers is bool\)/);
+  assert.equal(devicePayload.hardwareLocks.blockPasswordClipboard, false);
+  assert.equal(devicePayload.blockerShields.blockAllInAppBrowsers, false);
 });

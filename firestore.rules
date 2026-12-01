@@ -109,7 +109,8 @@ service cloud.firestore {
         ])
         && hw.keys().hasOnly([
           'statusBarDisabled', 'keyguardDisabled', 'cameraDisabled',
-          'usbTransferBlocked', 'dateTimeLocked', 'screenCaptureDisabled', 'keepScreenAwake'
+          'usbTransferBlocked', 'dateTimeLocked', 'screenCaptureDisabled', 'keepScreenAwake',
+          'blockPasswordClipboard'
         ])
         && hw.statusBarDisabled is bool
         && hw.keyguardDisabled is bool
@@ -117,7 +118,8 @@ service cloud.firestore {
         && hw.usbTransferBlocked is bool
         && hw.dateTimeLocked is bool
         && hw.screenCaptureDisabled is bool
-        && hw.keepScreenAwake is bool;
+        && hw.keepScreenAwake is bool
+        && (!('blockPasswordClipboard' in hw) || hw.blockPasswordClipboard is bool);
     }
 
     function isValidBlockerShields(bs) {
@@ -128,12 +130,13 @@ service cloud.firestore {
           'blockedKeywords', 'strictShieldLockUntilMs'
         ])
         && bs.keys().hasOnly([
-          'disablePornOnBrowsers', 'blockInAppBrowsers', 'inAppBrowserWhitelist',
+          'disablePornOnBrowsers', 'blockInAppBrowsers', 'blockAllInAppBrowsers', 'inAppBrowserWhitelist',
           'blockUnsupportedBrowsers', 'blockShortFormFeeds', 'familyDnsMode',
           'blockedKeywords', 'strictShieldLockUntilMs'
         ])
         && bs.disablePornOnBrowsers is bool
         && bs.blockInAppBrowsers is bool
+        && (!('blockAllInAppBrowsers' in bs) || bs.blockAllInAppBrowsers is bool)
         && isStringListBounded(bs.inAppBrowserWhitelist, 60)
         && bs.blockUnsupportedBrowsers is bool
         && bs.blockShortFormFeeds is bool

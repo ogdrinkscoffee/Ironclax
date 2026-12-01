@@ -21,7 +21,8 @@ export type HardwareLockPolicyKey =
   | 'usbTransferBlocked'
   | 'dateTimeLocked'
   | 'screenCaptureDisabled'
-  | 'keepScreenAwake';
+  | 'keepScreenAwake'
+  | 'blockPasswordClipboard';
 
 export interface HardwareLockPolicies {
   statusBarDisabled: boolean;
@@ -31,6 +32,7 @@ export interface HardwareLockPolicies {
   dateTimeLocked: boolean;
   screenCaptureDisabled: boolean;
   keepScreenAwake: boolean;
+  blockPasswordClipboard: boolean;
 }
 
 export type FamilyDnsMode = 'cloudflare' | 'cleanbrowsing' | 'off';
@@ -38,12 +40,14 @@ export type FamilyDnsMode = 'cloudflare' | 'cleanbrowsing' | 'off';
 export type BlockerShieldToggleKey =
   | 'disablePornOnBrowsers'
   | 'blockInAppBrowsers'
+  | 'blockAllInAppBrowsers'
   | 'blockUnsupportedBrowsers'
   | 'blockShortFormFeeds';
 
 export interface BlockerShieldPolicies {
   disablePornOnBrowsers: boolean;
   blockInAppBrowsers: boolean;
+  blockAllInAppBrowsers: boolean;
   inAppBrowserWhitelist: string[];
   blockUnsupportedBrowsers: boolean;
   blockShortFormFeeds: boolean;
@@ -242,11 +246,13 @@ export const DEFAULT_HARDWARE_LOCKS: HardwareLockPolicies = {
   dateTimeLocked: true,
   screenCaptureDisabled: false,
   keepScreenAwake: true,
+  blockPasswordClipboard: false,
 };
 
 export const DEFAULT_BLOCKER_SHIELDS: BlockerShieldPolicies = {
   disablePornOnBrowsers: true,
   blockInAppBrowsers: true,
+  blockAllInAppBrowsers: false,
   inAppBrowserWhitelist: [...DEFAULT_IN_APP_BROWSER_WHITELIST],
   blockUnsupportedBrowsers: true,
   blockShortFormFeeds: true,
@@ -1652,6 +1658,7 @@ export function toggleHardwarePolicy(
     dateTimeLocked: `dpm.${nextValue ? 'addUserRestriction' : 'clearUserRestriction'}(DISALLOW_CONFIG_DATE_TIME)`,
     screenCaptureDisabled: `dpm.setScreenCaptureDisabled(admin, ${nextValue})`,
     keepScreenAwake: `window.${nextValue ? 'addFlags' : 'clearFlags'}(FLAG_KEEP_SCREEN_ON)`,
+    blockPasswordClipboard: `PinEditText.configureClipboardAndSelection(${!nextValue})`,
   };
 
   const updated: KioskState = {
@@ -1734,6 +1741,7 @@ export function toggleBlockerShield(
   const apiLabelMap: Record<BlockerShieldToggleKey, string> = {
     disablePornOnBrowsers: `dpm.setApplicationRestrictions("com.android.chrome", SafeSearch=${nextValue}, Incognito=${!nextValue})`,
     blockInAppBrowsers: `KioskGuardAccessibilityService.blockInAppBrowsers(${nextValue}, whitelist=${current.inAppBrowserWhitelist.length})`,
+    blockAllInAppBrowsers: `KioskGuardAccessibilityService.blockAllInAppBrowsers(${nextValue})`,
     blockUnsupportedBrowsers: `dpm.setPackagesSuspended(UNSUPPORTED_BROWSERS, ${nextValue})`,
     blockShortFormFeeds: `KioskGuardAccessibilityService.blockShortFormFeeds(${nextValue})`,
   };
@@ -1886,14 +1894,38 @@ export function testInAppBrowserAccess(
   nowMs = Date.now()
 ): { nextState: KioskState; allowed: boolean; reason: string } {
   const shields = state.blockerShields ?? DEFAULT_BLOCKER_SHIELDS;
+  const isOwnLauncher = packageName === 'com.kiosk.launcher';
   const whitelisted =
-    packageName === 'com.kiosk.launcher' ||
+    isOwnLauncher ||
     shields.inAppBrowserWhitelist.some(
       (pkg) => pkg.trim().toLowerCase() === packageName.trim().toLowerCase()
     );
 
-  if (!shields.blockInAppBrowsers || whitelisted) {
-    const reason = !shields.blockInAppBrowsers
+  if (!isOwnLauncher && shields.blockAllInAppBrowsers) {
+    const reason = `Blocked embedded In-App Browser (WebView/CustomTab) inside ${packageName} — Disable All In-App Browsers is active.`;
+    const blocked: KioskState = {
+      ...state,
+      blockedAttemptsToday: (state.blockedAttemptsToday ?? 0) + 1,
+      blockedNotice: reason,
+      events: appendEvent(
+        state.events,
+        `KioskGuardAccessibilityService.blockAllInAppBrowsers("${packageName}")`,
+        reason,
+        'blocked',
+        timestamp
+      ),
+    };
+    return {
+      allowed: false,
+      reason,
+      nextState: recordBypassAttempt(blocked, `In-app WebView attempt: ${packageName}`, 6, timestamp, nowMs),
+    };
+  }
+
+  if (isOwnLauncher || !shields.blockInAppBrowsers || whitelisted) {
+    const reason = isOwnLauncher
+      ? `Allowed In-App Browser inside ${packageName} (Ironclax OS launcher is always exempt).`
+      : !shields.blockInAppBrowsers
       ? `Allowed In-App Browser inside ${packageName} (In-App Browser Shield is off).`
       : `Allowed In-App Browser inside ${packageName} (package is on Admin In-App Whitelist).`;
     return {

@@ -40,6 +40,8 @@ object KioskConfigBackup {
             put("guardEnabled", prefs.guardEnabled)
             put("showBrowserOnHome", prefs.showBrowserOnHome)
             put("blockUnsupportedBrowsers", prefs.blockUnsupportedBrowsers)
+            put("blockAllInAppBrowsers", prefs.blockAllInAppBrowsers)
+            put("blockPasswordClipboard", prefs.blockPasswordClipboard)
             put("blockShortFormFeeds", prefs.blockShortFormFeeds)
             put("adminUnlockMinutes", prefs.adminUnlockMinutes)
             put("customLockScreenEnabled", prefs.customLockScreenEnabled)
@@ -113,6 +115,8 @@ object KioskConfigBackup {
         applyBool("guardEnabled") { prefs.guardEnabled = it }
         applyBool("showBrowserOnHome") { prefs.showBrowserOnHome = it }
         applyBool("blockUnsupportedBrowsers") { prefs.blockUnsupportedBrowsers = it }
+        applyBool("blockAllInAppBrowsers") { prefs.blockAllInAppBrowsers = it }
+        applyBool("blockPasswordClipboard") { prefs.blockPasswordClipboard = it }
         applyBool("blockShortFormFeeds") { prefs.blockShortFormFeeds = it }
         applyBool("customLockScreenEnabled") { prefs.customLockScreenEnabled = it }
         applyBool("lockClock24Hour") { prefs.lockClock24Hour = it }

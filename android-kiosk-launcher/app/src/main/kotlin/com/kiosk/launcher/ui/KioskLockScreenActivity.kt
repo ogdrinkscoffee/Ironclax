@@ -1318,7 +1318,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
         lockUnlockInput.filters = arrayOf(InputFilter.LengthFilter(LockUnlockPolicy.MAX_SECRET_LENGTH))
         lockUnlockInput.configureClipboardAndSelection(
             ClipboardGuardPolicy.allowsClipboardAndSelection(
-                ClipboardGuardPolicy.EntryPurpose.UNLOCK_LOCK_SCREEN
+                ClipboardGuardPolicy.EntryPurpose.UNLOCK_LOCK_SCREEN,
+                prefs.blockPasswordClipboard
             )
         )
         lockUnlockCharCount.applyMonoTypography()
@@ -1396,6 +1397,12 @@ class KioskLockScreenActivity : AppCompatActivity() {
             if (isPin) R.string.lock_unlock_prompt_pin_helper else R.string.lock_unlock_prompt_password_helper
         )
         lockUnlockInput.setHint(if (isPin) R.string.lock_unlock_pin_hint else R.string.lock_unlock_password_hint)
+        lockUnlockInput.configureClipboardAndSelection(
+            ClipboardGuardPolicy.allowsClipboardAndSelection(
+                ClipboardGuardPolicy.EntryPurpose.UNLOCK_LOCK_SCREEN,
+                prefs.blockPasswordClipboard
+            )
+        )
         lockUnlockInput.text?.clear()
         updateLockUnlockCharCount(0)
         applyUnlockInputType()

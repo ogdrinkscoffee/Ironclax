@@ -13,11 +13,18 @@ import org.robolectric.annotation.Config
 class ClipboardGuardPolicyTest {
 
     @Test
-    fun allowsClipboardOnlyDuringSecretSetup() {
+    fun allowsClipboardByDefaultAndRestrictsUnlockOnlyWhenToggleEnabled() {
+        // Toggle OFF (default): clipboard & selection allowed everywhere
         assertTrue(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.SETUP_SECRET))
-        assertFalse(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_ADMIN))
-        assertFalse(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_APP))
-        assertFalse(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_LOCK_SCREEN))
+        assertTrue(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_ADMIN))
+        assertTrue(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_APP))
+        assertTrue(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_LOCK_SCREEN))
+
+        // Toggle ON: setup keeps clipboard convenience, unlock prompts block it
+        assertTrue(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.SETUP_SECRET, blockUnlockClipboard = true))
+        assertFalse(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_ADMIN, blockUnlockClipboard = true))
+        assertFalse(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_APP, blockUnlockClipboard = true))
+        assertFalse(ClipboardGuardPolicy.allowsClipboardAndSelection(ClipboardGuardPolicy.EntryPurpose.UNLOCK_LOCK_SCREEN, blockUnlockClipboard = true))
     }
 
     @Test

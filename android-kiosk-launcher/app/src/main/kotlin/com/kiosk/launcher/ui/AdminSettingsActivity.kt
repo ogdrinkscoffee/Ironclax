@@ -1820,6 +1820,28 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
         addToggle(
             browserTogglesContainer,
+            getString(R.string.lock_all_in_app_browsers),
+            getString(R.string.lock_all_in_app_browsers_desc),
+            prefs.blockAllInAppBrowsers
+        ) { enabled ->
+            prefs.blockAllInAppBrowsers = enabled
+            prefs.logPolicy(
+                getString(
+                    if (enabled) R.string.log_all_in_app_browsers_on
+                    else R.string.log_all_in_app_browsers_off
+                )
+            )
+            applyLocks()
+            if (enabled && !isAccessibilityServiceEnabled()) {
+                openSystemSettings(
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                    showUnlockedToast = false
+                )
+                toast(getString(R.string.in_app_browser_accessibility_toast))
+            }
+        }
+        addToggle(
+            browserTogglesContainer,
             getString(R.string.lock_short_feeds),
             getString(R.string.lock_short_feeds_desc),
             prefs.blockShortFormFeeds
@@ -1909,6 +1931,21 @@ class AdminSettingsActivity : AppCompatActivity() {
         ) {
             prefs.screenCaptureDisabled = it
             applyLocks()
+        }
+        addToggle(
+            locksContainer,
+            getString(R.string.block_password_clipboard_title),
+            getString(R.string.block_password_clipboard_desc),
+            prefs.blockPasswordClipboard
+        ) { enabled ->
+            prefs.blockPasswordClipboard = enabled
+            prefs.logPolicy(
+                getString(
+                    if (enabled) R.string.log_password_clipboard_blocked
+                    else R.string.log_password_clipboard_allowed
+                )
+            )
+            renderPolicyLog()
         }
         addToggle(
             locksContainer,

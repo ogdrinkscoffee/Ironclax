@@ -28,8 +28,14 @@ object ClipboardGuardPolicy {
         android.R.id.autofill
     )
 
-    fun allowsClipboardAndSelection(purpose: EntryPurpose): Boolean =
-        purpose == EntryPurpose.SETUP_SECRET
+    /**
+     * Setup dialogs always allow copy, paste, select-all, and the clipboard bar.
+     * Unlock prompts allow them by default unless [blockUnlockClipboard] is enabled in Admin.
+     */
+    fun allowsClipboardAndSelection(
+        purpose: EntryPurpose,
+        blockUnlockClipboard: Boolean = false
+    ): Boolean = purpose == EntryPurpose.SETUP_SECRET || !blockUnlockClipboard
 
     fun isBlockedTextContextMenuAction(menuItemId: Int): Boolean =
         menuItemId in BLOCKED_MENU_IDS

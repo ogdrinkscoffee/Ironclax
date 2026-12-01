@@ -501,6 +501,14 @@ class KioskPreferences(context: Context) {
         get() = bool(KEY_BLOCK_UNSUPPORTED_BROWSERS, true)
         set(value) = setBool(KEY_BLOCK_UNSUPPORTED_BROWSERS, value)
 
+    var blockAllInAppBrowsers: Boolean
+        get() = bool(KEY_BLOCK_ALL_IN_APP_BROWSERS, false)
+        set(value) = setBool(KEY_BLOCK_ALL_IN_APP_BROWSERS, value)
+
+    var blockPasswordClipboard: Boolean
+        get() = bool(KEY_BLOCK_PASSWORD_CLIPBOARD, false)
+        set(value) = setBool(KEY_BLOCK_PASSWORD_CLIPBOARD, value)
+
     var blockShortFormFeeds: Boolean
         get() = bool(KEY_BLOCK_SHORT_FEEDS, true)
         set(value) = setBool(KEY_BLOCK_SHORT_FEEDS, value)
@@ -1210,6 +1218,8 @@ class KioskPreferences(context: Context) {
         private const val KEY_SCHEDULE_OBSERVED = "schedule_observed_active"
         private const val KEY_SHOW_BROWSER_ON_HOME = "show_browser_on_home"
         private const val KEY_BLOCK_UNSUPPORTED_BROWSERS = "block_unsupported_browsers"
+        private const val KEY_BLOCK_ALL_IN_APP_BROWSERS = "block_all_in_app_browsers"
+        private const val KEY_BLOCK_PASSWORD_CLIPBOARD = "block_password_clipboard"
         private const val KEY_BLOCK_SHORT_FEEDS = "block_short_form_feeds"
         private const val KEY_PANIC_LOCK_UNTIL = "panic_lock_until_ms"
         private const val KEY_PANIC_COUNT = "panic_count"

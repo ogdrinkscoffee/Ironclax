@@ -852,4 +852,15 @@
     <string name="log_hold_remove_enabled">Hold-to-remove apps enabled</string>
     <string name="log_hold_remove_disabled">Hold-to-remove apps disabled</string>
     <string name="log_app_removed_hold_fmt">Removed %1$s from kiosk screen (10s hold)</string>
+
+    <!-- Password clipboard bar toggle & all in-app browsers toggle -->
+    <string name="block_password_clipboard_title">Block copy &amp; paste bar on passwords</string>
+    <string name="block_password_clipboard_desc">Hide copy, cut, paste, and clipboard bar when unlocking Admin Settings, locked apps, or lock screen</string>
+    <string name="log_password_clipboard_blocked">Password unlock clipboard bar blocked</string>
+    <string name="log_password_clipboard_allowed">Password unlock clipboard bar allowed</string>
+    <string name="lock_all_in_app_browsers">Disable all in-app browsers</string>
+    <string name="lock_all_in_app_browsers_desc">Close Chrome Custom Tabs and embedded in-app WebView browsers opened inside any app</string>
+    <string name="log_all_in_app_browsers_on">All in-app browsers disabled</string>
+    <string name="log_all_in_app_browsers_off">In-app browsers allowed in allowlisted apps</string>
+    <string name="in_app_browser_accessibility_toast">Enable Ironclax Window Guard in Accessibility so in-app browsers can be closed automatically</string>
 </resources>

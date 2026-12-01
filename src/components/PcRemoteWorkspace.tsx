@@ -101,6 +101,11 @@ const SHIELD_TOGGLES: { key: BlockerShieldToggleKey; label: string; detail: stri
     detail: 'Intercepts WebView / CustomTabs inside apps',
   },
   {
+    key: 'blockAllInAppBrowsers',
+    label: 'Disable ALL In-App Browsers',
+    detail: 'Closes CustomTabs & embedded WebViews in every external app',
+  },
+  {
     key: 'blockUnsupportedBrowsers',
     label: 'Block Unsupported Browsers',
     detail: 'Suspends Firefox, Brave, Opera, DuckDuckGo, Tor',
@@ -127,6 +132,7 @@ const HARDWARE_LOCK_TOGGLES: { key: HardwareLockPolicyKey; label: string }[] = [
   { key: 'keyguardDisabled', label: 'Skip Lockscreen Keyguard' },
   { key: 'screenCaptureDisabled', label: 'Block Screenshots' },
   { key: 'keepScreenAwake', label: 'Keep Kiosk Screen Awake' },
+  { key: 'blockPasswordClipboard', label: 'Block Clipboard on Password Unlock' },
 ];
 
 export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
@@ -573,7 +579,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
                 <div className="text-[11px] text-slate-600 dark:text-slate-400">{tr("Protection Shields")}</div>
                 <div className="text-xs font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
-                  {shieldsCount}/4 {tr('Enforced')}
+                  {shieldsCount}/{SHIELD_TOGGLES.length} {tr('Enforced')}
                 </div>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
@@ -693,7 +699,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
                 <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("BlockP & DNS Shields")}</div>
                 <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
-                  {tr('{n} / 4 Active', { n: shieldsCount })}
+                  {tr('{n} / {total} Active', { n: shieldsCount, total: SHIELD_TOGGLES.length })}
                 </div>
                 <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 truncate">
                   {tr("DNS:")}{" "}{effectiveKioskForReadout.blockerShields.familyDnsMode}

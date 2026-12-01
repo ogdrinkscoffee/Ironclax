@@ -539,6 +539,10 @@ export function parseStoredKioskPayload(raw: unknown, fallback: KioskState): Kio
         typeof hwRaw.keepScreenAwake === 'boolean'
           ? hwRaw.keepScreenAwake
           : DEFAULT_HARDWARE_LOCKS.keepScreenAwake,
+      blockPasswordClipboard:
+        typeof hwRaw.blockPasswordClipboard === 'boolean'
+          ? hwRaw.blockPasswordClipboard
+          : DEFAULT_HARDWARE_LOCKS.blockPasswordClipboard,
     },
     blockerShields: {
       disablePornOnBrowsers:
@@ -549,6 +553,10 @@ export function parseStoredKioskPayload(raw: unknown, fallback: KioskState): Kio
         typeof bsRaw.blockInAppBrowsers === 'boolean'
           ? bsRaw.blockInAppBrowsers
           : DEFAULT_BLOCKER_SHIELDS.blockInAppBrowsers,
+      blockAllInAppBrowsers:
+        typeof bsRaw.blockAllInAppBrowsers === 'boolean'
+          ? bsRaw.blockAllInAppBrowsers
+          : DEFAULT_BLOCKER_SHIELDS.blockAllInAppBrowsers,
       inAppBrowserWhitelist: sanitizeStringArray(
         bsRaw.inAppBrowserWhitelist,
         60,
