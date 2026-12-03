@@ -701,6 +701,7 @@
     <string name="lock_unlock_prompt_password_helper">Enter your alphanumeric password (letters, numbers, or symbols).</string>
     <string name="lock_unlock_pin_hint">Enter PIN…</string>
     <string name="lock_unlock_password_hint">Enter password…</string>
+    <string name="lock_unlock_required_for_shortcut">Unlock the lock screen before launching shortcut apps</string>
     <string name="lock_swipe_unlock_pin_hint">Swipe up or tap Unlock to enter PIN</string>
     <string name="lock_swipe_unlock_password_hint">Swipe up or tap Unlock to enter password</string>
     <string name="log_lock_security_changed">Lock screen security mode updated</string>

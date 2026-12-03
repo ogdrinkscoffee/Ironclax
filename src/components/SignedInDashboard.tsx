@@ -9,6 +9,7 @@ import {
   MailCheck,
   Menu,
   Moon,
+  QrCode,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -23,6 +24,7 @@ import { Locale } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
 import { AdbProvisioningView } from './AdbProvisioningView';
 import { ButtonStyleToggle } from './ButtonStyleToggle';
+import { DeviceQrModal } from './DeviceQrModal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LegalFooter } from './LegalFooter';
 import { EASE_SETTLE, MotionWorkspacePanel } from './MotionPrimitives';
@@ -177,6 +179,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
   const [appIconError, setAppIconError] = useState(false);
   const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
   const [verifyBusy, setVerifyBusy] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
 
   useEffect(() => {
     if (!langMenuOpen) return;
@@ -416,6 +419,17 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               ) : (
                 <Moon className="h-4 w-4" aria-hidden="true" />
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setQrModalOpen(true)}
+              title={tr('Device Enrollment QR Code')}
+              aria-label={tr('Device Enrollment QR Code')}
+              className="btn-quiet inline-flex min-h-10 items-center gap-1.5 px-3 text-xs"
+            >
+              <QrCode className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+              <span className="hidden md:inline">{tr('Device QR')}</span>
             </button>
 
             <a
@@ -753,6 +767,13 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
       </div>
 
       <LegalFooter />
+
+      <DeviceQrModal
+        open={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        selectedDevice={remoteDevice || syncedDevices.find((d) => d.deviceId === selectedDeviceId) || null}
+        userUid={user.uid}
+      />
     </div>
   );
 };

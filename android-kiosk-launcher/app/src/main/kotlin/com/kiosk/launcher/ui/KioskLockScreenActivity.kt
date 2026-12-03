@@ -1298,6 +1298,13 @@ class KioskLockScreenActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.app_not_allowed_fmt, entry.label), Toast.LENGTH_SHORT).show()
             return
         }
+        if (LockUnlockPolicy.requiresCredential(prefs.lockUnlockMode)) {
+            if (lockPasswordOverlay.visibility != View.VISIBLE) {
+                showLockPasswordOverlay()
+            }
+            Toast.makeText(this, R.string.lock_unlock_required_for_shortcut, Toast.LENGTH_SHORT).show()
+            return
+        }
         if (AppPasswordPolicy.requiresPassword(entry.packageName, prefs.passwordProtectedPackages())) {
             PinGate.promptAppPassword(this, entry.label) {
                 unlockAndLaunch(entry)

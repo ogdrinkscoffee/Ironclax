@@ -145,18 +145,22 @@
 
         <activity
             android:name=".ui.AdminSettingsActivity"
+            android:excludeFromRecents="true"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ui.SelfImprovementActivity"
+            android:excludeFromRecents="true"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ui.KioskBrowserActivity"
+            android:excludeFromRecents="true"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ui.DiagnosticsActivity"
+            android:excludeFromRecents="true"
             android:exported="false" />
         <activity
             android:name=".ui.KioskLockScreenActivity"
