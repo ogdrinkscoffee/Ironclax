@@ -5,26 +5,36 @@
             <objectAnimator
                 android:duration="85"
                 android:propertyName="scaleX"
-                android:valueTo="0.97"
+                android:valueTo="0.985"
                 android:valueType="floatType" />
             <objectAnimator
                 android:duration="85"
                 android:propertyName="scaleY"
-                android:valueTo="0.97"
+                android:valueTo="0.985"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="85"
+                android:propertyName="translationY"
+                android:valueTo="2.5"
                 android:valueType="floatType" />
         </set>
     </item>
     <item>
         <set>
             <objectAnimator
-                android:duration="160"
+                android:duration="140"
                 android:propertyName="scaleX"
                 android:valueTo="1.0"
                 android:valueType="floatType" />
             <objectAnimator
-                android:duration="160"
+                android:duration="140"
                 android:propertyName="scaleY"
                 android:valueTo="1.0"
+                android:valueType="floatType" />
+            <objectAnimator
+                android:duration="140"
+                android:propertyName="translationY"
+                android:valueTo="0.0"
                 android:valueType="floatType" />
         </set>
     </item>

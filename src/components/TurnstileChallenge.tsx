@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 import { useI18n } from '../i18n/LocaleProvider';
 
@@ -25,6 +25,18 @@ export const TurnstileChallenge: React.FC<TurnstileChallengeProps> = ({
   const honeypotId = useId();
   const turnstileRef = useRef<TurnstileInstance | null>(null);
   const initialRenderRef = useRef(true);
+  const [isDark, setIsDark] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(() => {
+      setIsDark(document.documentElement.classList.contains('dark'));
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (initialRenderRef.current) {
@@ -35,12 +47,8 @@ export const TurnstileChallenge: React.FC<TurnstileChallengeProps> = ({
     turnstileRef.current?.reset();
   }, [resetCounter, onTokenChange]);
 
-  const isDark =
-    typeof document !== 'undefined' &&
-    document.documentElement.classList.contains('dark');
-
   return (
-    <div className="space-y-1.5">
+    <div className={TURNSTILE_SITE_KEY ? 'space-y-1.5' : undefined}>
       {/* Hidden honeypot field as automated-bot fallback */}
       <div className="sr-only" aria-hidden="true">
         <label htmlFor={honeypotId}>{tr('Leave this field empty')}</label>
@@ -55,7 +63,7 @@ export const TurnstileChallenge: React.FC<TurnstileChallengeProps> = ({
         />
       </div>
 
-      {TURNSTILE_SITE_KEY ? (
+      {TURNSTILE_SITE_KEY && (
         <div className={compact ? 'max-w-full overflow-x-auto' : 'max-w-full overflow-x-auto'}>
           <Turnstile
             ref={turnstileRef}
@@ -69,13 +77,6 @@ export const TurnstileChallenge: React.FC<TurnstileChallengeProps> = ({
             onError={() => onTokenChange(null)}
           />
         </div>
-      ) : (
-        <p
-          role="status"
-          className="text-[11px] font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 rounded-lg px-2.5 py-1.5"
-        >
-          {tr('Turnstile verification unavailable: set VITE_TURNSTILE_SITE_KEY to enable submission.')}
-        </p>
       )}
     </div>
   );

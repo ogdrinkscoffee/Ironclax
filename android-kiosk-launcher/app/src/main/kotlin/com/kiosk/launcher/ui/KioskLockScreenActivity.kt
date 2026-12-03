@@ -242,6 +242,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         unlocking = false
         isShowing = true
         syncSystemBars()
+        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
         if (!isPreviewMode) {
             policy.setTemporaryStatusBarDisabled(true)
         }

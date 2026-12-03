@@ -367,6 +367,99 @@ class SelfImprovementRepository(
         }
     }
 
+    // ------------------------------------------------------------------ cloud sync
+    fun focusSessionsRaw(): List<JSONObject> = objects(KEY_FOCUS_SESSIONS)
+
+    fun replaceCleanDaysFromCloud(
+        epochDays: Set<Long>,
+        streak: Int,
+        bestStreak: Int,
+        lastCleanDay: Long
+    ) {
+        putLongArray(KEY_CLEAN_DAYS, epochDays)
+        prefs.streak = streak.coerceAtLeast(0)
+        prefs.bestStreak = bestStreak.coerceAtLeast(prefs.streak)
+        prefs.lastCleanDay = lastCleanDay.coerceAtLeast(0L)
+    }
+
+    fun replaceFocusSessionsFromCloud(sessions: List<JSONObject>) {
+        val array = JSONArray()
+        sessions.take(200).forEach { array.put(it) }
+        prefs.putRaw(KEY_FOCUS_SESSIONS, array.toString())
+    }
+
+    fun replaceHabitsFromCloud(habits: List<Habit>) {
+        val array = JSONArray()
+        habits.take(80).forEach { habit ->
+            val daysArray = JSONArray()
+            habit.days.distinct().sorted().forEach { daysArray.put(it) }
+            array.put(
+                JSONObject()
+                    .put("id", habit.id)
+                    .put("title", habit.title)
+                    .put("category", habit.category)
+                    .put("days", daysArray)
+            )
+        }
+        prefs.putRaw(KEY_HABITS, array.toString())
+    }
+
+    fun replaceTasksFromCloud(tasks: List<Task>) {
+        val array = JSONArray()
+        tasks.take(150).forEach { task ->
+            array.put(
+                JSONObject()
+                    .put("id", task.id)
+                    .put("title", task.title)
+                    .put("priority", task.priority)
+                    .put("dueTime", task.dueTime)
+                    .put("done", task.done)
+            )
+        }
+        prefs.putRaw(KEY_TASKS, array.toString())
+    }
+
+    fun replaceGoalsFromCloud(goals: List<Goal>) {
+        val array = JSONArray()
+        goals.take(50).forEach { goal ->
+            val msArray = JSONArray()
+            goal.milestones.forEach { ms ->
+                msArray.put(
+                    JSONObject()
+                        .put("id", ms.id)
+                        .put("title", ms.title)
+                        .put("done", ms.done)
+                )
+            }
+            array.put(
+                JSONObject()
+                    .put("id", goal.id)
+                    .put("title", goal.title)
+                    .put("category", goal.category)
+                    .put("targetDate", goal.targetDate)
+                    .put("why", goal.why)
+                    .put("milestones", msArray)
+            )
+        }
+        prefs.putRaw(KEY_GOALS, array.toString())
+    }
+
+    fun replaceNotesFromCloud(notes: List<Note>) {
+        val array = JSONArray()
+        notes.take(100).forEach { note ->
+            array.put(
+                JSONObject()
+                    .put("id", note.id)
+                    .put("title", note.title)
+                    .put("body", note.body)
+                    .put("notebook", note.notebook)
+                    .put("pinned", note.pinned)
+                    .put("updatedDay", note.updatedDay)
+            )
+        }
+        prefs.putRaw(KEY_NOTES, array.toString())
+    }
+
     // ------------------------------------------------------------------ storage
     private fun objects(key: String): List<JSONObject> {
         val raw = prefs.raw(key) ?: return emptyList()

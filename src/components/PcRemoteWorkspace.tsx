@@ -10,8 +10,6 @@ import {
   KeyRound,
   Laptop,
   Lock,
-  LogIn,
-  LogOut,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
@@ -53,7 +51,6 @@ import {
   kioskTitleSchema,
 } from '../utils/validation';
 import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
-import { TurnstileChallenge } from './TurnstileChallenge';
 
 interface PcRemoteWorkspaceProps {
   user: User | null;
@@ -145,7 +142,6 @@ const HARDWARE_LOCK_TOGGLES: {
 
 export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   user,
-  authLoading,
   authError,
   isOnline,
   cloudConnected,
@@ -164,8 +160,6 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   localKioskState,
   selfImprovement,
   onSelectDeviceId,
-  onSignInGoogle,
-  onSignOutGoogle,
   onSyncNow,
   onRemoteUpdateSettings,
   onToggleHabitToday,
@@ -188,10 +182,6 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   const remoteSavingRef = useRef(false);
   const remoteUnlockBusyRef = useRef(false);
   const [appsPage, setAppsPage] = useState(1);
-  const [signInCaptchaToken, setSignInCaptchaToken] = useState<string | null>(null);
-  const [signInHoneypot, setSignInHoneypot] = useState('');
-  const [signInTurnstileResetKey, setSignInTurnstileResetKey] = useState(0);
-  const [signInBusy, setSignInBusy] = useState(false);
 
   const [newPinDraft, setNewPinDraft] = useState('');
   const [confirmPinDraft, setConfirmPinDraft] = useState('');
@@ -204,6 +194,15 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   );
   const [downtimeEndDraft, setDowntimeEndDraft] = useState(
     String((remoteDevice?.downtimeSchedule ?? localKioskState.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE).endHour)
+  );
+  const [allowedDomainsDraft, setAllowedDomainsDraft] = useState(
+    (remoteDevice?.allowedDomains ?? localKioskState.allowedDomains).join(', ')
+  );
+  const [blockedKeywordsDraft, setBlockedKeywordsDraft] = useState(
+    (remoteDevice?.blockerShields ?? localKioskState.blockerShields).blockedKeywords.join(', ')
+  );
+  const [inAppWhitelistDraft, setInAppWhitelistDraft] = useState(
+    (remoteDevice?.blockerShields ?? localKioskState.blockerShields).inAppBrowserWhitelist.join(', ')
   );
 
   const today = formatIsoDate();
@@ -221,6 +220,14 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
         activeScreen: (activeStatusSource.activeScreen as KioskState['activeScreen']) || 'home',
         lockTaskActive: activeStatusSource.lockTaskActive,
         allowedPackages: activeStatusSource.allowedPackages,
+        allowedApps: activeStatusSource.protectedPackages
+          ? Object.fromEntries(
+              (activeStatusSource.allowedPackages ?? localKioskState.allowedPackages).map((pkg) => [
+                pkg,
+                { passwordProtected: activeStatusSource.protectedPackages!.includes(pkg) },
+              ])
+            )
+          : localKioskState.allowedApps,
         allowedDomains: activeStatusSource.allowedDomains,
         adminRestrictions: activeStatusSource.adminRestrictions ?? localKioskState.adminRestrictions,
         hardwareLocks: activeStatusSource.hardwareLocks ?? localKioskState.hardwareLocks,
@@ -243,14 +250,22 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
     const sched = remoteDevice?.downtimeSchedule ?? localKioskState.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE;
     setDowntimeStartDraft(String(sched.startHour));
     setDowntimeEndDraft(String(sched.endHour));
+    setAllowedDomainsDraft((remoteDevice?.allowedDomains ?? localKioskState.allowedDomains).join(', '));
+    const bs = remoteDevice?.blockerShields ?? localKioskState.blockerShields;
+    setBlockedKeywordsDraft(bs.blockedKeywords.join(', '));
+    setInAppWhitelistDraft(bs.inAppBrowserWhitelist.join(', '));
   }, [
     remoteDevice?.deviceId,
     remoteDevice?.kioskTitle,
     remoteDevice?.downtimeSchedule?.startHour,
     remoteDevice?.downtimeSchedule?.endHour,
+    remoteDevice?.allowedDomains,
+    remoteDevice?.blockerShields,
     localKioskState.kioskTitle,
     localKioskState.downtimeSchedule.startHour,
     localKioskState.downtimeSchedule.endHour,
+    localKioskState.allowedDomains,
+    localKioskState.blockerShields,
   ]);
 
   const panicMinsLeft = getPanicLockRemainingMinutes(effectiveKioskForReadout);
@@ -386,14 +401,18 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
           <div className="min-w-0 max-w-2xl">
             <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
               <Laptop className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
-              <h2 className="text-base font-semibold tracking-tight">{"\n                "}{tr("PC Web Dashboard & Cross-Device Sync")}{"\n              "}</h2>
+              <h2 className="text-base font-semibold tracking-tight">
+                {tr("Phone Status & Cross-Device Sync")}
+              </h2>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">{"\n              "}{tr("Check your mobile kiosk status and track your self-improvement progress from any PC browser. Mobile apps and kiosk lock rules remain")}{" "}<strong>{tr("100% functional offline")}</strong>{" "}{tr("and")}{' '}
-              <strong>{tr("never require an account")}</strong>{" "}{tr("to run.")}{"\n            "}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+              {tr("Monitor your phone lock status, shields, app time limits, and self-improvement streaks in real time. Mobile kiosk locks stay")}{" "}
+              <strong>{tr("100% functional offline")}</strong>.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 shrink-0">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+            <span className="inline-flex min-h-10 items-center justify-center sm:justify-start gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 w-full sm:w-auto shrink-0">
               {isOnline ? (
                 <>
                   <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -407,91 +426,35 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               )}
             </span>
 
-            {user ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => void onSyncNow()}
-                  disabled={syncBusy || !isOnline}
-                  className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 ${syncBusy ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>{syncBusy ? tr("Syncing...") : tr("Sync Now")}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRemoteAdminUnlocked(false);
-                    void onSignOutGoogle();
-                  }}
-                  className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{tr("Sign Out")}</span>
-                </button>
-              </>
-            ) : (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (authLoading || signInBusy || !signInCaptchaToken) return;
-                  setSignInBusy(true);
-                  try {
-                    await onSignInGoogle({
-                      captchaToken: signInCaptchaToken,
-                      website: signInHoneypot,
-                    });
-                  } finally {
-                    setSignInBusy(false);
-                    setSignInCaptchaToken(null);
-                    setSignInTurnstileResetKey((k) => k + 1);
-                  }
-                }}
-                className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto"
+            {user && (
+              <button
+                type="button"
+                onClick={() => void onSyncNow()}
+                disabled={syncBusy || !isOnline || !user.emailVerified}
+                className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
-                <TurnstileChallenge
-                  honeypot={signInHoneypot}
-                  onHoneypotChange={setSignInHoneypot}
-                  onTokenChange={setSignInCaptchaToken}
-                  resetCounter={signInTurnstileResetKey}
-                  compact
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${syncBusy ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
                 />
-                <button
-                  type="submit"
-                  data-testid="pc-google-signin-button"
-                  disabled={authLoading || signInBusy || !signInCaptchaToken}
-                  className="min-h-[40px] max-w-full px-3.5 sm:px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap"
-                >
-                  <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span className="sm:hidden">
-                    {authLoading || signInBusy ? tr("Checking...") : tr("Sign In with Google")}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {authLoading || signInBusy
-                      ? tr("Checking Account...")
-                      : tr("Create Account / Sign In with Google")}
-                  </span>
-                </button>
-              </form>
+                <span>{syncBusy ? tr("Syncing...") : tr("Sync Now")}</span>
+              </button>
             )}
           </div>
         </div>
 
         {/* Account & Sync Bar */}
-        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 text-xs">
           {user ? (
-            <div className="flex flex-wrap items-center gap-3 text-slate-700 dark:text-slate-300">
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-900 dark:text-slate-100">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-slate-700 dark:text-slate-300 min-w-0">
+              <span className="inline-flex items-center gap-1.5 font-medium text-slate-900 dark:text-slate-100 min-w-0">
                 <Cloud
-                  className={`w-4 h-4 ${cloudConnected ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}
+                  className={`w-4 h-4 shrink-0 ${cloudConnected ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}
                   aria-hidden="true"
                 />
-                <span>{user.email}</span>
+                <span className="truncate max-w-full">{user.email}</span>
               </span>
-              <span className="text-slate-400 dark:text-slate-600" aria-hidden="true">·</span>
+              <span className="hidden sm:inline text-slate-400 dark:text-slate-600" aria-hidden="true">·</span>
               <span className="tabular-nums text-slate-600 dark:text-slate-400">
                 {pendingOfflineSync
                   ? tr("Offline changes queued — will sync automatically when online")
@@ -501,15 +464,15 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               </span>
             </div>
           ) : (
-            <div className="flex items-center gap-2 text-slate-600 dark:text-slate-400">
-              <CloudOff className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true" />
-              <span>{"\n                "}{tr("Standalone Offline Mode active — sign in with Google above to sync with your PC and access remote recovery.")}{"\n              "}</span>
+            <div className="flex items-start sm:items-center gap-2 text-slate-600 dark:text-slate-400">
+              <CloudOff className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+              <span>{tr("Standalone Offline Mode active — sign in with Google above to sync with your PC and access remote recovery.")}</span>
             </div>
           )}
 
           {user && syncedDevices.length > 0 && (
-            <div className="flex max-w-full flex-wrap items-center gap-2 min-w-0">
-              <label htmlFor="pc-device-select" className="text-xs text-slate-600 dark:text-slate-400">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto min-w-0">
+              <label htmlFor="pc-device-select" className="text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">
                 {tr("Device:")}
               </label>
               <select
@@ -519,7 +482,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   setRemoteAdminUnlocked(false);
                   onSelectDeviceId(e.target.value);
                 }}
-                className="h-8 max-w-full min-w-0 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-800 dark:text-slate-100"
+                className="h-10 w-full sm:w-auto max-w-full min-w-0 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-800 dark:text-slate-100"
               >
                 {syncedDevices.map((d) => (
                   <option key={d.deviceId} value={d.deviceId}>
@@ -532,7 +495,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   type="button"
                   disabled={loadingMoreDevices || !isOnline}
                   onClick={onLoadMoreDevices}
-                  className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                  className="min-h-10 w-full sm:w-auto px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
                 >
                   {loadingMoreDevices ? tr("Loading...") : tr("Load More")}
                 </button>
@@ -555,7 +518,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 type="button"
                 disabled={syncBusy || devicesLoading}
                 onClick={onRetrySync}
-                className="px-2.5 py-1 rounded-md border border-red-300 dark:border-red-700 bg-white dark:bg-red-950 hover:bg-red-100 dark:hover:bg-red-900 text-[11px] font-semibold text-red-800 dark:text-red-200 whitespace-nowrap disabled:opacity-50"
+                className="min-h-10 px-3 py-2 rounded-lg border border-red-300 dark:border-red-700 bg-white dark:bg-red-950 hover:bg-red-100 dark:hover:bg-red-900 text-xs font-semibold text-red-800 dark:text-red-200 whitespace-nowrap disabled:opacity-50"
               >
                 {tr("Retry Sync")}
               </button>
@@ -572,8 +535,10 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               <Smartphone className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
               <span>{tr("Local Mobile Status (Offline-Ready Preview)")}</span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">{"\n              "}{tr("Right now you are viewing this device's local offline state without an account. Create or sign in to a Google account above to view & manage this phone remotely from any PC.")}{"\n            "}</p>
-            <div className="grid grid-cols-2 gap-3 pt-1">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              {tr("Sign in with Email/Password or Google to view and manage this phone remotely from any PC.")}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
                 <div className="text-[11px] text-slate-600 dark:text-slate-400">{tr("Kiosk Mode")}</div>
                 <div className="text-xs font-bold text-slate-900 dark:text-slate-100 mt-1">
@@ -611,7 +576,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>
-                  <strong>{tr("Account Sync:")}</strong>{" "}{tr("Sign in with Google on PC Web (and optionally enable PC Cloud Sync inside your Android APK Admin Settings) to sync progress and phone telemetry.")}{"\n                "}</span>
+                  <strong>{tr("Account Sync:")}</strong>{" "}{tr("Sign in with Email or Google on PC Web (and inside your Android APK Admin Settings → System → Cloud Account & Sync) to sync progress and phone telemetry.")}</span>
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
@@ -655,21 +620,21 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               <div
                 aria-busy="true"
                 aria-label={tr("Loading cloud device telemetry")}
-                className="grid grid-cols-2 lg:grid-cols-4 gap-3"
+                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"
               >
                 {[0, 1, 2, 3].map((idx) => (
                   <div
                     key={idx}
-                    className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 animate-pulse space-y-2"
+                    className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 animate-pulse space-y-2"
                   >
-                    <div className="h-3 w-24 rounded bg-slate-200 dark:bg-slate-700" />
-                    <div className="h-4 w-20 rounded bg-slate-200 dark:bg-slate-700" />
                     <div className="h-3 w-28 rounded bg-slate-200 dark:bg-slate-700" />
+                    <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-700" />
+                    <div className="h-3 w-32 rounded bg-slate-200 dark:bg-slate-700" />
                   </div>
                 ))}
               </div>
             ) : !remoteDevice ? (
-              <div className="p-4 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="min-w-0 space-y-0.5">
                   <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                     {tr("No cloud snapshot found for this device yet")}
@@ -682,20 +647,20 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   type="button"
                   disabled={syncBusy || !isOnline}
                   onClick={() => void onSyncNow()}
-                  className="min-h-[36px] px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap"
+                  className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0"
                 >
                   {syncBusy ? tr("Syncing...") : tr("Sync This Device Now")}
                 </button>
               </div>
             ) : null}
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
                 <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("Device Owner & Mode")}</div>
-                <div className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-1">
+                <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   {effectiveKioskForReadout.isDeviceOwner ? tr("DO Enforced") : tr("Standard Mode")}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 truncate">
+                <div className="text-xs text-slate-600 dark:text-slate-400 break-words">
                   {effectiveKioskForReadout.kioskMode === 'single_app'
                     ? tr("Single-App Lock")
                     : effectiveKioskForReadout.kioskMode === 'kiosk_browser'
@@ -704,21 +669,21 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
                 <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("BlockP & DNS Shields")}</div>
-                <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
+                <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                   {tr('{n} / {total} Active', { n: shieldsCount, total: SHIELD_TOGGLES.length })}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 truncate">
+                <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums break-words">
                   {tr("DNS:")}{" "}{effectiveKioskForReadout.blockerShields.familyDnsMode}
                   {strictMinsLeft > 0 ? ` · ${tr('Strict {m}m', { m: strictMinsLeft })}` : ''}
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
                 <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("Emergency Panic & Focus")}</div>
                 <div
-                  className={`text-sm font-bold mt-1 tabular-nums ${
+                  className={`text-sm font-bold tabular-nums ${
                     panicMinsLeft > 0 ? 'text-red-700 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'
                   }`}
                 >
@@ -728,16 +693,16 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                     ? tr('Focus Lock ({m}m)', { m: focusMinsLeft })
                     : tr("Normal Dashboard")}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 tabular-nums">
+                <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                   {tr("Panic count:")}{" "}{effectiveKioskForReadout.panicCount}{" "}{tr("· Apps:")}{' '}
                   {effectiveKioskForReadout.allowedPackages.length}
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
                 <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("Security & Tamper")}</div>
                 <div
-                  className={`text-sm font-bold mt-1 tabular-nums ${
+                  className={`text-sm font-bold tabular-nums ${
                     effectiveKioskForReadout.tamperWarningsCount > 0 || pinLockoutSecs > 0
                       ? 'text-red-700 dark:text-red-400'
                       : 'text-slate-900 dark:text-slate-100'
@@ -747,7 +712,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                     ? tr('PIN Locked ({s}s)', { s: pinLockoutSecs })
                     : tr('{n} Warnings', { n: effectiveKioskForReadout.tamperWarningsCount })}
                 </div>
-                <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 tabular-nums">
+                <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                   {tr("Blocked today:")}{" "}{effectiveKioskForReadout.blockedAttemptsToday}{" "}{tr("· Tier")}{' '}
                   {effectiveKioskForReadout.tamperEscalationTier}
                 </div>
@@ -757,47 +722,57 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
 
           {/* Section 2: Synced Self-Improvement Tracker */}
           <section className="surface p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
                   <Flame className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                   <span>{tr("Self-Improvement Sync (PC ↔ Mobile)")}</span>
                 </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{"\n                  "}{tr("Log clean days, urge victories, and habit completions from PC — synced automatically with mobile.")}{"\n                "}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  {tr("Log clean days, urge victories, and habit completions from PC — synced automatically with mobile.")}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={onOpenSelfImprovementTab}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap"
-              >{"\n                "}{tr("Open Full Analytics & Notes")}{"\n              "}</button>
+                className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0"
+              >
+                {tr("Open Full Analytics & Notes")}
+              </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3">
                 <div>
                   <div className="text-xs font-medium text-slate-600 dark:text-slate-400">{tr("Clean Recovery Streak")}</div>
                   <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
-                    {selfImprovement.cleanStreakDays}{" "}{pluralDays(selfImprovement.cleanStreakDays)}{"\n                  "}</div>
-                  <div className="text-xs text-slate-600 dark:text-slate-400 mt-1 tabular-nums">{"\n                    "}{tr("Best:")}{" "}{selfImprovement.longestCleanStreakDays}d · {selfImprovement.urgeVictories}{' '}{"\n                    "}{tr("urges resisted")}{"\n                  "}</div>
+                    {selfImprovement.cleanStreakDays}{" "}{pluralDays(selfImprovement.cleanStreakDays)}
+                  </div>
+                  <div className="text-xs text-slate-600 dark:text-slate-400 mt-1 tabular-nums">
+                    {tr("Best:")}{" "}{selfImprovement.longestCleanStreakDays}d · {selfImprovement.urgeVictories}{' '}
+                    {tr("urges resisted")}
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={onLogCleanDay}
                     disabled={selfImprovement.lastCleanCheckInDate === today}
-                    className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:bg-emerald-700 dark:disabled:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
+                    className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:bg-emerald-700 dark:disabled:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
                   >
                     {selfImprovement.lastCleanCheckInDate === today ? tr("Logged Today") : tr("+1 Clean Day")}
                   </button>
                   <button
                     type="button"
                     onClick={onLogUrgeVictory}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
-                  >{"\n                    "}{tr("+Urge Resisted")}{"\n                  "}</button>
+                    className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
+                  >
+                    {tr("+Urge Resisted")}
+                  </button>
                 </div>
               </div>
 
-              <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 md:col-span-2 space-y-2.5">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 md:col-span-2 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">{"\n                    "}{tr("Today's Habits (")}{selfImprovement.habits.filter((h) => h.completedDates.includes(today)).length}/
                     {selfImprovement.habits.length})
@@ -812,13 +787,13 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                         key={habit.id}
                         type="button"
                         onClick={() => onToggleHabitToday(habit.id)}
-                        className={`p-2.5 rounded-lg border text-start text-xs flex items-center justify-between gap-2 transition-colors ${
+                        className={`min-h-11 p-3 rounded-lg border text-start text-xs flex items-center justify-between gap-2 transition-colors ${
                           done
                             ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200'
                             : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}
                       >
-                        <span className="truncate font-medium">{tr(habit.title)}</span>
+                        <span className="min-w-0 font-medium leading-snug">{tr(habit.title)}</span>
                         <span
                           className={`text-[11px] font-semibold shrink-0 ${
                             done ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
@@ -836,7 +811,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
 
           {/* Section 3: Password-Gated Remote Admin Settings */}
           <section className="surface p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
                   {remoteAdminUnlocked ? (
@@ -846,7 +821,9 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   )}
                   <span>{tr("Remote Admin Settings (Password Protected)")}</span>
                 </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{"\n                  "}{tr("Change kiosk modes, unblock apps, troubleshoot mobile lockouts, or update shields — ONLY with your device Admin Password.")}{"\n                "}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  {tr("Change kiosk modes, unblock apps, troubleshoot mobile lockouts, or update shields — ONLY with your device Admin Password.")}
+                </p>
               </div>
               {remoteAdminUnlocked && (
                 <button
@@ -855,8 +832,10 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                     setRemoteAdminUnlocked(false);
                     setActionFeedback(null);
                   }}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap"
-                >{"\n                  "}{tr("Lock Admin Panel")}{"\n                "}</button>
+                  className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0"
+                >
+                  {tr("Lock Admin Panel")}
+                </button>
               )}
             </div>
 
@@ -870,17 +849,20 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 transition={{ duration: 0.18, ease: EASE_SETTLE }}
                 onSubmit={(e) => void handleUnlockRemoteAdmin(e)}
                 data-testid="pc-admin-password-gate"
-                className="max-w-md space-y-3"
+                className="max-w-lg space-y-3"
               >
-                <p className="text-xs text-slate-700 dark:text-slate-300">{"\n                  "}{tr("Enter the device's Admin Password (default")}{" "}<code className="font-mono font-semibold">1234</code>{' '}{"\n                  "}{tr("unless changed on phone) verified via salted SHA-256 hash:")}{"\n                "}</p>
-                <div className="space-y-1">
+                <p className="text-xs text-slate-700 dark:text-slate-300">
+                  {tr("Enter the device's Admin Password (default")}{" "}<code className="font-mono font-semibold">1234</code>{' '}
+                  {tr("unless changed on phone) verified via salted SHA-256 hash:")}
+                </p>
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-end">
                     <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
                       {adminPasswordInput.length}/{MAX_ADMIN_PIN_LENGTH}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <div className="relative flex-1">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                    <div className="relative flex-1 w-full">
                       <KeyRound
                         className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 absolute start-3 top-1/2 -translate-y-1/2"
                         aria-hidden="true"
@@ -896,13 +878,13 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                           setAdminPasswordInput(e.target.value);
                         }}
                         placeholder={tr("Enter Admin Password (4–50 chars)")}
-                        className="w-full h-10 ps-8 pe-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs focus:outline-2 focus:outline-sky-600"
+                        className="w-full h-11 sm:h-10 ps-8 pe-11 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs focus:outline-2 focus:outline-sky-600"
                       />
                       <button
                         type="button"
                         onClick={() => setShowAdminPasswordInput((prev) => !prev)}
                         aria-label={showAdminPasswordInput ? tr('Hide PIN') : tr('Show PIN')}
-                        className="absolute end-1 top-1/2 -translate-y-1/2 min-h-[32px] min-w-[32px] flex items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        className="absolute end-0.5 top-1/2 -translate-y-1/2 min-h-10 min-w-10 flex items-center justify-center rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                       >
                         {showAdminPasswordInput ? (
                           <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
@@ -915,7 +897,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                       type="submit"
                       disabled={remoteUnlockBusy || !remoteDevice}
                       data-testid="pc-admin-unlock-button"
-                      className="h-10 px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                      className="h-11 sm:h-10 w-full sm:w-auto px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0"
                     >
                       {remoteUnlockBusy ? tr("Verifying...") : tr("Unlock Settings")}
                     </button>
@@ -955,16 +937,18 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                     <button
                       type="button"
                       onClick={() => setActionFeedback(null)}
-                      className="font-semibold px-1.5 shrink-0"
+                      className="min-h-10 font-semibold px-2.5 shrink-0"
                     >{"\n                      "}{tr("Close")}{"\n                    "}</button>
                   </motion.div>
                 )}
                 </AnimatePresence>
 
                 {/* Troubleshooting & Recovery Actions */}
-                <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
-                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100">{"\n                    "}{tr("Mobile Issue Recovery & Emergency Overrides")}{"\n                  "}</div>
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    {tr("Mobile Issue Recovery & Emergency Overrides")}
+                  </div>
+                  <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={remoteSavingBusy}
@@ -975,7 +959,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                           tr('Cleared Emergency Panic Lock remotely.')
                         )
                       }
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
+                      className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
                     >
                       {tr("Clear Panic Lock")}{" "}{panicMinsLeft > 0 ? tr('({m}m)', { m: panicMinsLeft }) : ''}
                     </button>
@@ -988,7 +972,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                           tr('Ended Freedom Focus Lock remotely.')
                         )
                       }
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
+                      className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
                     >
                       {tr("End Focus Lock")}{" "}{focusMinsLeft > 0 ? tr('({m}m)', { m: focusMinsLeft }) : ''}
                     </button>
@@ -1007,7 +991,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                           { clearPinLockout: true }
                         )
                       }
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
+                      className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
                     >
                       {tr("Clear Tamper Lockout")}
                     </button>
@@ -1016,9 +1000,9 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
 
                 {/* Boot Mode & Title */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
                     <div className="text-xs font-bold text-slate-900 dark:text-slate-100">{tr("Kiosk Operation Mode")}</div>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
                       {(
                         [
                           { id: 'multi_app', label: 'Multi-App HOME' },
@@ -1037,7 +1021,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                               tr('Switched remote kiosk boot mode to {mode}.', { mode: tr(mode.label) })
                             )
                           }
-                          className={`px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap disabled:opacity-50 ${
+                          className={`min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border text-xs font-semibold whitespace-nowrap disabled:opacity-50 ${
                             effectiveKioskForReadout.kioskMode === mode.id
                               ? 'bg-sky-600 border-sky-600 text-white'
                               : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
@@ -1068,12 +1052,12 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                         tr('Updated phone Kiosk Header Title to "{title}".', { title: clean })
                       );
                     }}
-                    className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2.5"
+                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5"
                   >
                     <label htmlFor="pc-kiosk-title" className="block text-xs font-bold text-slate-900 dark:text-slate-100">
                       {tr("Kiosk Dashboard Header Title")}
                     </label>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                       <input
                         id="pc-kiosk-title"
                         type="text"
@@ -1081,12 +1065,12 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                         disabled={remoteSavingBusy}
                         value={titleDraft}
                         onChange={(e) => setTitleDraft(e.target.value)}
-                        className="flex-1 min-w-0 h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs disabled:opacity-50"
+                        className="flex-1 min-w-0 h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs disabled:opacity-50"
                       />
                       <button
                         type="submit"
                         disabled={remoteSavingBusy}
-                        className="h-9 px-3 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                        className="h-10 w-full sm:w-auto px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0"
                       >
                         {remoteSavingBusy ? tr("Saving...") : tr("Save")}
                       </button>
@@ -1095,10 +1079,12 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 </div>
 
                 {/* BlockP Shields & Family DNS */}
-                <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">{"\n                      "}{tr("Porn, In-App Browser & Family DNS Shields")}{"\n                    "}</span>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {tr("Porn, In-App Browser & Family DNS Shields")}
+                    </span>
+                    <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
                       {(
                         [
                           { id: 'cloudflare', label: '1.1.1.3 Family' },
@@ -1130,7 +1116,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                               tr('Set Family DNS mode to {dns}.', { dns: tr(dns.label) })
                             );
                           }}
-                          className={`px-2.5 py-1 rounded-lg border text-xs font-semibold whitespace-nowrap disabled:opacity-50 ${
+                          className={`min-h-10 w-full sm:w-auto px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap disabled:opacity-50 ${
                             effectiveKioskForReadout.blockerShields.familyDnsMode === dns.id
                               ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
                               : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
@@ -1142,19 +1128,21 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {SHIELD_TOGGLES.map((shield) => {
                       const active = effectiveKioskForReadout.blockerShields[shield.key];
                       return (
                         <div
                           key={shield.key}
-                          className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
+                          className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                               {tr(shield.label)}
                             </div>
-                            <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">{tr(shield.detail)}</div>
+                            <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
+                              {tr(shield.detail)}
+                            </div>
                           </div>
                           <button
                             type="button"
@@ -1182,7 +1170,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                                 })
                               );
                             }}
-                            className={`px-2.5 py-1 rounded-lg border text-xs font-semibold shrink-0 whitespace-nowrap ${
+                            className={`min-h-10 min-w-[68px] px-3 py-1.5 rounded-lg border text-xs font-semibold shrink-0 whitespace-nowrap ${
                               active
                                 ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
                                 : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300'
@@ -1197,24 +1185,24 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 </div>
 
                 {/* Strong Admin Restrictions (UserManager) */}
-                <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
                   <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     {tr("Strong Admin Restrictions (UserManager)")}
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {ADMIN_RESTRICTION_TOGGLES.map((item) => {
                       const active =
                         (effectiveKioskForReadout.adminRestrictions ?? DEFAULT_ADMIN_RESTRICTIONS)[item.key];
                       return (
                         <div
                           key={item.key}
-                          className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
+                          className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                               {tr(item.label)}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 break-all">
                               {item.key}
                             </div>
                           </div>
@@ -1237,7 +1225,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                                 })
                               )
                             }
-                            className={`px-2.5 py-1 rounded-lg border text-xs font-semibold shrink-0 whitespace-nowrap ${
+                            className={`min-h-10 min-w-[68px] px-3 py-1.5 rounded-lg border text-xs font-semibold shrink-0 whitespace-nowrap ${
                               active
                                 ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
                                 : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300'
@@ -1252,11 +1240,11 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 </div>
 
                 {/* Hardware & Anti-Tamper Lockdown */}
-                <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
                   <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     {tr("Hardware & Anti-Tamper Lockdown")}
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {HARDWARE_LOCK_TOGGLES.map((item) => {
                       const rawValue =
                         (effectiveKioskForReadout.hardwareLocks ?? DEFAULT_HARDWARE_LOCKS)[item.key];
@@ -1264,9 +1252,9 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                       return (
                         <div
                           key={item.key}
-                          className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
+                          className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3"
                         >
-                          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 min-w-0 leading-snug">
                             {tr(item.label)}
                           </span>
                           <button
@@ -1288,7 +1276,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                                 })
                               )
                             }
-                            className={`px-2.5 py-1 rounded-lg border text-xs font-semibold shrink-0 whitespace-nowrap ${
+                            className={`min-h-10 min-w-[68px] px-3 py-1.5 rounded-lg border text-xs font-semibold shrink-0 whitespace-nowrap ${
                               active
                                 ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
                                 : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300'
@@ -1332,9 +1320,9 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                       tr('Saved Quiet Hours window.')
                     );
                   }}
-                  className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3"
+                  className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       {tr("Scheduled Quiet Hours (Downtime)")}
                     </span>
@@ -1358,7 +1346,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                           })
                         );
                       }}
-                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold shrink-0 whitespace-nowrap ${
+                      className={`min-h-10 min-w-[68px] px-3 py-1.5 rounded-lg border text-xs font-semibold shrink-0 whitespace-nowrap ${
                         (effectiveKioskForReadout.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE).enabled
                           ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
                           : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300'
@@ -1369,7 +1357,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                         : tr('Off')}
                     </button>
                   </div>
-                  <div className="flex flex-wrap items-end gap-2">
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-end gap-2.5">
                     <div className="space-y-1">
                       <label
                         htmlFor="pc-downtime-start"
@@ -1384,7 +1372,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                         max={23}
                         value={downtimeStartDraft}
                         onChange={(e) => setDowntimeStartDraft(e.target.value)}
-                        className="w-24 h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-mono"
+                        className="w-full sm:w-24 h-10 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-mono"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1401,16 +1389,16 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                         max={23}
                         value={downtimeEndDraft}
                         onChange={(e) => setDowntimeEndDraft(e.target.value)}
-                        className="w-24 h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-mono"
+                        className="w-full sm:w-24 h-10 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-mono"
                       />
                     </div>
                     <button
                       type="submit"
-                      className="h-9 px-3.5 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 text-white text-xs font-semibold whitespace-nowrap"
+                      className="col-span-2 sm:col-span-1 h-10 w-full sm:w-auto px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 text-white text-xs font-semibold whitespace-nowrap"
                     >
                       {tr("Save")}
                     </button>
-                    <label className="ms-auto inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                    <label className="col-span-2 sm:ms-auto inline-flex min-h-10 items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={
@@ -1431,7 +1419,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                             })
                           )
                         }
-                        className="rounded border-slate-300 dark:border-slate-700"
+                        className="h-4 w-4 rounded border-slate-300 dark:border-slate-700"
                       />
                       <span>{tr("Simulate Quiet Hours active right now (test mode)")}</span>
                     </label>
@@ -1439,7 +1427,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 </form>
 
                 {/* Allowed Apps & Per-App Limits */}
-                <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2.5">
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       {tr("Allowed Apps & Daily Time Caps")}
@@ -1451,21 +1439,23 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   <div className="divide-y divide-slate-100 dark:divide-slate-800">
                     {appsPagination.items.map((app) => {
                       const allowed = effectiveKioskForReadout.allowedPackages.includes(app.packageName);
+                      const isPinProtected =
+                        effectiveKioskForReadout.allowedApps?.[app.packageName]?.passwordProtected === true;
                       const limitMins = effectiveKioskForReadout.appTimeLimits[app.packageName] ?? 0;
                       const remSec = getAppRemainingSeconds(effectiveKioskForReadout, app.packageName);
                       return (
                         <div
                           key={app.packageName}
-                          className="py-2 flex flex-wrap items-center justify-between gap-2"
+                          className="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
                         >
                           <div className="min-w-0">
                             <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{app.label}</div>
-                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 break-all">
                               {app.packageName}
                               {remSec !== null ? ` · ${tr('{m}m left today', { m: Math.ceil(remSec / 60) })}` : ''}
                             </div>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
                             <select
                               aria-label={tr('Remote daily limit for {label}', { label: app.label })}
                               value={limitMins}
@@ -1488,7 +1478,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                                   cap: nextMins > 0 ? tr('{m}m', { m: nextMins }) : tr("Unlimited"),
                                 }));
                               }}
-                              className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-mono"
+                              className="flex-1 sm:flex-initial h-10 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs font-mono"
                             >
                               <option value={0}>{tr("Unlimited")}</option>
                               <option value={5}>{tr('{m}m/day', { m: 5 })}</option>
@@ -1497,6 +1487,41 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                               <option value={60}>{tr('{m}m/day', { m: 60 })}</option>
                               <option value={120}>{tr('{m}m/day', { m: 120 })}</option>
                             </select>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={allowed && isPinProtected}
+                              aria-label={tr('Require Admin PIN to open {label}', { label: app.label })}
+                              title={
+                                allowed
+                                  ? tr('Require Admin PIN before opening this app')
+                                  : tr('Allow this app on Kiosk Home to enable PIN lock')
+                              }
+                              disabled={remoteSavingBusy || !allowed}
+                              onClick={() =>
+                                void applySettingAction(
+                                  (curr) => ({
+                                    ...curr,
+                                    allowedApps: {
+                                      ...(curr.allowedApps ?? {}),
+                                      [app.packageName]: { passwordProtected: !isPinProtected },
+                                    },
+                                  }),
+                                  tr('{label} PIN lock {state} remotely.', {
+                                    label: app.label,
+                                    state: !isPinProtected ? tr('enabled') : tr('disabled'),
+                                  })
+                                )
+                              }
+                              className={`min-h-10 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-45 ${
+                                allowed && isPinProtected
+                                  ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300'
+                                  : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span>{allowed && isPinProtected ? tr('PIN Locked') : tr('PIN Lock')}</span>
+                            </button>
                             <button
                               type="button"
                               role="switch"
@@ -1517,7 +1542,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                                   })
                                 )
                               }
-                              className={`min-w-[74px] h-8 px-2.5 rounded-lg border text-xs font-semibold whitespace-nowrap disabled:opacity-50 ${
+                              className={`flex-1 sm:flex-initial min-w-[84px] h-10 px-3 rounded-lg border text-xs font-semibold whitespace-nowrap disabled:opacity-50 ${
                                 allowed
                                   ? 'bg-sky-600 border-sky-600 text-white'
                                   : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300'
@@ -1536,7 +1561,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                         type="button"
                         disabled={!appsPagination.hasPrev}
                         onClick={() => setAppsPage(appsPagination.page - 1)}
-                        className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                        className="min-h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
                       >
                         {tr("Previous")}
                       </button>
@@ -1547,13 +1572,164 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                         type="button"
                         disabled={!appsPagination.hasNext}
                         onClick={() => setAppsPage(appsPagination.page + 1)}
-                        className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                        className="min-h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
                       >
                         {tr("Next")}
                       </button>
                     </div>
                   )}
                 </div>
+
+                {/* Browser Domains, Blocked Keywords & In-App Browser Whitelist */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (remoteSavingBusy) return;
+                    const domainTokens = allowedDomainsDraft
+                      .split(/[,\n]+/)
+                      .map((raw) => raw.trim().toLowerCase())
+                      .filter(Boolean)
+                      .map((raw) => {
+                        const stripped = raw.replace(/^https?:\/\//, '').split('/')[0]?.split(':')[0] ?? '';
+                        return stripped.replace(/^\.+|\.+$/g, '');
+                      })
+                      .filter(Boolean);
+                    const DOMAIN_RE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
+                    const badDomain = domainTokens.find((d) => !DOMAIN_RE.test(d));
+                    if (badDomain) {
+                      setActionFeedback({
+                        type: 'error',
+                        text: tr('Invalid domain format: {d}', { d: badDomain }),
+                      });
+                      return;
+                    }
+                    const nextDomains = Array.from(new Set(domainTokens)).slice(0, 120);
+                    if (nextDomains.length === 0) {
+                      setActionFeedback({
+                        type: 'error',
+                        text: tr('Enter at least one valid allowed browser domain.'),
+                      });
+                      return;
+                    }
+
+                    const nextKeywords = Array.from(
+                      new Set(
+                        blockedKeywordsDraft
+                          .split(/[,\n]+/)
+                          .map((s) => s.trim().toLowerCase())
+                          .filter(Boolean)
+                      )
+                    ).slice(0, 100);
+                    const prevKeywords = effectiveKioskForReadout.blockerShields.blockedKeywords;
+                    if (
+                      strictMinsLeft > 0 &&
+                      prevKeywords.some((kw) => !nextKeywords.includes(kw.toLowerCase()))
+                    ) {
+                      setActionFeedback({
+                        type: 'error',
+                        text: tr('Strict Anti-Relapse Lock active ({m}m left) — blocked keywords cannot be removed.', {
+                          m: strictMinsLeft,
+                        }),
+                      });
+                      return;
+                    }
+
+                    const whitelistTokens = inAppWhitelistDraft
+                      .split(/[,\n]+/)
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    const PKG_RE = /^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/;
+                    const badPkg = whitelistTokens.find((pkg) => !PKG_RE.test(pkg));
+                    if (badPkg) {
+                      setActionFeedback({
+                        type: 'error',
+                        text: tr('Invalid package ID in whitelist: {pkg}', { pkg: badPkg }),
+                      });
+                      return;
+                    }
+                    const nextWhitelist = Array.from(new Set(whitelistTokens)).slice(0, 60);
+
+                    void applySettingAction(
+                      (curr) => ({
+                        ...curr,
+                        allowedDomains: nextDomains,
+                        blockerShields: {
+                          ...curr.blockerShields,
+                          blockedKeywords: nextKeywords,
+                          inAppBrowserWhitelist: nextWhitelist,
+                        },
+                      }),
+                      tr('Saved remote browser domains & blocker lists.')
+                    );
+                  }}
+                  className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3"
+                >
+                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    {tr("Web Domains, Blocked Keywords & In-App Whitelist")}
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="pc-allowed-domains"
+                        className="block text-[11px] font-medium text-slate-600 dark:text-slate-400"
+                      >
+                        {tr("Kiosk Browser Allowed Domains")}
+                      </label>
+                      <textarea
+                        id="pc-allowed-domains"
+                        rows={2}
+                        disabled={remoteSavingBusy}
+                        value={allowedDomainsDraft}
+                        onChange={(e) => setAllowedDomainsDraft(e.target.value)}
+                        placeholder="wikipedia.org, khanacademy.org"
+                        className="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-mono text-xs disabled:opacity-50"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="pc-blocked-keywords"
+                        className="block text-[11px] font-medium text-slate-600 dark:text-slate-400"
+                      >
+                        {tr("Blocked Search / URL Keywords")}
+                      </label>
+                      <textarea
+                        id="pc-blocked-keywords"
+                        rows={2}
+                        disabled={remoteSavingBusy}
+                        value={blockedKeywordsDraft}
+                        onChange={(e) => setBlockedKeywordsDraft(e.target.value)}
+                        placeholder="shorts, reels, incognito"
+                        className="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-mono text-xs disabled:opacity-50"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="pc-inapp-whitelist"
+                        className="block text-[11px] font-medium text-slate-600 dark:text-slate-400"
+                      >
+                        {tr("In-App Browser Whitelist (comma-separated packages)")}
+                      </label>
+                      <textarea
+                        id="pc-inapp-whitelist"
+                        rows={2}
+                        disabled={remoteSavingBusy}
+                        value={inAppWhitelistDraft}
+                        onChange={(e) => setInAppWhitelistDraft(e.target.value)}
+                        placeholder="com.Slack, org.mozilla.focus"
+                        className="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-mono text-xs disabled:opacity-50"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={remoteSavingBusy}
+                      className="h-10 w-full sm:w-auto px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap"
+                    >
+                      {remoteSavingBusy ? tr("Saving...") : tr("Save Blocker Lists")}
+                    </button>
+                  </div>
+                </form>
 
                 {/* Change Admin Password Remotely */}
                 <form
@@ -1580,7 +1756,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                       { newPlainPin: nextPin }
                     );
                   }}
-                  className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2.5"
+                  className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -1590,7 +1766,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                       {newPinDraft.length}/{MAX_ADMIN_PIN_LENGTH}
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div className="relative">
                       <input
                         type={showNewPinDraft ? 'text' : 'password'}
@@ -1600,13 +1776,13 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                         value={newPinDraft}
                         onChange={(e) => setNewPinDraft(e.target.value)}
                         placeholder={tr("New password (4–50 chars)")}
-                        className="w-full h-9 ps-3 pe-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs disabled:opacity-50"
+                        className="w-full h-10 ps-3 pe-11 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs disabled:opacity-50"
                       />
                       <button
                         type="button"
                         onClick={() => setShowNewPinDraft((prev) => !prev)}
                         aria-label={showNewPinDraft ? tr('Hide PIN') : tr('Show PIN')}
-                        className="absolute end-1 top-1/2 -translate-y-1/2 min-h-[28px] min-w-[28px] flex items-center justify-center rounded text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        className="absolute end-0.5 top-1/2 -translate-y-1/2 min-h-10 min-w-10 flex items-center justify-center rounded text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                       >
                         {showNewPinDraft ? (
                           <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1624,13 +1800,13 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                         value={confirmPinDraft}
                         onChange={(e) => setConfirmPinDraft(e.target.value)}
                         placeholder={tr("Confirm password")}
-                        className="w-full h-9 ps-3 pe-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs disabled:opacity-50"
+                        className="w-full h-10 ps-3 pe-11 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono text-xs disabled:opacity-50"
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPinDraft((prev) => !prev)}
                         aria-label={showConfirmPinDraft ? tr('Hide PIN') : tr('Show PIN')}
-                        className="absolute end-1 top-1/2 -translate-y-1/2 min-h-[28px] min-w-[28px] flex items-center justify-center rounded text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        className="absolute end-0.5 top-1/2 -translate-y-1/2 min-h-10 min-w-10 flex items-center justify-center rounded text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                       >
                         {showConfirmPinDraft ? (
                           <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1642,7 +1818,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                     <button
                       type="submit"
                       disabled={remoteSavingBusy}
-                      className="h-9 px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap"
+                      className="h-10 w-full px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap"
                     >
                       {remoteSavingBusy ? tr("Saving...") : tr("Save New Password")}
                     </button>
@@ -1658,12 +1834,12 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-bold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                <span>{tr("Android APK Cloud Sync Credentials (Optional Pairing)")}</span>
+                <span>{tr("Link Your Android Phone with Email or Google")}</span>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400">{tr("Offline-First REST Sync")}</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{tr("Real-Time Cloud Sync")}</span>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              {tr("In your Android Kiosk Launcher, open")}{" "}<strong>{tr("Admin Settings → PC Cloud Sync")}</strong>{" "}{tr("to link your physical phone using this Firebase Project & Database. Your phone continues working identically when offline.")}
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              {tr("On your Android phone, open")}{" "}<strong>{tr("Admin Settings → System → Cloud Account & Sync")}</strong>{" "}{tr("and sign in with the exact same Email/Password or Google account ({email}). Your phone stays 100% functional offline and syncs whenever internet is available.", { email: user.email ?? '' })}
             </p>
             {copyError && (
               <p role="alert" className="text-xs font-medium text-amber-800 dark:text-amber-300">
@@ -1673,7 +1849,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
             <div aria-live="polite" className="sr-only">
               {copiedKey ? tr("Copied credential to clipboard") : ''}
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
               {[
                 { key: 'uid', label: 'Account UID', val: user.uid, display: user.uid },
                 {
@@ -1697,7 +1873,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               ].map((item) => (
                 <div
                   key={item.key}
-                  className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
+                  className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2.5"
                 >
                   <div className="min-w-0">
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr(item.label)}</div>
@@ -1712,7 +1888,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                     transition={{ duration: 0.12, ease: EASE_SETTLE }}
                     aria-label={tr('Copy {label}', { label: tr(item.label) })}
                     onClick={() => copyText(item.key, item.val)}
-                    className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-[11px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0"
+                    className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-[11px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0"
                   >
                     {copiedKey === item.key ? (
                       <Check className="w-3 h-3 text-emerald-500" aria-hidden="true" />

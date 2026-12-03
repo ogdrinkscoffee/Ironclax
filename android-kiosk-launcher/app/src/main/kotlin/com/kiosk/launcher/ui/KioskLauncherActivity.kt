@@ -65,6 +65,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var dateLabel: TextView
     private lateinit var themeToggleButton: MaterialButton
     private lateinit var localeToggleButton: MaterialButton
+    private lateinit var buttonStyleToggleButton: MaterialButton
     private lateinit var batteryLabel: TextView
     private lateinit var ownerPill: TextView
     private lateinit var panicBanner: TextView
@@ -132,6 +133,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         dateLabel = findViewById(R.id.dateLabel)
         themeToggleButton = findViewById(R.id.themeToggleButton)
         localeToggleButton = findViewById(R.id.localeToggleButton)
+        buttonStyleToggleButton = findViewById(R.id.buttonStyleToggleButton)
         batteryLabel = findViewById<TextView>(R.id.batteryLabel).apply { applyMonoTypography() }
         ownerPill = findViewById<TextView>(R.id.ownerPill).apply { applyMonoTypography(bold = true) }
         panicBanner = findViewById(R.id.panicBanner)
@@ -384,6 +386,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         }
         themeToggleButton.setOnClickListener { toggleThemeMode() }
         localeToggleButton.setOnClickListener { toggleLocaleMode() }
+        buttonStyleToggleButton.setOnClickListener { toggleButtonStyle() }
         findViewById<View>(R.id.markCleanDay).setOnClickListener {
             val logged = prefs.markTodayClean()
             toast(getString(if (logged) R.string.streak_logged_today else R.string.streak_already_logged))
@@ -515,6 +518,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         renderStreak()
         renderApps()
         renderUpdateBanner()
+        AppearanceController.applyButtonStyle(findViewById(R.id.root), prefs.buttonStyle)
     }
 
     private fun renderDetoxBanner() {
@@ -614,6 +618,24 @@ class KioskLauncherActivity : AppCompatActivity() {
             localeToggleButton.setText(R.string.locale_switch_to_arabic)
             localeToggleButton.contentDescription = getString(R.string.locale_switch_to_arabic_desc)
         }
+
+        val is3D = AppearancePolicy.is3D(prefs.buttonStyle)
+        if (is3D) {
+            buttonStyleToggleButton.setText(R.string.button_style_3d)
+            buttonStyleToggleButton.setIconResource(R.drawable.ic_button_style_3d)
+            buttonStyleToggleButton.contentDescription = getString(R.string.button_style_switch_to_2d)
+        } else {
+            buttonStyleToggleButton.setText(R.string.button_style_2d)
+            buttonStyleToggleButton.setIconResource(R.drawable.ic_button_style_2d)
+            buttonStyleToggleButton.contentDescription = getString(R.string.button_style_switch_to_3d)
+        }
+    }
+
+    private fun toggleButtonStyle() {
+        val next = AppearancePolicy.nextToggledButtonStyle(prefs.buttonStyle)
+        prefs.buttonStyle = next
+        renderAppearanceToggles()
+        AppearanceController.applyButtonStyle(findViewById(R.id.root), next)
     }
 
     private fun toggleThemeMode() {

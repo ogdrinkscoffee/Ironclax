@@ -155,7 +155,7 @@ export const AdbProvisioningView: React.FC = () => {
                 </p>
                 <div className="mt-2.5 flex items-center gap-2 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-white/10 dark:bg-black/40">
                   <Terminal className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                  <code className="min-w-0 flex-1 truncate text-[11px] text-slate-800 dark:text-slate-200">
+                  <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-[11px] text-slate-800 dark:text-slate-200">
                     {step.command}
                   </code>
                   <motion.button
@@ -164,7 +164,7 @@ export const AdbProvisioningView: React.FC = () => {
                     transition={{ duration: 0.12, ease: EASE_SETTLE }}
                     onClick={() => void handleCopy(step.id, step.command)}
                     aria-label={`${tr('Copy command for')} ${tr(step.title)}`}
-                    className="inline-flex min-h-[32px] min-w-[32px] shrink-0 items-center justify-center rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+                    className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
                   >
                     <AnimatePresence mode="wait" initial={false}>
                       {copiedId === step.id ? (

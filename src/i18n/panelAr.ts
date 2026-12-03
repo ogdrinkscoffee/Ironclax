@@ -951,4 +951,254 @@ export const panelAr: Record<string, string> = {
   'Allow Copy & Paste on Password Screens': 'السماح بالنسخ واللصق في شاشات كلمات السر',
   'Allow copy, cut, paste, select all, and clipboard bar on Admin, locked app, and lock screen password prompts. Turn Off to block them later.':
     'السماح بالنسخ والقص واللصق وتحديد الكل وشريط الحافظة عند فتح الإدارة والتطبيقات المقفولة وشاشة القفل. أوقفه لاحقًا لمنعها.',
+
+  // Auth modal (Email/Password + Google) & Firebase auth errors
+  'Close dialog': 'اقفل النافذة',
+  'Create your Ironclax sync account': 'اعمل حساب مزامنة Ironclax',
+  'Reset your password': 'رجّع كلمة السر',
+  'Sign in to sync your phone': 'ادخل عشان تزامن موبايلك',
+  'Use Google or email to link your Android device and PC dashboard.':
+    'استخدم جوجل أو الإيميل عشان تربط موبايلك الأندرويد بلوحة الكمبيوتر.',
+  'Continue with Google': 'كمّل بجوجل',
+  'or use email and password': 'أو استخدم الإيميل وكلمة السر',
+  'Sign In': 'دخول',
+  'Create Account': 'حساب جديد',
+  'Name (optional)': 'الاسم (اختياري)',
+  'e.g. Alex': 'مثال: أحمد',
+  'Email address': 'البريد الإلكتروني',
+  Password: 'كلمة السر',
+  'Forgot password?': 'نسيت كلمة السر؟',
+  'At least 6 characters': '6 حروف على الأقل',
+  'Hide password': 'اخفي كلمة السر',
+  'Show password': 'اعرض كلمة السر',
+  'Re-enter your password': 'اكتب كلمة السر تاني',
+  'Please complete the verification check below first.': 'كمّل خطوة التحقق اللي تحت الأول من فضلك.',
+  'Enter a valid email address.': 'اكتب بريد إلكتروني صحيح.',
+  'Password must be at least 6 characters.': 'كلمة السر لازم تكون 6 حروف على الأقل.',
+  'Passwords do not match.': 'كلمتين السر مش متطابقين.',
+  'Password reset email sent. Check your inbox and follow the link.':
+    'إيميل إعادة تعيين كلمة السر اتبعت. راجع البريد الوارد واتبع الرابط.',
+  'Please wait...': 'استنى لحظة...',
+  'Create Account & Send Verification': 'اعمل الحساب وابعت التفعيل',
+  'Send Password Reset Email': 'ابعت إيميل استرجاع كلمة السر',
+  'Sign In with Email': 'ادخل بالإيميل',
+  'Back to Sign In': 'رجوع لتسجيل الدخول',
+  'This account has been disabled.': 'الحساب ده متعطّل.',
+  'Incorrect email or password.': 'الإيميل أو كلمة السر غلط.',
+  'An account with this email already exists. Try signing in instead.':
+    'في حساب مسجل بالإيميل ده فعلًا. جرّب تسجل دخول.',
+  'Too many attempts. Wait a moment and try again.': 'محاولات كتير. استنى شوية وجرّب تاني.',
+  'Email/Password sign-in is not enabled yet in Firebase Console. Use Google Sign-In or enable Email/Password under Authentication → Sign-in method.':
+    'دخول الإيميل وكلمة السر لسه مش متفعّل في Firebase Console. استخدم جوجل أو فعّل Email/Password من Authentication → Sign-in method.',
+  'Google Sign-In window was closed before completing.': 'نافذة دخول جوجل اتقفلت قبل ما تكمل.',
+  'Browser blocked the Google Sign-In popup. Allow popups for this site and try again.':
+    'المتصفح منع نافذة دخول جوجل. اسمح بالنوافذ المنبثقة للموقع وجرّب تاني.',
+  'Network error while contacting authentication service.': 'مشكلة في الشبكة أثناء الاتصال بخدمة الدخول.',
+  'Authentication failed. Please try again.': 'الدخول فشل. جرّب تاني من فضلك.',
+  'Unable to sign in with email.': 'مقدرناش نسجل دخول بالإيميل.',
+  'Unable to create account.': 'مقدرناش نعمل الحساب.',
+  'Verify your account email before remote updates.': 'فعّل إيميل حسابك الأول قبل التعديلات عن بُعد.',
+
+  // Scroll-animated welcome page
+  'Skip to main content': 'تخطى للمحتوى الرئيسي',
+  APK: 'APK',
+  'Sign in to Sync Phone': 'ادخل لمزامنة الموبايل',
+  'Shields, DNS & Daily Limits': 'الدروع، DNS والحدود اليومية',
+  'Every browser loophole and feed sealed automatically':
+    'كل ثغرات المتصفحات وخلاصات الفيديو مقفولة تلقائيًا',
+  'System-wide Family DNS, enforced SafeSearch, unsupported browser suspension, in-app WebView blocking, and per-app daily time caps work together even when your phone is completely offline.':
+    'DNS العائلي على مستوى النظام، والبحث الآمن، وتعطيل المتصفحات المخالفة، وقفل متصفحات جوه التطبيقات، وحدود الوقت اليومية كلهم شغالين سوا حتى لو موبايلك من غير نت خالص.',
+  'Cloudflare Family (1.1.1.3) or CleanBrowsing DNS enforced across Wi-Fi and cellular':
+    'Cloudflare Family (1.1.1.3) أو CleanBrowsing DNS شغالين على الواي فاي وبيانات الموبايل',
+  'Kills embedded in-app browsers inside Telegram, Discord, and third-party apps':
+    'بيقفل المتصفحات المدمجة جوه تيليجرام وديسكورد وأي تطبيقات خارجية',
+  'Daily minute limits per app, quiet-hours schedule, and instant Focus or Panic locks':
+    'حدود دقائق يومية لكل تطبيق، وجدول ساعات هدوء، وقفل تركيز أو طوارئ فوري',
+  'Device Protection Matrix': 'مصفوفة حماية الجهاز',
+  'Enforced On-Device Rules': 'القواعد المطبّقة على الجهاز',
+  '5 / 5 Shields': '5 / 5 دروع',
+  'Disable Porn & Enforce SafeSearch': 'منع الإباحية وفرض البحث الآمن',
+  'Chrome Managed Policy + No Incognito': 'سياسة كروم المُدارة + منع المتخفي',
+  'Private Family DNS': 'DNS العائلي الخاص',
+  'Short-Form Video Feeds': 'خلاصات الفيديو القصيرة',
+  'YouTube Shorts · Reels · TikTok': 'YouTube Shorts · Reels · TikTok',
+  Blocked: 'محظور',
+  'Embedded In-App Browsers': 'المتصفحات جوه التطبيقات',
+  'CustomTabs & WebView intercept': 'اعتراض CustomTabs وWebView',
+  Closed: 'مغلق',
+  'Tamper & Safe Mode Shield': 'درع منع العبث والوضع الآمن',
+  'Factory Reset · Add User · Uninstall Block': 'ضبط المصنع · إضافة مستخدم · منع الحذف',
+  'Device Owner': 'مالك الجهاز',
+  'Inside the Phone Launcher': 'جوه مشغّل الموبايل',
+  '21 Days Clean': '21 يوم نظيف',
+  'Daily habits, urges resisted, focus timer, and reflection notes':
+    'عادات يومية، ومقاومة الرغبات، ومؤقت تركيز، وملاحظات تأمل',
+  '30d score': 'معدل 30 يوم',
+  'Morning Sunlight & No Phone 30m': 'شمس الصبح ومن غير موبايل 30 د',
+  'Deep Work Block · 45 min': 'جلسة شغل عميق · 45 د',
+  'Evening Reflection Journal': 'تدوينة التأمل المسائي',
+  'Pinned Note': 'ملاحظة مثبتة',
+  'Recovery & Focus Studio': 'استوديو التعافي والتركيز',
+  'Replace scrolling with measurable momentum': 'بدّل التصفح العشوائي بتقدم واضح تقدر تقيسه',
+  'Blockers alone leave empty time. Ironclax OS builds clean-day streaks, a 60-second urge-reset timer, daily habits, goal milestones, and rich notebooks directly into your launcher—and syncs them to your PC dashboard.':
+    'الحظر لوحده بيسيب وقت فاضي. Ironclax OS بيديك سلسلة أيام نظيفة، ومؤقت 60 ثانية لتهدئة الرغبة، وعادات يومية، ومراحل أهداف، ومفكرات كاملة جوه المشغّل — وبيزامنها مع لوحة الكمبيوتر.',
+  'Email & Google Cloud Sync': 'المزامنة السحابية بالإيميل وجوجل',
+  'Check your phone status from any PC browser': 'راقب حالة موبايلك من أي متصفح كمبيوتر',
+  'Sign in with your email and password or Google account on both your Android device and this website. View live lock status, shields, app limits, and recovery streaks—and make remote admin changes only after entering your phone Admin PIN.':
+    'ادخل بالإيميل وكلمة السر أو بحساب جوجل على موبايلك الأندرويد وعلى الموقع. شوف حالة القفل والدروع وحدود التطبيقات وسلاسل التعافي مباشر — وأي تعديل عن بُعد بيحتاج كلمة سر إدارة الموبايل.',
+  'Sign In with Email or Google': 'ادخل بالإيميل أو جوجل',
+  'Live Phone Status': 'حالة الموبايل لحظيًا',
+  'Device Owner lock state, active mode, tamper alerts, and app caps at a glance.':
+    'حالة قفل مالك الجهاز، والوضع الشغال، وتنبيهات العبث، وحدود التطبيقات في لمحة.',
+  'PIN-Gated Remote Controls': 'تحكم عن بُعد محمي بالرمز',
+  'Salted SHA-256 Admin Password check required before modifying any rule from PC.':
+    'لازم تتأكد من كلمة سر الإدارة المملّحة SHA-256 قبل تعديل أي قاعدة من الكمبيوتر.',
+  '100% Offline Safe': 'شغال 100% من غير نت',
+  'Your phone never needs internet or an account to enforce kiosk locks locally.':
+    'موبايلك مش محتاج نت ولا حساب أبدًا عشان يطبّق قيود الكشك على الجهاز.',
+  'Two-Way Growth Sync': 'مزامنة ثنائية للتعافي والنمو',
+  'Log clean days, check off habits, and edit reflection notes from PC or phone.':
+    'سجّل الأيام النظيفة، وعلّم العادات، وعدّل ملاحظاتك من الكمبيوتر أو الموبايل.',
+
+  // Signed-in dashboard shell & updated PcRemoteWorkspace strings
+  'Phone Status': 'حالة الموبايل',
+  'Growth & Notes': 'النمو والملاحظات',
+  Growth: 'النمو',
+  'Policy Simulator': 'محاكي السياسات',
+  Policy: 'السياسات',
+  'ADB Setup': 'إعداد ADB',
+  ADB: 'ADB',
+  'Get APK': 'نزّل APK',
+  'Dashboard sections': 'أقسام اللوحة',
+  'Dashboard navigation': 'التنقل في اللوحة',
+  'Signed-In Account': 'الحساب المسجّل',
+  'No synced Android phone yet': 'لسه مفيش موبايل أندرويد متزامن',
+  'Verify your email to activate cloud sync': 'فعّل إيميلك عشان تشغّل المزامنة السحابية',
+  'We sent a verification link to {email}. Open the link in your inbox, then click Refresh Status to connect your phone.':
+    'بعتنا رابط تفعيل على {email}. افتح الرابط في بريدك وبعدها دوس «فعّلت الإيميل — حدّث» عشان تربط موبايلك.',
+  'Resend Verification Email': 'ابعت إيميل التفعيل تاني',
+  "I've Verified — Refresh": 'فعّلت الإيميل — حدّث',
+  'Verification email sent. Check your inbox and spam folder.':
+    'إيميل التفعيل اتبعت. راجع البريد الوارد والرسائل غير المرغوب فيها.',
+  'Still waiting for email verification. Click the link in your inbox, then refresh again.':
+    'لسه مستنيين تفعيل الإيميل. دوس على الرابط في بريدك وبعدها حدّث تاني.',
+  'No synced mobile device record found yet. Click Sync Now first.':
+    'لسه مفيش سجل موبايل متزامن. دوس زامن دلوقتي الأول.',
+  'Link Your Android Phone with Email or Google': 'اربط موبايلك الأندرويد بالإيميل أو جوجل',
+  'On your Android phone, open': 'على موبايلك الأندرويد، افتح',
+  'Admin Settings → System → Cloud Account & Sync': 'إعدادات الإدارة ← النظام ← الحساب السحابي والمزامنة',
+  'and sign in with the exact same Email/Password or Google account ({email}). Your phone stays 100% functional offline and syncs whenever internet is available.':
+    'وادخل بنفس الإيميل وكلمة السر أو حساب جوجل ({email}). موبايلك هيفضل شغال 100% من غير نت وهيتزامن أول ما النت يتوفر.',
+  'Sign in with Email/Password or Google to view and manage this phone remotely from any PC.':
+    'ادخل بالإيميل وكلمة السر أو جوجل عشان تتابع وتتحكم في الموبايل ده عن بُعد من أي كمبيوتر.',
+  'Open navigation menu': 'افتح قائمة التنقل',
+  'Close navigation menu': 'اقفل قائمة التنقل',
+  'Account & Sync Status': 'حالة الحساب والمزامنة',
+
+  // 3D / 2D button toggle & accessibility labels
+  '3D': '3D',
+  '2D': '2D',
+  'Button style: 3D Tactile. Switch to 2D Flat.': 'شكل الأزرار: مجسم 3D. اضغط للتحويل لمسطح 2D.',
+  'Button style: 2D Flat. Switch to 3D Tactile.': 'شكل الأزرار: مسطح 2D. اضغط للتحويل لمجسم 3D.',
+
+  // ErrorBoundary & recovery
+  'Recovery Mode': 'وضع الاسترداد',
+  'Reload This Section': 'أعد تحميل القسم ده',
+
+  // Auth, Turnstile, clipboard & network messages
+  'AI prompt request timed out or was cancelled.': 'طلب فكرة اليوم اتأخر أو اتلغى.',
+  'Authentication listener failed.': 'مراقب تسجيل الدخول حصل فيه مشكلة.',
+  'Automated submission rejected.': 'الإرسال التلقائي اترفض.',
+  'Bot verification failed ({status}). Please try again.': 'التحقق من البوت فشل ({status}). جرّب تاني من فضلك.',
+  'Please complete the Turnstile verification challenge first.': 'كمّل تحقق Turnstile الأول من فضلك.',
+  'Please wait {s}s before requesting another prompt.': 'استنى {s} ث قبل ما تطلب فكرة تانية.',
+  'Leave this field empty': 'سيب الخانة دي فاضية',
+  'Failed to sign out.': 'معرفناش نسجل الخروج.',
+  'Too many sign-in attempts. Wait {s}s and try again.': 'محاولات دخول كتير. استنى {s} ث وجرّب تاني.',
+  'Clipboard access is unavailable in this browser. Copy the command manually.': 'الحافظة مش متاحة في المتصفح ده. انسخ الأمر يدويًا.',
+  'Clipboard permission denied. Select and copy the command manually.': 'إذن الحافظة اترفض. حدد الأمر وانسخه يدويًا.',
+  'Copied command to clipboard': 'الأمر اتنسخ للحافظة',
+  'Clipboard access unavailable. Copy the credential manually.': 'الحافظة مش متاحة. انسخ البيانات يدويًا.',
+  'Clipboard permission denied. Copy the credential manually.': 'إذن الحافظة اترفض. انسخ البيانات يدويًا.',
+  'Copied credential to clipboard': 'البيانات اتنسخت للحافظة',
+  'Copy {label}': 'انسخ {label}',
+
+  // Growth, habits, goals, rich notes & pagination
+  'Add your first daily routine above to start tracking streaks.': 'ضيف أول روتين يومي من فوق عشان تبدأ تتابع السلسلة.',
+  'Daily habits and 7-day completion tracker': 'العادات اليومية ومتابعة الإنجاز لآخر 7 أيام',
+  'No daily habits yet': 'مفيش عادات يومية لسه',
+  'Define a measurable target and milestones on the left to start tracking progress.': 'حدد هدف تقدر تقيسه ومراحله على الشمال عشان تبدأ تتابع التقدم.',
+  'No goals added yet': 'مفيش أهداف متضافة لسه',
+  'Create Note': 'اعمل ملاحظة',
+  'No notes match your current filter.': 'مفيش ملاحظات مطابقة للبحث أو الفلتر ده.',
+  'No notes yet. Create your first reflection note.': 'مفيش ملاحظات لسه. اكتب أول ملاحظة تأمل ليك.',
+  'Note formatting controls': 'أدوات تنسيق الملاحظة',
+  'Reset Filters': 'صفّر الفلاتر',
+  Previous: 'السابق',
+  Next: 'التالي',
+  'Load More': 'حمل أكتر',
+  'Page {p} of {total}': 'صفحة {p} من {total}',
+
+  // Cloud sync, telemetry, remote PIN locks & domain/whitelist editors
+  'Cloud listener paused. Local data remains saved safely.': 'مراقب السحابة واقف. بياناتك المحلية محفوظة بأمان.',
+  'Cloud sync failed. Local data remains saved safely.': 'المزامنة السحابية فشلت. بياناتك المحلية محفوظة بأمان.',
+  'Growth sync listener paused. Local data remains saved safely.': 'مراقب مزامنة النمو واقف. بياناتك المحلية محفوظة بأمان.',
+  'Could not load cloud device sync. Local mode stays active.': 'معرفناش نحمّل مزامنة الجهاز السحابية. الوضع المحلي شغال.',
+  'Offline or Firestore unreachable — local mode remains active and will sync when online.':
+    'مفيش نت أو Firestore مش متاح — الوضع المحلي شغال وهيتزامن لما النت يرجع.',
+  'Verify your account email to enable cloud sync. Local mode stays active.':
+    'فعّل إيميل حسابك عشان تشغّل المزامنة السحابية. الوضع المحلي شغال.',
+  'Network unavailable — remote update could not reach your phone.':
+    'مفيش شبكة — التحديث عن بُعد موصلش لموبايلك.',
+  'Failed to load additional synced devices.': 'معرفناش نحمّل الأجهزة المتزامنة التانية.',
+  'Loading cloud device telemetry': 'بنحمّل بيانات الجهاز السحابية',
+  'Loading cloud telemetry...': 'بنحمّل البيانات السحابية...',
+  'Loading...': 'بنحمّل...',
+  'Saving...': 'بنحفظ...',
+  'Verifying...': 'بنتأكد...',
+  'Retry Sync': 'جرّب المزامنة تاني',
+  'Real-Time Cloud Sync': 'مزامنة سحابية لحظية',
+  'Phone Status & Cross-Device Sync': 'حالة الموبايل والمزامنة بين الأجهزة',
+  'Sync This Device Now': 'زامن الجهاز ده دلوقتي',
+  'Showing local device preview': 'بنعرض معاينة الجهاز المحلي',
+  'No cloud snapshot found for this device yet': 'مفيش نسخة سحابية للجهاز ده لسه',
+  'Local settings remain active below. Push your current device snapshot to unlock remote editing.':
+    'الإعدادات المحلية شغالة تحت. ابعت نسخة جهازك الحالية عشان تفتح التعديل عن بُعد.',
+  'Monitor your phone lock status, shields, app time limits, and self-improvement streaks in real time. Mobile kiosk locks stay':
+    'تابع حالة قفل موبايلك والدروع وحدود التطبيقات وسلاسل تطوير النفس لحظيًا. قيود الكشك على الموبايل بتفضل',
+  'Sign in with Email or Google on PC Web (and inside your Android APK Admin Settings → System → Cloud Account & Sync) to sync progress and phone telemetry.':
+    'ادخل بالإيميل أو Google على موقع الكمبيوتر (وجوه تطبيق أندرويد: إعدادات الإدارة ← النظام ← الحساب السحابي والمزامنة) عشان تزامن تقدمك وبيانات الموبايل.',
+  'Unable to verify Admin Password right now. Please try again.':
+    'معرفناش نتأكد من كلمة سر الإدارة دلوقتي. جرّب تاني.',
+  'New Admin Password': 'كلمة سر الإدارة الجديدة',
+  'Confirm new Admin Password': 'أكد كلمة سر الإدارة الجديدة',
+  'Show PIN': 'اعرض الرمز',
+  'Hide PIN': 'اخفي الرمز',
+  'PIN Lock': 'قفل برمز',
+  'PIN Locked': 'مقفول برمز',
+  'Allow this app on Kiosk Home to enable PIN lock': 'اسمح بالتطبيق ده في رئيسية الكشك عشان تفعّل القفل بالرمز',
+  'Require Admin PIN before opening this app': 'اطلب رمز الإدارة قبل فتح التطبيق ده',
+  'Require Admin PIN to open {label}': 'اطلب رمز الإدارة لفتح {label}',
+  '{label} PIN lock {state} remotely.': 'قفل الرمز لـ {label} بقى {state} عن بُعد.',
+  'Web Domains, Blocked Keywords & In-App Whitelist': 'نطاقات الويب والكلمات المحظورة وقائمة التطبيقات المسموحة',
+  'Enter at least one valid allowed browser domain.': 'اكتب نطاق متصفح مسموح صحيح واحد على الأقل.',
+  'Invalid domain format: {d}': 'صيغة النطاق مش صحيحة: {d}',
+  'Invalid package ID in whitelist: {pkg}': 'معرّف الحزمة في القائمة المسموحة مش صحيح: {pkg}',
+  'Strict Anti-Relapse Lock active ({m}m left) — blocked keywords cannot be removed.':
+    'القفل الصارم ضد الانتكاسة شغال (فاضل {m} د) — مينفعش تشيل كلمات محظورة.',
+  'Saved remote browser domains & blocker lists.': 'نطاقات المتصفح وقوائم الحظر عن بُعد اتحفظت.',
+  'Rebooting Device...': 'بنعيد تشغيل الجهاز...',
+  apps: 'تطبيقات',
+  'Software Licensing': 'تراخيص البرنامج',
+
+  // Form validation messages from validation.ts
+  'Enter a habit title.': 'اكتب اسم العادة.',
+  'Enter a task title.': 'اكتب عنوان المهمة.',
+  'Enter a goal title.': 'اكتب عنوان الهدف.',
+  'Enter a milestone.': 'اكتب اسم المرحلة.',
+  'Enter an app name.': 'اكتب اسم التطبيق.',
+  'Title cannot be empty.': 'العنوان مينفعش يكون فاضي.',
+  'Write a reflection before saving.': 'اكتب تأمل قبل ما تحفظ.',
+  'Enter a domain or URL.': 'اكتب نطاق أو رابط.',
 };
+

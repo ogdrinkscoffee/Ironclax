@@ -68,6 +68,7 @@ import com.kiosk.launcher.schedule.ScheduleController
 import com.kiosk.launcher.schedule.ScheduleParse
 import com.kiosk.launcher.service.KioskGuardAccessibilityService
 import com.kiosk.launcher.service.ScreenLockService
+import com.kiosk.launcher.sync.CloudSyncManager
 import com.kiosk.launcher.update.UpdateInstaller
 import com.kiosk.launcher.update.UpdateManager
 import com.kiosk.launcher.update.UpdateManifest
@@ -76,12 +77,13 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.min
 
-class AdminSettingsActivity : AppCompatActivity() {
+class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListener {
 
     private lateinit var prefs: KioskPreferences
     private lateinit var policy: DevicePolicyHelper
     private lateinit var appRepo: InstalledAppsRepository
     private lateinit var updates: UpdateManager
+    private lateinit var cloudSync: CloudSyncManager
 
     private lateinit var adminScroll: NestedScrollView
     private lateinit var adminContent: LinearLayout
@@ -100,6 +102,7 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     // Section cards
     private lateinit var cardOwner: View
+    private lateinit var cardCloudSync: View
     private lateinit var cardBackupRestore: View
     private lateinit var cardDigitalDetox: View
     private lateinit var cardSecurity: View
@@ -219,6 +222,24 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var backupExportButton: MaterialButton
     private lateinit var backupImportButton: MaterialButton
 
+    // Cloud Account & PC Sync
+    private lateinit var cloudSyncStatus: TextView
+    private lateinit var cloudSyncDetail: TextView
+    private lateinit var cloudSyncError: TextView
+    private lateinit var cloudAuthForm: View
+    private lateinit var cloudEmailInput: TextInputEditText
+    private lateinit var cloudPasswordInput: TextInputEditText
+    private lateinit var cloudSignInEmailButton: MaterialButton
+    private lateinit var cloudCreateAccountButton: MaterialButton
+    private lateinit var cloudForgotPasswordButton: MaterialButton
+    private lateinit var cloudGoogleSignInButton: MaterialButton
+    private lateinit var cloudSignedInActions: View
+    private lateinit var cloudVerifyBanner: View
+    private lateinit var cloudResendVerifyButton: MaterialButton
+    private lateinit var cloudRefreshVerifyButton: MaterialButton
+    private lateinit var cloudSyncNowButton: MaterialButton
+    private lateinit var cloudSignOutButton: MaterialButton
+
     // In-App Updates
     private lateinit var updateStatus: TextView
     private lateinit var updateDetail: TextView
@@ -288,16 +309,27 @@ class AdminSettingsActivity : AppCompatActivity() {
         policy = DevicePolicyHelper(this)
         appRepo = InstalledAppsRepository(this)
         updates = UpdateManager(this)
+        cloudSync = CloudSyncManager.getInstance(this)
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
         toolbar.setNavigationOnClickListener { finish() }
+        AppearanceController.updateToolbarButtonStyleMenu(toolbar, prefs.buttonStyle)
         toolbar.setOnMenuItemClickListener { item ->
-            if (item.itemId == R.id.actionOpenSystemSettings) {
-                openSystemSettings(Intent(Settings.ACTION_SETTINGS), fallbackIntent = null)
-                true
-            } else {
-                false
+            when (item.itemId) {
+                R.id.actionOpenSystemSettings -> {
+                    openSystemSettings(Intent(Settings.ACTION_SETTINGS), fallbackIntent = null)
+                    true
+                }
+                R.id.actionToggleButtonStyle -> {
+                    val nextStyle = AppearancePolicy.nextToggledButtonStyle(prefs.buttonStyle)
+                    prefs.buttonStyle = nextStyle
+                    AppearanceController.updateToolbarButtonStyleMenu(toolbar, nextStyle)
+                    AppearanceController.applyButtonStyle(findViewById(android.R.id.content), nextStyle)
+                    renderDisplay()
+                    true
+                }
+                else -> false
             }
         }
 
@@ -314,6 +346,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         val sectionSystem = findViewById<View>(R.id.sectionSystem)
 
         cardOwner = findViewById(R.id.cardOwner)
+        cardCloudSync = findViewById(R.id.cardCloudSync)
         cardBackupRestore = findViewById(R.id.cardBackupRestore)
         cardDigitalDetox = findViewById(R.id.cardDigitalDetox)
         cardSecurity = findViewById(R.id.cardSecurity)
@@ -365,7 +398,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 icon = findViewById(R.id.navIconSystem),
                 label = findViewById(R.id.navLabelSystem),
                 section = sectionSystem,
-                entranceCards = listOf(cardOwner, cardBackupRestore, cardGuardPermissions, cardAdminWindow, cardUpdate)
+                entranceCards = listOf(cardOwner, cardCloudSync, cardBackupRestore, cardGuardPermissions, cardAdminWindow, cardUpdate)
             )
         )
         activeSectionIndex = (savedInstanceState?.getInt(STATE_ACTIVE_SECTION, INDEX_SECURITY) ?: INDEX_SECURITY)
@@ -477,6 +510,24 @@ class AdminSettingsActivity : AppCompatActivity() {
         backupImportButton = findViewById(R.id.backupImportButton)
         setupBackupRestoreUi()
 
+        cloudSyncStatus = findViewById(R.id.cloudSyncStatus)
+        cloudSyncDetail = findViewById(R.id.cloudSyncDetail)
+        cloudSyncError = findViewById(R.id.cloudSyncError)
+        cloudAuthForm = findViewById(R.id.cloudAuthForm)
+        cloudEmailInput = findViewById(R.id.cloudEmailInput)
+        cloudPasswordInput = findViewById(R.id.cloudPasswordInput)
+        cloudSignInEmailButton = findViewById(R.id.cloudSignInEmailButton)
+        cloudCreateAccountButton = findViewById(R.id.cloudCreateAccountButton)
+        cloudForgotPasswordButton = findViewById(R.id.cloudForgotPasswordButton)
+        cloudGoogleSignInButton = findViewById(R.id.cloudGoogleSignInButton)
+        cloudSignedInActions = findViewById(R.id.cloudSignedInActions)
+        cloudVerifyBanner = findViewById(R.id.cloudVerifyBanner)
+        cloudResendVerifyButton = findViewById(R.id.cloudResendVerifyButton)
+        cloudRefreshVerifyButton = findViewById(R.id.cloudRefreshVerifyButton)
+        cloudSyncNowButton = findViewById(R.id.cloudSyncNowButton)
+        cloudSignOutButton = findViewById(R.id.cloudSignOutButton)
+        setupCloudSyncUi()
+
         setupAdminWindowUi()
         setupGuardPermissionsUi()
         setupHomeLayoutUi()
@@ -536,6 +587,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             policy.applyPolicy()
             renderRecoveryState()
             renderPolicyLog()
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
             toast(getString(R.string.panic_cleared))
         }
         findViewById<View>(R.id.openBrowserButton).setOnClickListener {
@@ -570,12 +622,14 @@ class AdminSettingsActivity : AppCompatActivity() {
             policy.applyPolicy()
             modeHint.text = modeDescription(prefs.kioskMode)
             if (loadedApps.isNotEmpty()) updateAppsSummaryHint(loadedApps)
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
         }
 
         allowAllSwitch.setOnCheckedChangeListener { _, checked ->
             prefs.allowAllApps = checked
             policy.applyPolicy()
             if (loadedApps.isEmpty()) renderAllowList() else renderAllowListRows(loadedApps)
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
         }
 
         holdToRemoveSwitch.setOnCheckedChangeListener { _, checked ->
@@ -608,6 +662,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             renderCustomLockScreenStatus()
             if (loadedApps.isEmpty()) renderAllowList() else renderAllowListRows(loadedApps)
             renderPolicyLog()
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
         }
 
     }
@@ -623,6 +678,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         scheduleWindowsInput.setText(prefs.scheduleWindows)
 
         renderOwner()
+        renderCloudSync()
         renderDigitalDetox()
         renderDefaultLauncher()
         renderRecoveryState()
@@ -639,10 +695,14 @@ class AdminSettingsActivity : AppCompatActivity() {
         renderSchedule()
         renderAllowList()
         renderPolicyLog()
+        AppearanceController.updateToolbarButtonStyleMenu(findViewById(R.id.toolbar), prefs.buttonStyle)
+        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
     }
 
     override fun onResume() {
         super.onResume()
+        cloudSync.addListener(this)
+        cloudSync.startIfSignedIn()
         syncSystemBarAppearance(prefs)
         if (prefs.isDigitalDetoxActive()) {
             val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs())
@@ -657,6 +717,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             policy.applyPolicy()
             ScreenLockService.sync(this)
             renderOwner()
+            renderCloudSync()
             renderDigitalDetox()
             renderDefaultLauncher()
             renderCustomLockScreenStatus()
@@ -685,7 +746,20 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        cloudSync.removeListener(this)
         handler.removeCallbacks(adminWindowTick)
+    }
+
+    override fun onCloudStateChanged() {
+        if (!isFinishing && !isDestroyed) {
+            renderCloudSync()
+        }
+    }
+
+    override fun onRemotePolicyApplied() {
+        if (!isFinishing && !isDestroyed) {
+            renderAllSections()
+        }
     }
 
     private fun applyResponsiveWidth() {
@@ -812,6 +886,18 @@ class AdminSettingsActivity : AppCompatActivity() {
                 )
             )
             AppearanceController.applyLocale(nextLocale)
+        }
+        val is3D = AppearancePolicy.is3D(prefs.buttonStyle)
+        addToggle(
+            displayTogglesContainer,
+            getString(R.string.display_button_style_title),
+            getString(R.string.display_button_style_desc),
+            is3D
+        ) { enable3D ->
+            val nextStyle = if (enable3D) AppearancePolicy.BUTTON_STYLE_3D else AppearancePolicy.BUTTON_STYLE_2D
+            prefs.buttonStyle = nextStyle
+            AppearanceController.updateToolbarButtonStyleMenu(findViewById(R.id.toolbar), nextStyle)
+            AppearanceController.applyButtonStyle(findViewById(android.R.id.content), nextStyle)
         }
         addToggle(
             displayTogglesContainer,
@@ -1038,6 +1124,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                         ScreenLockService.sync(this)
                         prefs.logPolicy(getString(R.string.log_backup_imported_fmt, result.appliedFields))
                         renderAllSections()
+                        CloudSyncManager.scheduleSyncIfSignedIn(this)
                         toast(getString(R.string.backup_import_success_fmt, result.appliedFields))
                     }
                     is KioskConfigBackup.ImportResult.Invalid -> {
@@ -1046,6 +1133,163 @@ class AdminSettingsActivity : AppCompatActivity() {
                 }
             }
             .show()
+    }
+
+    // --------------------------------------------------------- cloud account & PC sync
+    private fun setupCloudSyncUi() {
+        cloudSignInEmailButton.setOnClickListener {
+            val email = cloudEmailInput.text?.toString().orEmpty().trim()
+            val password = cloudPasswordInput.text?.toString().orEmpty()
+            cloudSync.signInWithEmail(email, password) { ok, err ->
+                if (isFinishing || isDestroyed) return@signInWithEmail
+                if (ok) {
+                    cloudPasswordInput.setText("")
+                    toast(getString(R.string.cloud_signed_in_toast))
+                } else if (!err.isNullOrBlank()) {
+                    toast(err)
+                }
+                renderCloudSync()
+            }
+        }
+
+        cloudCreateAccountButton.setOnClickListener {
+            val email = cloudEmailInput.text?.toString().orEmpty().trim()
+            val password = cloudPasswordInput.text?.toString().orEmpty()
+            cloudSync.signUpWithEmail(email, password) { ok, err ->
+                if (isFinishing || isDestroyed) return@signUpWithEmail
+                if (ok) {
+                    cloudPasswordInput.setText("")
+                    toast(getString(R.string.cloud_account_created_verify_toast))
+                } else if (!err.isNullOrBlank()) {
+                    toast(err)
+                }
+                renderCloudSync()
+            }
+        }
+
+        cloudForgotPasswordButton.setOnClickListener {
+            val email = cloudEmailInput.text?.toString().orEmpty().trim()
+            cloudSync.sendPasswordReset(email) { ok, err ->
+                if (isFinishing || isDestroyed) return@sendPasswordReset
+                toast(
+                    if (ok) getString(R.string.cloud_reset_sent_toast)
+                    else err ?: getString(R.string.cloud_enter_email)
+                )
+            }
+        }
+
+        cloudGoogleSignInButton.setOnClickListener {
+            cloudSync.signInWithGoogle(this) { ok, err ->
+                if (isFinishing || isDestroyed) return@signInWithGoogle
+                if (ok) {
+                    toast(getString(R.string.cloud_signed_in_toast))
+                } else if (!err.isNullOrBlank()) {
+                    toast(err)
+                }
+                renderCloudSync()
+            }
+        }
+
+        cloudResendVerifyButton.setOnClickListener {
+            cloudSync.sendVerificationEmail { ok, err ->
+                if (isFinishing || isDestroyed) return@sendVerificationEmail
+                toast(
+                    if (ok) getString(R.string.cloud_verify_sent_toast)
+                    else err ?: getString(R.string.cloud_auth_failed)
+                )
+            }
+        }
+
+        cloudRefreshVerifyButton.setOnClickListener {
+            cloudSync.refreshVerificationStatus { ok, err ->
+                if (isFinishing || isDestroyed) return@refreshVerificationStatus
+                if (ok) {
+                    toast(getString(R.string.cloud_synced_toast))
+                } else if (!err.isNullOrBlank()) {
+                    toast(err)
+                }
+                renderCloudSync()
+            }
+        }
+
+        cloudSyncNowButton.setOnClickListener {
+            cloudSync.pushNow { ok, err ->
+                if (isFinishing || isDestroyed) return@pushNow
+                toast(
+                    if (ok) getString(R.string.cloud_synced_toast)
+                    else err ?: getString(R.string.cloud_sync_failed)
+                )
+                renderCloudSync()
+            }
+        }
+
+        cloudSignOutButton.setOnClickListener {
+            cloudSync.signOut()
+            toast(getString(R.string.cloud_signed_out_toast))
+            renderCloudSync()
+        }
+    }
+
+    private fun renderCloudSync() {
+        val user = cloudSync.currentUser()
+        val busy = cloudSync.syncBusy
+        val err = cloudSync.lastError
+
+        cloudSignInEmailButton.isEnabled = !busy
+        cloudCreateAccountButton.isEnabled = !busy
+        cloudForgotPasswordButton.isEnabled = !busy
+        cloudGoogleSignInButton.isEnabled = !busy
+        cloudResendVerifyButton.isEnabled = !busy
+        cloudRefreshVerifyButton.isEnabled = !busy
+        cloudSyncNowButton.isEnabled = !busy && user?.isEmailVerified == true
+        cloudSignOutButton.isEnabled = !busy
+
+        if (!err.isNullOrBlank()) {
+            cloudSyncError.text = err
+            cloudSyncError.visibility = View.VISIBLE
+        } else {
+            cloudSyncError.visibility = View.GONE
+        }
+
+        if (user == null) {
+            cloudSyncStatus.setText(R.string.cloud_status_signed_out)
+            cloudSyncStatus.setTextColor(colorOf(R.color.text_primary))
+            cloudSyncDetail.setText(R.string.cloud_detail_signed_out)
+            cloudAuthForm.visibility = View.VISIBLE
+            cloudSignedInActions.visibility = View.GONE
+            return
+        }
+
+        cloudAuthForm.visibility = View.GONE
+        cloudSignedInActions.visibility = View.VISIBLE
+
+        val emailLabel = user.email?.takeIf { it.isNotBlank() } ?: user.uid.take(12)
+        if (!user.isEmailVerified) {
+            cloudSyncStatus.setText(R.string.cloud_status_unverified)
+            cloudSyncStatus.setTextColor(colorOf(R.color.danger))
+            cloudSyncDetail.text = getString(R.string.cloud_detail_unverified_fmt, emailLabel)
+            cloudVerifyBanner.visibility = View.VISIBLE
+            cloudSyncNowButton.visibility = View.GONE
+            return
+        }
+
+        cloudVerifyBanner.visibility = View.GONE
+        cloudSyncNowButton.visibility = View.VISIBLE
+        cloudSyncStatus.text = getString(R.string.cloud_status_verified_fmt, emailLabel)
+        cloudSyncStatus.setTextColor(colorOf(R.color.accent))
+
+        cloudSyncDetail.text = when {
+            busy -> getString(R.string.cloud_syncing_now)
+            prefs.cloudLastSyncedAtMs > 0L -> {
+                val fmt = SimpleDateFormat("HH:mm · d MMM", AppearanceController.currentLocale(this))
+                getString(
+                    R.string.cloud_last_synced_fmt,
+                    fmt.format(Date(prefs.cloudLastSyncedAtMs)),
+                    prefs.cloudDeviceId
+                )
+            }
+            else -> getString(R.string.cloud_last_synced_never, prefs.cloudDeviceId)
+        }
     }
 
     // --------------------------------------------------------------- digital detox
@@ -1258,6 +1502,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             renderDefaultLauncher()
             renderCustomLockScreenStatus()
             renderPolicyLog()
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
             return
         }
         pendingHomeRequest = true
@@ -1280,6 +1525,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         renderDefaultLauncher()
         renderCustomLockScreenStatus()
         renderPolicyLog()
+        CloudSyncManager.scheduleSyncIfSignedIn(this)
         if (cleared && !policy.isDefaultLauncher) {
             prefs.logPolicy(getString(R.string.log_default_launcher_off))
             toast(getString(R.string.default_launcher_cleared))
@@ -1332,6 +1578,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         renderAdminWindow()
         scheduleAdminWindowTick()
         renderPolicyLog()
+        CloudSyncManager.scheduleSyncIfSignedIn(this)
     }
 
     private fun renderRecoveryState() {
@@ -2018,6 +2265,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     private fun applyLocks() {
         policy.applyPolicy()
         renderPolicyLog()
+        CloudSyncManager.scheduleSyncIfSignedIn(this)
     }
 
     private fun addToggle(
@@ -2451,6 +2699,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 renderSchedule()
                 renderCustomLockScreenStatus()
                 renderPolicyLog()
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
                 toast(getString(R.string.schedule_saved))
             }
         }
@@ -2548,6 +2797,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             passwordCheck.alpha = if (passwordEnabled) 1f else 0.45f
             passwordCheck.setOnCheckedChangeListener { _, checked ->
                 prefs.setAppPasswordRequired(entry.packageName, checked)
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
             }
 
             val switch = row.findViewById<SwitchMaterial>(R.id.toggleSwitch)
@@ -2567,6 +2817,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 passwordCheck.alpha = if (nextPasswordEnabled) 1f else 0.45f
                 updateAppsSummaryHint(installed)
                 policy.applyPolicy()
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
             }
 
             row.setOnClickListener {
@@ -2602,6 +2853,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         prefs.logPolicy(getString(R.string.log_browser_allowlist_fmt, domains.size, keywords.size))
         toast(getString(R.string.domains_saved_fmt, domains.size, keywords.size))
         renderPolicyLog()
+        CloudSyncManager.scheduleSyncIfSignedIn(this)
     }
 
     // ------------------------------------------------------------------------ PIN
@@ -2619,6 +2871,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 prefs.logPolicy(getString(R.string.log_passcode_changed))
                 toast(getString(R.string.passcode_updated))
                 renderPolicyLog()
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
             }
         )
     }

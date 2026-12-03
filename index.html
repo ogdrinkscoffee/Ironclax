@@ -38,6 +38,8 @@
           }
           document.documentElement.lang = locale;
           document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
+          var buttonStyle = localStorage.getItem('kioskos_button_style_v1');
+          document.documentElement.dataset.buttonStyle = buttonStyle === '2d' ? '2d' : '3d';
         } catch (e) {}
       })();
     </script>

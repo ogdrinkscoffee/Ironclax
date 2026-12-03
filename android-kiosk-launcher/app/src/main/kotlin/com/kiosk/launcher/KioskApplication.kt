@@ -86,6 +86,7 @@ class KioskApplication : Application() {
         // and a release pass whenever the kiosk is off or another launcher owns Home.
         policy.applyPolicy()
         ScreenLockService.sync(this)
+        runCatching { com.kiosk.launcher.sync.CloudSyncManager.getInstance(this).startIfSignedIn() }
         registerPackageUpdates()
         registerWatchdogSignals()
         installCrashHandler()

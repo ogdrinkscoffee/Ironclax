@@ -12,6 +12,8 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.kiosk.launcher.R
 import com.kiosk.launcher.diagnostics.DiagnosticsCollector
 import com.kiosk.launcher.diagnostics.DiagnosticsReport
+import com.kiosk.launcher.admin.AppearancePolicy
+import com.kiosk.launcher.data.KioskPreferences
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,6 +26,7 @@ class DiagnosticsActivity : AppCompatActivity() {
 
     private lateinit var reportView: TextView
     private var report: String = ""
+    private lateinit var prefs: KioskPreferences
 
     private val fileNameFormat = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US)
 
@@ -36,9 +39,23 @@ class DiagnosticsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_diagnostics)
 
+        prefs = KioskPreferences(this)
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
         toolbar.setNavigationOnClickListener { finish() }
+        toolbar.inflateMenu(R.menu.menu_screen_toolbar)
+        AppearanceController.updateToolbarButtonStyleMenu(toolbar, prefs.buttonStyle)
+        toolbar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.actionToggleButtonStyle) {
+                val next = AppearancePolicy.nextToggledButtonStyle(prefs.buttonStyle)
+                prefs.buttonStyle = next
+                AppearanceController.updateToolbarButtonStyleMenu(toolbar, next)
+                AppearanceController.applyButtonStyle(findViewById(android.R.id.content), next)
+                true
+            } else {
+                false
+            }
+        }
         applyEdgeToEdge(toolbar, findViewById(R.id.diagnosticsScroll))
 
         reportView = findViewById(R.id.diagnosticsReport)
@@ -50,6 +67,14 @@ class DiagnosticsActivity : AppCompatActivity() {
         }
 
         render()
+        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
+        AppearanceController.updateToolbarButtonStyleMenu(toolbar, prefs.buttonStyle)
+        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
     }
 
     private fun render() {

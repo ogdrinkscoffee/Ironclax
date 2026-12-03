@@ -34,6 +34,7 @@ import com.kiosk.launcher.selfimprovement.Notebooks
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.selfimprovement.TaskFilters
 import com.kiosk.launcher.selfimprovement.TaskPriorities
+import com.kiosk.launcher.sync.CloudSyncManager
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -109,6 +110,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                 running = false
                 val completedMins = (totalSeconds / 60).coerceAtLeast(1)
                 repo.recordFocusSession(completedMins)
+                CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                 toast(getString(R.string.focus_complete_toast, completedMins))
                 renderFocusToday()
                 timerStartButton.text = getString(R.string.timer_start)
@@ -141,6 +143,19 @@ class SelfImprovementActivity : AppCompatActivity() {
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
         toolbar.setNavigationOnClickListener { finish() }
+        toolbar.inflateMenu(R.menu.menu_screen_toolbar)
+        AppearanceController.updateToolbarButtonStyleMenu(toolbar, prefs.buttonStyle)
+        toolbar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.actionToggleButtonStyle) {
+                val next = AppearancePolicy.nextToggledButtonStyle(prefs.buttonStyle)
+                prefs.buttonStyle = next
+                AppearanceController.updateToolbarButtonStyleMenu(toolbar, next)
+                AppearanceController.applyButtonStyle(findViewById(android.R.id.content), next)
+                true
+            } else {
+                false
+            }
+        }
         applyEdgeToEdge(toolbar, findViewById(R.id.siScroll))
 
         bindViews()
@@ -192,6 +207,13 @@ class SelfImprovementActivity : AppCompatActivity() {
         outState.putInt(STATE_URGE_LEFT, urgeSecondsLeft)
         outState.putInt(STATE_SECTION, selectedSectionId)
         outState.putBoolean(STATE_URGE_OPEN, urgePanel.visibility == View.VISIBLE)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
+        AppearanceController.updateToolbarButtonStyleMenu(toolbar, prefs.buttonStyle)
+        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
     }
 
     override fun onDestroy() {
@@ -265,6 +287,7 @@ class SelfImprovementActivity : AppCompatActivity() {
     private fun wireOverview() {
         findViewById<View>(R.id.siMarkClean).setOnClickListener {
             val logged = repo.markCleanDay()
+            if (logged) CloudSyncManager.scheduleSyncIfSignedIn(this)
             toast(getString(if (logged) R.string.streak_logged_today else R.string.streak_already_logged))
             renderOverview()
             renderCharts()
@@ -276,6 +299,7 @@ class SelfImprovementActivity : AppCompatActivity() {
         findViewById<View>(R.id.siUrgeClose).setOnClickListener { closeUrgePanel() }
         findViewById<View>(R.id.siLogVictory).setOnClickListener {
             repo.logUrgeVictory()
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
             toast(getString(R.string.urge_logged))
             closeUrgePanel()
             renderOverview()
@@ -283,6 +307,7 @@ class SelfImprovementActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.siWhySave).setOnClickListener {
             repo.whyIStarted = whyInput.text.toString()
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
             toast(getString(R.string.reminder_saved))
         }
 
@@ -329,6 +354,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             repo.addHabit(input.text.toString(), category)
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
             input.setText("")
             renderHabits()
             renderOverview()
@@ -349,6 +375,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                 TaskPriorities.MEDIUM
             }
             repo.addTask(input.text.toString(), priority, timeInput.text.toString())
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
             input.setText("")
             timeInput.setText("")
             renderTasks()
@@ -496,6 +523,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                     isClickable = true
                     setOnClickListener {
                         repo.toggleHabitDay(habit.id, day)
+                        CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                         renderHabits()
                         renderOverview()
                         renderCharts()
@@ -513,6 +541,7 @@ class SelfImprovementActivity : AppCompatActivity() {
 
             row.findViewById<View>(R.id.rowDelete).setOnClickListener {
                 repo.removeHabit(habit.id)
+                CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                 renderHabits()
                 renderOverview()
                 renderCharts()
@@ -552,12 +581,14 @@ class SelfImprovementActivity : AppCompatActivity() {
 
             check.setOnCheckedChangeListener { _, checked ->
                 repo.setTaskDone(task.id, checked)
+                CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                 strike(title, checked)
                 renderOverview()
                 renderTasks()
             }
             row.findViewById<View>(R.id.rowDelete).setOnClickListener {
                 repo.removeTask(task.id)
+                CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                 renderTasks()
                 renderOverview()
             }
@@ -595,6 +626,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                 strike(title, milestone.done)
                 check.setOnCheckedChangeListener { _, _ ->
                     repo.toggleMilestone(goal.id, milestone.id)
+                    CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                     renderGoals()
                     renderOverview()
                 }
@@ -605,11 +637,13 @@ class SelfImprovementActivity : AppCompatActivity() {
             card.findViewById<View>(R.id.goalMilestoneAdd).setOnClickListener {
                 if (milestoneInput.text.isBlank()) return@setOnClickListener
                 repo.addMilestone(goal.id, milestoneInput.text.toString())
+                CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                 renderGoals()
                 renderOverview()
             }
             card.findViewById<View>(R.id.goalDelete).setOnClickListener {
                 repo.removeGoal(goal.id)
+                CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                 renderGoals()
                 renderOverview()
             }
@@ -644,12 +678,14 @@ class SelfImprovementActivity : AppCompatActivity() {
             )
             pin.setOnClickListener {
                 repo.toggleNotePinned(note.id)
+                CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                 renderNotes()
             }
 
             card.setOnClickListener { showNoteDialog(note) }
             card.findViewById<View>(R.id.noteDelete).setOnClickListener {
                 repo.removeNote(note.id)
+                CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                 renderNotes()
             }
             notesContainer.addView(card)
@@ -682,6 +718,7 @@ class SelfImprovementActivity : AppCompatActivity() {
         val elapsedMinutes = ((totalSeconds - secondsLeft) / 60).takeIf { it > 0 }
             ?: (totalSeconds / 60)
         repo.recordFocusSession(elapsedMinutes)
+        CloudSyncManager.scheduleSyncIfSignedIn(this)
         secondsLeft = totalSeconds
         timerStartButton.text = getString(R.string.timer_start)
         renderTimer()
@@ -764,6 +801,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.confirm_reset) { _, _ ->
                 repo.resetCleanStreak()
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
                 toast(getString(R.string.reset_streak_done))
                 renderOverview()
                 renderCharts()
@@ -813,6 +851,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                     whyInput.text.toString(),
                     milestonesInput.text.toString().split("\n")
                 )
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
                 renderGoals()
                 renderOverview()
             }
@@ -862,6 +901,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                         getString(R.string.note_untitled)
                     )
                 }
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
                 renderNotes()
                 renderOverview()
             }

@@ -275,7 +275,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
               whileTap={{ scale: 0.96 }}
               transition={{ duration: 0.12, ease: EASE_SETTLE }}
               onClick={() => setPolicySection(tab.id)}
-              className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+              className={`relative min-h-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
                 active
                   ? 'text-slate-900 dark:text-white'
                   : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -316,7 +316,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
           <button
             type="button"
             onClick={onResetAll}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{tr("Reset State")}</span>
@@ -418,7 +418,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 type="button"
                 aria-pressed={state.kioskMode === opt.id}
                 onClick={() => onSetKioskMode(opt.id)}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`min-h-10 px-3 py-2 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${
                   state.kioskMode === opt.id
                     ? 'bg-sky-600 border-sky-600 text-white'
                     : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
@@ -454,7 +454,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
             <button
               type="button"
               onClick={() => setBlockerAlert(null)}
-              className="text-amber-800 dark:text-amber-300 font-semibold px-1.5 shrink-0"
+              className="min-h-10 text-amber-800 dark:text-amber-300 font-semibold px-2.5 shrink-0"
             >{"\n              "}{tr("Close")}{"\n            "}</button>
           </div>
         )}
@@ -465,7 +465,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
             return (
               <div key={row.key} className="py-2.5 flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  <div className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 break-all">
                     {row.apiCall}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{tr(row.detail)}</p>
@@ -478,7 +478,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                     const res = onToggleBlockerShield(row.key);
                     setBlockerAlert(res.ok ? null : res.error ?? null);
                   }}
-                  className={`min-w-[82px] px-2.5 py-1 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  className={`min-h-10 min-w-[82px] px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                     active
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
                       : 'bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
@@ -517,7 +517,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                   const res = onSetFamilyDnsMode(opt.id);
                   setBlockerAlert(res.ok ? null : res.error ?? null);
                 }}
-                className={`px-2.5 py-1 rounded-lg border text-xs font-semibold whitespace-nowrap ${
+                className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap ${
                   shields.familyDnsMode === opt.id
                     ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
                     : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
@@ -542,7 +542,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 const res = onTestInAppBrowser('com.instagram.android');
                 setBlockerAlert(res.reason);
               }}
-              className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
+              className="min-h-10 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
             >{"\n              "}{tr("Simulate Instagram In-App Link")}{"\n            "}</button>
             <button
               type="button"
@@ -550,7 +550,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 const res = onTestInAppBrowser('com.Slack');
                 setBlockerAlert(res.reason);
               }}
-              className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
+              className="min-h-10 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
             >{"\n              "}{tr("Simulate Slack In-App Link")}{"\n            "}</button>
             {strictLockRemaining > 0 && (
               <span className="font-mono text-[11px] font-semibold text-amber-800 dark:text-amber-300 tabular-nums">{"\n                "}{tr("Strict Lock:")}{" "}{strictLockRemaining}m
@@ -583,7 +583,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
             <button
               type="button"
               onClick={() => setLimitAlert(null)}
-              className="text-amber-800 dark:text-amber-300 font-semibold px-1.5 shrink-0"
+              className="min-h-10 text-amber-800 dark:text-amber-300 font-semibold px-2.5 shrink-0"
             >{"\n              "}{tr("Close")}{"\n            "}</button>
           </div>
         )}
@@ -605,7 +605,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                   const res = onSetFocusBlockSession(25);
                   setLimitAlert(res.ok ? null : res.error ?? null);
                 }}
-                className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
+                className="min-h-10 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
               >{"\n                "}{tr("Focus 25m")}{"\n              "}</button>
               {focusBlockRemaining > 0 && (
                 <button
@@ -614,7 +614,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                     const res = onSetFocusBlockSession(0);
                     setLimitAlert(res.ok ? null : res.error ?? null);
                   }}
-                  className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
+                  className="min-h-10 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
                 >{"\n                  "}{tr("Stop")}{"\n                "}</button>
               )}
             </div>
@@ -640,7 +640,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 });
                 setLimitAlert(res.ok ? null : res.error ?? null);
               }}
-              className={`px-2.5 py-1 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 ${
+              className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 ${
                 downtimeActive
                   ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
                   : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -664,14 +664,14 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                     res.ok ? tr("Applied 5m/day limit to Kiosk Browser.") : res.error ?? null
                   );
                 }}
-                className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
+                className="min-h-10 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
               >{"\n                "}{tr("Cap Kiosk Browser 5m")}{"\n              "}</button>
               {((state.appTimeLimits ?? {})[KIOSK_BROWSER_PACKAGE] ?? 0) > 0 && (
                 <>
                   <button
                     type="button"
                     onClick={() => onAdvanceAppUsage(KIOSK_BROWSER_PACKAGE, 300)}
-                    className="px-2.5 py-1 rounded border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-[11px] font-medium text-amber-900 dark:text-amber-200 whitespace-nowrap"
+                    className="min-h-10 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-[11px] font-medium text-amber-900 dark:text-amber-200 whitespace-nowrap"
                   >{"\n                    "}{tr("+5m Browser Use")}{"\n                  "}</button>
                   <button
                     type="button"
@@ -679,7 +679,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                       const res = onResetAppUsage(KIOSK_BROWSER_PACKAGE);
                       setLimitAlert(res.ok ? tr("Reset Kiosk Browser usage for today.") : res.error ?? null);
                     }}
-                    className="px-2.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+                    className="min-h-10 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
                   >{"\n                    "}{tr("Reset Usage")}{"\n                  "}</button>
                 </>
               )}
@@ -760,7 +760,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                   aria-checked={configured}
                   aria-label={meta.title}
                   onClick={() => onToggleAdminRestriction(key)}
-                  className={`min-w-[82px] px-2.5 py-1 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  className={`min-h-10 min-w-[82px] px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                     active
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
                       : isTempLifted || (configured && !state.isDeviceOwner)
@@ -805,7 +805,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
             return (
               <div key={row.key} className="py-2.5 flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  <div className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 break-all">
                     {row.apiCall}
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{tr(row.detail)}</p>
@@ -815,7 +815,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                   role="switch"
                   aria-checked={checked}
                   onClick={() => onToggleHardwarePolicy(row.key)}
-                  className={`min-w-[82px] px-2.5 py-1 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  className={`min-h-10 min-w-[82px] px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                     enforced
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
                       : checked
@@ -941,7 +941,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
               type="button"
               onClick={() => setShowHiddenScore((prev) => !prev)}
               aria-label={showHiddenScore ? tr("Hide hidden distrust score") : tr("Reveal hidden distrust score")}
-              className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0"
+              className="min-h-10 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0"
             >
               {showHiddenScore ? (
                 <>
@@ -990,7 +990,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 }
                 onTriggerPanic();
               }}
-              className="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold whitespace-nowrap"
+              className="min-h-10 px-3 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold whitespace-nowrap"
             >
               {tr("Trigger Emergency Panic")}
             </button>
@@ -1002,7 +1002,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                   if (!canTrigger('clear_panic', 400)) return;
                   onClearPanicLockdown();
                 }}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
+                className="min-h-10 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap"
               >
                 {tr("Clear Panic Lock")}
               </button>
@@ -1018,7 +1018,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 if (!canTrigger('rapid_toggles', 500)) return;
                 onSimulateRapidAdminToggles();
               }}
-              className="px-3 py-1.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 text-xs font-semibold text-red-900 dark:text-red-200 whitespace-nowrap"
+              className="min-h-10 px-3 py-2 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900/60 text-xs font-semibold text-red-900 dark:text-red-200 whitespace-nowrap"
             >
               {tr("Simulate Rapid Admin Toggles (4x)")}
             </button>
@@ -1028,7 +1028,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 if (!canTrigger('reset_tamper', 400)) return;
                 onResetTamperDiagnostics();
               }}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
+              className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
             >
               {tr("Reset Diagnostics")}
             </button>
@@ -1087,7 +1087,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 >
                   <div className="min-w-0">
                     <div
-                      className={`font-mono text-xs font-medium truncate ${
+                      className={`font-mono text-xs font-medium break-all ${
                         isTamper ? 'text-red-900 dark:text-red-200 font-semibold' : 'text-slate-900 dark:text-slate-100'
                       }`}
                     >
@@ -1126,7 +1126,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
               type="button"
               disabled={!eventsPagination.hasPrev}
               onClick={() => setEventsPage(eventsPagination.page - 1)}
-              className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+              className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
             >
               {tr("Previous")}
             </button>
@@ -1137,7 +1137,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
               type="button"
               disabled={!eventsPagination.hasNext}
               onClick={() => setEventsPage(eventsPagination.page + 1)}
-              className="px-3 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+              className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
             >
               {tr("Next")}
             </button>

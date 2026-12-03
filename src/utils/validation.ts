@@ -244,13 +244,50 @@ export const quickDiaryFormSchema = z.object({
 
 const isoDateStringSchema = z.string().trim().max(20).transform(stripControlChars);
 
-export const focusSessionSchema = z.object({
-  id: z.string().trim().min(1).max(80).transform(stripControlChars),
-  date: isoDateStringSchema,
-  minutes: z.coerce.number().int().min(1).max(1440).catch(25),
-  label: z.string().trim().min(1).max(140).transform(stripControlChars).catch('Deep Focus Session'),
-  completedAt: z.string().trim().max(20).transform(stripControlChars).catch('00:00'),
-});
+function formatLocalEpochMsDate(ms: number): string {
+  const d = new Date(ms);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatLocalEpochMsTime(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+export const focusSessionSchema = z.preprocess(
+  (raw) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+    const obj = raw as Record<string, unknown>;
+    const startedAtNum = Number(obj.startedAt);
+    const hasStartedAt = Number.isFinite(startedAtNum) && startedAtNum > 0;
+    return {
+      ...obj,
+      date:
+        typeof obj.date === 'string' && obj.date.trim()
+          ? obj.date
+          : hasStartedAt
+          ? formatLocalEpochMsDate(startedAtNum)
+          : '',
+      minutes: obj.minutes ?? obj.durationMinutes,
+      completedAt:
+        typeof obj.completedAt === 'string' && obj.completedAt.trim()
+          ? obj.completedAt
+          : hasStartedAt
+          ? formatLocalEpochMsTime(startedAtNum)
+          : '00:00',
+    };
+  },
+  z.object({
+    id: z.string().trim().min(1).max(80).transform(stripControlChars),
+    date: isoDateStringSchema,
+    minutes: z.coerce.number().int().min(1).max(1440).catch(25),
+    label: z.string().trim().min(1).max(140).transform(stripControlChars).catch('Deep Focus Session'),
+    completedAt: z.string().trim().max(20).transform(stripControlChars).catch('00:00'),
+  })
+);
 
 export const habitItemSchema = z.object({
   id: z.string().trim().min(1).max(80).transform(stripControlChars),
@@ -259,29 +296,53 @@ export const habitItemSchema = z.object({
   completedDates: z.array(isoDateStringSchema).max(400).catch([]),
 });
 
-export const taskItemSchema = z.object({
-  id: z.string().trim().min(1).max(80).transform(stripControlChars),
-  title: z.string().trim().min(1).max(160).transform(stripControlChars),
-  priority: z.enum(['High', 'Medium', 'Low']).catch('Medium'),
-  category: z.string().trim().max(60).transform(stripControlChars).catch('Focus'),
-  dueTime: z.string().trim().max(20).transform(stripControlChars).catch(''),
-  completed: z.coerce.boolean().catch(false),
-});
+export const taskItemSchema = z.preprocess(
+  (raw) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+    const obj = raw as Record<string, unknown>;
+    const p = typeof obj.priority === 'string' ? obj.priority.trim().toLowerCase() : '';
+    const normalizedPriority =
+      p === 'high' ? 'High' : p === 'low' ? 'Low' : p === 'medium' ? 'Medium' : obj.priority;
+    return { ...obj, priority: normalizedPriority };
+  },
+  z.object({
+    id: z.string().trim().min(1).max(80).transform(stripControlChars),
+    title: z.string().trim().min(1).max(160).transform(stripControlChars),
+    priority: z.enum(['High', 'Medium', 'Low']).catch('Medium'),
+    category: z.string().trim().max(60).transform(stripControlChars).catch('Focus'),
+    dueTime: z.string().trim().max(20).transform(stripControlChars).catch(''),
+    completed: z.coerce.boolean().catch(false),
+  })
+);
 
-export const goalMilestoneSchema = z.object({
-  id: z.string().trim().min(1).max(80).transform(stripControlChars),
-  title: z.string().trim().min(1).max(160).transform(stripControlChars),
-  done: z.coerce.boolean().catch(false),
-});
+export const goalMilestoneSchema = z.preprocess(
+  (raw) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+    const obj = raw as Record<string, unknown>;
+    return { ...obj, done: obj.done ?? obj.completed ?? false };
+  },
+  z.object({
+    id: z.string().trim().min(1).max(80).transform(stripControlChars),
+    title: z.string().trim().min(1).max(160).transform(stripControlChars),
+    done: z.coerce.boolean().catch(false),
+  })
+);
 
-export const goalItemSchema = z.object({
-  id: z.string().trim().min(1).max(80).transform(stripControlChars),
-  title: z.string().trim().min(1).max(160).transform(stripControlChars),
-  category: z.enum(['Recovery', 'Fitness', 'Career & Study', 'Mindset']).catch('Recovery'),
-  targetDate: z.string().trim().max(30).transform(stripControlChars).catch('Ongoing'),
-  whyItMatters: z.string().trim().max(600).transform(stripControlChars).catch(''),
-  milestones: z.array(goalMilestoneSchema).max(30).catch([]),
-});
+export const goalItemSchema = z.preprocess(
+  (raw) => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+    const obj = raw as Record<string, unknown>;
+    return { ...obj, whyItMatters: obj.whyItMatters ?? obj.why ?? '' };
+  },
+  z.object({
+    id: z.string().trim().min(1).max(80).transform(stripControlChars),
+    title: z.string().trim().min(1).max(160).transform(stripControlChars),
+    category: z.enum(['Recovery', 'Fitness', 'Career & Study', 'Mindset']).catch('Recovery'),
+    targetDate: z.string().trim().max(30).transform(stripControlChars).catch('Ongoing'),
+    whyItMatters: z.string().trim().max(600).transform(stripControlChars).catch(''),
+    milestones: z.array(goalMilestoneSchema).max(30).catch([]),
+  })
+);
 
 export const richNoteSchema = z.object({
   id: z.string().trim().min(1).max(80).transform(stripControlChars),

@@ -87,6 +87,29 @@ class KioskPreferences(context: Context) {
             .apply()
     }
 
+    fun adminPinSaltAndHash(): Pair<String, String> {
+        var salt = prefs.getString(KEY_PIN_SALT, null)
+        var hash = prefs.getString(KEY_PIN_HASH, null)
+        if (salt.isNullOrBlank() || hash.isNullOrBlank() || salt.length < 16 || hash.length != 64) {
+            val newSalt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            salt = PinHash.toHex(newSalt)
+            hash = digest(DEFAULT_PIN, newSalt)
+            prefs.edit()
+                .putString(KEY_PIN_SALT, salt)
+                .putString(KEY_PIN_HASH, hash)
+                .apply()
+        }
+        return salt to hash
+    }
+
+    fun applySyncedPinHash(saltHex: String, hashHex: String) {
+        if (saltHex.length < 16 || hashHex.length != 64) return
+        prefs.edit()
+            .putString(KEY_PIN_SALT, saltHex)
+            .putString(KEY_PIN_HASH, hashHex.lowercase())
+            .apply()
+    }
+
     // --------------------------------------------------- app access passcode
     fun hasAppAccessPin(): Boolean = !prefs.getString(KEY_APP_PIN_HASH, null).isNullOrBlank()
 
@@ -198,6 +221,18 @@ class KioskPreferences(context: Context) {
             prefs.edit().putString(
                 KEY_APP_LOCALE,
                 com.kiosk.launcher.admin.AppearancePolicy.normalizeLocale(value)
+            ).apply()
+        }
+
+    /** 3D tactile keycaps by default; toggled to 2D flat mode on user request. */
+    var buttonStyle: String
+        get() = com.kiosk.launcher.admin.AppearancePolicy.normalizeButtonStyle(
+            prefs.getString(KEY_BUTTON_STYLE, com.kiosk.launcher.admin.AppearancePolicy.DEFAULT_BUTTON_STYLE)
+        )
+        set(value) {
+            prefs.edit().putString(
+                KEY_BUTTON_STYLE,
+                com.kiosk.launcher.admin.AppearancePolicy.normalizeButtonStyle(value)
             ).apply()
         }
 
@@ -692,6 +727,10 @@ class KioskPreferences(context: Context) {
         prefs.edit().putStringSet(KEY_ALLOWED, next).apply()
     }
 
+    fun setAllowedPackages(value: Set<String>) {
+        prefs.edit().putStringSet(KEY_ALLOWED, value.toMutableSet()).apply()
+    }
+
     /**
      * Removes an app directly from the kiosk screen (allowlist, folders, home order, and
      * lock-screen quick-launch dock). If "Allow every app" is on and [visiblePackagesSnapshot]
@@ -911,6 +950,13 @@ class KioskPreferences(context: Context) {
         if (required) next.add(packageName) else next.remove(packageName)
         prefs.edit()
             .putStringSet(KEY_APP_PASSWORD_PACKAGES, next)
+            .remove(KEY_LEGACY_PROTECTED_PACKAGES)
+            .apply()
+    }
+
+    fun setPasswordProtectedPackages(packages: Set<String>) {
+        prefs.edit()
+            .putStringSet(KEY_APP_PASSWORD_PACKAGES, packages.toMutableSet())
             .remove(KEY_LEGACY_PROTECTED_PACKAGES)
             .apply()
     }
@@ -1175,6 +1221,22 @@ class KioskPreferences(context: Context) {
         prefs.edit().putStringSet(KEY_ADMIN_HIDDEN_SECTIONS, normalized.toSet()).apply()
     }
 
+    var cloudDeviceId: String
+        get() {
+            val existing = prefs.getString(KEY_CLOUD_DEVICE_ID, null)
+            if (!existing.isNullOrBlank()) return existing
+            val generated = "android-" + java.util.UUID.randomUUID().toString().replace("-", "").take(16)
+            prefs.edit().putString(KEY_CLOUD_DEVICE_ID, generated).apply()
+            return generated
+        }
+        set(value) {
+            prefs.edit().putString(KEY_CLOUD_DEVICE_ID, value.trim()).apply()
+        }
+
+    var cloudLastSyncedAtMs: Long
+        get() = prefs.getLong(KEY_CLOUD_LAST_SYNCED_AT, 0L)
+        set(value) { prefs.edit().putLong(KEY_CLOUD_LAST_SYNCED_AT, value).apply() }
+
     companion object {
         const val DEFAULT_PIN = "1234"
         const val MIN_PIN_LENGTH = 4
@@ -1299,6 +1361,9 @@ class KioskPreferences(context: Context) {
         private const val KEY_HOLD_TO_REMOVE_APPS = "hold_to_remove_apps"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_APP_LOCALE = "app_locale"
+        private const val KEY_BUTTON_STYLE = "button_style"
+        private const val KEY_CLOUD_DEVICE_ID = "cloud_device_id"
+        private const val KEY_CLOUD_LAST_SYNCED_AT = "cloud_last_synced_at_ms"
 
         private val DEFAULT_DOMAINS = setOf("wikipedia.org", "khanacademy.org")
         private val DEFAULT_BLOCKED_KEYWORDS = setOf("porn", "xxx", "nsfw", "onlyfans", "hentai", "xvideos", "xnxx")

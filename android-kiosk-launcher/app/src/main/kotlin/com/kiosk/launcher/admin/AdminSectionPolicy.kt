@@ -14,6 +14,7 @@ object AdminSectionPolicy {
     }
 
     const val SECTION_OWNER = "owner"
+    const val SECTION_CLOUD_SYNC = "cloud_sync"
     const val SECTION_BACKUP_RESTORE = "backup_restore"
     const val SECTION_DIGITAL_DETOX = "digital_detox"
     const val SECTION_SECURITY = "security"
@@ -54,6 +55,7 @@ object AdminSectionPolicy {
         ),
         AdminCategory.OWNER_MAINTENANCE to listOf(
             SECTION_OWNER,
+            SECTION_CLOUD_SYNC,
             SECTION_BACKUP_RESTORE,
             SECTION_GUARD_PERMISSIONS,
             SECTION_ADMIN_WINDOW,

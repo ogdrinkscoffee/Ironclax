@@ -3,30 +3,7 @@
  * Proprietary and confidential. Unauthorized copying, reverse-engineering,
  * modification, or redistribution of this file is strictly prohibited.
  */
-import { LegalFooter } from './components/LegalFooter';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import {
-  AlertTriangle,
-  Check,
-  Cloud,
-  Download,
-  Languages,
-  MonitorSmartphone,
-  Moon,
-  ShieldCheck,
-  Smartphone,
-  Sparkles,
-  Sun,
-  Terminal,
-  TrendingUp,
-} from 'lucide-react';
-import {
-  EASE_SETTLE,
-  HeroSecurityCanvas,
-  MotionWorkspacePanel,
-  SPRING_SNAPPY,
-} from './components/MotionPrimitives';
 import {
   DocumentData,
   QueryDocumentSnapshot,
@@ -45,22 +22,26 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { FeaturesView } from './components/FeaturesView';
-import { PolicyInspectorPanel } from './components/PolicyInspectorPanel';
-import { SelfImprovementWorkspace } from './components/SelfImprovementWorkspace';
-import { AdbProvisioningView } from './components/AdbProvisioningView';
-import { PcRemoteWorkspace } from './components/PcRemoteWorkspace';
-import { ErrorBoundary } from './components/ErrorBoundary';
+import { AuthModal, AuthModalMode } from './components/AuthModal';
+import { DashboardSection, SignedInDashboard } from './components/SignedInDashboard';
+import { TURNSTILE_SITE_KEY } from './components/TurnstileChallenge';
+import { WelcomeScrollPage } from './components/WelcomeScrollPage';
 import { useI18n } from './i18n/LocaleProvider';
-import { APK_META, APK_META_VARS } from './generated/apkMeta';
+import { APK_META } from './generated/apkMeta';
 import { evaluateSimulatorVersionReset } from './utils/stateReset';
 import {
   User,
   auth,
   db,
+  formatFirebaseAuthError,
   onAuthStateChanged,
+  refreshCurrentUser,
+  resendVerificationEmail,
+  sendPasswordReset,
+  signInWithEmailAccount,
   signInWithGoogleAccount,
   signOutAccount,
+  signUpWithEmailAccount,
   testConnection,
 } from './firebase';
 import {
@@ -127,7 +108,6 @@ import {
 } from './utils/selfImprovementEngine';
 import { parseSelfImprovementPayload, parseStoredKioskPayload } from './utils/validation';
 
-type WorkspaceTab = 'features' | 'growth' | 'policy' | 'pc' | 'adb';
 type ThemeMode = 'light' | 'dark';
 
 const STORAGE_KEY = 'kioskos_simulator_state_v1';
@@ -225,20 +205,21 @@ function loadInitialSelfImprovement(): SelfImprovementState {
 }
 
 export default function App() {
-  const { t, locale, setLocale, tr } = useI18n();
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('features');
+  const { tr } = useI18n();
+  const [activeSection, setActiveSection] = useState<DashboardSection>('status');
   const [themeMode, setThemeMode] = useState<ThemeMode>(loadInitialTheme);
-  const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const langMenuRef = useRef<HTMLDivElement | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signin');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authRefreshNonce, setAuthRefreshNonce] = useState(0);
   const isDark = themeMode === 'dark';
   const [state, setState] = useState<KioskState>(loadInitialState);
   const [selfImprovement, setSelfImprovement] = useState<SelfImprovementState>(
     loadInitialSelfImprovement
   );
 
-  // Optional Cross-Device Firebase Auth & Cloud Sync State
+  // Cross-Device Firebase Auth & Cloud Sync State
   const [user, setUser] = useState<User | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -255,9 +236,6 @@ export default function App() {
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(DEFAULT_DEVICE_ID);
   const [pinSalt, setPinSalt] = useState<string>(getOrCreatePinSalt);
   const [syncRetryNonce, setSyncRetryNonce] = useState(0);
-  const [heroImageError, setHeroImageError] = useState(false);
-  const [appIconError, setAppIconError] = useState(false);
-  const [heroPointer, setHeroPointer] = useState({ x: 0.5, y: 0.5 });
 
   const applyingRemoteDeviceRef = useRef(false);
   const applyingRemoteGrowthRef = useRef(false);
@@ -300,22 +278,6 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [isDark, themeMode]);
-
-  useEffect(() => {
-    if (!langMenuOpen) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!langMenuRef.current?.contains(event.target as Node)) setLangMenuOpen(false);
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setLangMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [langMenuOpen]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -383,18 +345,21 @@ export default function App() {
     };
   }, []);
 
-  // Auth listener (optional account; mobile works 100% signed out)
+  // Auth listener (Email + Google)
   useEffect(() => {
     const unsub = onAuthStateChanged(
       auth,
       (nextUser) => {
         setUser(nextUser);
-        setAuthLoading(false);
-        if (!nextUser) {
+        if (nextUser) {
+          setActiveSection('status');
+          setAuthModalOpen(false);
+        } else {
           setSyncedDevices([]);
           setDevicesLoading(false);
           setHasMoreDevices(false);
           setSyncError(null);
+          setSelectedDeviceId(DEFAULT_DEVICE_ID);
           devicesCursorRef.current = null;
           hasEnsuredCloudProfileRef.current = null;
           ensuredCloudDocsRef.current.clear();
@@ -405,7 +370,6 @@ export default function App() {
         }
       },
       (err) => {
-        setAuthLoading(false);
         setAuthError(err instanceof Error ? err.message : tr('Authentication listener failed.'));
       }
     );
@@ -443,6 +407,8 @@ export default function App() {
       const growthPath = `users/${targetUser.uid}/growth/${DEFAULT_PROFILE_ID}`;
 
       const knownDevice = syncedDevicesRef.current.find((d) => d.deviceId === selectedDeviceId);
+      const isAndroidTarget = knownDevice?.platform === 'android';
+      const canPushSimulatorDevice = !isAndroidTarget && selectedDeviceId === DEFAULT_DEVICE_ID;
       const devicePayload = buildDeviceSyncPayload({
         state: kioskSnapshot,
         ownerId: targetUser.uid,
@@ -464,7 +430,7 @@ export default function App() {
 
       const nextDeviceDigest = computeDeviceDigest(devicePayload);
       const nextGrowthDigest = computeGrowthDigest(growthPayload);
-      const deviceChanged = forcePush || nextDeviceDigest !== lastDeviceDigestRef.current;
+      const deviceChanged = canPushSimulatorDevice && (forcePush || nextDeviceDigest !== lastDeviceDigestRef.current);
       const growthChanged = forcePush || nextGrowthDigest !== lastGrowthDigestRef.current;
 
       if (!deviceChanged && !growthChanged && hasEnsuredCloudProfileRef.current === targetUser.uid) {
@@ -643,7 +609,7 @@ export default function App() {
         let seededDevicePayload: Omit<CloudDeviceSnapshot, 'createdAt' | 'updatedAt'> | null = null;
         let seededGrowthPayload: Omit<CloudGrowthSnapshot, 'createdAt' | 'updatedAt'> | null = null;
 
-        if (!devSnap.exists()) {
+        if (!devSnap.exists() && selectedDeviceId === DEFAULT_DEVICE_ID) {
           const currentState = stateRef.current;
           const pinHash = await hashPinWithSalt(currentState.adminPin, pinSalt);
           seededDevicePayload = buildDeviceSyncPayload({
@@ -680,7 +646,9 @@ export default function App() {
         if (batchHasWrites) {
           await batch.commit();
         }
-        ensuredCloudDocsRef.current.add(`users/${user.uid}/devices/${selectedDeviceId}`);
+        if (devSnap.exists() || seededDevicePayload) {
+          ensuredCloudDocsRef.current.add(`users/${user.uid}/devices/${selectedDeviceId}`);
+        }
         ensuredCloudDocsRef.current.add(`users/${user.uid}/growth/${DEFAULT_PROFILE_ID}`);
         if (seededDevicePayload) {
           lastDeviceDigestRef.current = computeDeviceDigest(seededDevicePayload);
@@ -697,6 +665,14 @@ export default function App() {
             devicesPageSnap.docs[devicesPageSnap.docs.length - 1] ?? null;
           setHasMoreDevices(devicesPageSnap.docs.length === DEVICE_PAGE_SIZE);
           setSyncedDevices(initialDocs);
+          const androidDevice = initialDocs.find((d) => d.platform === 'android');
+          if (
+            androidDevice &&
+            selectedDeviceId === DEFAULT_DEVICE_ID &&
+            !initialDocs.some((d) => d.deviceId === DEFAULT_DEVICE_ID && d.platform === 'android')
+          ) {
+            setSelectedDeviceId(androidDevice.deviceId);
+          }
           setCloudConnected(true);
           setSyncError(null);
           setLastSyncedAt(formatClockNow());
@@ -741,7 +717,7 @@ export default function App() {
             : [matched, ...prev];
         });
 
-        if (matched.lastModifiedBy === 'pc_web') {
+        if (matched.platform !== 'android' && matched.lastModifiedBy === 'pc_web') {
           applyingRemoteDeviceRef.current = true;
           const nextState = applyRemoteDeviceToKioskState(stateRef.current, matched);
           const expectedPayload = buildDeviceSyncPayload({
@@ -782,7 +758,10 @@ export default function App() {
         if (!snapshot.exists()) return;
         ensuredCloudDocsRef.current.add(`users/${user.uid}/growth/${DEFAULT_PROFILE_ID}`);
         const remote = snapshot.data() as CloudGrowthSnapshot;
-        if (remote.lastUpdatedSource && remote.lastUpdatedSource !== 'web_simulator') {
+        const shouldHydrate =
+          lastGrowthDigestRef.current === null ||
+          Boolean(remote.lastUpdatedSource && remote.lastUpdatedSource !== 'web_simulator');
+        if (shouldHydrate) {
           applyingRemoteGrowthRef.current = true;
           const nextGrowth = applyRemoteGrowthToLocalState(selfImprovementRef.current, remote);
           const expectedGrowthPayload = buildGrowthSyncPayload({
@@ -817,7 +796,7 @@ export default function App() {
       unsubGrowth();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, selectedDeviceId, syncRetryNonce]);
+  }, [user, selectedDeviceId, syncRetryNonce, authRefreshNonce]);
 
   const handleLoadMoreDevices = useCallback(async () => {
     if (!user || !user.emailVerified || loadingMoreDevices || !hasMoreDevices || !devicesCursorRef.current) {
@@ -884,16 +863,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOnline, user]);
 
-  const handleSignInGoogle = async (challenge: {
-    captchaToken: string;
-    website: string;
-  }): Promise<boolean> => {
+  const runAuthChallengeAction = async (
+    challenge: { captchaToken: string; website: string },
+    action: () => Promise<unknown>,
+    fallbackError: string
+  ): Promise<boolean> => {
     if (authActionBusyRef.current) return false;
     if (challenge.website.trim().length > 0) {
       setAuthError(tr('Automated submission rejected.'));
       return false;
     }
-    if (!challenge.captchaToken) {
+    const turnstileEnabled = Boolean(TURNSTILE_SITE_KEY);
+    if (turnstileEnabled && !challenge.captchaToken) {
       setAuthError(tr('Please complete the Turnstile verification challenge first.'));
       return false;
     }
@@ -903,37 +884,41 @@ export default function App() {
       setAuthError(tr('Too many sign-in attempts. Wait {s}s and try again.', { s: waitSecs }));
       return false;
     }
+
     authActionBusyRef.current = true;
+    setAuthBusy(true);
     setAuthError(null);
     try {
-      const verifyResponse = await fetch('/api/auth/verify-turnstile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          captchaToken: challenge.captchaToken,
-          website: challenge.website,
-        }),
-      });
-      const rawText = await verifyResponse.text();
-      let verifyData: { ok?: boolean; error?: string } = {};
-      if (rawText) {
-        try {
-          verifyData = JSON.parse(rawText) as { ok?: boolean; error?: string };
-        } catch {
-          verifyData = {};
+      if (turnstileEnabled) {
+        const verifyResponse = await fetch('/api/auth/verify-turnstile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            captchaToken: challenge.captchaToken,
+            website: challenge.website,
+          }),
+        });
+        const rawText = await verifyResponse.text();
+        let verifyData: { ok?: boolean; error?: string } = {};
+        if (rawText) {
+          try {
+            verifyData = JSON.parse(rawText) as { ok?: boolean; error?: string };
+          } catch {
+            verifyData = {};
+          }
+        }
+        if (!verifyResponse.ok || !verifyData.ok) {
+          setAuthError(
+            verifyData.error ??
+              tr('Bot verification failed ({status}). Please try again.', {
+                status: verifyResponse.status,
+              })
+          );
+          return false;
         }
       }
-      if (!verifyResponse.ok || !verifyData.ok) {
-        setAuthError(
-          verifyData.error ??
-            tr('Bot verification failed ({status}). Please try again.', {
-              status: verifyResponse.status,
-            })
-        );
-        return false;
-      }
 
-      await signInWithGoogleAccount();
+      await action();
       authFailuresRef.current = 0;
       authCooldownUntilRef.current = 0;
       return true;
@@ -943,16 +928,94 @@ export default function App() {
       if (nextFails >= 3) {
         authCooldownUntilRef.current = Date.now() + Math.min(60_000, 5_000 * 2 ** (nextFails - 3));
       }
-      setAuthError(err instanceof Error ? err.message : tr("Google Sign-In cancelled or blocked."));
+      setAuthError(err ? formatFirebaseAuthError(err) : fallbackError);
       return false;
     } finally {
       authActionBusyRef.current = false;
+      setAuthBusy(false);
     }
   };
 
-  const handleSignOutGoogle = async () => {
+  const handleSignInGoogle = async (challenge: {
+    captchaToken: string;
+    website: string;
+  }): Promise<boolean> =>
+    runAuthChallengeAction(
+      challenge,
+      () => signInWithGoogleAccount(),
+      tr('Google Sign-In cancelled or blocked.')
+    );
+
+  const handleSignInEmail = async (params: {
+    email: string;
+    password: string;
+    captchaToken: string;
+    website: string;
+  }): Promise<boolean> =>
+    runAuthChallengeAction(
+      { captchaToken: params.captchaToken, website: params.website },
+      () => signInWithEmailAccount(params.email, params.password),
+      tr('Unable to sign in with email.')
+    );
+
+  const handleSignUpEmail = async (params: {
+    email: string;
+    password: string;
+    displayName: string;
+    captchaToken: string;
+    website: string;
+  }): Promise<boolean> =>
+    runAuthChallengeAction(
+      { captchaToken: params.captchaToken, website: params.website },
+      () => signUpWithEmailAccount(params.email, params.password, params.displayName),
+      tr('Unable to create account.')
+    );
+
+  const handlePasswordReset = async (email: string): Promise<boolean> => {
+    if (authActionBusyRef.current) return false;
+    authActionBusyRef.current = true;
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await sendPasswordReset(email);
+      return true;
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
+      return false;
+    } finally {
+      authActionBusyRef.current = false;
+      setAuthBusy(false);
+    }
+  };
+
+  const handleResendVerification = async (): Promise<boolean> => {
+    try {
+      await resendVerificationEmail();
+      return true;
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
+      return false;
+    }
+  };
+
+  const handleRefreshVerification = async (): Promise<boolean> => {
+    try {
+      const reloaded = await refreshCurrentUser();
+      if (reloaded) {
+        setUser(reloaded);
+        setAuthRefreshNonce((n) => n + 1);
+      }
+      return Boolean(reloaded?.emailVerified);
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
+      return false;
+    }
+  };
+
+  const handleSignOut = async () => {
     if (authActionBusyRef.current) return;
     authActionBusyRef.current = true;
+    setAuthBusy(true);
     setAuthError(null);
     try {
       await signOutAccount();
@@ -960,6 +1023,7 @@ export default function App() {
       setAuthError(err instanceof Error ? err.message : tr('Failed to sign out.'));
     } finally {
       authActionBusyRef.current = false;
+      setAuthBusy(false);
     }
   };
 
@@ -1021,8 +1085,10 @@ export default function App() {
 
     try {
       applyingRemoteDeviceRef.current = true;
-      lastDeviceDigestRef.current = computeDeviceDigest(payload);
-      setState(updatedState);
+      if (remoteSnap?.platform !== 'android') {
+        lastDeviceDigestRef.current = computeDeviceDigest(payload);
+        setState(updatedState);
+      }
       await updateDoc(doc(db, 'users', user.uid, 'devices', selectedDeviceId), {
         ...pcAllowedFields,
         updatedAt: serverTimestamp(),
@@ -1187,468 +1253,122 @@ export default function App() {
     []
   );
 
+  if (!user) {
+    return (
+      <>
+        <WelcomeScrollPage
+          isDark={isDark}
+          onToggleTheme={() => setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+          onOpenAuthModal={(mode) => {
+            setAuthError(null);
+            setAuthModalMode(mode);
+            setAuthModalOpen(true);
+          }}
+        />
+        <AuthModal
+          open={authModalOpen}
+          initialMode={authModalMode}
+          authBusy={authBusy}
+          authError={authError}
+          onClose={() => setAuthModalOpen(false)}
+          onClearError={() => setAuthError(null)}
+          onGoogleSignIn={handleSignInGoogle}
+          onEmailSignIn={handleSignInEmail}
+          onEmailSignUp={handleSignUpEmail}
+          onPasswordReset={handlePasswordReset}
+        />
+      </>
+    );
+  }
+
   return (
-    <div className="flex min-h-screen flex-col overflow-x-hidden text-slate-900 antialiased dark:text-slate-100">
-      <a
-        href="#top"
-        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-sky-600 focus:px-3.5 focus:py-2 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
-      >
-        {tr('Skip to main content')}
-      </a>
-      {/* 3-Zone Single-Line Top Bar Contract */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 shadow-xs backdrop-blur-xl dark:border-white/10 dark:bg-[#070b11]/85">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0">
-          <motion.a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveTab('features');
-            }}
-            whileHover={{ y: -0.5 }}
-            whileTap={{ scale: 0.97 }}
-            transition={{ duration: 0.14, ease: EASE_SETTLE }}
-            className="font-display group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-base font-bold tracking-tight text-slate-900 dark:text-white"
-          >
-            {!appIconError ? (
-              <img
-                src="/app-icon.svg"
-                alt=""
-                width={28}
-                height={28}
-                onError={() => setAppIconError(true)}
-                className="w-7 h-7 rounded-lg shrink-0 transition-transform duration-150 group-hover:scale-105 group-hover:-rotate-3"
-              />
-            ) : (
-              <ShieldCheck
-                className="w-6 h-6 text-sky-600 dark:text-sky-400 shrink-0 transition-transform duration-150 group-hover:scale-105"
-                aria-hidden="true"
-              />
-            )}
-            <span>Ironclax OS</span>
-          </motion.a>
-
-          <nav
-            aria-label={t('nav.sectionsLabel')}
-            className="order-last w-full sm:order-none sm:ms-auto sm:w-auto"
-          >
-            <div className="surface-muted relative flex w-full items-center justify-between gap-0.5 p-1 sm:w-max sm:justify-start sm:gap-1">
-              {(
-                [
-                  { id: 'features', label: t('nav.features'), shortLabel: t('nav.featuresShort'), Icon: Sparkles },
-                  { id: 'growth', label: t('nav.growth'), shortLabel: t('nav.growthShort'), Icon: TrendingUp },
-                  { id: 'policy', label: t('nav.policy'), shortLabel: t('nav.policyShort'), Icon: ShieldCheck },
-                  { id: 'pc', label: t('nav.pc'), shortLabel: t('nav.pcShort'), Icon: MonitorSmartphone },
-                  { id: 'adb', label: t('nav.adb'), shortLabel: t('nav.adbShort'), Icon: Terminal },
-                ] as const
-              ).map((tab) => {
-                const active = activeTab === tab.id;
-                const Icon = tab.Icon;
-                return (
-                  <motion.button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    aria-current={active ? 'page' : undefined}
-                    whileTap={{ scale: 0.96 }}
-                    transition={{ duration: 0.12, ease: EASE_SETTLE }}
-                    className={`relative inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[12px] font-medium transition-colors duration-150 sm:flex-initial sm:justify-start sm:gap-1.5 sm:px-3 sm:text-[13px] ${
-                      active
-                        ? 'text-slate-900 dark:text-white'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="top-nav-active-pill"
-                        transition={SPRING_SNAPPY}
-                        className="absolute inset-0 rounded-lg border border-slate-200/80 bg-white shadow-sm dark:border-white/15 dark:bg-slate-800/95"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                    <span className="relative z-10 hidden sm:inline">{tab.label}</span>
-                    <span className="relative z-10 sm:hidden">{tab.shortLabel}</span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </nav>
-
-          <div className="ms-auto flex shrink-0 items-center gap-1.5">
-            <motion.button
-              type="button"
-              onClick={() => setActiveTab('pc')}
-              whileHover={{ y: -0.5 }}
-              whileTap={{ scale: 0.96 }}
-              transition={{ duration: 0.14, ease: EASE_SETTLE }}
-              className={`hidden min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors sm:inline-flex ${
-                user
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]'
-              }`}
-            >
-              <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{user ? t('sync.synced') : t('sync.action')}</span>
-            </motion.button>
-            <div className="relative" ref={langMenuRef}>
-              <motion.button
-                type="button"
-                data-testid="locale-toggle-button"
-                aria-label={t('lang.label')}
-                aria-haspopup="menu"
-                aria-expanded={langMenuOpen}
-                title={t('lang.label')}
-                whileTap={{ scale: 0.94 }}
-                transition={{ duration: 0.12, ease: EASE_SETTLE }}
-                onClick={() => setLangMenuOpen((open) => !open)}
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
-                  langMenuOpen
-                    ? 'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300'
-                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]'
-                }`}
-              >
-                <Languages className="h-4 w-4" aria-hidden="true" />
-              </motion.button>
-              <AnimatePresence>
-                {langMenuOpen && (
-                  <motion.div
-                    role="menu"
-                    aria-label={t('lang.label')}
-                    data-testid="locale-menu"
-                    initial={{ opacity: 0, y: -4, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -4, scale: 0.96 }}
-                    transition={{ duration: 0.15, ease: EASE_SETTLE }}
-                    className="absolute end-0 top-full z-40 mt-1.5 min-w-36 origin-top-right overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-[#0d131b]"
-                  >
-                    {(
-                      [
-                        { code: 'en', label: t('lang.toEnglish') },
-                        { code: 'ar', label: t('lang.toArabic') },
-                      ] as const
-                    ).map((option) => (
-                      <button
-                        key={option.code}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={locale === option.code}
-                        lang={option.code}
-                        onClick={() => {
-                          setLocale(option.code);
-                          setLangMenuOpen(false);
-                        }}
-                        className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-start text-[13px] font-medium transition-colors ${
-                          locale === option.code
-                            ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
-                            : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-white/[0.06]'
-                        }`}
-                      >
-                        <span>{option.label}</span>
-                        {locale === option.code && (
-                          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        )}
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-            <motion.button
-              type="button"
-              data-testid="theme-toggle-button"
-              aria-pressed={isDark}
-              aria-label={isDark ? t('theme.toLight') : t('theme.toDark')}
-              title={isDark ? t('theme.lightMode') : t('theme.darkMode')}
-              whileTap={{ scale: 0.94 }}
-              transition={{ duration: 0.12, ease: EASE_SETTLE }}
-              onClick={() => setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
-            >
-              <AnimatePresence mode="wait" initial={false}>
-                {isDark ? (
-                  <motion.span
-                    key="sun"
-                    initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
-                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                    exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
-                    transition={{ duration: 0.15, ease: EASE_SETTLE }}
-                    className="inline-flex"
-                  >
-                    <Sun className="h-4 w-4" aria-hidden="true" />
-                  </motion.span>
-                ) : (
-                  <motion.span
-                    key="moon"
-                    initial={{ opacity: 0, rotate: 45, scale: 0.7 }}
-                    animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                    exit={{ opacity: 0, rotate: -45, scale: 0.7 }}
-                    transition={{ duration: 0.15, ease: EASE_SETTLE }}
-                    className="inline-flex"
-                  >
-                    <Moon className="h-4 w-4" aria-hidden="true" />
-                  </motion.span>
-                )}
-              </AnimatePresence>
-            </motion.button>
-            <motion.a
-              href="/downloads/IronclaxOS.apk"
-              download="Ironclax-OS.apk"
-              aria-label={t('download.apkAria')}
-              title={t('download.apkTitle', APK_META_VARS)}
-              whileHover={{ y: -0.5 }}
-              whileTap={{ scale: 0.96 }}
-              transition={{ duration: 0.14, ease: EASE_SETTLE }}
-              className="btn-primary whitespace-nowrap"
-            >
-              <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{t('download.apk')}</span>
-            </motion.a>
-          </div>
-        </div>
-      </header>
-
-      {/* APK release notes: own row under the top bar so it never widens the header. */}
-      <p className="mx-auto w-full max-w-6xl px-4 pt-2.5 font-mono text-[11px] font-medium leading-snug text-slate-500 rtl:font-sans rtl:tracking-normal sm:px-6 dark:text-slate-400">
-        {t('download.apkNotes', APK_META_VARS)}
-      </p>
-
-      {/* Main Content */}
-      <main id="top" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-11">
-        <section className="mb-10 grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: EASE_SETTLE }}
-            className="max-w-2xl"
-          >
-            <div className="inline-flex items-center gap-2 border-s-2 border-sky-500 ps-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
-              {t('hero.eyebrow')}
-            </div>
-            <h1 className="font-display mt-3.5 text-[32px] font-extrabold leading-[1.08] tracking-tight text-slate-900 dark:text-white sm:text-[42px]">
-              {t('hero.title')}
-            </h1>
-            <p className="mt-3.5 max-w-xl text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
-              {t('hero.lead')}
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2.5">
-              <motion.a
-                href="/downloads/IronclaxOS.apk"
-                download="Ironclax-OS.apk"
-                title={t('download.apkTitle', APK_META_VARS)}
-                whileHover={{ y: -1.5 }}
-                whileTap={{ scale: 0.97 }}
-                transition={{ duration: 0.14, ease: EASE_SETTLE }}
-                className="group btn-primary min-h-11 px-5 text-sm"
-              >
-                <Download
-                  className="h-4 w-4 transition-transform duration-150 group-hover:translate-y-0.5"
-                  aria-hidden="true"
-                />
-                {t('hero.cta')}
-              </motion.a>
-              <span className="rounded-lg border border-slate-200/80 bg-white/75 px-2.5 py-1.5 font-mono text-[11px] font-medium text-slate-600 shadow-2xs rtl:font-sans rtl:tracking-normal dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
-                {t('hero.meta', APK_META_VARS)}
-              </span>
-            </div>
-            <ul className="mt-6 grid grid-cols-2 gap-x-5 gap-y-2 text-xs font-medium text-slate-600 sm:flex sm:flex-wrap sm:items-center dark:text-slate-400">
-              <li className="border-s border-slate-300 ps-2 dark:border-slate-700">{t('hero.bullet.reset')}</li>
-              <li className="border-s border-slate-300 ps-2 dark:border-slate-700">{t('hero.bullet.block')}</li>
-              <li className="border-s border-slate-300 ps-2 dark:border-slate-700">{t('hero.bullet.allowlist')}</li>
-              <li className="border-s border-slate-300 ps-2 dark:border-slate-700">{t('hero.bullet.bypass')}</li>
-            </ul>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.34, delay: 0.06, ease: EASE_SETTLE }}
-            onPointerMove={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              if (rect.width > 0 && rect.height > 0) {
-                setHeroPointer({
-                  x: (e.clientX - rect.left) / rect.width,
-                  y: (e.clientY - rect.top) / rect.height,
-                });
-              }
-            }}
-            onPointerLeave={() => setHeroPointer({ x: 0.5, y: 0.5 })}
-            style={{
-              transform: `perspective(1000px) rotateX(${((0.5 - heroPointer.y) * 7).toFixed(2)}deg) rotateY(${((heroPointer.x - 0.5) * 7).toFixed(2)}deg) translate3d(0, 0, 0)`,
-              transition: 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
-            }}
-            className="surface relative hidden aspect-square overflow-hidden rounded-2xl border border-slate-300/60 bg-[#0a1220] shadow-xl lg:block dark:border-white/15"
-          >
-            {!heroImageError ? (
-              <img
-                src="/brand/ironclax-shield.jpg"
-                alt={t('hero.imageAlt')}
-                width={1024}
-                height={1024}
-                loading="eager"
-                onError={() => setHeroImageError(true)}
-                className="h-full w-full object-cover opacity-90 transition-transform duration-300 ease-out"
-                style={{
-                  transform: `scale(1.04) translate3d(${(heroPointer.x - 0.5) * -7}px, ${(heroPointer.y - 0.5) * -7}px, 0)`,
-                }}
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-900 to-[#060b14]">
-                <ShieldCheck className="h-16 w-16 text-sky-400/80" aria-hidden="true" />
-              </div>
-            )}
-            <HeroSecurityCanvas
-              pointerX={heroPointer.x}
-              pointerY={heroPointer.y}
-              className="absolute inset-0 h-full w-full"
-            />
-            <div
-              className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/20"
-              aria-hidden="true"
-            />
-          </motion.div>
-        </section>
-
-        <ErrorBoundary
-          resetKey={activeTab}
-          sectionName={tr('Active Workspace')}
-          onReset={() => setSyncRetryNonce((n) => n + 1)}
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            <MotionWorkspacePanel key={activeTab}>
-              {activeTab === 'features' && <FeaturesView />}
-
-              {activeTab === 'growth' && (
-                <SelfImprovementWorkspace
-                  state={selfImprovement}
-                  isDark={isDark}
-                  onLogCleanDay={() => setSelfImprovement((prev) => logCleanDay(prev))}
-                  onResetCleanStreak={() => setSelfImprovement((prev) => resetCleanStreak(prev))}
-                  onLogUrgeVictory={() => setSelfImprovement((prev) => logUrgeVictory(prev))}
-                  onUpdateWhyIStarted={(text) =>
-                    setSelfImprovement((prev) => updateWhyIStarted(prev, text))
-                  }
-                  onRecordFocusSession={handleRecordFocusSession}
-                  onAddHabit={(title, cat) => setSelfImprovement((prev) => addHabit(prev, title, cat))}
-                  onToggleHabitDate={(id, d) =>
-                    setSelfImprovement((prev) => toggleHabitDate(prev, id, d))
-                  }
-                  onDeleteHabit={(id) => setSelfImprovement((prev) => deleteHabit(prev, id))}
-                  onAddTask={(title, priority, cat, time) =>
-                    setSelfImprovement((prev) => addTask(prev, title, priority, cat, time))
-                  }
-                  onToggleTask={(id) => setSelfImprovement((prev) => toggleTask(prev, id))}
-                  onDeleteTask={(id) => setSelfImprovement((prev) => deleteTask(prev, id))}
-                  onAddGoal={(title, cat, targetDate, why, milestones) =>
-                    setSelfImprovement((prev) =>
-                      addGoal(prev, title, cat, targetDate, why, milestones)
-                    )
-                  }
-                  onToggleGoalMilestone={(gId, mId) =>
-                    setSelfImprovement((prev) => toggleGoalMilestone(prev, gId, mId))
-                  }
-                  onAddGoalMilestone={(gId, title) =>
-                    setSelfImprovement((prev) => addGoalMilestone(prev, gId, title))
-                  }
-                  onDeleteGoal={(gId) => setSelfImprovement((prev) => deleteGoal(prev, gId))}
-                  onCreateNote={handleCreateNote}
-                  onUpdateNote={(noteId, patch) =>
-                    setSelfImprovement((prev) => updateNote(prev, noteId, patch))
-                  }
-                  onDeleteNote={(noteId) => setSelfImprovement((prev) => deleteNote(prev, noteId))}
-                />
-              )}
-
-              {activeTab === 'policy' && (
-                <PolicyInspectorPanel
-                  state={state}
-                  onToggleDeviceOwner={handleToggleDeviceOwner}
-                  onSimulateReboot={handleSimulateReboot}
-                  onToggleOrientation={handleToggleOrientation}
-                  onToggleFontScale={handleToggleFontScale}
-                  onToggleAdminRestriction={handleToggleAdminRestriction}
-                  onToggleHardwarePolicy={handleToggleHardwarePolicy}
-                  onToggleBlockerShield={handleToggleBlockerShield}
-                  onSetFamilyDnsMode={handleSetFamilyDnsMode}
-                  onTestInAppBrowser={handleTestInAppBrowser}
-                  onSetAppTimeLimit={handleSetAppTimeLimit}
-                  onResetAppUsage={handleResetAppUsage}
-                  onUpdateDowntimeSchedule={handleUpdateDowntimeSchedule}
-                  onSetFocusBlockSession={handleSetFocusBlockSession}
-                  onAdvanceAppUsage={handleAdvanceAppUsage}
-                  onTriggerPanic={handleTriggerPanic}
-                  onClearPanicLockdown={handleClearPanicLockdown}
-                  onResetTamperDiagnostics={handleResetTamperDiagnostics}
-                  onSimulateRapidAdminToggles={handleSimulateRapidAdminToggles}
-                  onSetKioskMode={(mode) => handleSetKioskMode(mode)}
-                  onResetAll={handleResetAll}
-                />
-              )}
-
-              {activeTab === 'pc' && (
-                <PcRemoteWorkspace
-                  user={user}
-                  authLoading={authLoading}
-                  authError={authError}
-                  isOnline={isOnline}
-                  cloudConnected={cloudConnected}
-                  syncBusy={syncBusy}
-                  devicesLoading={devicesLoading}
-                  lastSyncedAt={lastSyncedAt}
-                  pendingOfflineSync={pendingOfflineSync}
-                  syncError={syncError}
-                  syncedDevices={syncedDevices}
-                  hasMoreDevices={hasMoreDevices}
-                  loadingMoreDevices={loadingMoreDevices}
-                  selectedDeviceId={selectedDeviceId}
-                  remoteDevice={syncedDevices.find((d) => d.deviceId === selectedDeviceId) ?? null}
-                  localKioskState={state}
-                  selfImprovement={selfImprovement}
-                  onSelectDeviceId={setSelectedDeviceId}
-                  onLoadMoreDevices={handleLoadMoreDevices}
-                  onRetrySync={() => setSyncRetryNonce((n) => n + 1)}
-                  onSignInGoogle={handleSignInGoogle}
-                  onSignOutGoogle={handleSignOutGoogle}
-                  onSyncNow={async () => {
-                    if (user) {
-                      try {
-                        await pushLocalToCloud(user, state, selfImprovement, 'web_simulator', undefined, true);
-                      } catch (err) {
-                        setSyncError(err instanceof Error ? err.message : tr('Sync failed.'));
-                      }
-                    }
-                  }}
-                  onRemoteUpdateSettings={handleRemoteUpdateSettings}
-                  onToggleHabitToday={(habitId) =>
-                    setSelfImprovement((prev) => toggleHabitDate(prev, habitId, formatIsoDate()))
-                  }
-                  onLogCleanDay={() => setSelfImprovement((prev) => logCleanDay(prev))}
-                  onLogUrgeVictory={() => setSelfImprovement((prev) => logUrgeVictory(prev))}
-                  onOpenSelfImprovementTab={() => setActiveTab('growth')}
-                />
-              )}
-
-              {activeTab === 'adb' && <AdbProvisioningView />}
-            </MotionWorkspacePanel>
-          </AnimatePresence>
-        </ErrorBoundary>
-      </main>
-      <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-4 dark:border-amber-500/25 dark:bg-amber-500/[0.07]">
-          <AlertTriangle
-            className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400"
-            aria-hidden="true"
-          />
-          <div>
-            <p className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">
-              {t('notice.title')}
-            </p>
-            <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-200/80">
-              {t('notice.body')}
-            </p>
-          </div>
-        </div>
-      </div>
-      <LegalFooter />
-    </div>
+    <SignedInDashboard
+      user={user}
+      activeSection={activeSection}
+      onSelectSection={setActiveSection}
+      isDark={isDark}
+      onToggleTheme={() => setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+      authBusy={authBusy}
+      authError={authError}
+      isOnline={isOnline}
+      cloudConnected={cloudConnected}
+      syncBusy={syncBusy}
+      devicesLoading={devicesLoading}
+      lastSyncedAt={lastSyncedAt}
+      pendingOfflineSync={pendingOfflineSync}
+      syncError={syncError}
+      syncedDevices={syncedDevices}
+      hasMoreDevices={hasMoreDevices}
+      loadingMoreDevices={loadingMoreDevices}
+      selectedDeviceId={selectedDeviceId}
+      remoteDevice={syncedDevices.find((d) => d.deviceId === selectedDeviceId) ?? null}
+      localKioskState={state}
+      selfImprovement={selfImprovement}
+      onSelectDeviceId={setSelectedDeviceId}
+      onLoadMoreDevices={handleLoadMoreDevices}
+      onRetrySync={() => setSyncRetryNonce((n) => n + 1)}
+      onSignOut={handleSignOut}
+      onResendVerification={handleResendVerification}
+      onRefreshVerification={handleRefreshVerification}
+      onSyncNow={async () => {
+        if (user) {
+          try {
+            await pushLocalToCloud(user, state, selfImprovement, 'web_simulator', undefined, true);
+          } catch (err) {
+            setSyncError(err instanceof Error ? err.message : tr('Sync failed.'));
+          }
+        }
+      }}
+      onRemoteUpdateSettings={handleRemoteUpdateSettings}
+      onToggleDeviceOwner={handleToggleDeviceOwner}
+      onSimulateReboot={handleSimulateReboot}
+      onToggleOrientation={handleToggleOrientation}
+      onToggleFontScale={handleToggleFontScale}
+      onToggleAdminRestriction={handleToggleAdminRestriction}
+      onToggleHardwarePolicy={handleToggleHardwarePolicy}
+      onToggleBlockerShield={handleToggleBlockerShield}
+      onSetFamilyDnsMode={handleSetFamilyDnsMode}
+      onTestInAppBrowser={handleTestInAppBrowser}
+      onSetAppTimeLimit={handleSetAppTimeLimit}
+      onResetAppUsage={handleResetAppUsage}
+      onUpdateDowntimeSchedule={handleUpdateDowntimeSchedule}
+      onSetFocusBlockSession={handleSetFocusBlockSession}
+      onAdvanceAppUsage={handleAdvanceAppUsage}
+      onTriggerPanic={handleTriggerPanic}
+      onClearPanicLockdown={handleClearPanicLockdown}
+      onResetTamperDiagnostics={handleResetTamperDiagnostics}
+      onSimulateRapidAdminToggles={handleSimulateRapidAdminToggles}
+      onSetKioskMode={(mode) => handleSetKioskMode(mode)}
+      onResetAll={handleResetAll}
+      onLogCleanDay={() => setSelfImprovement((prev) => logCleanDay(prev))}
+      onResetCleanStreak={() => setSelfImprovement((prev) => resetCleanStreak(prev))}
+      onLogUrgeVictory={() => setSelfImprovement((prev) => logUrgeVictory(prev))}
+      onUpdateWhyIStarted={(text) => setSelfImprovement((prev) => updateWhyIStarted(prev, text))}
+      onRecordFocusSession={handleRecordFocusSession}
+      onAddHabit={(title, cat) => setSelfImprovement((prev) => addHabit(prev, title, cat))}
+      onToggleHabitDate={(id, d) => setSelfImprovement((prev) => toggleHabitDate(prev, id, d))}
+      onDeleteHabit={(id) => setSelfImprovement((prev) => deleteHabit(prev, id))}
+      onAddTask={(title, priority, cat, time) =>
+        setSelfImprovement((prev) => addTask(prev, title, priority, cat, time))
+      }
+      onToggleTask={(id) => setSelfImprovement((prev) => toggleTask(prev, id))}
+      onDeleteTask={(id) => setSelfImprovement((prev) => deleteTask(prev, id))}
+      onAddGoal={(title, cat, targetDate, why, milestones) =>
+        setSelfImprovement((prev) => addGoal(prev, title, cat, targetDate, why, milestones))
+      }
+      onToggleGoalMilestone={(gId, mId) =>
+        setSelfImprovement((prev) => toggleGoalMilestone(prev, gId, mId))
+      }
+      onAddGoalMilestone={(gId, title) =>
+        setSelfImprovement((prev) => addGoalMilestone(prev, gId, title))
+      }
+      onDeleteGoal={(gId) => setSelfImprovement((prev) => deleteGoal(prev, gId))}
+      onCreateNote={handleCreateNote}
+      onUpdateNote={(noteId, patch) => setSelfImprovement((prev) => updateNote(prev, noteId, patch))}
+      onDeleteNote={(noteId) => setSelfImprovement((prev) => deleteNote(prev, noteId))}
+      onToggleHabitToday={(habitId) =>
+        setSelfImprovement((prev) => toggleHabitDate(prev, habitId, formatIsoDate()))
+      }
+    />
   );
 }

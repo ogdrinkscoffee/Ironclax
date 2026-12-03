@@ -114,7 +114,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   onUpdateNote,
   onDeleteNote,
 }) => {
-  const { tr, pluralDays } = useI18n();
+  const { tr, pluralDays, locale } = useI18n();
   const [subTab, setSubTab] = useState<SubTab>('overview');
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(state.notes[0]?.id ?? null);
 
@@ -128,8 +128,15 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   const [focusSecondsLeft, setFocusSecondsLeft] = useState(25 * 60);
   const [focusRunning, setFocusRunning] = useState(false);
   const [focusFullscreen, setFocusFullscreen] = useState(false);
+  const [focusIntentionDirty, setFocusIntentionDirty] = useState(false);
   const [focusIntention, setFocusIntention] = useState(() => tr('Deep work block (Zero distractions)'));
   const [focusFeedback, setFocusFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!focusIntentionDirty) {
+      setFocusIntention(tr('Deep work block (Zero distractions)'));
+    }
+  }, [locale, focusIntentionDirty, tr]);
 
   // Habit form
   const [newHabitTitle, setNewHabitTitle] = useState('');
@@ -146,7 +153,9 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   // Goal form & inline milestone inputs
   const [newGoalTitle, setNewGoalTitle] = useState('');
   const [newGoalCat, setNewGoalCat] = useState<GoalItem['category']>('Recovery');
-  const [newGoalTarget, setNewGoalTarget] = useState('2026-12-31');
+  const [newGoalTarget, setNewGoalTarget] = useState(() =>
+    formatIsoDate(new Date(Date.now() + 30 * 86_400_000))
+  );
   const [newGoalWhy, setNewGoalWhy] = useState('');
   const [newGoalMilestones, setNewGoalMilestones] = useState('');
   const [goalFormError, setGoalFormError] = useState<string | null>(null);
@@ -310,7 +319,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               whileTap={{ scale: 0.96 }}
               transition={{ duration: 0.12, ease: EASE_SETTLE }}
               onClick={() => setSubTab(tab.id)}
-              className={`relative rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
+              className={`relative min-h-10 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
                 active
                   ? 'text-slate-900 dark:text-white'
                   : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -378,7 +387,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               type="button"
               onClick={onLogCleanDay}
               disabled={checkedInToday}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 disabled:bg-emerald-700 dark:disabled:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-10 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 disabled:bg-emerald-700 dark:disabled:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Check className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{checkedInToday ? tr("Clean Day Logged") : tr("Log Clean Day")}</span>
@@ -390,7 +399,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 setPauseSeconds(60);
                 setShowUrgePause((prev) => !prev);
               }}
-              className="min-h-[38px] px-3.5 py-1.5 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-900 dark:text-sky-200 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-10 px-3.5 py-2 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-900 dark:text-sky-200 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Timer className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{tr("Urge Grounding Pause")}</span>
@@ -400,7 +409,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               <button
                 type="button"
                 onClick={() => setConfirmReset(true)}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+                className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
               >{"\n                "}{tr("Reset Streak")}{"\n              "}</button>
             ) : (
               <div className="flex items-center gap-1.5">
@@ -410,12 +419,12 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                     onResetCleanStreak();
                     setConfirmReset(false);
                   }}
-                  className="min-h-[38px] px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold whitespace-nowrap"
+                  className="min-h-10 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold whitespace-nowrap"
                 >{"\n                  "}{tr("Confirm Reset")}{"\n                "}</button>
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300"
+                  className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300"
                 >{"\n                  "}{tr("Cancel")}{"\n                "}</button>
               </div>
             )}
@@ -457,7 +466,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                   onLogUrgeVictory();
                   setShowUrgePause(false);
                 }}
-                className="mt-3 w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold"
+                className="mt-3 min-h-10 w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold"
               >
                 {tr("I Resisted — Log Victory")}
               </motion.button>
@@ -513,7 +522,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 type="button"
                 aria-pressed={focusDurationMins === mins}
                 onClick={() => handleSelectFocusPreset(mins)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-mono font-semibold border transition-colors ${
+                className={`min-h-10 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold border transition-colors ${
                   focusDurationMins === mins
                     ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
                     : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
@@ -527,7 +536,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               type="button"
               onClick={() => setFocusFullscreen(true)}
               aria-label={tr("Open full-screen focus mode")}
-              className="min-h-[36px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
+              className="min-h-10 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{tr("Distraction-Free View")}</span>
@@ -551,9 +560,12 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               id="focus-intention-input"
               type="text"
               value={focusIntention}
-              onChange={(e) => setFocusIntention(e.target.value)}
+              onChange={(e) => {
+                setFocusIntentionDirty(true);
+                setFocusIntention(e.target.value);
+              }}
               placeholder={tr("What single goal or task are you focusing on?")}
-              className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
+              className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
             />
           </div>
 
@@ -563,7 +575,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               setFocusFeedback(null);
               setFocusRunning((prev) => !prev);
             }}
-            className="min-h-[38px] px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-10 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             {focusRunning ? (
               <>
@@ -585,7 +597,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               setFocusSecondsLeft(focusDurationMins * 60);
               setFocusFeedback(null);
             }}
-            className="min-h-[38px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
+            className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{tr("Reset")}</span>
@@ -594,7 +606,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
           <button
             type="button"
             onClick={handleCompleteFocusEarly}
-            className="min-h-[38px] px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
+            className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
           >{"\n            "}{tr("Complete & Log")}{"\n          "}</button>
         </div>
 
@@ -847,7 +859,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                     setNewHabitTitle(e.target.value);
                   }}
                   placeholder={tr("e.g., Cold shower, 10 pages reading, No screens after 22:00")}
-                  className="w-full h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
                 />
               </div>
               <div>
@@ -858,7 +870,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                   id="new-habit-cat"
                   value={newHabitCat}
                   onChange={(e) => setNewHabitCat(e.target.value as HabitItem['category'])}
-                  className="h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="Recovery">{tr("Recovery")}</option>
                   <option value="Discipline">{tr("Discipline")}</option>
@@ -869,7 +881,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               <button
                 type="submit"
                 disabled={!newHabitTitle.trim()}
-                className="h-9 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="h-10 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{tr("Add Habit")}</span>
@@ -931,13 +943,13 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                               aria-label={tr('Mark {title} for {date}', { title: habit.title, date: dateStr })}
                               aria-pressed={done}
                               onClick={() => onToggleHabitDate(habit.id, dateStr)}
-                              className={`w-8 h-8 rounded-lg border inline-flex items-center justify-center transition-colors ${
+                              className={`w-10 h-10 rounded-lg border inline-flex items-center justify-center transition-colors ${
                                 done
                                   ? 'bg-emerald-600 border-emerald-600 text-white'
                                   : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-transparent hover:border-sky-500'
                               }`}
                             >
-                              <Check className="w-3.5 h-3.5" />
+                              <Check className="w-4 h-4" />
                             </button>
                           </td>
                         );
@@ -947,7 +959,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                           type="button"
                           aria-label={tr('Delete habit {title}', { title: habit.title })}
                           onClick={() => onDeleteHabit(habit.id)}
-                          className="p-1.5 rounded text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
+                          className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -965,7 +977,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 type="button"
                 disabled={!habitsPagination.hasPrev}
                 onClick={() => setHabitsPage(habitsPagination.page - 1)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
               >
                 {tr("Previous")}
               </button>
@@ -976,7 +988,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 type="button"
                 disabled={!habitsPagination.hasNext}
                 onClick={() => setHabitsPage(habitsPagination.page + 1)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
               >
                 {tr("Next")}
               </button>
@@ -1022,7 +1034,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                     setNewTaskTitle(e.target.value);
                   }}
                   placeholder={tr("e.g., Study Kotlin coroutines for 45 mins")}
-                  className="w-full h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
+                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
                 />
               </div>
               <div>
@@ -1033,7 +1045,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                   id="new-task-priority"
                   value={newTaskPriority}
                   onChange={(e) => setNewTaskPriority(e.target.value as TaskPriority)}
-                  className="h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="High">{tr("High")}</option>
                   <option value="Medium">{tr("Medium")}</option>
@@ -1052,13 +1064,13 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                     setTaskFormError(null);
                     setNewTaskTime(e.target.value);
                   }}
-                  className="h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100"
+                  className="h-10 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100"
                 />
               </div>
               <button
                 type="submit"
                 disabled={!newTaskTitle.trim()}
-                className="h-9 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="h-10 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{tr("Add Task")}</span>
@@ -1082,7 +1094,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                     setTaskFilter(f);
                     setTasksPage(1);
                   }}
-                  className={`px-3 py-1 rounded text-xs font-medium capitalize ${
+                  className={`min-h-10 px-3 py-2 rounded text-xs font-medium capitalize ${
                     taskFilter === f
                       ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
                       : 'text-slate-600 dark:text-slate-400'
@@ -1108,16 +1120,21 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                   <div className="flex items-center gap-3 min-w-0">
                     <button
                       type="button"
+                      data-no-keycap="true"
                       aria-label={tr('Toggle task {title}', { title: task.title })}
                       aria-pressed={task.completed}
                       onClick={() => onToggleTask(task.id)}
-                      className={`w-6 h-6 rounded border flex items-center justify-center shrink-0 ${
-                        task.completed
-                          ? 'bg-emerald-600 border-emerald-600 text-white'
-                          : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-transparent hover:border-sky-500'
-                      }`}
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-slate-100/80 dark:hover:bg-slate-800/70"
                     >
-                      <Check className="w-3.5 h-3.5" />
+                      <span
+                        className={`flex h-6 w-6 items-center justify-center rounded border transition-colors ${
+                          task.completed
+                            ? 'bg-emerald-600 border-emerald-600 text-white'
+                            : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-transparent'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
                     </button>
                     <div className="min-w-0">
                       <div
@@ -1137,7 +1154,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                     type="button"
                     aria-label={tr('Delete task {title}', { title: task.title })}
                     onClick={() => onDeleteTask(task.id)}
-                    className="p-1.5 rounded text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 shrink-0"
+                    className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -1151,7 +1168,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 type="button"
                 disabled={!tasksPagination.hasPrev}
                 onClick={() => setTasksPage(tasksPagination.page - 1)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
               >
                 {tr("Previous")}
               </button>
@@ -1162,7 +1179,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 type="button"
                 disabled={!tasksPagination.hasNext}
                 onClick={() => setTasksPage(tasksPagination.page + 1)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
               >
                 {tr("Next")}
               </button>
@@ -1219,18 +1236,18 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                   setNewGoalTitle(e.target.value);
                 }}
                 placeholder={tr("e.g., 90 Days Clean + Launch Side Project")}
-                className="w-full h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label htmlFor="goal-cat-select" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{"\n                  "}{tr("Category")}{"\n                "}</label>
                 <select
                   id="goal-cat-select"
                   value={newGoalCat}
                   onChange={(e) => setNewGoalCat(e.target.value as GoalItem['category'])}
-                  className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="w-full h-10 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="Recovery">{tr("Recovery")}</option>
                   <option value="Fitness">{tr("Fitness")}</option>
@@ -1248,7 +1265,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                     setGoalFormError(null);
                     setNewGoalTarget(e.target.value);
                   }}
-                  className="w-full h-9 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100"
+                  className="w-full h-10 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -1262,7 +1279,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 value={newGoalWhy}
                 onChange={(e) => setNewGoalWhy(e.target.value)}
                 placeholder={tr("Personal reason that keeps you grounded")}
-                className="w-full h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
               />
             </div>
 
@@ -1288,7 +1305,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
             <button
               type="submit"
               disabled={!newGoalTitle.trim()}
-              className="w-full h-9 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+              className="w-full h-10 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
             >
               <Target className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{tr("Save Goal")}</span>
@@ -1326,7 +1343,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                       <button
                         type="button"
                         onClick={() => handleOpenGoalInNotes(goal)}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
+                        className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
                       >
                         <BookOpen className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                         <span>{tr("Open in Notes")}</span>
@@ -1335,7 +1352,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                         type="button"
                         aria-label={tr('Delete goal {title}', { title: goal.title })}
                         onClick={() => onDeleteGoal(goal.id)}
-                        className="p-1.5 rounded text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
+                        className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1366,8 +1383,9 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                       <button
                         key={m.id}
                         type="button"
+                        data-no-keycap="true"
                         onClick={() => onToggleGoalMilestone(goal.id, m.id)}
-                        className="w-full py-2 flex items-center gap-2.5 text-start hover:bg-slate-50/70 dark:hover:bg-slate-800/60 rounded px-1"
+                        className="w-full min-h-10 py-2 flex items-center gap-2.5 text-start hover:bg-slate-50/70 dark:hover:bg-slate-800/60 rounded px-1.5"
                       >
                         <CheckCircle2
                           className={`w-4 h-4 shrink-0 ${
@@ -1415,12 +1433,12 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                           setMilestoneInputs((prev) => ({ ...prev, [goal.id]: e.target.value }));
                         }}
                         placeholder={tr("Add another milestone...")}
-                        className="flex-1 min-w-0 h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                        className="flex-1 min-w-0 h-10 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
                       />
                       <button
                         type="submit"
                         disabled={!draftMilestone.trim()}
-                        className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 shrink-0"
+                        className="h-10 px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 shrink-0"
                       >
                         {tr("Add")}
                       </button>
@@ -1440,7 +1458,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                   type="button"
                   disabled={!goalsPagination.hasPrev}
                   onClick={() => setGoalsPage(goalsPagination.page - 1)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                  className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
                 >
                   {tr("Previous")}
                 </button>
@@ -1451,7 +1469,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                   type="button"
                   disabled={!goalsPagination.hasNext}
                   onClick={() => setGoalsPage(goalsPagination.page + 1)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+                  className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
                 >
                   {tr("Next")}
                 </button>

@@ -1,7 +1,41 @@
 import React, { useEffect, useRef } from 'react';
-import { motion } from 'motion/react';
+import { Variants, motion } from 'motion/react';
 
 export const EASE_SETTLE = [0.16, 1, 0.3, 1] as const;
+
+export const SCROLL_VIEWPORT = {
+  once: true,
+  amount: 0.12,
+} as const;
+
+export function createStaggerContainerVariants(
+  staggerChildren = 0.065,
+  delayChildren = 0.04
+): Variants {
+  return {
+    hidden: {},
+    visible: {
+      transition: {
+        staggerChildren,
+        delayChildren,
+      },
+    },
+  };
+}
+
+export function createSlideUpItemVariants(yOffset = 20, duration = 0.42): Variants {
+  return {
+    hidden: { opacity: 0, y: yOffset },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration,
+        ease: EASE_SETTLE,
+      },
+    },
+  };
+}
 
 export const SPRING_SNAPPY = {
   type: 'spring' as const,
@@ -42,6 +76,7 @@ interface SpatialTiltCardProps {
   className?: string;
   maxTiltDeg?: number;
   index?: number;
+  revealOnMount?: boolean;
 }
 
 /**
@@ -54,6 +89,7 @@ export const SpatialTiltCard: React.FC<SpatialTiltCardProps> = ({
   className = '',
   maxTiltDeg = 6,
   index = 0,
+  revealOnMount = true,
 }) => {
   const cardRef = useRef<HTMLElement | null>(null);
   const sheenRef = useRef<HTMLDivElement | null>(null);
@@ -108,13 +144,17 @@ export const SpatialTiltCard: React.FC<SpatialTiltCardProps> = ({
   return (
     <motion.article
       ref={cardRef}
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.22,
-        delay: index * 0.04,
-        ease: EASE_SETTLE,
-      }}
+      initial={revealOnMount ? { opacity: 0, y: 12 } : false}
+      animate={revealOnMount ? { opacity: 1, y: 0 } : undefined}
+      transition={
+        revealOnMount
+          ? {
+              duration: 0.22,
+              delay: index * 0.04,
+              ease: EASE_SETTLE,
+            }
+          : undefined
+      }
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className={`spatial-tilt relative overflow-hidden ${className}`}

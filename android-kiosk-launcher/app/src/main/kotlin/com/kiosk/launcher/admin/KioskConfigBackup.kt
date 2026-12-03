@@ -46,6 +46,7 @@ object KioskConfigBackup {
             put("adminUnlockMinutes", prefs.adminUnlockMinutes)
             put("themeMode", prefs.themeMode)
             put("appLocale", prefs.appLocale)
+            put("buttonStyle", prefs.buttonStyle)
             put("customLockScreenEnabled", prefs.customLockScreenEnabled)
             put("lockTheme", prefs.lockTheme)
             put("lockAccent", prefs.lockAccent)
@@ -148,6 +149,10 @@ object KioskConfigBackup {
         }
         if (obj.has("appLocale")) {
             prefs.appLocale = AppearancePolicy.normalizeLocale(obj.optString("appLocale"))
+            count++
+        }
+        if (obj.has("buttonStyle")) {
+            prefs.buttonStyle = AppearancePolicy.normalizeButtonStyle(obj.optString("buttonStyle"))
             count++
         }
         if (obj.has("lockTheme")) {

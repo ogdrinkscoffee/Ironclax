@@ -30,10 +30,11 @@ import {
   NoteNotebook,
   RichNote,
   filterNotes,
+  formatIsoDate,
 } from '../utils/selfImprovementEngine';
 import { useI18n } from '../i18n/LocaleProvider';
 import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
-import { TurnstileChallenge } from './TurnstileChallenge';
+import { TURNSTILE_SITE_KEY, TurnstileChallenge } from './TurnstileChallenge';
 import { escapeHtml, sanitizeRichHtml } from '../utils/validation';
 
 export interface DailyPromptContext {
@@ -222,7 +223,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
     if (type === 'diary') {
       onCreateNote(
         'Diary',
-        tr('Daily Reflection — {date}', { date: new Date().toISOString().slice(0, 10) }),
+        tr('Daily Reflection — {date}', { date: formatIsoDate() }),
         `<h2>${tr('Morning & Evening Check-In')}</h2>` +
           `<p><strong>${tr('Main Goal Today:')}</strong> ${tr('Stay clean, focused, and away from mindless feeds.')}</p>` +
           `<table><thead><tr><th>${tr('Area')}</th><th>${tr('Check')}</th><th>${tr('Notes')}</th></tr></thead><tbody>` +
@@ -249,7 +250,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
       setTurnstileResetKey((k) => k + 1);
       return;
     }
-    if (!captchaToken) {
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
       setAiError(tr('Please complete the Turnstile verification challenge first.'));
       return;
     }
@@ -275,7 +276,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
         body: JSON.stringify({
           ...promptContext,
           recentNoteTitles: notes.slice(0, 4).map((n) => n.title),
-          captchaToken,
+          captchaToken: captchaToken ?? 'no-turnstile-configured',
           website: honeypot,
         }),
       });
@@ -332,7 +333,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
 
   const handleNewNoteFromPrompt = () => {
     if (!aiPrompt) return;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = formatIsoDate();
     const html =
       `<h2>${escapeHtml(aiPrompt.focusTheme)}</h2>` +
       `<blockquote><strong>${tr('Prompt:')}</strong> ${escapeHtml(aiPrompt.question)}</blockquote>` +
@@ -371,10 +372,10 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
             />
             <motion.button
               type="submit"
-              disabled={aiLoading || !captchaToken}
+              disabled={aiLoading || (Boolean(TURNSTILE_SITE_KEY) && !captchaToken)}
               whileTap={{ scale: 0.96 }}
               transition={{ duration: 0.12, ease: EASE_SETTLE }}
-              className="min-h-[38px] px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-10 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               {aiLoading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -425,7 +426,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   whileTap={{ scale: 0.96 }}
                   transition={{ duration: 0.12, ease: EASE_SETTLE }}
                   onClick={handleInsertPromptIntoNote}
-                  className="min-h-[34px] px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold whitespace-nowrap"
+                  className="min-h-10 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold whitespace-nowrap"
                 >{"\n                  "}{tr("Insert into Current Note")}{"\n                "}</motion.button>
               )}
               <motion.button
@@ -433,7 +434,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                 whileTap={{ scale: 0.96 }}
                 transition={{ duration: 0.12, ease: EASE_SETTLE }}
                 onClick={handleNewNoteFromPrompt}
-                className="min-h-[34px] px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
+                className="min-h-10 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
               >{"\n                "}{tr("New Diary Note from Prompt")}{"\n              "}</motion.button>
             </div>
           </motion.div>
@@ -454,7 +455,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                 tr('Untitled Note')
               )
             }
-            className="min-h-[34px] px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap"
+            className="min-h-10 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{tr("New Note")}</span>
@@ -465,12 +466,12 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
           <button
             type="button"
             onClick={() => handleInsertTemplate('diary')}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
+            className="min-h-10 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
           >{"\n            "}{tr("+ Diary Template")}{"\n          "}</button>
           <button
             type="button"
             onClick={() => handleInsertTemplate('urge')}
-            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
+            className="min-h-10 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
           >{"\n            "}{tr("+ Urge Log")}{"\n          "}</button>
         </div>
 
@@ -486,11 +487,11 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={tr("Search notes & diary...")}
-            className="w-full h-8 ps-8 pe-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
+            className="w-full h-10 ps-8 pe-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
           />
         </div>
 
-        <div className="flex flex-wrap gap-1 border-b border-slate-100 dark:border-slate-800 pb-2.5">
+        <div className="flex flex-wrap gap-1.5 border-b border-slate-100 dark:border-slate-800 pb-2.5">
           {NOTEBOOKS.map((nb) => {
             const active = notebookFilter === nb;
             return (
@@ -499,7 +500,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setNotebookFilter(nb)}
-                className={`px-2 py-1 rounded text-[11px] font-medium transition-colors ${
+                className={`min-h-10 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
                   active
                     ? 'bg-slate-900 dark:bg-sky-600 text-white'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -561,8 +562,9 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <button
                       type="button"
+                      data-no-keycap
                       onClick={() => onSelectNote(note.id)}
-                      className="text-start min-w-0 flex-1"
+                      className="text-start min-w-0 flex-1 py-1"
                     >
                       <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                         {note.title}
@@ -571,7 +573,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                         {tr(note.notebook)} · <span className="tabular-nums">{note.updatedAt}</span>
                       </div>
                     </button>
-                    <div className="flex items-center gap-0.5 shrink-0">
+                    <div className="flex items-center gap-1 shrink-0">
                       <button
                         type="button"
                         aria-label={
@@ -580,19 +582,19 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                             : tr('Pin {title}', { title: note.title })
                         }
                         onClick={() => onUpdateNote(note.id, { pinned: !note.pinned })}
-                        className={`p-1 rounded hover:bg-slate-200/70 dark:hover:bg-slate-800 ${
+                        className={`min-h-10 min-w-10 inline-flex items-center justify-center rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 ${
                           note.pinned ? 'text-sky-600 dark:text-sky-400' : 'text-slate-400 dark:text-slate-500'
                         }`}
                       >
-                        <Pin className="w-3 h-3" />
+                        <Pin className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
                         aria-label={tr('Delete {title}', { title: note.title })}
                         onClick={() => onDeleteNote(note.id)}
-                        className="p-1 rounded text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
+                        className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
                       >
-                        <Trash2 className="w-3 h-3" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -607,7 +609,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
               type="button"
               disabled={!notesPagination.hasPrev}
               onClick={() => setNotesPage((p) => Math.max(1, p - 1))}
-              className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="min-h-10 px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               {tr('Previous')}
             </button>
@@ -618,7 +620,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
               type="button"
               disabled={!notesPagination.hasNext}
               onClick={() => setNotesPage((p) => p + 1)}
-              className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="min-h-10 px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               {tr('Next')}
             </button>
@@ -657,7 +659,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                         notebook: e.target.value as NoteNotebook,
                       })
                     }
-                    className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800"
+                    className="h-10 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800"
                   >
                     <option value="Diary">{tr("Diary")}</option>
                     <option value="Goals & Vision">{tr("Goals & Vision")}</option>
@@ -684,7 +686,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                       fontFamily: e.target.value as NoteFontFamily,
                     })
                   }
-                  className="h-8 px-2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200"
+                  className="h-10 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200"
                 >
                   <option value="sans">{tr("Font: Sans")}</option>
                   <option value="serif">{tr("Font: Serif")}</option>
@@ -702,7 +704,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                       fontSize: e.target.value as NoteFontSize,
                     })
                   }
-                  className="h-8 px-2 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200"
+                  className="h-10 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200"
                 >
                   <option value="sm">{tr("Size: Small (14px)")}</option>
                   <option value="base">{tr("Size: Normal (16px)")}</option>
@@ -716,7 +718,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Bold")}
                   onClick={() => runCommand('bold')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <Bold className="w-3.5 h-3.5" />
                 </button>
@@ -724,7 +726,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Italic")}
                   onClick={() => runCommand('italic')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <Italic className="w-3.5 h-3.5" />
                 </button>
@@ -732,7 +734,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Underline")}
                   onClick={() => runCommand('underline')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <Underline className="w-3.5 h-3.5" />
                 </button>
@@ -740,7 +742,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Strikethrough")}
                   onClick={() => runCommand('strikeThrough')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <Strikethrough className="w-3.5 h-3.5" />
                 </button>
@@ -751,7 +753,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Heading 1")}
                   onClick={() => runCommand('formatBlock', 'H1')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <Heading1 className="w-3.5 h-3.5" />
                 </button>
@@ -759,7 +761,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Heading 2")}
                   onClick={() => runCommand('formatBlock', 'H2')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <Heading2 className="w-3.5 h-3.5" />
                 </button>
@@ -767,7 +769,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Bullet list")}
                   onClick={() => runCommand('insertUnorderedList')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <List className="w-3.5 h-3.5" />
                 </button>
@@ -775,7 +777,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Numbered list")}
                   onClick={() => runCommand('insertOrderedList')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <ListOrdered className="w-3.5 h-3.5" />
                 </button>
@@ -783,7 +785,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Quote block")}
                   onClick={() => runCommand('formatBlock', 'BLOCKQUOTE')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <Quote className="w-3.5 h-3.5" />
                 </button>
@@ -793,7 +795,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   onClick={() =>
                     insertHtmlAtCursor(`<p><input type="checkbox" /> <span>${tr('Action item')}</span></p>`)
                   }
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <CheckSquare className="w-3.5 h-3.5" />
                 </button>
@@ -801,7 +803,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Inline code")}
                   onClick={() => insertHtmlAtCursor('<code>code</code>')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <Code className="w-3.5 h-3.5" />
                 </button>
@@ -809,7 +811,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   type="button"
                   aria-label={tr("Insert divider")}
                   onClick={() => runCommand('insertHorizontalRule')}
-                  className="h-8 w-8 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
+                  className="h-10 w-10 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -819,7 +821,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                 <button
                   type="button"
                   onClick={handleInsertTable}
-                  className="h-8 px-2.5 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
+                  className="min-h-10 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <Table className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                   <span>{tr("Insert Table")}</span>
@@ -827,12 +829,12 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                 <button
                   type="button"
                   onClick={handleAddTableRow}
-                  className="h-8 px-2 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                  className="min-h-10 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
                 >{"\n                  "}{tr("+ Row")}{"\n                "}</button>
                 <button
                   type="button"
                   onClick={handleAddTableColumn}
-                  className="h-8 px-2 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                  className="min-h-10 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
                 >{"\n                  "}{tr("+ Col")}{"\n                "}</button>
               </div>
             </div>

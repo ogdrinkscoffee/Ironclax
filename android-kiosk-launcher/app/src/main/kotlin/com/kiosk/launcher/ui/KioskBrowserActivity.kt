@@ -51,6 +51,19 @@ class KioskBrowserActivity : AppCompatActivity() {
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
         toolbar.setNavigationOnClickListener { finish() }
+        toolbar.inflateMenu(R.menu.menu_screen_toolbar)
+        AppearanceController.updateToolbarButtonStyleMenu(toolbar, prefs.buttonStyle)
+        toolbar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.actionToggleButtonStyle) {
+                val next = AppearancePolicy.nextToggledButtonStyle(prefs.buttonStyle)
+                prefs.buttonStyle = next
+                AppearanceController.updateToolbarButtonStyleMenu(toolbar, next)
+                AppearanceController.applyButtonStyle(findViewById(android.R.id.content), next)
+                true
+            } else {
+                false
+            }
+        }
 
         val browserHeader = findViewById<View>(R.id.browserHeader)
         val contentContainer = findViewById<View>(R.id.browserContentContainer)
@@ -146,11 +159,14 @@ class KioskBrowserActivity : AppCompatActivity() {
 
         renderAllowedDomains()
         syncNavButtons()
+        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
     }
 
     override fun onResume() {
         super.onResume()
         renderAllowedDomains()
+        AppearanceController.updateToolbarButtonStyleMenu(findViewById(R.id.toolbar), prefs.buttonStyle)
+        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
     }
 
     private fun renderAllowedDomains() {

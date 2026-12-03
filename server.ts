@@ -175,15 +175,23 @@ async function createApp() {
     }
 
     const rawBody = (req.body ?? {}) as Record<string, unknown>;
-    const turnstileCheck = await verifyTurnstileChallenge({
-      captchaToken: rawBody.captchaToken,
-      honeypot: rawBody.website,
-      secretKey: process.env.TURNSTILE_SECRET_KEY,
-      remoteIp: clientKey,
-    });
-    if (!turnstileCheck.ok) {
-      res.status(turnstileCheck.status).json({ error: turnstileCheck.error });
+    if (typeof rawBody.website === 'string' && rawBody.website.trim().length > 0) {
+      res.status(400).json({ error: 'Automated submission rejected.' });
       return;
+    }
+
+    const turnstileSecret = process.env.TURNSTILE_SECRET_KEY?.trim();
+    if (turnstileSecret) {
+      const turnstileCheck = await verifyTurnstileChallenge({
+        captchaToken: rawBody.captchaToken,
+        honeypot: rawBody.website,
+        secretKey: turnstileSecret,
+        remoteIp: clientKey,
+      });
+      if (!turnstileCheck.ok) {
+        res.status(turnstileCheck.status).json({ error: turnstileCheck.error });
+        return;
+      }
     }
 
     const dailyResult = aiDailyQuota.consume(clientKey);
