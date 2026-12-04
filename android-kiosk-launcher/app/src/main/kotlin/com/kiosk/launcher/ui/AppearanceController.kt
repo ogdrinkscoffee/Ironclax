@@ -122,11 +122,17 @@ object AppearanceController {
         if (is3D) {
             item.setIcon(com.kiosk.launcher.R.drawable.ic_button_style_3d)
             item.setTitle(com.kiosk.launcher.R.string.button_style_3d)
-            item.contentDescription = toolbar.context.getString(com.kiosk.launcher.R.string.button_style_switch_to_2d)
+            androidx.core.view.MenuItemCompat.setContentDescription(
+                item,
+                toolbar.context.getString(com.kiosk.launcher.R.string.button_style_switch_to_2d)
+            )
         } else {
             item.setIcon(com.kiosk.launcher.R.drawable.ic_button_style_2d)
             item.setTitle(com.kiosk.launcher.R.string.button_style_2d)
-            item.contentDescription = toolbar.context.getString(com.kiosk.launcher.R.string.button_style_switch_to_3d)
+            androidx.core.view.MenuItemCompat.setContentDescription(
+                item,
+                toolbar.context.getString(com.kiosk.launcher.R.string.button_style_switch_to_3d)
+            )
         }
     }
 }
