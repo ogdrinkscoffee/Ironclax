@@ -25,7 +25,6 @@ import { APK_META_VARS } from '../generated/apkMeta';
 import { Locale } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
 import { AuthModalMode } from './AuthModal';
-import { ButtonStyleToggle } from './ButtonStyleToggle';
 import { LegalFooter } from './LegalFooter';
 import { QuickSettingsMenu } from './QuickSettingsMenu';
 import {
@@ -216,10 +215,6 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                   </motion.div>
                 )}
               </AnimatePresence>
-            </div>
-
-            <div className="hidden sm:block">
-              <ButtonStyleToggle />
             </div>
 
             <button

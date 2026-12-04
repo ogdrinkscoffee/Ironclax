@@ -23,7 +23,6 @@ import { APK_META_VARS } from '../generated/apkMeta';
 import { Locale } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
 import { AdbProvisioningView } from './AdbProvisioningView';
-import { ButtonStyleToggle } from './ButtonStyleToggle';
 import { DeviceQrModal } from './DeviceQrModal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LegalFooter } from './LegalFooter';
@@ -412,10 +411,6 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                   </motion.div>
                 )}
               </AnimatePresence>
-            </div>
-
-            <div className="hidden sm:block">
-              <ButtonStyleToggle />
             </div>
 
             <button

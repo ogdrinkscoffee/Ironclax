@@ -3,16 +3,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
   Languages,
-  Layers,
   Moon,
   Settings2,
-  Square,
   Sun,
   X,
 } from 'lucide-react';
 import { Locale } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
-import { useButtonStyle } from '../utils/buttonStyle';
 import { EASE_SETTLE } from './MotionPrimitives';
 
 interface QuickSettingsMenuProps {
@@ -29,7 +26,6 @@ export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
   triggerClassName = '',
 }) => {
   const { locale, setLocale, tr, t } = useI18n();
-  const { is3d, toggleButtonStyle } = useButtonStyle();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -56,7 +52,7 @@ export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
       <button
         type="button"
         data-testid="quick-settings-trigger"
-        aria-label={tr('Quick Settings (Language, 3D style, Theme)')}
+        aria-label={tr('Quick Settings (Language, Theme)')}
         title={tr('Quick Settings')}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
@@ -131,44 +127,6 @@ export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
                       <span>{option.label}</span>
                     </button>
                   ))}
-                </div>
-              </div>
-
-              {/* Button Style Section */}
-              <div>
-                <div className="mb-1.5 flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
-                  <Layers className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                  <span>{tr('Button Style')}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200/70 bg-slate-50/70 p-1 dark:border-white/[0.06] dark:bg-white/[0.03]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!is3d) toggleButtonStyle();
-                    }}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all ${
-                      is3d
-                        ? 'bg-white text-sky-700 shadow-xs dark:bg-sky-950 dark:text-sky-300'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <Layers className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{tr('3D Tactile')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (is3d) toggleButtonStyle();
-                    }}
-                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all ${
-                      !is3d
-                        ? 'bg-white text-sky-700 shadow-xs dark:bg-sky-950 dark:text-sky-300'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                    }`}
-                  >
-                    <Square className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span>{tr('2D Flat')}</span>
-                  </button>
                 </div>
               </div>
 
