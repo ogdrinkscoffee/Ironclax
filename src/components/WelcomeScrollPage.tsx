@@ -27,6 +27,7 @@ import { useI18n } from '../i18n/LocaleProvider';
 import { AuthModalMode } from './AuthModal';
 import { ButtonStyleToggle } from './ButtonStyleToggle';
 import { LegalFooter } from './LegalFooter';
+import { QuickSettingsMenu } from './QuickSettingsMenu';
 import {
   EASE_SETTLE,
   HeroSecurityCanvas,
@@ -123,10 +124,10 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
 
       {/* Clean Single-Line Top Bar (Zero workspace section tabs) */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#070b11]/88">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
           <a
             href="#welcome-top"
-            className="font-display group inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-base font-bold tracking-tight text-slate-900 dark:text-white"
+            className="font-display group inline-flex shrink items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-slate-900 sm:gap-2.5 sm:text-base dark:text-white min-w-0"
           >
             {!appIconError ? (
               <img
@@ -143,11 +144,19 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 aria-hidden="true"
               />
             )}
-            <span>Ironclax OS</span>
+            <span className="truncate">Ironclax OS</span>
           </a>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="relative" ref={langMenuRef}>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Mobile Quick-Settings Menu (collapses Language, 3D style, and Theme on mobile) */}
+            <QuickSettingsMenu
+              isDark={isDark}
+              onToggleTheme={onToggleTheme}
+              className="sm:hidden"
+            />
+
+            {/* Tablet & Desktop Dedicated Toggles */}
+            <div className="relative hidden sm:block" ref={langMenuRef}>
               <button
                 type="button"
                 data-testid="locale-toggle-button"
@@ -209,7 +218,9 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               </AnimatePresence>
             </div>
 
-            <ButtonStyleToggle />
+            <div className="hidden sm:block">
+              <ButtonStyleToggle />
+            </div>
 
             <button
               type="button"
@@ -218,7 +229,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               aria-label={isDark ? t('theme.toLight') : t('theme.toDark')}
               title={isDark ? t('theme.lightMode') : t('theme.darkMode')}
               onClick={onToggleTheme}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
+              className="hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
             >
               {isDark ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -231,7 +242,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               type="button"
               data-testid="header-signin-button"
               onClick={() => onOpenAuthModal('signin')}
-              className="btn-quiet min-h-10 whitespace-nowrap"
+              className="btn-quiet min-h-9 px-2.5 sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
             >
               <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{tr('Sign In')}</span>
@@ -242,7 +253,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               download="Ironclax-OS.apk"
               aria-label={t('download.apkAria')}
               title={t('download.apkTitle', APK_META_VARS)}
-              className="btn-primary min-h-10 whitespace-nowrap"
+              className="btn-primary min-h-9 px-2.5 sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
             >
               <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{t('download.apk')}</span>

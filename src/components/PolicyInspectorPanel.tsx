@@ -1081,7 +1081,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
               return (
                 <div
                   key={event.id}
-                  className={`py-2.5 flex items-start justify-between gap-3 ${
+                  className={`py-2.5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-3 ${
                     isTamper ? 'bg-red-50/50 dark:bg-red-950/40 px-2 -mx-2 rounded' : ''
                   }`}
                 >
@@ -1097,7 +1097,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                       {tr(event.detail)}
                     </div>
                   </div>
-                  <div className="text-end shrink-0">
+                  <div className="text-start sm:text-end shrink-0 flex sm:flex-col items-center sm:items-end justify-between gap-2">
                     <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                       {event.timestamp}
                     </div>

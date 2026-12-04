@@ -205,7 +205,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.97 }}
             transition={SPRING_MODAL}
-            className="surface relative w-full max-w-md overflow-hidden p-6 sm:p-7"
+            className="surface relative w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-7"
           >
             <button
               type="button"

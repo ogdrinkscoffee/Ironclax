@@ -27,6 +27,7 @@ import { ButtonStyleToggle } from './ButtonStyleToggle';
 import { DeviceQrModal } from './DeviceQrModal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LegalFooter } from './LegalFooter';
+import { QuickSettingsMenu } from './QuickSettingsMenu';
 import { EASE_SETTLE, MotionWorkspacePanel } from './MotionPrimitives';
 import { PcRemoteWorkspace } from './PcRemoteWorkspace';
 import { PolicyInspectorPanel } from './PolicyInspectorPanel';
@@ -272,8 +273,8 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
         ref={mobileHeaderRef}
         className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl dark:border-white/10 dark:bg-[#070b11]/92"
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
               type="button"
               data-testid="mobile-menu-toggle"
@@ -281,7 +282,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               aria-controls="mobile-dashboard-drawer"
               aria-label={mobileNavOpen ? tr('Close navigation menu') : tr('Open navigation menu')}
               onClick={() => setMobileNavOpen((open) => !open)}
-              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors lg:hidden ${
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors sm:h-10 sm:w-10 lg:hidden ${
                 mobileNavOpen
                   ? 'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]'
@@ -298,7 +299,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               type="button"
               data-no-keycap
               onClick={() => handleSelectNav('status')}
-              className="font-display group inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-bold tracking-tight text-slate-900 sm:gap-2.5 dark:text-white"
+              className="font-display group inline-flex shrink items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-slate-900 sm:gap-2.5 sm:text-base dark:text-white min-w-0"
             >
               {!appIconError ? (
                 <img
@@ -315,7 +316,9 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                   aria-hidden="true"
                 />
               )}
-              <span>Ironclax OS</span>
+              <span className="truncate max-w-[100px] min-[360px]:max-w-[130px] sm:max-w-none">
+                Ironclax OS
+              </span>
             </button>
 
             <span className="hidden text-slate-300 sm:inline dark:text-white/20" aria-hidden="true">
@@ -341,7 +344,15 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               <span className="max-w-[180px] truncate font-medium">{user.email}</span>
             </div>
 
-            <div className="relative" ref={langMenuRef}>
+            {/* Mobile Quick-Settings Menu (collapses Language, 3D style, and Theme on mobile) */}
+            <QuickSettingsMenu
+              isDark={isDark}
+              onToggleTheme={onToggleTheme}
+              className="sm:hidden"
+            />
+
+            {/* Tablet & Desktop Dedicated Toggles */}
+            <div className="relative hidden sm:block" ref={langMenuRef}>
               <button
                 type="button"
                 data-testid="locale-toggle-button"
@@ -403,7 +414,9 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               </AnimatePresence>
             </div>
 
-            <ButtonStyleToggle />
+            <div className="hidden sm:block">
+              <ButtonStyleToggle />
+            </div>
 
             <button
               type="button"
@@ -412,7 +425,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               aria-label={isDark ? t('theme.toLight') : t('theme.toDark')}
               title={isDark ? t('theme.lightMode') : t('theme.darkMode')}
               onClick={onToggleTheme}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
+              className="hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
             >
               {isDark ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -426,7 +439,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               onClick={() => setQrModalOpen(true)}
               title={tr('Device Enrollment QR Code')}
               aria-label={tr('Device Enrollment QR Code')}
-              className="btn-quiet inline-flex min-h-10 items-center gap-1.5 px-3 text-xs"
+              className="btn-quiet inline-flex min-h-9 px-2.5 sm:min-h-10 sm:px-3 items-center gap-1.5 text-xs"
             >
               <QrCode className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
               <span className="hidden md:inline">{tr('Device QR')}</span>
@@ -450,7 +463,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               aria-label={tr('Sign Out')}
               title={tr('Sign Out')}
               onClick={() => void onSignOut()}
-              className="btn-quiet min-h-10 min-w-10 whitespace-nowrap px-2.5 text-slate-700 sm:px-3 dark:text-slate-200"
+              className="btn-quiet min-h-9 px-2 sm:min-h-10 sm:px-3 whitespace-nowrap text-xs sm:text-[13px] text-slate-700 dark:text-slate-200"
             >
               <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{tr('Sign Out')}</span>

@@ -108,7 +108,7 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="qr-modal-title"
-          className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#0f172a]"
+          className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl dark:border-white/10 dark:bg-[#0f172a]"
         >
           <div className="flex items-center justify-between border-b border-slate-200/80 pb-4 dark:border-white/10">
             <div className="flex items-center gap-2.5">
@@ -163,14 +163,14 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
               {tr('Scan this QR code during Android setup to instantly provision policies, allowlists, and encryption keys.')}
             </p>
 
-            <div className="mt-4 flex w-full items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.04]">
-              <span className="truncate font-mono text-[11px] text-slate-600 dark:text-slate-300">
+            <div className="mt-4 flex w-full flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 p-2.5 dark:border-white/10 dark:bg-white/[0.04]">
+              <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-600 dark:text-slate-300">
                 {enrollmentUrl}
               </span>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="btn-primary inline-flex min-h-8 shrink-0 items-center gap-1.5 px-3 text-xs"
+                className="btn-primary inline-flex min-h-9 sm:min-h-8 shrink-0 items-center justify-center gap-1.5 px-3 text-xs"
               >
                 {copied ? (
                   <>
