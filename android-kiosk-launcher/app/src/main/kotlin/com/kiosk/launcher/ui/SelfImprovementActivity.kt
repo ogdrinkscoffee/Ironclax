@@ -26,6 +26,7 @@ import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.kiosk.launcher.R
+import com.kiosk.launcher.admin.AppearancePolicy
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.selfimprovement.HabitCategories
 import com.kiosk.launcher.selfimprovement.GoalCategories
