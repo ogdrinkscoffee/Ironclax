@@ -60,15 +60,11 @@ object AppearancePolicy {
 
     const val BUTTON_STYLE_3D = "3d"
     const val BUTTON_STYLE_2D = "2d"
-    const val DEFAULT_BUTTON_STYLE = BUTTON_STYLE_3D
+    const val DEFAULT_BUTTON_STYLE = BUTTON_STYLE_2D
 
-    fun normalizeButtonStyle(raw: String?): String = when (raw?.trim()?.lowercase(Locale.US)) {
-        BUTTON_STYLE_2D -> BUTTON_STYLE_2D
-        else -> BUTTON_STYLE_3D
-    }
+    fun normalizeButtonStyle(raw: String?): String = BUTTON_STYLE_2D
 
-    fun is3D(buttonStyle: String?): Boolean = normalizeButtonStyle(buttonStyle) == BUTTON_STYLE_3D
+    fun is3D(buttonStyle: String?): Boolean = false
 
-    fun nextToggledButtonStyle(buttonStyle: String?): String =
-        if (is3D(buttonStyle)) BUTTON_STYLE_2D else BUTTON_STYLE_3D
+    fun nextToggledButtonStyle(buttonStyle: String?): String = BUTTON_STYLE_2D
 }

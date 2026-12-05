@@ -38,9 +38,9 @@ class KioskUpdateResetPolicyTest {
     }
 
     @Test
-    fun resetsAndReappliesWhenUpgradingFromLegacyBuildWithoutVersionMarker() {
+    fun cleansUpdateArtifactsOnlyWhenUpgradingFromLegacyBuildWithoutVersionMarker() {
         assertEquals(
-            KioskUpdateResetPolicy.Action.RESET_AND_REAPPLY,
+            KioskUpdateResetPolicy.Action.CLEAN_UPDATE_ARTIFACTS_ONLY,
             KioskUpdateResetPolicy.decide(
                 installedVersionCode = 17,
                 lastAppliedVersionCode = 0,
@@ -50,9 +50,9 @@ class KioskUpdateResetPolicyTest {
     }
 
     @Test
-    fun resetsAndReappliesWhenVersionCodeChanges() {
+    fun cleansUpdateArtifactsOnlyWhenVersionCodeChanges() {
         assertEquals(
-            KioskUpdateResetPolicy.Action.RESET_AND_REAPPLY,
+            KioskUpdateResetPolicy.Action.CLEAN_UPDATE_ARTIFACTS_ONLY,
             KioskUpdateResetPolicy.decide(
                 installedVersionCode = 17,
                 lastAppliedVersionCode = 16,
@@ -60,7 +60,7 @@ class KioskUpdateResetPolicyTest {
             )
         )
         assertEquals(
-            KioskUpdateResetPolicy.Action.RESET_AND_REAPPLY,
+            KioskUpdateResetPolicy.Action.CLEAN_UPDATE_ARTIFACTS_ONLY,
             KioskUpdateResetPolicy.decide(
                 installedVersionCode = 17,
                 lastAppliedVersionCode = 12,

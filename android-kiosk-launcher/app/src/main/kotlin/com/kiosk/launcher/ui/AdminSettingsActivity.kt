@@ -314,19 +314,10 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
         toolbar.setNavigationOnClickListener { finish() }
-        AppearanceController.updateToolbarButtonStyleMenu(toolbar, prefs.buttonStyle)
         toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.actionOpenSystemSettings -> {
                     openSystemSettings(Intent(Settings.ACTION_SETTINGS), fallbackIntent = null)
-                    true
-                }
-                R.id.actionToggleButtonStyle -> {
-                    val nextStyle = AppearancePolicy.nextToggledButtonStyle(prefs.buttonStyle)
-                    prefs.buttonStyle = nextStyle
-                    AppearanceController.updateToolbarButtonStyleMenu(toolbar, nextStyle)
-                    AppearanceController.applyButtonStyle(findViewById(android.R.id.content), nextStyle)
-                    renderDisplay()
                     true
                 }
                 else -> false
@@ -695,7 +686,6 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         renderSchedule()
         renderAllowList()
         renderPolicyLog()
-        AppearanceController.updateToolbarButtonStyleMenu(findViewById(R.id.toolbar), prefs.buttonStyle)
         AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
     }
 
@@ -886,18 +876,6 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 )
             )
             AppearanceController.applyLocale(nextLocale)
-        }
-        val is3D = AppearancePolicy.is3D(prefs.buttonStyle)
-        addToggle(
-            displayTogglesContainer,
-            getString(R.string.display_button_style_title),
-            getString(R.string.display_button_style_desc),
-            is3D
-        ) { enable3D ->
-            val nextStyle = if (enable3D) AppearancePolicy.BUTTON_STYLE_3D else AppearancePolicy.BUTTON_STYLE_2D
-            prefs.buttonStyle = nextStyle
-            AppearanceController.updateToolbarButtonStyleMenu(findViewById(R.id.toolbar), nextStyle)
-            AppearanceController.applyButtonStyle(findViewById(android.R.id.content), nextStyle)
         }
         addToggle(
             displayTogglesContainer,

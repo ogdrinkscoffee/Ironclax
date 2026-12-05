@@ -64,75 +64,30 @@ object AppearanceController {
     fun currentLocale(context: Context): Locale =
         ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: Locale.getDefault()
 
-    fun applyButtonStyle(rootView: android.view.View?, buttonStyle: String) {
+    fun applyButtonStyle(rootView: android.view.View?, buttonStyle: String = AppearancePolicy.BUTTON_STYLE_2D) {
         if (rootView == null) return
-        val is3D = AppearancePolicy.is3D(buttonStyle)
-        applyRecursively(rootView, is3D)
+        applyFlatRecursively(rootView)
     }
 
-    private fun applyRecursively(view: android.view.View, is3D: Boolean) {
+    private fun applyFlatRecursively(view: android.view.View) {
         if (view is com.google.android.material.button.MaterialButton) {
-            applyToMaterialButton(view, is3D)
+            applyFlatToButton(view)
         } else if (view is android.widget.Button) {
-            applyToStandardButton(view, is3D)
+            applyFlatToButton(view)
         }
         if (view is android.view.ViewGroup) {
             for (i in 0 until view.childCount) {
-                applyRecursively(view.getChildAt(i), is3D)
+                applyFlatRecursively(view.getChildAt(i))
             }
         }
     }
 
-    private fun applyToMaterialButton(view: com.google.android.material.button.MaterialButton, is3D: Boolean) {
-        if (is3D) {
-            runCatching {
-                view.stateListAnimator = android.animation.AnimatorInflater.loadStateListAnimator(view.context, com.kiosk.launcher.R.animator.press_3d)
-            }
-            view.elevation = view.resources.displayMetrics.density * 2.5f
-        } else {
-            view.stateListAnimator = null
-            view.elevation = 0f
-            view.translationZ = 0f
-            view.translationY = 0f
-            view.scaleX = 1.0f
-            view.scaleY = 1.0f
-        }
-    }
-
-    private fun applyToStandardButton(view: android.widget.Button, is3D: Boolean) {
-        if (is3D) {
-            runCatching {
-                view.stateListAnimator = android.animation.AnimatorInflater.loadStateListAnimator(view.context, com.kiosk.launcher.R.animator.press_3d)
-            }
-            view.elevation = view.resources.displayMetrics.density * 2.0f
-        } else {
-            view.stateListAnimator = null
-            view.elevation = 0f
-            view.translationZ = 0f
-            view.translationY = 0f
-            view.scaleX = 1.0f
-            view.scaleY = 1.0f
-        }
-    }
-
-    fun updateToolbarButtonStyleMenu(toolbar: com.google.android.material.appbar.MaterialToolbar?, buttonStyle: String) {
-        if (toolbar == null) return
-        val item = toolbar.menu.findItem(com.kiosk.launcher.R.id.actionToggleButtonStyle) ?: return
-        val is3D = AppearancePolicy.is3D(buttonStyle)
-        if (is3D) {
-            item.setIcon(com.kiosk.launcher.R.drawable.ic_button_style_3d)
-            item.setTitle(com.kiosk.launcher.R.string.button_style_3d)
-            androidx.core.view.MenuItemCompat.setContentDescription(
-                item,
-                toolbar.context.getString(com.kiosk.launcher.R.string.button_style_switch_to_2d)
-            )
-        } else {
-            item.setIcon(com.kiosk.launcher.R.drawable.ic_button_style_2d)
-            item.setTitle(com.kiosk.launcher.R.string.button_style_2d)
-            androidx.core.view.MenuItemCompat.setContentDescription(
-                item,
-                toolbar.context.getString(com.kiosk.launcher.R.string.button_style_switch_to_3d)
-            )
-        }
+    private fun applyFlatToButton(view: android.widget.Button) {
+        view.stateListAnimator = null
+        view.elevation = 0f
+        view.translationZ = 0f
+        view.translationY = 0f
+        view.scaleX = 1.0f
+        view.scaleY = 1.0f
     }
 }

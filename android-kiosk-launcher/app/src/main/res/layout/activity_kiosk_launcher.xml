@@ -107,16 +107,6 @@
             android:text="@string/locale_switch_to_arabic"
             app:icon="@drawable/ic_language" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/buttonStyleToggleButton"
-            style="@style/Widget.IronclaxOS.Button.CompactPill"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:contentDescription="@string/button_style_toggle_desc"
-            android:text="@string/button_style_3d"
-            app:icon="@drawable/ic_button_style_3d" />
-
     </LinearLayout>
 
     <!-- In-app update available -->
