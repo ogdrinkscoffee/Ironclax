@@ -9,7 +9,6 @@ import com.kiosk.launcher.admin.KioskUpdateResetter
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -29,7 +28,6 @@ class KioskUpdateResetTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         context.getSharedPreferences("kiosk_prefs", Context.MODE_PRIVATE).edit().clear().commit()
-        KioskUpdateResetter.clearProcessResetFlagForTest()
         prefs = KioskPreferences(context)
     }
 
@@ -47,7 +45,7 @@ class KioskUpdateResetTest {
     }
 
     @Test
-    fun performResetWipesCustomizedSettingsSelfImprovementAndCachedApksToApplyNewDefaults() {
+    fun applyNonDestructiveUpdatePreservesAllSettingsAndDeletesOnlyStaleApks() {
         // Seed customized old-version settings across every subsystem
         prefs.setPin("987654321")
         prefs.setAppAccessPin("4444")
@@ -68,7 +66,6 @@ class KioskUpdateResetTest {
         prefs.updateFeedUrl = "https://old.example/latest.json"
         prefs.skippedUpdateVersionCode = 16
         prefs.lastUpdateCheckMs = 123456L
-        prefs.beginUpdateInstall()
         prefs.kioskEnabled = true
 
         val repo = SelfImprovementRepository(context)
@@ -77,58 +74,55 @@ class KioskUpdateResetTest {
         repo.markCleanDay()
 
         val staleApk = File(context.cacheDir, "IronclaxOS-16.apk").apply { writeText("old-apk") }
+        val staleTmp = File(context.filesDir, "IronclaxOS-16.apk.tmp").apply { writeText("old-tmp") }
         val keepOtherFile = File(context.cacheDir, "unrelated.txt").apply { writeText("keep") }
 
         assertTrue(prefs.hasAnyPersistedState())
         assertEquals(
-            KioskUpdateResetPolicy.Action.RESET_AND_REAPPLY,
+            KioskUpdateResetPolicy.Action.CLEAN_UPDATE_ARTIFACTS_ONLY,
             KioskUpdateResetPolicy.decide(17, 16, prefs.hasAnyPersistedState())
         )
 
-        KioskUpdateResetter.performReset(
+        KioskUpdateResetter.applyNonDestructiveUpdate(
             context = context,
             prefs = prefs,
-            newVersionCode = 17,
-            newVersionName = "1.4.5"
+            newVersionCode = 17
         )
 
-        assertTrue(KioskUpdateResetter.wasResetInCurrentProcess())
         assertEquals(17, prefs.lastAppliedVersionCode)
         assertFalse(staleApk.exists())
+        assertFalse(staleTmp.exists())
         assertTrue(keepOtherFile.exists())
 
-        // Verify defaults are cleanly restored
-        assertTrue(prefs.checkPin(KioskPreferences.DEFAULT_PIN))
-        assertFalse(prefs.checkPin("987654321"))
-        assertFalse(prefs.hasAppAccessPin())
-        assertEquals(KioskPreferences.MODE_MULTI, prefs.kioskMode)
-        assertFalse(prefs.allowAllApps)
-        assertTrue(prefs.allowedPackages().isEmpty())
-        assertTrue(prefs.holdToRemoveApps)
-        assertEquals(AppearancePolicy.DEFAULT_THEME_MODE, prefs.themeMode)
-        assertEquals(AppearancePolicy.DEFAULT_LOCALE, prefs.appLocale)
-        assertEquals(KioskNetworkPolicy.DNS_MODE_CLEANBROWSING, prefs.privateDnsMode)
-        assertEquals("", prefs.privateDnsHost)
-        assertFalse(prefs.blockPasswordClipboard)
-        assertFalse(prefs.blockAllInAppBrowsers)
-        assertFalse(prefs.customLockScreenEnabled)
-        assertFalse(prefs.disallowAppsControl)
-        assertFalse(prefs.scheduleEnabled)
-        assertEquals("", prefs.scheduleWindows)
-        assertEquals("", prefs.updateFeedUrl)
-        assertEquals(0, prefs.skippedUpdateVersionCode)
-        assertEquals(0L, prefs.lastUpdateCheckMs)
-        assertFalse(prefs.isInstallingUpdate())
+        // Verify all customized settings are preserved
+        assertTrue(prefs.checkPin("987654321"))
+        assertTrue(prefs.checkAppAccessPin("4444"))
+        assertEquals(KioskPreferences.MODE_SINGLE, prefs.kioskMode)
+        assertTrue(prefs.allowAllApps)
+        assertTrue(prefs.allowedPackages().contains("com.example.old"))
+        assertFalse(prefs.holdToRemoveApps)
+        assertEquals(AppearancePolicy.THEME_LIGHT, prefs.themeMode)
+        assertEquals(AppearancePolicy.LOCALE_AR, prefs.appLocale)
+        assertEquals(KioskNetworkPolicy.DNS_MODE_AUTO, prefs.privateDnsMode)
+        assertEquals("dns.old.example", prefs.privateDnsHost)
+        assertTrue(prefs.blockPasswordClipboard)
+        assertTrue(prefs.blockAllInAppBrowsers)
+        assertTrue(prefs.customLockScreenEnabled)
+        assertTrue(prefs.disallowAppsControl)
+        assertTrue(prefs.scheduleEnabled)
+        assertEquals("09:00-17:00", prefs.scheduleWindows)
+        assertEquals("https://old.example/latest.json", prefs.updateFeedUrl)
+        assertEquals(16, prefs.skippedUpdateVersionCode)
+        assertEquals(123456L, prefs.lastUpdateCheckMs)
         assertEquals(true, prefs.kioskEnabled)
 
-        // Self-improvement entries are reset as part of the full kiosk reset
-        assertTrue(repo.habits().isEmpty())
-        assertTrue(repo.tasks().isEmpty())
-        assertEquals(0, prefs.streak)
+        // Self-improvement entries are preserved intact
+        assertEquals(1, repo.habits().size)
+        assertEquals(1, repo.tasks().size)
+        assertEquals(1, prefs.streak)
 
-        // Kiosk activation remains active without losing opt-in continuity across package replacement
+        // Kiosk activation remains active across package replacement
         val decision = prefs.migrateKioskState(homeIsKiosk = true)
         assertTrue(decision.enabled)
-        assertTrue(prefs.policyEvents().first().label.contains("Kiosk reset to defaults"))
     }
 }

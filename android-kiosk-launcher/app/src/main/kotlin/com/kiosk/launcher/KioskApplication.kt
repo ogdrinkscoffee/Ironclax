@@ -51,7 +51,6 @@ class KioskApplication : Application() {
         val prefs = KioskPreferences(this)
         val policy = DevicePolicyHelper(this)
         val currentVersionCode = KioskUpdateResetter.installedVersionCode(this)
-        val currentVersionName = KioskUpdateResetter.installedVersionName(this)
 
         when (
             KioskUpdateResetPolicy.decide(
@@ -64,15 +63,13 @@ class KioskApplication : Application() {
                 prefs.setLastAppliedVersionCodeNow(currentVersionCode)
                 AppearanceController.applyOnAppStart(prefs)
             }
-            KioskUpdateResetPolicy.Action.RESET_AND_REAPPLY -> {
-                KioskUpdateResetter.performReset(
+            KioskUpdateResetPolicy.Action.CLEAN_UPDATE_ARTIFACTS_ONLY -> {
+                KioskUpdateResetter.applyNonDestructiveUpdate(
                     context = this,
                     prefs = prefs,
-                    policy = policy,
-                    newVersionCode = currentVersionCode,
-                    newVersionName = currentVersionName
+                    newVersionCode = currentVersionCode
                 )
-                AppearanceController.applyAll(prefs)
+                AppearanceController.applyOnAppStart(prefs)
             }
             KioskUpdateResetPolicy.Action.NONE -> {
                 AppearanceController.applyOnAppStart(prefs)

@@ -22,11 +22,9 @@ class BootCompletedReceiver : BroadcastReceiver() {
         val prefs = KioskPreferences(context)
         val policy = DevicePolicyHelper(context)
         if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            if (!KioskUpdateResetter.wasResetInCurrentProcess()) {
-                runCatching {
-                    KioskUpdateResetter.performReset(context, prefs, policy)
-                    AppearanceController.applyAll(prefs)
-                }
+            runCatching {
+                KioskUpdateResetter.applyNonDestructiveUpdate(context, prefs)
+                AppearanceController.applyOnAppStart(prefs)
             }
             runCatching {
                 if (!prefs.migrateKioskState(homeIsKiosk = policy.isDefaultLauncher).enabled) {

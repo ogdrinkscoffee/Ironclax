@@ -224,7 +224,7 @@ class KioskPreferences(context: Context) {
             ).apply()
         }
 
-    /** 3D tactile keycaps by default; toggled to 2D flat mode on user request. */
+    /** Flat 2D button style enforced across the Android launcher. */
     var buttonStyle: String
         get() = com.kiosk.launcher.admin.AppearancePolicy.normalizeButtonStyle(
             prefs.getString(KEY_BUTTON_STYLE, com.kiosk.launcher.admin.AppearancePolicy.DEFAULT_BUTTON_STYLE)

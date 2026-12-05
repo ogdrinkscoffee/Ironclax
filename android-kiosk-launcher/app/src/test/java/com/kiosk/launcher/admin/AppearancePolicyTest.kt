@@ -76,27 +76,28 @@ class AppearancePolicyTest {
     }
 
     @Test
-    fun normalizeButtonStyleDefaultsTo3D() {
-        assertEquals(AppearancePolicy.BUTTON_STYLE_3D, AppearancePolicy.normalizeButtonStyle(null))
-        assertEquals(AppearancePolicy.BUTTON_STYLE_3D, AppearancePolicy.normalizeButtonStyle(""))
-        assertEquals(AppearancePolicy.BUTTON_STYLE_3D, AppearancePolicy.normalizeButtonStyle("tactile"))
+    fun normalizeButtonStyleAlwaysEnforces2D() {
+        assertEquals(AppearancePolicy.BUTTON_STYLE_2D, AppearancePolicy.normalizeButtonStyle(null))
+        assertEquals(AppearancePolicy.BUTTON_STYLE_2D, AppearancePolicy.normalizeButtonStyle(""))
+        assertEquals(AppearancePolicy.BUTTON_STYLE_2D, AppearancePolicy.normalizeButtonStyle("tactile"))
         assertEquals(AppearancePolicy.BUTTON_STYLE_2D, AppearancePolicy.normalizeButtonStyle("2d"))
         assertEquals(AppearancePolicy.BUTTON_STYLE_2D, AppearancePolicy.normalizeButtonStyle(" 2D "))
-        assertEquals(AppearancePolicy.BUTTON_STYLE_3D, AppearancePolicy.normalizeButtonStyle("3D"))
+        assertEquals(AppearancePolicy.BUTTON_STYLE_2D, AppearancePolicy.normalizeButtonStyle("3D"))
+        assertEquals(AppearancePolicy.BUTTON_STYLE_2D, AppearancePolicy.normalizeButtonStyle("3d"))
     }
 
     @Test
-    fun buttonStyleToggleFlipsBetween3DAnd2D() {
-        assertTrue(AppearancePolicy.is3D(AppearancePolicy.BUTTON_STYLE_3D))
+    fun buttonStyleRemainsFlat2D() {
+        assertFalse(AppearancePolicy.is3D(AppearancePolicy.BUTTON_STYLE_3D))
         assertFalse(AppearancePolicy.is3D(AppearancePolicy.BUTTON_STYLE_2D))
-        assertTrue(AppearancePolicy.is3D(null))
+        assertFalse(AppearancePolicy.is3D(null))
 
         assertEquals(
             AppearancePolicy.BUTTON_STYLE_2D,
             AppearancePolicy.nextToggledButtonStyle(AppearancePolicy.BUTTON_STYLE_3D)
         )
         assertEquals(
-            AppearancePolicy.BUTTON_STYLE_3D,
+            AppearancePolicy.BUTTON_STYLE_2D,
             AppearancePolicy.nextToggledButtonStyle(AppearancePolicy.BUTTON_STYLE_2D)
         )
     }

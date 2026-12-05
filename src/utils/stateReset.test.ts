@@ -13,25 +13,25 @@ test('fresh visitor does not trigger reset and records current version', () => {
   );
 });
 
-test('version upgrade resets stale cached kiosk simulator state', () => {
+test('version upgrade preserves cached kiosk simulator state and updates version marker', () => {
   assert.deepEqual(
     evaluateSimulatorVersionReset({
       storedVersion: '1.4.1',
       currentVersion: '1.4.5',
       hasStoredSimulatorState: true,
     }),
-    { shouldResetKioskState: true, nextVersionMarker: '1.4.5' },
+    { shouldResetKioskState: false, nextVersionMarker: '1.4.5' },
   );
 });
 
-test('legacy untracked simulator cache triggers reset once', () => {
+test('legacy untracked simulator cache preserves state and records current version', () => {
   assert.deepEqual(
     evaluateSimulatorVersionReset({
       storedVersion: null,
       currentVersion: '1.4.5',
       hasStoredSimulatorState: true,
     }),
-    { shouldResetKioskState: true, nextVersionMarker: '1.4.5' },
+    { shouldResetKioskState: false, nextVersionMarker: '1.4.5' },
   );
 });
 
