@@ -18,9 +18,11 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="KioskOS"
+            android:fontFamily="sans-serif-condensed"
+            android:letterSpacing="-0.01"
+            android:text="@string/app_name"
             android:textColor="@color/text_primary"
-            android:textSize="15sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
 
         <TextView
@@ -29,11 +31,12 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:background="@drawable/bg_pill"
+            android:fontFamily="monospace"
             android:paddingStart="9dp"
             android:paddingTop="4dp"
             android:paddingEnd="9dp"
             android:paddingBottom="4dp"
-            android:text="Preview"
+            android:text="@string/pill_preview"
             android:textColor="@color/text_secondary"
             android:textSize="10sp" />
 
@@ -46,8 +49,10 @@
             android:id="@+id/batteryLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="monospace"
             android:text=""
             android:textColor="@color/text_secondary"
+            android:textDirection="ltr"
             android:textSize="11sp" />
 
         <TextView
@@ -55,27 +60,220 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
-            android:text="09:41"
+            android:fontFamily="monospace"
+            android:text="@string/default_clock"
             android:textColor="@color/text_primary"
+            android:textDirection="ltr"
             android:textSize="15sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/dateLabel"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/dateLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text=""
+            android:textAlignment="viewStart"
+            android:textColor="@color/text_secondary"
+            android:textSize="11sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/themeToggleButton"
+            style="@style/Widget.IronclaxOS.Button.CompactPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:contentDescription="@string/theme_switch_to_light_desc"
+            android:text="@string/theme_switch_to_light"
+            app:icon="@drawable/ic_theme_light" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/localeToggleButton"
+            style="@style/Widget.IronclaxOS.Button.CompactPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:contentDescription="@string/locale_switch_to_arabic_desc"
+            android:text="@string/locale_switch_to_arabic"
+            app:icon="@drawable/ic_language" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/buttonStyleToggleButton"
+            style="@style/Widget.IronclaxOS.Button.CompactPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:contentDescription="@string/button_style_toggle_desc"
+            android:text="@string/button_style_3d"
+            app:icon="@drawable/ic_button_style_3d" />
+
+    </LinearLayout>
+
+    <!-- In-app update available -->
+    <LinearLayout
+        android:id="@+id/updateBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_pill"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/updateBannerText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text=""
+            android:textAlignment="viewStart"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/updateButton"
+            style="@style/Widget.IronclaxOS.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/update_action" />
+    </LinearLayout>
+
+    <!-- Panic lockdown banner -->
+    <TextView
+        android:id="@+id/panicBanner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_pill"
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp"
         android:text=""
-        android:textColor="@color/text_secondary"
-        android:textSize="11sp" />
+        android:textAlignment="viewStart"
+        android:textColor="@color/danger"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- Kiosk operation mode banner (Single / Browser) -->
+    <LinearLayout
+        android:id="@+id/modeBannerRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_pill"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="6dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/modeBannerText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text=""
+            android:textAlignment="viewStart"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/modeActionButton"
+            style="@style/Widget.IronclaxOS.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/open_kiosk_browser" />
+    </LinearLayout>
+
+    <!-- Digital Detox active / preview banner -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/detoxBanner"
+        style="@style/Widget.IronclaxOS.Card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="@color/accent_soft"
+        app:strokeColor="@color/accent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="10dp">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_detox"
+                app:tint="@color/accent" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/detoxBannerTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/detox_home_title"
+                    android:textAlignment="viewStart"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/detoxBannerCountdown"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textAlignment="viewStart"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/detoxPreviewDismiss"
+                style="@style/Widget.IronclaxOS.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/detox_preview_close"
+                android:visibility="gone" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
     <!-- Streak -->
     <com.google.android.material.card.MaterialCardView
-        style="@style/Widget.KioskOS.Card"
+        style="@style/Widget.IronclaxOS.Card.Spatial"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp">
+        android:layout_marginTop="14dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -86,8 +284,8 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Recovery streak"
-                android:textAppearance="@style/TextAppearance.KioskOS.Eyebrow" />
+                android:text="@string/eyebrow_recovery_streak"
+                android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -100,10 +298,12 @@
                     android:id="@+id/streakValue"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-condensed"
                     android:includeFontPadding="false"
                     android:text="0"
                     android:textColor="@color/text_primary"
-                    android:textSize="36sp"
+                    android:textDirection="ltr"
+                    android:textSize="38sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -111,17 +311,18 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:text="clean days"
+                    android:text="@string/clean_days_label"
+                    android:textAlignment="viewStart"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/markCleanDay"
-                    style="@style/Widget.KioskOS.Button"
+                    style="@style/Widget.IronclaxOS.Button"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:text="Log clean day" />
+                    android:text="@string/log_clean_day" />
             </LinearLayout>
 
             <TextView
@@ -130,40 +331,101 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text=""
+                android:textAlignment="viewStart"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Apps -->
-    <LinearLayout
+    <!-- Apps header / hold-to-remove countdown (fixed height slot so appGrid never shifts) -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_marginTop="20dp">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:id="@+id/appsHeaderRow"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Allowed apps"
-            android:textColor="@color/text_primary"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:layout_gravity="center_vertical"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-condensed"
+                android:text="@string/allowed_apps_title"
+                android:textColor="@color/text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/appCount"
-            android:layout_width="wrap_content"
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/appCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:text=""
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/openBrowserHomeButton"
+                style="@style/Widget.IronclaxOS.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:minHeight="34dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="@string/action_browser"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/holdRemoveBanner"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text=""
-            android:textColor="@color/text_secondary"
-            android:textSize="11sp" />
-    </LinearLayout>
+            android:layout_gravity="center_vertical"
+            android:background="@drawable/bg_pill"
+            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="6dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/holdRemoveText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text=""
+                android:textAlignment="viewStart"
+                android:textColor="@color/danger"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/holdRemoveProgress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:max="100"
+                android:progress="0"
+                app:indicatorColor="@color/danger"
+                app:trackColor="@color/divider"
+                app:trackThickness="4dp" />
+        </LinearLayout>
+    </FrameLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/appGrid"
@@ -191,32 +453,35 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
+        android:baselineAligned="false"
         android:orientation="horizontal">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/focusButton"
-            style="@style/Widget.KioskOS.Button.Outlined"
+            style="@style/Widget.IronclaxOS.Button.Outlined"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:text="Focus" />
+            android:text="@string/action_focus" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/adminButton"
-            style="@style/Widget.KioskOS.Button.Outlined"
+            style="@style/Widget.IronclaxOS.Button.Outlined"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:text="Admin" />
+            android:text="@string/action_admin" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/panicButton"
-            style="@style/Widget.KioskOS.Button"
+            style="@style/Widget.IronclaxOS.Button"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
-            android:text="Panic" />
+            android:backgroundTint="@color/danger"
+            android:text="@string/action_panic"
+            android:textColor="@color/white" />
     </LinearLayout>
 </LinearLayout>

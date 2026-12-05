@@ -1,3 +1,5 @@
+import { sanitizeRichHtml, stripControlChars } from './validation';
+
 export type NoteFontFamily = 'sans' | 'serif' | 'mono';
 export type NoteFontSize = 'sm' | 'base' | 'lg' | 'xl';
 export type NoteNotebook = 'Diary' | 'Goals & Vision' | 'Urge Reflection' | 'Notes';
@@ -46,15 +48,6 @@ export interface RichNote {
   updatedAt: string;
 }
 
-export type AffirmationFocus = 'Recovery' | 'Focus' | 'Self-Respect' | 'Resilience';
-
-export interface AffirmationItem {
-  id: string;
-  text: string;
-  focusArea: AffirmationFocus;
-  isCustom: boolean;
-}
-
 export interface DailyProgressPoint {
   date: string;
   label: string;
@@ -86,48 +79,12 @@ export interface SelfImprovementState {
   cleanCheckInDates: string[];
   urgeVictories: number;
   whyIStarted: string;
-  affirmations: AffirmationItem[];
-  activeAffirmationIndex: number;
-  lastAffirmationCommittedDate: string | null;
   focusSessions: FocusSessionLog[];
   habits: HabitItem[];
   tasks: TaskItem[];
   goals: GoalItem[];
   notes: RichNote[];
 }
-
-export const DEFAULT_AFFIRMATIONS: AffirmationItem[] = [
-  {
-    id: 'aff-1',
-    text: 'My attention belongs to my real-world goals, not to an algorithm or cheap dopamine.',
-    focusArea: 'Focus',
-    isCustom: false,
-  },
-  {
-    id: 'aff-2',
-    text: 'An urge is only a temporary wave. I pause for 60 seconds and choose who I want to become.',
-    focusArea: 'Resilience',
-    isCustom: false,
-  },
-  {
-    id: 'aff-3',
-    text: 'Every clean night builds deep self-respect that I will feel the moment I wake up.',
-    focusArea: 'Recovery',
-    isCustom: false,
-  },
-  {
-    id: 'aff-4',
-    text: 'Boredom is not an emergency. I turn quiet moments into reading, training, or building.',
-    focusArea: 'Self-Respect',
-    isCustom: false,
-  },
-  {
-    id: 'aff-5',
-    text: 'I locked distractions out of this device because my clarity and peace of mind come first.',
-    focusArea: 'Recovery',
-    isCustom: false,
-  },
-];
 
 export function formatIsoDate(date: Date = new Date()): string {
   const year = date.getFullYear();
@@ -178,9 +135,6 @@ export function createInitialSelfImprovementState(todayStr = formatIsoDate()): S
     urgeVictories: 5,
     whyIStarted:
       'I am reclaiming my attention, mental clarity, and self-respect by removing porn and endless social media feeds from my daily environment.',
-    affirmations: DEFAULT_AFFIRMATIONS,
-    activeAffirmationIndex: 0,
-    lastAffirmationCommittedDate: null,
     focusSessions: [
       {
         id: 'focus-seed-1',
@@ -360,7 +314,7 @@ export function updateWhyIStarted(
 ): SelfImprovementState {
   return {
     ...state,
-    whyIStarted: text,
+    whyIStarted: stripControlChars(text).slice(0, 2000),
   };
 }
 
@@ -576,13 +530,14 @@ export function createNote(
   dateStr = formatIsoDate()
 ): { nextState: SelfImprovementState; createdNoteId: string } {
   const id = `note-${Date.now()}-${state.notes.length}`;
+  const cleanTitle = stripControlChars(title).trim().slice(0, 160) || 'Untitled Entry';
   const note: RichNote = {
     id,
-    title: title.trim() || 'Untitled Entry',
+    title: cleanTitle,
     notebook,
     fontFamily: 'sans',
     fontSize: 'base',
-    htmlContent,
+    htmlContent: sanitizeRichHtml(htmlContent),
     pinned: false,
     updatedAt: dateStr,
   };
@@ -601,13 +556,20 @@ export function updateNote(
   patch: Partial<Pick<RichNote, 'title' | 'notebook' | 'fontFamily' | 'fontSize' | 'htmlContent' | 'pinned'>>,
   dateStr = formatIsoDate()
 ): SelfImprovementState {
+  const safePatch: typeof patch = { ...patch };
+  if (typeof safePatch.title === 'string') {
+    safePatch.title = stripControlChars(safePatch.title).slice(0, 160);
+  }
+  if (typeof safePatch.htmlContent === 'string') {
+    safePatch.htmlContent = sanitizeRichHtml(safePatch.htmlContent);
+  }
   return {
     ...state,
     notes: state.notes.map((note) =>
       note.id === noteId
         ? {
             ...note,
-            ...patch,
+            ...safePatch,
             updatedAt: dateStr,
           }
         : note
@@ -645,6 +607,22 @@ export function buildLast30DaysProgress(
   const dates = getRecentDates(30, anchorDate);
   const cleanSet = new Set(state.cleanCheckInDates);
   const todayStr = dates[dates.length - 1];
+  const totalHabits = state.habits.length;
+  const completedCountByDate = new Map<string, number>();
+
+  if (totalHabits > 0) {
+    const windowDateSet = new Set(dates);
+    for (const habit of state.habits) {
+      const seenForHabit = new Set<string>();
+      for (const d of habit.completedDates) {
+        if (windowDateSet.has(d) && !seenForHabit.has(d)) {
+          seenForHabit.add(d);
+          completedCountByDate.set(d, (completedCountByDate.get(d) ?? 0) + 1);
+        }
+      }
+    }
+  }
+
   let runningStreak = 0;
 
   return dates.map((dateStr) => {
@@ -657,78 +635,18 @@ export function buildLast30DaysProgress(
       runningStreak = 0;
     }
 
-    const dailyHabit = getDailyHabitProgress(state.habits, dateStr);
+    const completedHabits = completedCountByDate.get(dateStr) ?? 0;
+    const habitCompletionRate =
+      totalHabits > 0 ? Math.round((completedHabits / totalHabits) * 100) : 0;
     return {
       date: dateStr,
       label: dateStr.slice(5),
       cleanStreakDay: dateStr === todayStr && state.cleanStreakDays === 0 ? 0 : runningStreak,
-      habitCompletionRate: dailyHabit.percent,
-      completedHabits: dailyHabit.completed,
-      totalHabits: dailyHabit.total,
+      habitCompletionRate,
+      completedHabits,
+      totalHabits,
     };
   });
-}
-
-export function getTodaysAffirmation(state: SelfImprovementState): AffirmationItem {
-  const list = state.affirmations.length > 0 ? state.affirmations : DEFAULT_AFFIRMATIONS;
-  const idx = ((state.activeAffirmationIndex % list.length) + list.length) % list.length;
-  return list[idx];
-}
-
-export function cycleAffirmation(
-  state: SelfImprovementState,
-  delta: number
-): SelfImprovementState {
-  const list = state.affirmations.length > 0 ? state.affirmations : DEFAULT_AFFIRMATIONS;
-  const nextIndex = (((state.activeAffirmationIndex + delta) % list.length) + list.length) % list.length;
-  return {
-    ...state,
-    activeAffirmationIndex: nextIndex,
-  };
-}
-
-export function commitTodaysAffirmation(
-  state: SelfImprovementState,
-  dateStr = formatIsoDate()
-): SelfImprovementState {
-  return {
-    ...state,
-    lastAffirmationCommittedDate: dateStr,
-  };
-}
-
-export function addCustomAffirmation(
-  state: SelfImprovementState,
-  text: string,
-  focusArea: AffirmationFocus = 'Recovery'
-): SelfImprovementState {
-  const trimmed = text.trim();
-  if (!trimmed) return state;
-  const newItem: AffirmationItem = {
-    id: `aff-${Date.now()}-${state.affirmations.length}`,
-    text: trimmed,
-    focusArea,
-    isCustom: true,
-  };
-  const nextList = [newItem, ...state.affirmations];
-  return {
-    ...state,
-    affirmations: nextList,
-    activeAffirmationIndex: 0,
-  };
-}
-
-export function deleteAffirmation(
-  state: SelfImprovementState,
-  affirmationId: string
-): SelfImprovementState {
-  const nextList = state.affirmations.filter((a) => a.id !== affirmationId);
-  const safeList = nextList.length > 0 ? nextList : DEFAULT_AFFIRMATIONS;
-  return {
-    ...state,
-    affirmations: safeList,
-    activeAffirmationIndex: Math.min(state.activeAffirmationIndex, safeList.length - 1),
-  };
 }
 
 export function formatCountdown(totalSeconds: number): string {

@@ -1,6 +1,939 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">KioskOS</string>
-    <string name="accessibility_description">Keeps the kiosk launcher in front when a blocked app is opened. KioskOS never reads screen content.</string>
-    <string name="device_admin_description">Lets KioskOS run this device in kiosk mode.</string>
+    <string name="app_name">Ironclax OS</string>
+    <string name="accessibility_description">Keeps the kiosk launcher in front when a blocked app is opened. Ironclax OS never reads screen content.</string>
+
+    <!-- Common actions -->
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="done">Done</string>
+    <string name="add">Add</string>
+    <string name="delete">Delete</string>
+    <string name="unlock">Unlock</string>
+    <string name="go">Go</string>
+    <string name="show">Show</string>
+    <string name="hide">Hide</string>
+
+    <!-- Kiosk Launcher -->
+    <string name="pill_device_owner">Device owner</string>
+    <string name="pill_preview">Preview</string>
+    <string name="default_clock">09:41</string>
+    <string name="eyebrow_recovery_streak">Recovery streak</string>
+    <string name="clean_days_label">clean days</string>
+    <string name="log_clean_day">Log clean day</string>
+    <string name="streak_logged_today">Clean day logged</string>
+    <string name="streak_already_logged">Already logged today</string>
+    <string name="streak_meta_fmt">Best %1$dd · %2$d/%3$d habits today</string>
+    <string name="allowed_apps_title">Allowed apps</string>
+    <string name="apps_count_all_fmt">%1$d apps</string>
+    <string name="apps_count_allowed_fmt">%1$d of %2$d allowed</string>
+    <string name="no_launchable_apps">No launchable apps found on this device.</string>
+    <string name="no_allowlisted_apps">Nothing is allowlisted yet.\nOpen Admin and pick the apps this kiosk may run.</string>
+    <string name="action_focus">Focus</string>
+    <string name="action_admin">Admin</string>
+    <string name="action_panic">Panic</string>
+    <string name="action_home">Home</string>
+    <string name="app_not_allowed_fmt">%1$s is not allowed</string>
+    <string name="cannot_open_app_fmt">Cannot open %1$s</string>
+    <string name="panic_banner_fmt">Emergency Panic Lock active (%1$dm left) · Non-essential apps locked</string>
+    <string name="panic_toast">Panic lockdown active — apps locked, clipboard wiped</string>
+    <string name="panic_app_blocked">Locked during Emergency Panic Mode. Clear in Admin or wait.</string>
+    <string name="mode_single_banner_fmt">Single-app mode pinned: %1$s</string>
+    <string name="mode_browser_banner">Browser-only kiosk mode active</string>
+    <string name="open_single_app">Open pinned app</string>
+    <string name="open_kiosk_browser">Open Kiosk Browser</string>
+
+    <!-- PIN Prompt Dialog -->
+    <string name="pin_title_admin">Admin access</string>
+    <string name="pin_label_passcode">Passcode (4–50 characters)</string>
+    <string name="pin_hint">Enter passcode…</string>
+    <string name="pin_error_incorrect">Incorrect passcode</string>
+    <string name="pin_error_locked_fmt">Too many failed attempts. Locked for %1$ds.</string>
+    <string name="pin_error_length">Passcode must be 4 to 50 non-blank characters.</string>
+    <string name="pin_helper_default">Default passcode is 1234 until you change it in Admin.</string>
+    <string name="pin_char_count_fmt" translatable="false">%1$d / %2$d</string>
+
+    <!-- Admin Settings -->
+    <string name="admin_title">Admin</string>
+    <string name="eyebrow_device_owner">Device owner</string>
+    <string name="status_checking">Checking…</string>
+    <string name="owner_active_title">Active — this app owns the device</string>
+    <string name="owner_active_detail">Kiosk mode, the allowlist and every lock below are enforced by Android.</string>
+    <string name="owner_preview_title">Preview mode</string>
+    <string name="owner_preview_detail_fmt">The launcher works, but Android only enforces kiosk locks for a device owner app. On a freshly reset device, enable Developer options → USB debugging and run:\n\n%1$s</string>
+    <string name="default_launcher_title">Default launcher</string>
+    <string name="default_launcher_on">Active — Home and startup open Ironclax OS.</string>
+    <string name="default_launcher_off">Off — the stock launcher handles Home.</string>
+    <string name="default_launcher_set">Ironclax OS is now the default launcher</string>
+    <string name="default_launcher_cleared">Default launcher turned off</string>
+    <string name="default_launcher_confirm">Choose Ironclax OS in the system prompt</string>
+    <string name="default_launcher_manual">Choose Ironclax OS under Settings → Apps → Default apps → Home.</string>
+    <string name="default_launcher_manual_off">Pick another Home app under Settings → Apps → Default apps → Home.</string>
+    <string name="log_default_launcher_on">Default launcher set to Ironclax OS</string>
+    <string name="log_default_launcher_off">Default launcher turned off</string>
+    <string name="kiosk_state_on">Kiosk state: On — this device is set up as a kiosk.</string>
+    <string name="kiosk_state_pending">Kiosk state: On — waiting for Ironclax OS to become the Home app.</string>
+    <string name="kiosk_state_off">Kiosk state: Off — this device is not running as a kiosk.</string>
+    <string name="copy_command">Copy command</string>
+    <string name="clipboard_label_provision">Kiosk provisioning</string>
+    <string name="provision_copied">Provisioning command copied</string>
+    <string name="activate_admin">Activate admin</string>
+    <string name="admin_already_active">Device admin is already active</string>
+    <string name="admin_explanation">Lets Ironclax OS keep this device in kiosk mode.</string>
+    <string name="release_owner_button">Remove device ownership…</string>
+    <string name="release_owner_confirm_title">Remove device ownership?</string>
+    <string name="release_owner_confirm_body">This turns off kiosk mode and clears every restriction Ironclax OS applied, then gives up ownership of this phone. After that you can uninstall the app like any other app. Turning the phone back into a kiosk needs a factory reset and provisioning again.</string>
+    <string name="release_owner_confirm_action">Remove ownership</string>
+    <string name="release_owner_done_title">Device ownership removed</string>
+    <string name="release_owner_done_body">This phone is no longer managed by Ironclax OS. You can uninstall it now, or keep using it as a normal launcher.</string>
+    <string name="release_owner_uninstall">Uninstall Ironclax OS</string>
+    <string name="release_owner_later">Not now</string>
+    <string name="release_owner_uninstall_manual">Open Settings → Apps → Ironclax OS to uninstall it.</string>
+    <string name="release_owner_failed_title">Could not remove device ownership</string>
+    <string name="release_owner_failed_body">Android refused to clear the device owner. Kiosk mode and its restrictions are off, but the app may still be locked on this phone and need a factory reset to remove.</string>
+    <string name="release_owner_not_owner">This app is not the device owner</string>
+    <string name="log_release_owner">Device ownership removed from Admin</string>
+    <string name="log_release_owner_failed">Device ownership removal failed</string>
+
+    <string name="eyebrow_security">Security &amp; recovery</string>
+    <string name="admin_passcode_title">Admin passcode (4–50 chars)</string>
+    <string name="admin_passcode_desc">Supports digits, letters, and symbols. Required for admin settings and leaving the kiosk.</string>
+    <string name="change_passcode">Change passcode</string>
+    <string name="change_passcode_title">Change admin passcode</string>
+    <string name="new_passcode_hint">New passcode (4–50 chars)</string>
+    <string name="passcode_updated">Admin passcode updated</string>
+    <string name="passcode_length_error">Passcode must be 4 to 50 non-blank characters</string>
+    <string name="clear_panic_lock">Clear Panic Lock</string>
+    <string name="panic_cleared">Emergency Panic Lock cleared</string>
+    <string name="open_system_settings">Open System Settings</string>
+    <string name="system_settings_unlocked_toast_fmt">System Settings unlocked for %1$d minute(s)</string>
+    <string name="admin_window_closed">Admin window ended — kiosk re-locked</string>
+
+    <string name="eyebrow_admin_window">Temporary system access</string>
+    <string name="admin_window_desc">How long System Settings stays reachable when you open it. It closes on its own when the time runs out.</string>
+    <string name="admin_window_value_fmt">%1$d min</string>
+    <string name="admin_window_remaining_fmt">Open now — %1$d min left. Closes on its own.</string>
+    <string name="admin_window_minus">Shorter window</string>
+    <string name="admin_window_plus">Longer window</string>
+    <string name="admin_window_relock_now">Re-lock system access now</string>
+    <string name="system_settings_unavailable">Unable to open System Settings on this device</string>
+
+    <string name="eyebrow_kiosk_mode">Kiosk mode</string>
+    <string name="mode_multi">Multi-app</string>
+    <string name="mode_single">Single</string>
+    <string name="mode_browser">Browser</string>
+    <string name="mode_desc_multi">Shows every allowed app in the kiosk grid.</string>
+    <string name="mode_desc_single">Pins one app. Uses the first allowed app as the dedicated kiosk app.</string>
+    <string name="mode_desc_browser">Opens the allowlisted Kiosk Browser as the primary kiosk surface.</string>
+
+    <string name="eyebrow_strong_restrictions">Strong admin restrictions</string>
+    <string name="strong_restrictions_desc">All OS-level restrictions are toggleable when Device Owner is active.</string>
+    <string name="restriction_safe_boot">Disable Safe Mode</string>
+    <string name="restriction_safe_boot_desc">Blocks booting into Android Safe Mode</string>
+    <string name="restriction_factory_reset">Disable Factory Reset</string>
+    <string name="restriction_factory_reset_desc">Blocks device wipe and factory reset via Settings</string>
+    <string name="restriction_add_user">Disable Add User / Guest</string>
+    <string name="restriction_add_user_desc">Blocks creating secondary user or guest profiles</string>
+    <string name="restriction_apps_control">Disable App Control &amp; Uninstall</string>
+    <string name="restriction_apps_control_desc">Blocks force-stopping, disabling, or uninstalling apps</string>
+
+    <string name="eyebrow_device_locks">Device &amp; shield locks</string>
+    <string name="device_locks_desc">Applied when this app is the device owner.</string>
+    <string name="lock_status_bar">Status bar</string>
+    <string name="lock_status_bar_desc">Hide the notification shade</string>
+    <string name="lock_keyguard">Lock screen</string>
+    <string name="lock_keyguard_desc">Skip the keyguard</string>
+    <string name="lock_camera">Camera</string>
+    <string name="lock_camera_desc">Disable the camera</string>
+    <string name="lock_screenshots">Screenshots</string>
+    <string name="lock_screenshots_desc">Block screen capture</string>
+    <string name="lock_usb">USB transfer</string>
+    <string name="lock_usb_desc">Block file transfer and external media</string>
+    <string name="lock_date_time">Date &amp; time</string>
+    <string name="lock_date_time_desc">Keep automatic date and time locked</string>
+    <string name="lock_stay_awake">Stay awake</string>
+    <string name="lock_stay_awake_desc">Keep the screen on while plugged in</string>
+    <string name="lock_unsupported_browsers">Block unsupported browsers</string>
+    <string name="lock_unsupported_browsers_desc">Suspend Firefox, Brave, Opera, DuckDuckGo, and Tor</string>
+    <string name="lock_short_feeds">Block short-form feeds</string>
+    <string name="lock_short_feeds_desc">Block /shorts, /reels, and TikTok inside Kiosk Browser</string>
+    <string name="lock_window_guard">Window guard</string>
+    <string name="lock_window_guard_desc">Jump back to kiosk if a blocked app opens (needs accessibility)</string>
+    <string name="accessibility_prompt_toast">Enable Ironclax OS under Accessibility</string>
+
+    <string name="eyebrow_allowed_apps">Allowed apps</string>
+    <string name="allow_every_app">Allow every app</string>
+    <string name="no_launchable_apps_short">No launchable apps found.</string>
+
+    <string name="eyebrow_kiosk_browser">Kiosk browser &amp; filters</string>
+    <string name="kiosk_browser_domains_desc">Allowed domains (one per line). Everything else is blocked.</string>
+    <string name="allowed_domains_hint">Allowed domains</string>
+    <string name="kiosk_browser_keywords_desc">Blocked URL/search keywords (one per line or comma-separated).</string>
+    <string name="blocked_keywords_hint">Blocked keywords</string>
+    <string name="open_browser">Open browser</string>
+    <string name="save_domains">Save filters</string>
+    <string name="domains_saved_fmt">Saved %1$d domain(s) and %2$d keyword(s)</string>
+
+    <string name="eyebrow_policy_activity">Policy activity</string>
+    <string name="no_policy_events">No policy events yet.</string>
+    <string name="log_guard_enabled">Window guard enabled</string>
+    <string name="log_guard_disabled">Window guard disabled</string>
+    <string name="log_browser_allowlist_fmt">Browser allowlist: %1$d domain(s), %2$d keyword(s)</string>
+    <string name="log_passcode_changed">Admin passcode changed</string>
+
+    <!-- Guard Permissions & Services -->
+    <string name="eyebrow_guard_permissions">App permissions &amp; system guards</string>
+    <string name="guard_permissions_desc">Blocker apps require system overlay, accessibility, and usage access to monitor and enforce lockdown reliably.</string>
+    <string name="perm_overlay_title">Appear on top (Overlay)</string>
+    <string name="perm_overlay_desc">Allows lock screen and tamper shields to display over any active app.</string>
+    <string name="perm_accessibility_title">Accessibility guard service</string>
+    <string name="perm_accessibility_desc">Monitors window switches to block disallowed apps and browser URLs.</string>
+    <string name="perm_usage_title">Usage data access</string>
+    <string name="perm_usage_desc">Enforces daily app time limits and monitors active foreground packages.</string>
+    <string name="perm_battery_title">Battery optimization exemption</string>
+    <string name="perm_battery_desc">Ensures background guards and lock service run without being killed by Android.</string>
+    <string name="perm_status_granted">Granted</string>
+    <string name="perm_status_missing">Missing — Tap to grant</string>
+    <string name="perm_grant_action">Grant</string>
+
+    <!-- Home Folders & Layout -->
+    <string name="eyebrow_home_layout">Home screen folders &amp; layout</string>
+    <string name="home_layout_desc">Group allowed apps into folders to keep the kiosk clean, and drag or reorder home icons.</string>
+    <string name="manage_folders_button">Manage app folders</string>
+    <string name="create_folder_title">Create app folder</string>
+    <string name="edit_folder_title">Edit app folder</string>
+    <string name="folder_name_hint">Folder name (e.g. Work, Utilities)</string>
+    <string name="folder_apps_hint">Select allowed apps for this folder</string>
+    <string name="folder_created_toast">Folder created</string>
+    <string name="folder_updated_toast">Folder updated</string>
+    <string name="folder_deleted_toast">Folder deleted</string>
+    <string name="folder_empty">No apps in this folder</string>
+    <string name="folder_item_count">%1$d apps</string>
+    <string name="folder_delete">Delete folder</string>
+    <string name="folder_create_new">+ New folder</string>
+    <string name="reorder_icons_button">Reorder home icons</string>
+    <string name="reorder_icons_hint">Drag or use arrows to arrange items on the main kiosk screen.</string>
+
+    <!-- Kiosk Browser -->
+    <string name="browser_title">Kiosk browser</string>
+    <string name="browser_url_hint">Enter allowed domain or URL…</string>
+    <string name="browser_blocked_banner_fmt">Blocked by policy · %1$s</string>
+    <string name="browser_blocked_toast_fmt">Blocked: %1$s</string>
+    <string name="browser_blocked_shortform">Short-form video feed blocked</string>
+    <string name="browser_blocked_keyword_fmt">Blocked keyword: %1$s</string>
+
+    <!-- Focus & Growth -->
+    <string name="focus_growth_title">Focus &amp; Growth</string>
+    <string name="tab_overview">Overview</string>
+    <string name="tab_habits">Habits</string>
+    <string name="tab_tasks">Tasks</string>
+    <string name="tab_goals">Goals</string>
+    <string name="tab_notes">Notes</string>
+
+    <string name="eyebrow_clean_streak">Clean streak</string>
+    <string name="log_day">Log day</string>
+    <string name="streak_meta_si_fmt">Best %1$dd · %2$s</string>
+    <string name="clean_never">no clean day logged yet</string>
+    <string name="clean_today">logged today</string>
+    <string name="clean_earlier">last logged earlier</string>
+
+    <string name="eyebrow_focus_timer">Focus timer</string>
+    <string name="timer_default">25:00</string>
+    <string name="timer_start">Start</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_reset">Reset</string>
+    <string name="timer_complete_log">Complete &amp; log</string>
+    <string name="preset_15m">15m</string>
+    <string name="preset_25m">25m</string>
+    <string name="preset_45m">45m</string>
+    <string name="preset_60m">60m</string>
+    <string name="focus_complete_toast">Focus session complete (%1$dm logged)</string>
+    <string name="focus_logged_fmt">Logged %1$dm focus session</string>
+    <string name="focus_today_fmt">Today: %1$dm (%2$d sessions)</string>
+
+    <string name="stat_habits_today">Habits today</string>
+    <string name="stat_open_tasks">Open tasks</string>
+    <string name="stat_goal_progress">Goal progress</string>
+    <string name="stat_urges_resisted">Urges resisted</string>
+    <string name="close">Close</string>
+
+    <!-- Recovery actions -->
+    <string name="urge_grounding_pause">Urge grounding pause</string>
+    <string name="urge_reset_title">60-second urge reset</string>
+    <string name="urge_reset_hint">Breathe slowly for 60s before touching any app.</string>
+    <string name="urge_log_victory">I resisted — log victory</string>
+    <string name="urge_logged">Urge victory logged</string>
+    <string name="urge_stat_fmt">%1$d urges resisted</string>
+    <string name="reset_streak">Reset streak</string>
+    <string name="confirm_reset">Confirm reset</string>
+    <string name="reset_streak_title">Reset the clean streak?</string>
+    <string name="reset_streak_message">This sets the current streak back to 0. Your best streak and logged history stay intact.</string>
+    <string name="reset_streak_done">Clean streak reset</string>
+    <string name="eyebrow_why_i_started">Why I locked this device</string>
+    <string name="why_i_started_hint">Your personal reason to stay clean — read it when an urge hits.</string>
+    <string name="save_reminder">Save reminder</string>
+    <string name="reminder_saved">Reminder saved</string>
+
+    <!-- Focus timer -->
+    <string name="focus_intention_hint">What single goal are you focusing on?</string>
+    <string name="focus_fullscreen">Distraction-free view</string>
+    <string name="focus_fullscreen_hint">Stay present. Complete one focused block at a time.</string>
+    <string name="exit_focus_view">Exit view</string>
+    <string name="focus_mode_label_fmt">Focus mode · %1$s</string>
+    <string name="focus_deep_work">Deep work</string>
+
+    <!-- 30-day analytics -->
+    <string name="chart_clean_title">Clean streak (last 30 days)</string>
+    <string name="chart_clean_caption">Consecutive porn-free &amp; social-media-free days logged</string>
+    <string name="chart_habit_title">Habit completion (last 30 days)</string>
+    <string name="chart_habit_caption">Daily percentage of habits completed</string>
+    <string name="chart_no_data">No data yet — log a clean day or a habit</string>
+    <string name="chart_current_fmt">Current: %1$dd</string>
+    <string name="chart_avg_fmt">30d avg: %1$d%%</string>
+
+    <!-- Categories, priorities, notebooks -->
+    <string name="category_recovery">Recovery</string>
+    <string name="category_discipline">Discipline</string>
+    <string name="category_focus">Focus</string>
+    <string name="category_health">Health</string>
+    <string name="category_fitness">Fitness</string>
+    <string name="category_career">Career &amp; Study</string>
+    <string name="category_mindset">Mindset</string>
+    <string name="priority_high">High</string>
+    <string name="priority_medium">Medium</string>
+    <string name="priority_low">Low</string>
+    <string name="notebook_diary">Diary</string>
+    <string name="notebook_goals">Goals &amp; Vision</string>
+    <string name="notebook_urge">Urge Reflection</string>
+    <string name="notebook_notes">Notes</string>
+
+    <!-- Habits -->
+    <string name="new_habit_hint">New daily habit</string>
+    <string name="habits_empty">No habits yet. Add the first one.</string>
+    <string name="habit_meta_fmt">%1$s · %2$d day streak</string>
+    <string name="habit_title_required">Name the habit first</string>
+    <string name="habit_day_desc_fmt">Mark %1$s for %2$s</string>
+
+    <!-- Tasks -->
+    <string name="new_task_hint">New action task</string>
+    <string name="tasks_empty">Nothing queued.</string>
+    <string name="tasks_empty_filter">No tasks in this filter.</string>
+    <string name="task_time_hint">09:00</string>
+    <string name="task_meta_fmt">%1$s priority%2$s</string>
+    <string name="task_title_required">Name the task first</string>
+    <string name="task_count_fmt">%1$d / %2$d completed</string>
+    <string name="filter_all">All</string>
+    <string name="filter_active">Active</string>
+    <string name="filter_completed">Done</string>
+
+    <!-- Goals -->
+    <string name="goals_empty">No goals yet. Create one to break it into milestones.</string>
+    <string name="create_goal">Create new goal</string>
+    <string name="goal_title_hint">Goal title</string>
+    <string name="goal_target_date">Pick a target date</string>
+    <string name="goal_target_fmt">Target: %1$s</string>
+    <string name="goal_why_hint">Why this matters</string>
+    <string name="goal_milestones_hint">Milestones (one per line)</string>
+    <string name="goal_meta_fmt">%1$s · Target %2$s</string>
+    <string name="milestone_progress">Milestone progress</string>
+    <string name="add_milestone_hint">Add another milestone…</string>
+    <string name="goal_title_required">Add a goal title first</string>
+
+    <!-- Notes -->
+    <string name="new_note_title">New note</string>
+    <string name="notes_empty">No notes yet. Capture a reflection.</string>
+    <string name="note_title_hint">Title</string>
+    <string name="note_body_hint">Write your reflection, goal breakdown, or notes here…</string>
+    <string name="note_untitled">Untitled</string>
+    <string name="note_search_hint">Search notes…</string>
+    <string name="pin_note">Pin note</string>
+    <string name="note_meta_fmt">%1$s · %2$s</string>
+    <string name="edit_note_title">Edit note</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="eyebrow_diagnostics">Guard layers on this device</string>
+    <string name="diagnostics_hint">Read from the device itself, not from the toggles: it shows which guard layers are actually in effect. Copy it or save it as text when the kiosk misbehaves.</string>
+    <string name="diagnostics_refresh">Refresh</string>
+    <string name="diagnostics_copy">Copy report</string>
+    <string name="diagnostics_export">Save as text file</string>
+    <string name="diagnostics_copied">Diagnostics report copied</string>
+    <string name="diagnostics_saved">Diagnostics report saved</string>
+    <string name="diagnostics_save_failed">Could not write the file</string>
+    <string name="diagnostics_copy_label">Ironclax OS diagnostics</string>
+    <string name="diagnostics_file_name_fmt">ironclax-diagnostics-%1$s.txt</string>
+    <string name="diag_report_title">Ironclax OS diagnostics report</string>
+    <string name="diag_generated">Generated</string>
+    <string name="diag_section_guards">GUARD LAYERS</string>
+    <string name="diag_section_restrictions">RESTRICTIONS IN EFFECT</string>
+    <string name="diag_section_log">RECENT POLICY LOG</string>
+    <string name="diag_no_events">No policy events recorded yet.</string>
+    <string name="diag_legend">Legend: [ OK ] active · [FAIL] not active · [ ?? ] could not be read</string>
+    <string name="diag_guard_device_owner">Device owner</string>
+    <string name="diag_guard_device_admin">Device admin</string>
+    <string name="diag_guard_lock_task">Lock task available</string>
+    <string name="diag_guard_lock_task_active">Lock task active</string>
+    <string name="diag_guard_accessibility">Window guard accessibility service</string>
+    <string name="diag_guard_boot_receiver">Boot restore receiver</string>
+    <string name="diag_guard_window_setting">Window guard switched on in settings</string>
+    <string name="diag_detail_accessibility_off">Not enabled in Android accessibility settings</string>
+    <string name="diag_detail_accessibility_master_off">Enabled for Ironclax OS, but accessibility is switched off system-wide</string>
+    <string name="diag_detail_boot_component_disabled">Receiver component is disabled</string>
+    <string name="diag_detail_boot_permission">Boot auto-start permission is not granted</string>
+    <string name="diag_detail_guard_setting_off">Off in Admin, so the service never returns home</string>
+    <string name="diag_detail_lock_task_packages_fmt">%1$d app(s) allowed in lock task</string>
+    <string name="diag_detail_lock_task_needs_owner">Needs device owner; lock task cannot start without it</string>
+    <string name="diag_detail_lock_task_not_allowed">Ironclax OS is not allowed in lock task (re-apply the policy)</string>
+    <string name="diag_detail_lock_task_idle">Configured; engages when the kiosk locks</string>
+    <string name="diag_detail_lock_task_unavailable">Not available on this device yet</string>
+    <string name="diag_restrictions_unreadable">Restrictions</string>
+    <string name="diag_detail_unreadable">Could not be read on this build</string>
+    <string name="diag_detail_requested_not_applied">Requested on in Admin, not in effect (needs device owner)</string>
+    <string name="diag_detail_requested_off_still_in_effect">Requested off in Admin, still in effect (re-apply the policy)</string>
+    <string name="diag_restriction_safe_boot">Safe boot blocked</string>
+    <string name="diag_restriction_factory_reset">Factory reset blocked</string>
+    <string name="diag_restriction_add_user">Adding users or guests blocked</string>
+    <string name="diag_restriction_apps_control">App control and uninstall blocked</string>
+    <string name="diag_restriction_date_time">Date and time changes blocked</string>
+    <string name="diag_restriction_usb">USB file transfer blocked</string>
+    <string name="diag_restriction_camera">Camera blocked</string>
+    <string name="diag_restriction_screenshots">Screenshots blocked</string>
+
+    <!-- In-app update -->
+    <string name="eyebrow_update">App update</string>
+    <string name="update_action">Update</string>
+    <string name="update_available_fmt">Update available: v%1$s</string>
+    <string name="update_available_title">A newer build is available</string>
+    <string name="update_available_detail_fmt">v%1$s (build %2$d) · %3$d MB · downloaded over HTTPS and checksum-verified before installing.</string>
+    <string name="update_installed_fmt">Installed: Ironclax OS v%1$s (build %2$d)</string>
+    <string name="update_up_to_date">Up to date. Installing a new update resets kiosk settings and applies the release defaults cleanly.</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_check_failed">Could not reach the update server</string>
+    <string name="update_check_failed_detail_fmt">Could not check for updates (%1$s). Verify internet access and try again.</string>
+    <string name="update_check">Check for update</string>
+    <string name="update_now">Update now</string>
+    <string name="update_later">Later</string>
+    <string name="update_confirm_title">Install this update?</string>
+    <string name="update_confirm_body_fmt">Ironclax OS v%1$s (build %2$d) will download and install over the current app, then reset all kiosk settings, passcodes, and allowlists so the new update defaults take effect cleanly (Device Owner stays active).</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_progress_fmt">%1$d%% downloaded</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_installed_again">Update installed. Reopening the app applies it.</string>
+    <string name="update_failed">Update failed</string>
+    <string name="update_needs_confirm">Confirm the install on screen</string>
+    <string name="update_needs_confirm_detail">Android is asking for one tap. Allow it to finish. If Android asks to allow installs from Ironclax OS, turn that on, then press Check for update again.</string>
+    <string name="update_install_permission">Allow "Install unknown apps" for Ironclax OS, then press Check for update again.</string>
+    <string name="update_custom_source">Custom update source (optional)</string>
+    <string name="update_feed_hint">Optional override. Leave blank to update automatically from the built-in release feed.</string>
+    <string name="update_feed_hint_label">Custom update URL (optional)</string>
+    <string name="update_feed_save">Save custom URL</string>
+    <string name="update_feed_saved">Custom update URL saved</string>
+    <string name="update_feed_cleared">Using built-in automatic update source</string>
+    <string name="update_default_feed" translatable="false">https://ais-pre-u5dgsx5axes4w2tjefjlrb-528486795455.europe-west1.run.app/downloads/latest.json</string>
+
+    <!-- Per-app password protection -->
+    <string name="require_password_short">Require Password</string>
+    <string name="app_pin_title_fmt">Unlock %1$s</string>
+    <string name="app_pin_helper_default">Uses your Admin passcode until a custom App Access passcode is set in Admin.</string>
+    <string name="app_pin_helper_custom">Enter the App Access passcode set by Admin.</string>
+    <string name="app_pin_section_title">App access passcode</string>
+    <string name="app_pin_status_default">Currently using Admin passcode</string>
+    <string name="app_pin_status_custom">Custom App Access passcode active</string>
+    <string name="app_pin_set_button">Set passcode</string>
+    <string name="app_pin_change_title">App access passcode</string>
+    <string name="app_pin_reset_default">Use Admin passcode</string>
+    <string name="app_pin_updated">App Access passcode updated</string>
+    <string name="app_pin_reset_done">Protected apps now use the Admin passcode</string>
+    <string name="log_app_pin_changed">App Access passcode updated</string>
+    <string name="log_app_pin_reset">App Access passcode reset to Admin passcode</string>
+
+    <!-- Custom lock screen -->
+    <string name="eyebrow_custom_lock_screen">Custom lock screen</string>
+    <string name="custom_lock_enable">Replace system lock screen</string>
+    <string name="custom_lock_enable_desc">Show a glassmorphism lock screen with clock, widgets, and quick-launch apps on wake.</string>
+    <string name="lock_widget_battery_title">Battery widget</string>
+    <string name="lock_widget_battery_desc">Display battery percentage and charging status</string>
+    <string name="lock_widget_stats_title">Streak &amp; focus widget</string>
+    <string name="lock_widget_stats_desc">Display clean streak, today\'s habits, and focus minutes</string>
+    <string name="lock_widget_note_title">Custom note widget</string>
+    <string name="lock_widget_note_desc">Display an admin reminder or recovery message on the lock screen</string>
+    <string name="lock_note_hint">Lock screen note (optional — defaults to Why I locked this device)</string>
+    <string name="lock_note_save">Save note</string>
+    <string name="lock_note_saved">Lock screen note saved</string>
+    <string name="lock_quick_apps_button">Quick-launch dock (%1$d)</string>
+    <string name="lock_quick_apps_title">Choose quick-launch apps (max %1$d)</string>
+    <string name="lock_quick_apps_empty">Allow at least one app first to pin it to the lock screen dock.</string>
+    <string name="lock_quick_apps_max_toast">You can pin up to %1$d quick-launch apps</string>
+    <string name="lock_quick_apps_saved_fmt">Saved %1$d quick-launch app(s)</string>
+    <string name="lock_preview_button">Preview lock screen</string>
+    <string name="lock_service_notification_title">Ironclax Lock Screen active</string>
+    <string name="lock_service_notification_text">Listening for screen wake events while kiosk mode is running.</string>
+    <string name="lock_pill_active">IRONCLAX LOCK</string>
+    <string name="lock_pill_panic">PANIC LOCKDOWN</string>
+    <string name="lock_battery_label">Battery</string>
+    <string name="lock_battery_charging_fmt">%1$d%% · Charging</string>
+    <string name="lock_battery_unplugged_fmt">%1$d%% · Ready</string>
+    <string name="lock_widget_streak_title">Recovery &amp; focus</string>
+    <string name="lock_widget_streak_value_fmt">%1$dd streak</string>
+    <string name="lock_widget_streak_detail_fmt">%1$d/%2$d habits · %3$dm focus</string>
+    <string name="lock_widget_note_title_card">Focus reminder</string>
+    <string name="lock_widget_note_default">Stay intentional. One clean decision at a time.</string>
+    <string name="lock_quick_dock_label">Quick launch</string>
+    <string name="lock_swipe_unlock_hint">Swipe up to unlock</string>
+    <string name="lock_unlock_button">Unlock</string>
+    <string name="log_custom_lock_enabled">Custom lock screen enabled</string>
+    <string name="log_custom_lock_disabled">Custom lock screen disabled</string>
+    <string name="lock_battery_unknown">--%</string>
+    <string name="lock_battery_charging">Charging</string>
+    <string name="lock_battery_discharging">Battery power</string>
+    <string name="lock_note_label">Admin note</string>
+    <string name="lock_quick_launch_label">Quick launch</string>
+    <string name="lock_swipe_hint">Swipe up or tap Unlock</string>
+
+    <!-- App PIN & badge accessibility -->
+    <string name="app_pin_label">App access passcode (4–50 characters)</string>
+    <string name="app_pin_hint">Enter app passcode…</string>
+    <string name="app_pin_helper">Enter the App Access passcode (or Admin passcode if none is set).</string>
+    <string name="app_locked_badge">Password required</string>
+    <string name="app_locked_content_desc_fmt">%1$s (password required)</string>
+
+    <!-- Scheduled kiosk & day allowlists -->
+    <string name="allowlist_weekdays">Weekdays</string>
+    <string name="allowlist_weekends">Weekends</string>
+    <string name="allowlist_scope_desc">Separate weekday and weekend app lists apply while Kiosk schedule is enabled.</string>
+    <string name="eyebrow_schedule">Kiosk schedule</string>
+    <string name="schedule_desc">Run kiosk mode only during chosen hours. Outside those hours the device behaves like a normal phone.</string>
+    <string name="schedule_toggle">Enable schedule</string>
+    <string name="schedule_windows_hint">Windows (e.g. Mon-Fri 08:00-15:00)</string>
+    <string name="schedule_save">Save schedule</string>
+    <string name="schedule_hint_default">One window per line (e.g. Mon-Fri 08:00-17:00 or 20:00-07:00).</string>
+    <string name="schedule_saved">Kiosk schedule saved</string>
+    <string name="schedule_invalid_fmt">Invalid schedule on line %1$d: %2$s</string>
+    <string name="schedule_active_now">Schedule status: Kiosk active right now</string>
+    <string name="schedule_paused_now">Schedule status: Outside kiosk hours (normal phone)</string>
+    <string name="log_schedule_enabled">Kiosk schedule enabled</string>
+    <string name="log_schedule_disabled">Kiosk schedule disabled</string>
+    <string name="log_schedule_saved">Kiosk schedule updated</string>
+
+    <!-- Admin UI polish & Kiosk Browser access -->
+    <string name="admin_chip_all">All</string>
+    <string name="admin_chip_device">Device</string>
+    <string name="admin_chip_security">Security</string>
+    <string name="admin_chip_browser">Mode &amp; Browser</string>
+    <string name="admin_chip_lock_screen">Lock Screen</string>
+    <string name="admin_chip_apps">Apps &amp; Schedule</string>
+    <string name="admin_chip_locks">Locks</string>
+    <string name="admin_active_badge">Admin active</string>
+    <string name="apps_search_hint">Search installed apps…</string>
+    <string name="apps_filter_empty">No installed apps match your search.</string>
+    <string name="apps_single_mode_note">Single-app mode pins the first allowed app: %1$s.</string>
+    <string name="apps_single_mode_none">Single-app mode requires at least one allowed app.</string>
+    <string name="custom_lock_status_armed">Armed: appears on screen wake while kiosk mode is active.</string>
+    <string name="custom_lock_status_needs_kiosk">Standby: turn on Default launcher above so wake lock engages. Preview still works below.</string>
+    <string name="custom_lock_status_off">Off: standard Android lock behavior applies. Preview still works below.</string>
+    <string name="browser_show_on_home">Show Kiosk Browser on Home</string>
+    <string name="browser_show_on_home_desc">Adds a Kiosk Browser shortcut on the launcher in Multi-app mode</string>
+    <string name="action_browser">Browser</string>
+    <string name="browser_back">Back</string>
+    <string name="browser_forward">Forward</string>
+    <string name="browser_reload">Reload</string>
+    <string name="browser_allowed_sites_label">Allowed sites:</string>
+    <string name="browser_no_domains_empty">No allowed domains configured yet.\nOpen Admin → Mode &amp; Browser to add websites.</string>
+
+    <!-- Lock Screen Customization & Extended Widgets -->
+    <string name="lock_customize_action">Customize lock screen</string>
+    <string name="lock_open_customizer_button">Customize theme, clock &amp; widgets…</string>
+    <string name="lock_customizer_title">Customize Lock Screen</string>
+    <string name="lock_customizer_subtitle">Changes apply live with consistent widget sizing</string>
+    <string name="lock_customizer_reset">Reset</string>
+    <string name="lock_cust_theme_label">Backdrop theme</string>
+    <string name="lock_cust_accent_label">Accent color</string>
+    <string name="lock_cust_clock_label">Clock style</string>
+    <string name="lock_cust_surface_label">Widget glass &amp; corners</string>
+    <string name="lock_cust_global_size_label">Widget size (uniform or custom)</string>
+    <string name="lock_cust_widgets_label">Widgets &amp; order</string>
+    <string name="lock_theme_midnight">Midnight</string>
+    <string name="lock_theme_aurora">Aurora</string>
+    <string name="lock_theme_obsidian">Obsidian</string>
+    <string name="lock_theme_amethyst">Amethyst</string>
+    <string name="lock_theme_solar">Solar</string>
+    <string name="lock_theme_amoled">AMOLED</string>
+    <string name="lock_accent_teal">Teal</string>
+    <string name="lock_accent_sky">Sky</string>
+    <string name="lock_accent_indigo">Indigo</string>
+    <string name="lock_accent_emerald">Emerald</string>
+    <string name="lock_accent_amber">Amber</string>
+    <string name="lock_accent_rose">Rose</string>
+    <string name="lock_accent_snow">Snow</string>
+    <string name="lock_clock_editorial">Editorial</string>
+    <string name="lock_clock_bold">Bold</string>
+    <string name="lock_clock_stacked">Stacked</string>
+    <string name="lock_clock_compact">Compact</string>
+    <string name="lock_clock_24h">24-hour clock format</string>
+    <string name="lock_clock_seconds">Show seconds</string>
+    <string name="lock_card_frosted">Frosted</string>
+    <string name="lock_card_tinted">Tinted</string>
+    <string name="lock_card_solid">Solid</string>
+    <string name="lock_card_outline">Outline</string>
+    <string name="lock_corner_sharp">Sharp</string>
+    <string name="lock_corner_rounded">Rounded</string>
+    <string name="lock_corner_pill">Pill</string>
+    <string name="lock_size_small_short">1×1 S</string>
+    <string name="lock_size_medium_short">2×1 M</string>
+    <string name="lock_size_large_short">2×2 L</string>
+    <string name="lock_size_all_small">All Small</string>
+    <string name="lock_size_all_medium">All Medium</string>
+    <string name="lock_size_all_large">All Large</string>
+    <string name="lock_size_mode_small">Uniform Small</string>
+    <string name="lock_size_mode_medium">Uniform Medium</string>
+    <string name="lock_size_mode_large">Uniform Large</string>
+    <string name="lock_size_mode_mixed">Mixed Custom</string>
+    <string name="lock_widget_move_up">Move widget up</string>
+    <string name="lock_widget_move_down">Move widget down</string>
+    <string name="lock_show_customize_btn_title">Show customize button on lock screen</string>
+    <string name="lock_show_customize_btn_desc">Lets Admin PIN open the live customizer directly from the lock screen</string>
+    <string name="lock_admin_summary_fmt">Theme: %1$s · %2$d/%3$d widgets active · %4$s</string>
+
+    <string name="lock_widget_habits_title">Daily habits</string>
+    <string name="lock_widget_habits_desc">Today\'s habit completion percentage and next pending habit</string>
+    <string name="lock_widget_tasks_title">Action tasks</string>
+    <string name="lock_widget_tasks_desc">Open tasks count, priority badge, and top pending task</string>
+    <string name="lock_widget_focus_title">Deep work focus</string>
+    <string name="lock_widget_focus_desc">Today\'s deep focus minutes, sessions, and 60m goal progress</string>
+    <string name="lock_widget_goals_title">Goal milestones</string>
+    <string name="lock_widget_goals_desc">Active goal progress bar and upcoming target date</string>
+    <string name="lock_widget_schedule_title">Kiosk schedule</string>
+    <string name="lock_widget_schedule_desc">Current schedule window, next transition time, and allowed apps</string>
+    <string name="lock_widget_shield_title">Device shield</string>
+    <string name="lock_widget_shield_desc">Device owner enforcement, protected apps, and tamper alerts</string>
+
+    <string name="lock_badge_charging">CHARGING</string>
+    <string name="lock_badge_ready">READY</string>
+    <string name="lock_battery_source_ac">AC fast charge</string>
+    <string name="lock_battery_source_usb">USB power</string>
+    <string name="lock_battery_source_wireless">Wireless charge</string>
+    <string name="lock_battery_source_battery">On battery</string>
+    <string name="lock_battery_footer_fmt">%1$s · %2$d°C</string>
+
+    <string name="lock_widget_streak_best_urges_fmt">Best %1$dd · %2$d urges resisted</string>
+    <string name="lock_badge_logged">LOGGED</string>
+    <string name="lock_badge_today">TODAY</string>
+    <string name="lock_streak_milestone_fmt">Milestone progress: %1$d / %2$d clean days</string>
+
+    <string name="lock_habits_none_value">No habits</string>
+    <string name="lock_habits_none_detail">Add daily habits in Focus &amp; Growth</string>
+    <string name="lock_habits_value_fmt">%1$d / %2$d done</string>
+    <string name="lock_habits_all_done">All habits completed today</string>
+    <string name="lock_habits_next_fmt">Next: %1$s</string>
+
+    <string name="lock_tasks_none_value">No tasks</string>
+    <string name="lock_tasks_none_detail">Queue action items in Focus &amp; Growth</string>
+    <string name="lock_tasks_open_fmt">%1$d open</string>
+    <string name="lock_tasks_all_done">All queued tasks completed</string>
+    <string name="lock_tasks_high_badge_fmt">%1$d HIGH</string>
+
+    <string name="lock_focus_minutes_fmt">%1$dm today</string>
+    <string name="lock_focus_sessions_fmt">%1$d focus session(s) logged</string>
+    <string name="lock_focus_goal_met">Daily 60m deep work goal reached</string>
+    <string name="lock_focus_goal_remaining_fmt">%1$dm left to hit 60m daily goal</string>
+
+    <string name="lock_goals_none_value">No goals yet</string>
+    <string name="lock_goals_none_detail">Set milestones in Focus &amp; Growth</string>
+    <string name="lock_goals_milestones_fmt">%1$d/%2$d milestones completed</string>
+    <string name="lock_goals_count_fmt">%1$d active goal(s)</string>
+
+    <string name="lock_schedule_always_on">24/7 Kiosk</string>
+    <string name="lock_schedule_apps_fmt">%1$d app(s) allowed now</string>
+    <string name="lock_badge_24_7">ALWAYS</string>
+    <string name="lock_schedule_kiosk_hours">Kiosk hours</string>
+    <string name="lock_schedule_normal_hours">Normal phone</string>
+    <string name="lock_schedule_next_flip_fmt">Next change at %1$s</string>
+    <string name="lock_schedule_no_flip">No upcoming switch</string>
+    <string name="lock_badge_active">ACTIVE</string>
+    <string name="lock_badge_paused">PAUSED</string>
+
+    <string name="lock_shield_enforced">Device Owner</string>
+    <string name="lock_shield_preview">Preview Mode</string>
+    <string name="lock_shield_detail_fmt">%1$d PIN apps · %2$d alerts</string>
+    <string name="lock_badge_owner">LOCKED</string>
+    <string name="lock_badge_preview">PREVIEW</string>
+    <string name="lock_shield_guard_on">Window guard active</string>
+    <string name="lock_shield_guard_off">Window guard off</string>
+    <string name="lock_shield_feeds_blocked">Reels/Shorts blocked</string>
+    <string name="lock_shield_feeds_open">Feeds unfiltered</string>
+
+    <!-- Folder creation & drag-and-drop -->
+    <string name="folder_name_label">Folder name</string>
+    <string name="folder_name_required">Enter a folder name</string>
+    <string name="folder_no_eligible_apps">Allow at least one app first before adding it to a folder.</string>
+    <string name="folder_default_name">Folder</string>
+    <string name="folder_app_added_fmt">Added %1$s to %2$s</string>
+
+    <!-- Passcode creation helpers -->
+    <string name="passcode_create_helper">Accepts 4–50 characters (digits, letters, and symbols).</string>
+    <string name="app_pin_create_helper">Separate 4–50 character passcode for locked apps. Clear to use Admin passcode.</string>
+
+    <!-- Lock screen unlock security (Swipe / PIN / Alphanumeric Password) -->
+    <string name="lock_security_eyebrow">Unlock security</string>
+    <string name="lock_security_swipe">Swipe</string>
+    <string name="lock_security_pin">PIN</string>
+    <string name="lock_security_password">Password</string>
+    <string name="lock_security_set_button">Set lock secret</string>
+    <string name="lock_security_status_swipe">No lock screen password — swipe or tap Unlock opens launcher</string>
+    <string name="lock_security_status_pin_custom">Numeric PIN required on lock screen (custom PIN set)</string>
+    <string name="lock_security_status_pin_default">Numeric PIN required (currently using Admin passcode)</string>
+    <string name="lock_security_status_password_custom">Alphanumeric password required on lock screen (custom set)</string>
+    <string name="lock_security_status_password_default">Alphanumeric password required (using Admin passcode)</string>
+    <string name="lock_security_dialog_pin_title">Set lock screen PIN</string>
+    <string name="lock_security_dialog_password_title">Set lock screen password</string>
+    <string name="lock_security_pin_hint">4–50 numeric digits…</string>
+    <string name="lock_security_password_hint">Alphanumeric password (4–50 chars)…</string>
+    <string name="lock_security_pin_helper">Digits only (4–50 numbers). Leave reset to fall back to Admin passcode.</string>
+    <string name="lock_security_password_helper">Supports letters, numbers, and symbols (4–50 characters).</string>
+    <string name="lock_security_pin_error">PIN must be 4 to 50 numeric digits.</string>
+    <string name="lock_security_password_error">Password must be 4 to 50 non-blank characters.</string>
+    <string name="lock_security_saved">Lock screen unlock secret updated</string>
+    <string name="lock_security_reset_default">Use Admin passcode</string>
+    <string name="lock_security_reset_done">Lock screen now falls back to Admin passcode</string>
+    <string name="lock_unlock_prompt_pin_title">Enter lock PIN</string>
+    <string name="lock_unlock_prompt_pin_helper">Enter your numeric PIN to unlock the kiosk.</string>
+    <string name="lock_unlock_prompt_password_title">Enter lock password</string>
+    <string name="lock_unlock_prompt_password_helper">Enter your alphanumeric password (letters, numbers, or symbols).</string>
+    <string name="lock_unlock_pin_hint">Enter PIN…</string>
+    <string name="lock_unlock_password_hint">Enter password…</string>
+    <string name="lock_unlock_required_for_shortcut">Unlock the lock screen before launching shortcut apps</string>
+    <string name="lock_swipe_unlock_pin_hint">Swipe up or tap Unlock to enter PIN</string>
+    <string name="lock_swipe_unlock_password_hint">Swipe up or tap Unlock to enter password</string>
+    <string name="log_lock_security_changed">Lock screen security mode updated</string>
+
+    <!-- Admin Section Organization & Visibility -->
+    <string name="admin_organize_sections">Organize sections</string>
+    <string name="admin_organize_sections_desc">Reorder cards using arrows or switch sections off to hide them from Admin Settings.</string>
+    <string name="admin_section_move_up">Move section up</string>
+    <string name="admin_section_move_down">Move section down</string>
+    <string name="admin_show_hidden_fmt">Show hidden (%1$d)</string>
+    <string name="admin_hide_hidden_fmt">Hide hidden (%1$d)</string>
+    <string name="admin_hidden_none">Hidden (0)</string>
+    <string name="admin_no_hidden_toast">No sections are currently hidden. Use Organize sections to hide cards.</string>
+    <string name="admin_section_hidden_badge">Hidden section</string>
+    <string name="admin_section_unhide">Unhide</string>
+    <string name="admin_section_reset_default">Reset layout</string>
+    <string name="admin_sections_reset_toast">Admin section order and visibility restored</string>
+    <string name="admin_hidden_all_filtered">All sections in this tab are hidden. Tap Show hidden above to view or unhide them.</string>
+    <string name="admin_cat_device">Device</string>
+    <string name="admin_cat_security">Security</string>
+    <string name="admin_cat_device_security">Device &amp; Security</string>
+    <string name="admin_cat_browser">Mode &amp; Browser</string>
+    <string name="admin_cat_lock_screen">Lock Screen</string>
+    <string name="admin_cat_apps">Apps &amp; Schedule</string>
+    <string name="admin_cat_locks">Locks</string>
+
+    <!-- Digital Detox -->
+    <string name="eyebrow_digital_detox">Digital detox</string>
+    <string name="detox_status_off">Off — Admin settings can be unlocked with passcode</string>
+    <string name="detox_status_active_fmt">Active — Locked for %1$s</string>
+    <string name="detox_desc">Optional hard lock that completely disables opening Admin Settings—even with your passcode—for 1 hour up to 90 days.</string>
+    <string name="detox_duration_fmt">Lock duration: %1$s</string>
+    <string name="detox_bounds_hint">Minimum 1 hour · Maximum 90 days</string>
+    <string name="detox_step_minus_1d">−1d</string>
+    <string name="detox_step_minus_1h">−1h</string>
+    <string name="detox_step_plus_1h">+1h</string>
+    <string name="detox_step_plus_1d">+1d</string>
+    <string name="detox_preset_1h">1h</string>
+    <string name="detox_preset_6h">6h</string>
+    <string name="detox_preset_1d">1d</string>
+    <string name="detox_preset_7d">7d</string>
+    <string name="detox_preset_30d">30d</string>
+    <string name="detox_preset_90d">90d</string>
+    <string name="detox_show_home_title">Show on main kiosk screen</string>
+    <string name="detox_show_home_desc">Display live Digital Detox countdown banner on the launcher home screen</string>
+    <string name="detox_widget_title">Show as lock screen widget</string>
+    <string name="detox_widget_desc">Add the Digital Detox timer tile to your custom kiosk lock screen</string>
+    <string name="detox_preview_home">Preview on main kiosk screen</string>
+    <string name="detox_enable_title">Enable Digital Detox lock</string>
+    <string name="detox_enable_desc">Completely blocks opening Admin Settings—even with passcode—until timer ends</string>
+    <string name="detox_confirm_title_fmt">Lock Admin Settings for %1$s?</string>
+    <string name="detox_confirm_body_fmt">Once enabled, Admin Settings will be completely disabled—even with your Admin passcode—for %1$s. It cannot be canceled early.</string>
+    <string name="detox_confirm_action">Start Digital Detox</string>
+    <string name="detox_started_toast_fmt">Digital Detox active — Admin Settings locked for %1$s</string>
+    <string name="detox_admin_locked_title">Digital Detox Active</string>
+    <string name="detox_admin_locked_body_fmt">Admin Settings are completely disabled—even with your passcode—for %1$s.</string>
+    <string name="detox_admin_locked_toast_fmt">Digital Detox active: Admin locked for %1$s</string>
+    <string name="detox_home_title">Digital Detox Active</string>
+    <string name="detox_home_preview_title">Digital Detox Preview</string>
+    <string name="detox_home_countdown_fmt">Admin disabled · %1$s remaining</string>
+    <string name="detox_home_preview_fmt">Configured for %1$s · Preview on main screen</string>
+    <string name="detox_preview_close">End preview</string>
+    <string name="log_detox_started_fmt">Digital Detox started (%1$s)</string>
+
+    <!-- Digital Detox Lock Screen Widget -->
+    <string name="lock_widget_detox_title">Digital detox</string>
+    <string name="lock_widget_detox_desc">Shows remaining Admin lockout time or configured Digital Detox duration</string>
+    <string name="lock_detox_active_detail">Admin settings disabled</string>
+    <string name="lock_detox_ready_detail">Ready to arm in Admin</string>
+    <string name="lock_detox_footer_fmt">Target lock: %1$s</string>
+
+    <!-- 3D Typography & 8-Style Clock Selector -->
+    <string name="lock_cust_preview_label">LIVE PREVIEW</string>
+    <string name="lock_clock_geometric">Geometric</string>
+    <string name="lock_clock_retro">Digital</string>
+    <string name="lock_clock_serif">Serif</string>
+    <string name="lock_clock_tech_mono">Mono</string>
+    <string name="lock_clock_inline_label">Clock font &amp; live preview</string>
+
+    <!-- Admin 5-Tab Bottom Navigation -->
+    <string name="admin_nav_security">Security</string>
+    <string name="admin_nav_apps">Apps</string>
+    <string name="admin_nav_display">Display</string>
+    <string name="admin_nav_network">Network</string>
+    <string name="admin_nav_system">System</string>
+
+    <!-- Display & Brightness Controls -->
+    <string name="eyebrow_display_brightness">Display &amp; brightness</string>
+    <string name="display_desc">Control screen-off timeout and keep-awake policy when Device Owner is active.</string>
+    <string name="display_timeout_label">Screen sleep timeout</string>
+    <string name="timeout_30s">30s</string>
+    <string name="timeout_1m">1m</string>
+    <string name="timeout_2m">2m</string>
+    <string name="timeout_5m">5m</string>
+    <string name="timeout_10m">10m</string>
+    <string name="open_display_settings">Open Display &amp; Brightness</string>
+    <string name="display_timeout_saved_fmt">Screen timeout set to %1$s</string>
+    <string name="log_display_timeout_fmt">Screen timeout updated to %1$s</string>
+
+    <!-- Network & System Controls -->
+    <string name="eyebrow_network_system">Network &amp; system controls</string>
+    <string name="network_system_desc">Enforce Wi-Fi, Bluetooth, USB/ADB debugging, and Private DNS policies under Device Owner.</string>
+    <string name="lock_wifi_title">Lock Wi-Fi settings</string>
+    <string name="lock_wifi_desc">Prevent adding, editing, or switching Wi-Fi networks</string>
+    <string name="lock_bluetooth_title">Lock Bluetooth settings</string>
+    <string name="lock_bluetooth_desc">Prevent pairing or modifying Bluetooth devices</string>
+    <string name="lock_adb_title">Lock USB debugging (ADB)</string>
+    <string name="lock_adb_desc">Block USB debugging and Android developer features</string>
+    <string name="network_private_dns_label">Private DNS enforcement</string>
+    <string name="dns_toggle_title">Automatic Family DNS filter</string>
+    <string name="dns_toggle_desc">Applies CleanBrowsing Family DNS across Wi-Fi and mobile data with no VPN needed</string>
+    <string name="dns_mode_auto">Off</string>
+    <string name="dns_mode_cleanbrowsing">CleanBrowsing</string>
+    <string name="dns_mode_cloudflare">Cloudflare</string>
+    <string name="dns_mode_custom">Custom</string>
+    <string name="dns_host_hint">Private DNS hostname (e.g. family.adguard-dns.com)</string>
+    <string name="dns_apply_button">Apply Private DNS</string>
+    <string name="dns_status_auto">Off — automatic device DNS (no content filter)</string>
+    <string name="dns_status_cleanbrowsing">Enforced — CleanBrowsing Family filter (family-filter-dns.cleanbrowsing.org)</string>
+    <string name="dns_status_cloudflare">Enforced — Cloudflare Family malware &amp; adult filter (family.cloudflare-dns.com)</string>
+    <string name="dns_status_custom_fmt">Enforced — DoT hostname: %1$s</string>
+    <string name="dns_status_preview_fmt">%1$s · Preview mode (needs Device Owner to lock Wi-Fi DNS)</string>
+    <string name="dns_status_sdk_note_fmt">%1$s · Requires Android 10 or newer for system Private DNS</string>
+    <string name="dns_status_retry_note_fmt">%1$s · Waiting for Wi-Fi connection to confirm host</string>
+    <string name="dns_invalid_host">Enter a valid DNS hostname without spaces or http://</string>
+    <string name="dns_saved_toast">Private DNS policy updated</string>
+    <string name="log_dns_updated_fmt">Private DNS updated (%1$s)</string>
+    <string name="log_dns_disabled">Private DNS filter turned off</string>
+
+    <!-- Backup & Restore Configuration -->
+    <string name="eyebrow_backup_restore">Backup &amp; restore config</string>
+    <string name="backup_restore_desc">Export all kiosk policies, allowed apps, DNS settings, and lock screen theme as portable JSON.</string>
+    <string name="backup_export_copy">Copy JSON backup</string>
+    <string name="backup_import_button">Import JSON</string>
+    <string name="backup_copied_toast">Configuration JSON copied to clipboard</string>
+    <string name="backup_import_title">Import configuration JSON</string>
+    <string name="backup_import_hint">Paste exported Ironclax JSON backup…</string>
+    <string name="backup_import_apply">Restore config</string>
+    <string name="backup_import_success_fmt">Restored %1$d configuration fields</string>
+    <string name="backup_import_error_fmt">Import failed: %1$s</string>
+    <string name="log_backup_exported">Configuration backup copied</string>
+    <string name="log_backup_imported_fmt">Configuration restored (%1$d fields)</string>
+
+    <!-- Hold 10s to remove apps from kiosk screen -->
+    <string name="hold_to_remove_title">Hold 10s to remove apps</string>
+    <string name="hold_to_remove_desc">Hold any app icon on the kiosk screen steadily for 10 seconds to remove it without opening Admin</string>
+    <string name="hold_remove_countdown_fmt">Hold %2$ds to remove %1$s…</string>
+    <string name="app_removed_hold_toast_fmt">Removed %1$s from kiosk screen</string>
+    <string name="log_hold_remove_enabled">Hold-to-remove apps enabled</string>
+    <string name="log_hold_remove_disabled">Hold-to-remove apps disabled</string>
+    <string name="log_app_removed_hold_fmt">Removed %1$s from kiosk screen (10s hold)</string>
+
+    <!-- Password clipboard bar toggle & all in-app browsers toggle -->
+    <string name="allow_password_clipboard_title">Allow copy &amp; paste on passwords</string>
+    <string name="allow_password_clipboard_desc">Allow copy, cut, paste, select all, and clipboard bar when unlocking Admin Settings, locked apps, or lock screen. Turn off to block them later.</string>
+    <string name="log_password_clipboard_blocked">Password unlock clipboard bar blocked</string>
+    <string name="log_password_clipboard_allowed">Password unlock clipboard bar allowed</string>
+    <string name="lock_all_in_app_browsers">Disable all in-app browsers</string>
+    <string name="lock_all_in_app_browsers_desc">Close Chrome Custom Tabs and embedded in-app WebView browsers opened inside any app</string>
+    <string name="log_all_in_app_browsers_on">All in-app browsers disabled</string>
+    <string name="log_all_in_app_browsers_off">In-app browsers allowed in allowlisted apps</string>
+    <string name="in_app_browser_accessibility_toast">Enable Ironclax Window Guard in Accessibility so in-app browsers can be closed automatically</string>
+
+    <!-- Main screen Light Mode & Egyptian Arabic dialect toggles -->
+    <string name="theme_switch_to_light">Light</string>
+    <string name="theme_switch_to_dark">Dark</string>
+    <string name="theme_switch_to_light_desc">Switch to light mode</string>
+    <string name="theme_switch_to_dark_desc">Switch to dark mode</string>
+    <string name="locale_switch_to_arabic">عربي</string>
+    <string name="locale_switch_to_english">EN</string>
+    <string name="locale_switch_to_arabic_desc">Switch to Egyptian Arabic</string>
+    <string name="locale_switch_to_english_desc">Switch to English</string>
+    <string name="button_style_3d">3D</string>
+    <string name="button_style_2d">2D</string>
+    <string name="button_style_toggle_desc">Toggle 3D tactile or 2D flat button style</string>
+    <string name="button_style_switch_to_2d">Switch to 2D flat buttons</string>
+    <string name="button_style_switch_to_3d">Switch to 3D tactile buttons</string>
+    <string name="display_button_style_title">3D tactile keycaps</string>
+    <string name="display_button_style_desc">Use tactile bevel buttons with physical press travel</string>
+    <string name="display_light_mode_title">Light mode</string>
+    <string name="display_light_mode_desc">Use light appearance across launcher, Admin, and Focus screens</string>
+    <string name="display_arabic_title">Egyptian Arabic dialect</string>
+    <string name="display_arabic_desc">Display launcher, Admin, Focus, and lock screen in Egyptian Arabic</string>
+    <string name="log_theme_light">Switched appearance to Light mode</string>
+    <string name="log_theme_dark">Switched appearance to Dark mode</string>
+    <string name="log_locale_arabic">Switched language to Egyptian Arabic</string>
+    <string name="log_locale_english">Switched language to English</string>
+
+    <!-- Cloud Account & PC Sync -->
+    <string name="eyebrow_cloud_sync">Cloud account &amp; PC sync</string>
+    <string name="cloud_sync_desc">Sign in with Email &amp; password or Google to monitor device status, shields, and Growth &amp; Notes live from the web dashboard. Everything still works offline without an account.</string>
+    <string name="cloud_status_signed_out">Offline only · Not signed in</string>
+    <string name="cloud_status_verified_fmt">Connected · %1$s</string>
+    <string name="cloud_status_unverified">Verify your email to start syncing</string>
+    <string name="cloud_detail_signed_out">Sign in with Email &amp; password or Google to link this device with the PC dashboard.</string>
+    <string name="cloud_detail_unverified_fmt">Verification email sent to %1$s. Open the link in your inbox, then tap Check verification.</string>
+    <string name="cloud_last_synced_fmt">Synced %1$s · ID: %2$s</string>
+    <string name="cloud_last_synced_never">Connected · Waiting for initial sync (ID: %1$s)</string>
+    <string name="cloud_syncing_now">Syncing with cloud…</string>
+    <string name="cloud_email_hint">Email address</string>
+    <string name="cloud_password_hint">Password (min 6 characters)</string>
+    <string name="cloud_sign_in_email">Sign in</string>
+    <string name="cloud_create_account">Create account</string>
+    <string name="cloud_forgot_password">Forgot password?</string>
+    <string name="cloud_sign_in_google">Continue with Google</string>
+    <string name="cloud_resend_verify">Resend email</string>
+    <string name="cloud_refresh_verify">Check verification</string>
+    <string name="cloud_sync_now">Sync now</string>
+    <string name="cloud_sign_out">Sign out</string>
+    <string name="cloud_reset_sent_toast">Password reset email sent. Check your inbox.</string>
+    <string name="cloud_account_created_verify_toast">Account created. Check your inbox to verify your email.</string>
+    <string name="cloud_verify_sent_toast">Verification email sent.</string>
+    <string name="cloud_synced_toast">Synced with cloud dashboard</string>
+    <string name="cloud_signed_in_toast">Signed in to cloud account</string>
+    <string name="cloud_signed_out_toast">Signed out of cloud account</string>
+    <string name="cloud_init_failed">Could not initialize cloud sync SDK</string>
+    <string name="cloud_invalid_credentials">Enter a valid email and a password of at least 6 characters.</string>
+    <string name="cloud_not_signed_in">Not signed in to any cloud account.</string>
+    <string name="cloud_verify_pending_toast">Email is still unverified. Click the link in your inbox first.</string>
+    <string name="cloud_enter_email">Enter your email address first.</string>
+    <string name="cloud_google_client_id_missing">Google Sign-In requires firebase_google_web_client_id in cloud_config.xml. Use Email &amp; password or configure the Web Client ID.</string>
+    <string name="cloud_google_signin_failed">Google sign-in failed on this device.</string>
+    <string name="cloud_google_cancelled">Google sign-in was cancelled.</string>
+    <string name="cloud_verify_required_short">Email verification is required before cloud sync starts.</string>
+    <string name="cloud_sync_failed">Cloud sync failed. Check your internet connection and try again.</string>
+    <string name="cloud_log_remote_applied">Applied remote policy update from PC dashboard</string>
+    <string name="cloud_network_error">Network unavailable. Kiosk stays protected offline.</string>
+    <string name="cloud_error_invalid_email">That email address format is invalid.</string>
+    <string name="cloud_error_wrong_credentials">Incorrect email or password.</string>
+    <string name="cloud_error_email_exists">An account with this email already exists. Try signing in.</string>
+    <string name="cloud_error_weak_password">Password must be at least 6 characters long.</string>
+    <string name="cloud_error_too_many_requests">Too many attempts. Please wait a minute and try again.</string>
+    <string name="cloud_error_email_disabled">Email/Password sign-in is disabled in Firebase Authentication Console.</string>
+    <string name="cloud_auth_failed">Authentication failed. Please try again.</string>
 </resources>

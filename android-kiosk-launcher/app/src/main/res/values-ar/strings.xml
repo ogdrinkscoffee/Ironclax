@@ -1,0 +1,939 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ironclax OS</string>
+    <string name="accessibility_description">بيسيب مشغّل الكشك فوق لما تفتح تطبيق مقفول. Ironclax OS عمره ما بيقرا اللي على الشاشة.</string>
+
+    <!-- Common actions -->
+    <string name="cancel">إلغاء</string>
+    <string name="save">احفظ</string>
+    <string name="done">تم</string>
+    <string name="add">ضيف</string>
+    <string name="delete">شيل</string>
+    <string name="unlock">افتح</string>
+    <string name="go">روح</string>
+    <string name="show">بين</string>
+    <string name="hide">اخفي</string>
+
+    <!-- Kiosk Launcher -->
+    <string name="pill_device_owner">مالك الجهاز</string>
+    <string name="pill_preview">وضع المعاينة</string>
+    <string name="default_clock">09:41</string>
+    <string name="eyebrow_recovery_streak">سلسلة التعافي</string>
+    <string name="clean_days_label">أيام نظيفة</string>
+    <string name="log_clean_day">سجّل يوم نظيف</string>
+    <string name="streak_logged_today">اليوم النظيف اتسجل</string>
+    <string name="streak_already_logged">متسجل النهارده خلاص</string>
+    <string name="streak_meta_fmt">الأحسن %1$d يوم · %2$d/%3$d عادات النهارده</string>
+    <string name="allowed_apps_title">التطبيقات المسموحة</string>
+    <string name="apps_count_all_fmt">%1$d تطبيق</string>
+    <string name="apps_count_allowed_fmt">%1$d من %2$d مسموح</string>
+    <string name="no_launchable_apps">مفيش تطبيقات تقدر تشغلها على الجهاز ده.</string>
+    <string name="no_allowlisted_apps">لسه مفيش تطبيقات في القائمة المسموحة.\nافتح الإدارة واختار التطبيقات اللي مسموح تشغلها في الكشك.</string>
+    <string name="action_focus">التركيز</string>
+    <string name="action_admin">الإدارة</string>
+    <string name="action_panic">طوارئ</string>
+    <string name="action_home">الرئيسية</string>
+    <string name="app_not_allowed_fmt">تطبيق %1$s مش مسموح</string>
+    <string name="cannot_open_app_fmt">معرفناش نفتح %1$s</string>
+    <string name="panic_banner_fmt">قفل الطوارئ شغال (فاضل %1$d د) · التطبيقات اللي مش أساسية مقفولة</string>
+    <string name="panic_toast">قفل الطوارئ اشتغل — التطبيقات اتقفلت والحافظة اتمسحت</string>
+    <string name="panic_app_blocked">مقفول وقت الطوارئ. تقدر ترفعه من الإدارة أو تستنى.</string>
+    <string name="mode_single_banner_fmt">وضع التطبيق الواحد مثبّت: %1$s</string>
+    <string name="mode_browser_banner">وضع متصفح الكشك بس شغال</string>
+    <string name="open_single_app">افتح التطبيق المثبّت</string>
+    <string name="open_kiosk_browser">افتح متصفح الكشك</string>
+
+    <!-- PIN Prompt Dialog -->
+    <string name="pin_title_admin">دخول الإدارة</string>
+    <string name="pin_label_passcode">رمز المرور (من 4 لـ 50 حرف)</string>
+    <string name="pin_hint">ادخل رمز المرور…</string>
+    <string name="pin_error_incorrect">رمز المرور غلط</string>
+    <string name="pin_error_locked_fmt">محاولات غلط كتير. مقفول لمدة %1$d ث.</string>
+    <string name="pin_error_length">رمز المرور لازم يكون من 4 لـ 50 حرف ومش فاضي.</string>
+    <string name="pin_helper_default">الرمز الافتراضي 1234 لحد ما تغيّره من الإدارة.</string>
+    <string name="pin_char_count_fmt" translatable="false">%1$d / %2$d</string>
+
+    <!-- Admin Settings -->
+    <string name="admin_title">الإدارة</string>
+    <string name="eyebrow_device_owner">مالك الجهاز</string>
+    <string name="status_checking">بنتأكد…</string>
+    <string name="owner_active_title">شغال — التطبيق ده مالك الجهاز</string>
+    <string name="owner_active_detail">وضع الكشك والقائمة المسموحة وكل الأقفال اللي تحت مفعّلة على مستوى أندرويد.</string>
+    <string name="owner_preview_title">وضع المعاينة</string>
+    <string name="owner_preview_detail_fmt">المشغّل شغال، بس أندرويد بيفرض أقفال الكشك بالكامل لما مالك الجهاز يتفعّل. على جهاز متصفّر من المصنع، شغّل خيارات المطور ← تصحيح USB ونفّذ:\n\n%1$s</string>
+    <string name="default_launcher_title">المشغّل الافتراضي</string>
+    <string name="default_launcher_on">مفعّل — زرار Home وبدء التشغيل بيفتحوا Ironclax OS.</string>
+    <string name="default_launcher_off">مقفول — مشغّل الجهاز الأصلي هو اللي بياخد زرار Home.</string>
+    <string name="default_launcher_set">Ironclax OS بقى المشغّل الافتراضي</string>
+    <string name="default_launcher_cleared">المشغّل الافتراضي اتقفل</string>
+    <string name="default_launcher_confirm">اختار Ironclax OS في نافذة النظام</string>
+    <string name="default_launcher_manual">اختار Ironclax OS من الإعدادات ← التطبيقات ← التطبيقات الافتراضية ← الشاشة الرئيسية.</string>
+    <string name="default_launcher_manual_off">اختار تطبيق شاشة رئيسية تاني من الإعدادات ← التطبيقات ← التطبيقات الافتراضية ← الشاشة الرئيسية.</string>
+    <string name="log_default_launcher_on">Ironclax OS اتعيّن مشغّل افتراضي</string>
+    <string name="log_default_launcher_off">المشغّل الافتراضي اتقفل</string>
+    <string name="kiosk_state_on">حالة الكشك: مفعّلة — الجهاز ده متظبّط ككشك.</string>
+    <string name="kiosk_state_pending">حالة الكشك: مفعّلة — مستنيين Ironclax OS يبقى تطبيق الشاشة الرئيسية.</string>
+    <string name="kiosk_state_off">حالة الكشك: مقفولة — الجهاز ده مش شغال ككشك.</string>
+    <string name="copy_command">انسخ الأمر</string>
+    <string name="clipboard_label_provision">تجهيز الكشك</string>
+    <string name="provision_copied">أمر التجهيز اتنسخ</string>
+    <string name="activate_admin">فعّل الإدارة</string>
+    <string name="admin_already_active">مدير الجهاز مفعّل خلاص</string>
+    <string name="admin_explanation">بيسمح لـ Ironclax OS يخلي الجهاز ده في وضع الكشك.</string>
+    <string name="release_owner_button">شيل ملكية الجهاز…</string>
+    <string name="release_owner_confirm_title">تشيل ملكية الجهاز؟</string>
+    <string name="release_owner_confirm_body">ده بيقفل وضع الكشك وبيمسح كل القيود اللي Ironclax OS حطها، وبعدها التطبيق بيتنازل عن ملكية الموبايل. بعد كده تقدر تحذف التطبيق زي أي تطبيق تاني. لو عايز ترجّع الموبايل كشك تاني هتحتاج تصفير مصنع وتجهيز من جديد.</string>
+    <string name="release_owner_confirm_action">شيل الملكية</string>
+    <string name="release_owner_done_title">ملكية الجهاز اتشالت</string>
+    <string name="release_owner_done_body">الموبايل ده مش تحت إدارة Ironclax OS خلاص. تقدر تحذف التطبيق دلوقتي، أو تكمّل استخدامه كمشغّل عادي.</string>
+    <string name="release_owner_uninstall">احذف Ironclax OS</string>
+    <string name="release_owner_later">مش دلوقتي</string>
+    <string name="release_owner_uninstall_manual">افتح الإعدادات ← التطبيقات ← Ironclax OS عشان تحذفه.</string>
+    <string name="release_owner_failed_title">مقدرناش نشيل ملكية الجهاز</string>
+    <string name="release_owner_failed_body">أندرويد رفض يشيل مالك الجهاز. وضع الكشك والقيود اتقفلوا، بس التطبيق ممكن يفضل مقفول على الموبايل ده ومحتاج تصفير مصنع عشان يتشال.</string>
+    <string name="release_owner_not_owner">التطبيق ده مش مالك الجهاز</string>
+    <string name="log_release_owner">ملكية الجهاز اتشالت من الإدارة</string>
+    <string name="log_release_owner_failed">شيل ملكية الجهاز فشل</string>
+
+    <string name="eyebrow_security">الأمان والرجوع</string>
+    <string name="admin_passcode_title">رمز مرور الإدارة (4–50 حرف)</string>
+    <string name="admin_passcode_desc">بيقبل أرقام وحروف ورموز. مطلوب لإعدادات الإدارة وللخروج من الكشك.</string>
+    <string name="change_passcode">غيّر الرمز</string>
+    <string name="change_passcode_title">غيّر رمز مرور الإدارة</string>
+    <string name="new_passcode_hint">رمز جديد (4–50 حرف)</string>
+    <string name="passcode_updated">رمز مرور الإدارة اتحدّث</string>
+    <string name="passcode_length_error">الرمز لازم يكون من 4 لـ 50 حرف من غير فراغ</string>
+    <string name="clear_panic_lock">شيل قفل الطوارئ</string>
+    <string name="panic_cleared">قفل الطوارئ اتشال</string>
+    <string name="open_system_settings">افتح إعدادات النظام</string>
+    <string name="system_settings_unlocked_toast_fmt">إعدادات النظام مفتوحة لمدة %1$d دقيقة</string>
+    <string name="admin_window_closed">انتهت مدة وصول الإدارة — الكشك اتقفل تاني</string>
+
+    <string name="eyebrow_admin_window">وصول مؤقت للنظام</string>
+    <string name="admin_window_desc">المدة اللي إعدادات النظام تفضل متاحة فيها لما تفتحها. بتتقفل لوحدها لما الوقت يخلص.</string>
+    <string name="admin_window_value_fmt">%1$d دقيقة</string>
+    <string name="admin_window_remaining_fmt">مفتوح دلوقتي — باقي %1$d دقيقة. هيقفل لوحده.</string>
+    <string name="admin_window_minus">مدة أقصر</string>
+    <string name="admin_window_plus">مدة أطول</string>
+    <string name="admin_window_relock_now">اقفل وصول النظام دلوقتي</string>
+    <string name="system_settings_unavailable">تعذر فتح إعدادات النظام على الجهاز ده</string>
+
+    <string name="eyebrow_kiosk_mode">وضع الكشك</string>
+    <string name="mode_multi">تطبيقات كتير</string>
+    <string name="mode_single">تطبيق واحد</string>
+    <string name="mode_browser">المتصفح</string>
+    <string name="mode_desc_multi">بيعرض كل التطبيقات المسموحة في شبكة الكشك.</string>
+    <string name="mode_desc_single">بيثبّت تطبيق واحد وبيستخدم أول تطبيق مسموح كتطبيق الكشك.</string>
+    <string name="mode_desc_browser">بيفتح متصفح الكشك المسموح كواجهة رئيسية للكشك.</string>
+
+    <string name="eyebrow_strong_restrictions">قيود الإدارة القوية</string>
+    <string name="strong_restrictions_desc">كل قيود النظام دي بتتقفل وتتفتح من هنا لما مالك الجهاز يتفعّل.</string>
+    <string name="restriction_safe_boot">اقفل الوضع الآمن</string>
+    <string name="restriction_safe_boot_desc">بيمنع الإقلاع على الوضع الآمن</string>
+    <string name="restriction_factory_reset">اقفل إعادة ضبط المصنع</string>
+    <string name="restriction_factory_reset_desc">بيمنع مسح الجهاز وضبط المصنع من الإعدادات</string>
+    <string name="restriction_add_user">اقفل إضافة مستخدم / ضيف</string>
+    <string name="restriction_add_user_desc">بيمنع إنشاء حسابات مستخدمين إضافية أو حساب ضيف</string>
+    <string name="restriction_apps_control">اقفل التحكم بالتطبيقات وشيلها</string>
+    <string name="restriction_apps_control_desc">بيمنع الإيقاف الإجباري أو تعطيل أو إزالة التطبيقات</string>
+
+    <string name="eyebrow_device_locks">أقفال الجهاز والدروع</string>
+    <string name="device_locks_desc">بتتطبق لما التطبيق يتفعّل كمالك الجهاز.</string>
+    <string name="lock_status_bar">شريط الحالة</string>
+    <string name="lock_status_bar_desc">بيخفي شريط الإشعارات والاختصارات</string>
+    <string name="lock_keyguard">شاشة القفل</string>
+    <string name="lock_keyguard_desc">بيتجاوز شاشة قفل الموبايل</string>
+    <string name="lock_camera">الكاميرا</string>
+    <string name="lock_camera_desc">بيقفل كاميرا الجهاز</string>
+    <string name="lock_screenshots">لقطات الشاشة</string>
+    <string name="lock_screenshots_desc">بيمنع لقط أو تسجيل الشاشة</string>
+    <string name="lock_usb">نقل USB</string>
+    <string name="lock_usb_desc">بيقفل نقل الملفات والوسائط من بره</string>
+    <string name="lock_date_time">التاريخ والوقت</string>
+    <string name="lock_date_time_desc">بيخلي التاريخ والوقت التلقائيين مقفولين</string>
+    <string name="lock_stay_awake">خلي الشاشة منورة</string>
+    <string name="lock_stay_awake_desc">بيخلي الشاشة منورة طول ما هو على الشاحن</string>
+    <string name="lock_unsupported_browsers">اقفل المتصفحات اللي مش مدعومة</string>
+    <string name="lock_unsupported_browsers_desc">بيوقف Firefox وBrave وOpera وDuckDuckGo وTor</string>
+    <string name="lock_short_feeds">اقفل الفيديوهات القصيرة</string>
+    <string name="lock_short_feeds_desc">بيقفل /shorts و/reels وTikTok جوه متصفح الكشك</string>
+    <string name="lock_window_guard">حارس النوافذ</string>
+    <string name="lock_window_guard_desc">بيرجعك للكشك على طول لو فتحت تطبيق مقفول (محتاج إمكانية الوصول)</string>
+    <string name="accessibility_prompt_toast">فعّل Ironclax OS من إعدادات إمكانية الوصول</string>
+
+    <string name="eyebrow_allowed_apps">التطبيقات المسموحة</string>
+    <string name="allow_every_app">اسمح بكل التطبيقات</string>
+    <string name="no_launchable_apps_short">مفيش تطبيقات تقدر تشغلها.</string>
+
+    <string name="eyebrow_kiosk_browser">متصفح الكشك والفلاتر</string>
+    <string name="kiosk_browser_domains_desc">النطاقات المسموحة (نطاق واحد في كل سطر). أي حاجة تانية مقفولة.</string>
+    <string name="allowed_domains_hint">النطاقات المسموحة</string>
+    <string name="kiosk_browser_keywords_desc">الكلمات المقفولة في الروابط والبحث (في سطور أو بينها فاصلة).</string>
+    <string name="blocked_keywords_hint">الكلمات المقفولة</string>
+    <string name="open_browser">افتح المتصفح</string>
+    <string name="save_domains">احفظ الفلاتر</string>
+    <string name="domains_saved_fmt">اتحفظ %1$d نطاق و%2$d كلمة مقفولة</string>
+
+    <string name="eyebrow_policy_activity">سجل السياسات</string>
+    <string name="no_policy_events">لسه مفيش أحداث سياسة.</string>
+    <string name="log_guard_enabled">حارس النوافذ اشتغل</string>
+    <string name="log_guard_disabled">حارس النوافذ اتقفل</string>
+    <string name="log_browser_allowlist_fmt">قائمة المتصفح: %1$d نطاق، %2$d كلمة</string>
+    <string name="log_passcode_changed">رمز مرور الإدارة اتغيّر</string>
+
+    <!-- Guard Permissions & Services -->
+    <string name="eyebrow_guard_permissions">أذونات التطبيق وحراس النظام</string>
+    <string name="guard_permissions_desc">تطبيقات الحظر بتحتاج إذن الظهور فوق التطبيقات وإمكانية الوصول وسجل الاستخدام لحظر المشتتات بكفاءة.</string>
+    <string name="perm_overlay_title">الظهور فوق التطبيقات الأخرى (Overlay)</string>
+    <string name="perm_overlay_desc">بيسمح لشاشة القفل وتنبيهات الحظر بالظهور فوراً فوق أي تطبيق شغال.</string>
+    <string name="perm_accessibility_title">خدمة حارس إمكانية الوصول</string>
+    <string name="perm_accessibility_desc">بيراقب فتح التطبيقات وعناوين المتصفح لحظر الممنوع فوراً.</string>
+    <string name="perm_usage_title">الوصول لبيانات الاستخدام</string>
+    <string name="perm_usage_desc">بيراقب حدود وقت التطبيقات اليومية لمعرفة التطبيق المفتوح حالياً.</string>
+    <string name="perm_battery_title">استثناء تحسين البطارية</string>
+    <string name="perm_battery_desc">بيضمن إن حراس وخدمات الكشك متتقفلش من خلفية النظام في أندرويد.</string>
+    <string name="perm_status_granted">مُفعّل</string>
+    <string name="perm_status_missing">ناقص — اضغط للتفعيل</string>
+    <string name="perm_grant_action">تفعيل</string>
+
+    <!-- Home Folders & Layout -->
+    <string name="eyebrow_home_layout">مجلدات وترتيب الشاشة الرئيسية</string>
+    <string name="home_layout_desc">جمّع التطبيقات المسموحة في مجلدات عشان الشاشة متكونش زحمة، ورتّب مكان الأيقونات بالسحب.</string>
+    <string name="manage_folders_button">إدارة مجلدات التطبيقات</string>
+    <string name="create_folder_title">إنشاء مجلد تطبيقات</string>
+    <string name="edit_folder_title">تعديل مجلد التطبيقات</string>
+    <string name="folder_name_hint">اسم المجلد (مثال: العمل، أدوات)</string>
+    <string name="folder_apps_hint">اختار التطبيقات المسموحة في المجلد ده</string>
+    <string name="folder_created_toast">تم إنشاء المجلد</string>
+    <string name="folder_updated_toast">تم تحديث المجلد</string>
+    <string name="folder_deleted_toast">تم حذف المجلد</string>
+    <string name="folder_empty">مفيش تطبيقات في المجلد ده</string>
+    <string name="folder_item_count">%1$d تطبيقات</string>
+    <string name="folder_delete">حذف المجلد</string>
+    <string name="folder_create_new">+ مجلد جديد</string>
+    <string name="reorder_icons_button">ترتيب أيقونات الشاشة</string>
+    <string name="reorder_icons_hint">اسحب العناصر لترتيبها على شبكة شاشة الكشك الرئيسية.</string>
+
+    <!-- Kiosk Browser -->
+    <string name="browser_title">متصفح الكشك</string>
+    <string name="browser_url_hint">ادخل نطاق أو رابط مسموح…</string>
+    <string name="browser_blocked_banner_fmt">مقفول حسب السياسة · %1$s</string>
+    <string name="browser_blocked_toast_fmt">مقفول: %1$s</string>
+    <string name="browser_blocked_shortform">خلاصة الفيديو القصيرة اتقفلت</string>
+    <string name="browser_blocked_keyword_fmt">كلمة مقفولة: %1$s</string>
+
+    <!-- Focus & Growth -->
+    <string name="focus_growth_title">التركيز والنمو</string>
+    <string name="tab_overview">نظرة عامة</string>
+    <string name="tab_habits">العادات</string>
+    <string name="tab_tasks">المهام</string>
+    <string name="tab_goals">الأهداف</string>
+    <string name="tab_notes">الملاحظات</string>
+
+    <string name="eyebrow_clean_streak">السلسلة النظيفة</string>
+    <string name="log_day">سجّل يوم</string>
+    <string name="streak_meta_si_fmt">الأحسن %1$d يوم · %2$s</string>
+    <string name="clean_never">لسه مفيش يوم نظيف متسجل</string>
+    <string name="clean_today">متسجل النهارده</string>
+    <string name="clean_earlier">آخر تسجيل قبل كده</string>
+
+    <string name="eyebrow_focus_timer">مؤقت التركيز</string>
+    <string name="timer_default">25:00</string>
+    <string name="timer_start">ابدأ</string>
+    <string name="timer_pause">وقّف مؤقت</string>
+    <string name="timer_reset">رجّع من الأول</string>
+    <string name="timer_complete_log">خلّص وسجّل</string>
+    <string name="preset_15m">15 د</string>
+    <string name="preset_25m">25 د</string>
+    <string name="preset_45m">45 د</string>
+    <string name="preset_60m">60 د</string>
+    <string name="focus_complete_toast">جلسة التركيز خلصت (اتسجل %1$d د)</string>
+    <string name="focus_logged_fmt">جلسة تركيز اتسجلت (%1$d د)</string>
+    <string name="focus_today_fmt">النهارده: %1$d د (%2$d جلسات)</string>
+
+    <string name="stat_habits_today">عادات النهارده</string>
+    <string name="stat_open_tasks">المهام المفتوحة</string>
+    <string name="stat_goal_progress">تقدم الأهداف</string>
+    <string name="stat_urges_resisted">رغبات قاومتها</string>
+    <string name="close">اقفل</string>
+
+    <!-- Recovery actions -->
+    <string name="urge_grounding_pause">وقفة تهدية وقت الرغبة</string>
+    <string name="urge_reset_title">تهدية الرغبة في 60 ثانية</string>
+    <string name="urge_reset_hint">خد نفسك ببطء 60 ثانية قبل ما تفتح أي تطبيق.</string>
+    <string name="urge_log_victory">قاومت — سجّل انتصار</string>
+    <string name="urge_logged">مقاومة الرغبة اتسجلت</string>
+    <string name="urge_stat_fmt">%1$d رغبة قاومتها</string>
+    <string name="reset_streak">صفّر السلسلة</string>
+    <string name="confirm_reset">أكد التصفير</string>
+    <string name="reset_streak_title">تصفّر السلسلة النظيفة؟</string>
+    <string name="reset_streak_message">طول السلسلة الحالية هيبقى 0، وأحسن سلسلة والسجل هيفضلوا زي ما هما.</string>
+    <string name="reset_streak_done">السلسلة اتصفّرت</string>
+    <string name="eyebrow_why_i_started">ليه قفلت الجهاز ده</string>
+    <string name="why_i_started_hint">سببك الشخصي اللي بيخليك ماشي صح — اقراه وقت ما تحس بالرغبة.</string>
+    <string name="save_reminder">احفظ التذكير</string>
+    <string name="reminder_saved">التذكير اتحفظ</string>
+
+    <!-- Focus timer -->
+    <string name="focus_intention_hint">إيه الهدف الواحد اللي بتركز عليه؟</string>
+    <string name="focus_fullscreen">وضع من غير مشتتات</string>
+    <string name="focus_fullscreen_hint">خليك حاضر وخلّص جلسة تركيز واحدة في المرة.</string>
+    <string name="exit_focus_view">اقفل الوضع</string>
+    <string name="focus_mode_label_fmt">وضع التركيز · %1$s</string>
+    <string name="focus_deep_work">شغل عميق</string>
+
+    <!-- 30-day analytics -->
+    <string name="chart_clean_title">السلسلة النظيفة (آخر 30 يوم)</string>
+    <string name="chart_clean_caption">أيام ورا بعض من غير إباحية ولا سوشيال متسجلة</string>
+    <string name="chart_habit_title">إنجاز العادات (آخر 30 يوم)</string>
+    <string name="chart_habit_caption">نسبة العادات اللي بتخلصها كل يوم</string>
+    <string name="chart_no_data">لسه مفيش بيانات — سجّل يوم نظيف أو عادة</string>
+    <string name="chart_current_fmt">الحالية: %1$d يوم</string>
+    <string name="chart_avg_fmt">متوسط 30 يوم: %1$d%%</string>
+
+    <!-- Categories, priorities, notebooks -->
+    <string name="category_recovery">التعافي</string>
+    <string name="category_discipline">الانضباط</string>
+    <string name="category_focus">التركيز</string>
+    <string name="category_health">الصحة</string>
+    <string name="category_fitness">اللياقة</string>
+    <string name="category_career">الشغل والدراسة</string>
+    <string name="category_mindset">العقلية</string>
+    <string name="priority_high">عالية</string>
+    <string name="priority_medium">متوسطة</string>
+    <string name="priority_low">منخفضة</string>
+    <string name="notebook_diary">المفكرة</string>
+    <string name="notebook_goals">الأهداف والرؤية</string>
+    <string name="notebook_urge">تأمل الرغبات</string>
+    <string name="notebook_notes">ملاحظات</string>
+
+    <!-- Habits -->
+    <string name="new_habit_hint">عادة يومية جديدة</string>
+    <string name="habits_empty">لسه مفيش عادات. ضيف أول عادة.</string>
+    <string name="habit_meta_fmt">%1$s · %2$d يوم ورا بعض</string>
+    <string name="habit_title_required">اكتب اسم العادة الأول</string>
+    <string name="habit_day_desc_fmt">تسجيل %1$s في %2$s</string>
+
+    <!-- Tasks -->
+    <string name="new_task_hint">مهمة جديدة</string>
+    <string name="tasks_empty">مفيش مهام دلوقتي.</string>
+    <string name="tasks_empty_filter">مفيش مهام في التصنيف ده.</string>
+    <string name="task_time_hint">09:00</string>
+    <string name="task_meta_fmt">أولوية %1$s%2$s</string>
+    <string name="task_title_required">اكتب اسم المهمة الأول</string>
+    <string name="task_count_fmt">%1$d/%2$d خلصوا</string>
+    <string name="filter_all">الكل</string>
+    <string name="filter_active">الشغالة</string>
+    <string name="filter_completed">اللي خلصت</string>
+
+    <!-- Goals -->
+    <string name="goals_empty">لسه مفيش أهداف. اعمل هدف وقسّمه مراحل.</string>
+    <string name="create_goal">اعمل هدف جديد</string>
+    <string name="goal_title_hint">عنوان الهدف</string>
+    <string name="goal_target_date">اختار تاريخ مستهدف</string>
+    <string name="goal_target_fmt">الميعاد: %1$s</string>
+    <string name="goal_why_hint">ليه ده مهم بالنسبالك</string>
+    <string name="goal_milestones_hint">المراحل (مرحلة في كل سطر)</string>
+    <string name="goal_meta_fmt">%1$s · الميعاد %2$s</string>
+    <string name="milestone_progress">تقدم المراحل</string>
+    <string name="add_milestone_hint">ضيف مرحلة تانية…</string>
+    <string name="goal_title_required">ضيف عنوان الهدف الأول</string>
+
+    <!-- Notes -->
+    <string name="new_note_title">ملاحظة جديدة</string>
+    <string name="notes_empty">لسه مفيش ملاحظات. سجّل تأمل.</string>
+    <string name="note_title_hint">العنوان</string>
+    <string name="note_body_hint">اكتب تأملك أو تفاصيل هدفك أو ملاحظاتك هنا…</string>
+    <string name="note_untitled">من غير عنوان</string>
+    <string name="note_search_hint">دوّر في الملاحظات…</string>
+    <string name="pin_note">ثبّت الملاحظة</string>
+    <string name="note_meta_fmt">%1$s · %2$s</string>
+    <string name="edit_note_title">عدّل الملاحظة</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">التشخيص</string>
+    <string name="eyebrow_diagnostics">طبقات الحماية على الجهاز ده</string>
+    <string name="diagnostics_hint">بتتقرا من الجهاز نفسه مش من المفاتيح: بتوضح طبقات الحماية الشغالة فعلًا. انسخها أو احفظها كملف نصي لو الكشك باظ.</string>
+    <string name="diagnostics_refresh">حدّث</string>
+    <string name="diagnostics_copy">انسخ التقرير</string>
+    <string name="diagnostics_export">احفظ كملف نصي</string>
+    <string name="diagnostics_copied">تقرير التشخيص اتنسخ</string>
+    <string name="diagnostics_saved">تقرير التشخيص اتحفظ</string>
+    <string name="diagnostics_save_failed">معرفناش نكتب الملف</string>
+    <string name="diagnostics_copy_label">تشخيص Ironclax OS</string>
+    <string name="diagnostics_file_name_fmt">ironclax-diagnostics-%1$s.txt</string>
+    <string name="diag_report_title">تقرير تشخيص Ironclax OS</string>
+    <string name="diag_generated">اتعمل في</string>
+    <string name="diag_section_guards">طبقات الحماية</string>
+    <string name="diag_section_restrictions">القيود الشغالة</string>
+    <string name="diag_section_log">آخر سجل سياسات</string>
+    <string name="diag_no_events">لسه مفيش أحداث سياسات متسجلة.</string>
+    <string name="diag_legend">الدليل: [ OK ] شغال · [FAIL] مش شغال · [ ?? ] معرفناش نقرا</string>
+    <string name="diag_guard_device_owner">مالك الجهاز</string>
+    <string name="diag_guard_device_admin">مدير الجهاز</string>
+    <string name="diag_guard_lock_task">وضع تثبيت المهمة متاح</string>
+    <string name="diag_guard_lock_task_active">وضع تثبيت المهمة شغال</string>
+    <string name="diag_guard_accessibility">خدمة إمكانية الوصول لحارس النوافذ</string>
+    <string name="diag_guard_boot_receiver">مستقبل رجوع التشغيل</string>
+    <string name="diag_guard_window_setting">حارس النوافذ شغال في الإعدادات</string>
+    <string name="diag_detail_accessibility_off">مقفولة في إعدادات إمكانية الوصول في أندرويد</string>
+    <string name="diag_detail_accessibility_master_off">شغالة لـ Ironclax OS بس إمكانية الوصول مقفولة على مستوى النظام</string>
+    <string name="diag_detail_boot_component_disabled">مكوّن المستقبل مقفول</string>
+    <string name="diag_detail_boot_permission">إذن التشغيل التلقائي عند الإقلاع مش متديّ</string>
+    <string name="diag_detail_guard_setting_off">مقفول في الإدارة، فمهما يحصل الخدمة مش هترجّعك للرئيسية</string>
+    <string name="diag_detail_lock_task_packages_fmt">%1$d تطبيق مسموح في وضع التثبيت</string>
+    <string name="diag_detail_lock_task_needs_owner">محتاج مالك الجهاز؛ مش هينفع يبدأ وضع التثبيت من غيره</string>
+    <string name="diag_detail_lock_task_not_allowed">Ironclax OS مش مسموح في وضع تثبيت المهمة (طبّق السياسة تاني)</string>
+    <string name="diag_detail_lock_task_idle">جاهز؛ هيبدأ لما الكشك يتقفل</string>
+    <string name="diag_detail_lock_task_unavailable">لسه مش متاح على الجهاز ده</string>
+    <string name="diag_restrictions_unreadable">القيود</string>
+    <string name="diag_detail_unreadable">معرفناش نقرا على الإصدار ده</string>
+    <string name="diag_detail_requested_not_applied">مطلوب في الإدارة ومش مفعّل (محتاج مالك الجهاز)</string>
+    <string name="diag_detail_requested_off_still_in_effect">مقفول في الإدارة بس لسه شغال (طبّق السياسة تاني)</string>
+    <string name="diag_restriction_safe_boot">الوضع الآمن مقفول</string>
+    <string name="diag_restriction_factory_reset">إعادة ضبط المصنع مقفولة</string>
+    <string name="diag_restriction_add_user">إضافة مستخدمين أو ضيوف مقفولة</string>
+    <string name="diag_restriction_apps_control">التحكم بالتطبيقات وشيلها مقفول</string>
+    <string name="diag_restriction_date_time">تغيير التاريخ والوقت مقفول</string>
+    <string name="diag_restriction_usb">نقل الملفات عبر USB مقفول</string>
+    <string name="diag_restriction_camera">الكاميرا مقفولة</string>
+    <string name="diag_restriction_screenshots">لقطات الشاشة مقفولة</string>
+
+    <!-- In-app update -->
+    <string name="eyebrow_update">تحديث التطبيق</string>
+    <string name="update_action">تحديث</string>
+    <string name="update_available_fmt">فيه تحديث: v%1$s</string>
+    <string name="update_available_title">فيه إصدار أحدث متاح</string>
+    <string name="update_available_detail_fmt">v%1$s (بناء %2$d) · %3$d ميجا · بيتنزّل عبر HTTPS وبيتأكد من البصمة قبل التسطيب.</string>
+    <string name="update_installed_fmt">المسطّب: Ironclax OS v%1$s (بناء %2$d)</string>
+    <string name="update_up_to_date">محدّث. تسطيب تحديث جديد بيصفّر إعدادات الكيوسك وبيطبّق الافتراضيات الجديدة بنضافة.</string>
+    <string name="update_checking">بيدوّر على تحديثات…</string>
+    <string name="update_check_failed">مقدرناش نوصل لخادم التحديثات</string>
+    <string name="update_check_failed_detail_fmt">تعذر التحقق من التحديثات (%1$s). اتأكد من الإنترنت وحاول تاني.</string>
+    <string name="update_check">دوّر على تحديث</string>
+    <string name="update_now">حدّث دلوقتي</string>
+    <string name="update_later">بعدين</string>
+    <string name="update_confirm_title">تسطّب التحديث ده؟</string>
+    <string name="update_confirm_body_fmt">Ironclax OS v%1$s (بناء %2$d) هيتنزّل ويتسطّب فوق التطبيق الحالي، وبعدين هيصفّر كل إعدادات الكيوسك والأرقام السرية وقائمة المسموح عشان افتراضيات التحديث الجديد تتطبّق بنضافة (مع الإبقاء على مالك الجهاز).</string>
+    <string name="update_downloading">بينزّل التحديث…</string>
+    <string name="update_progress_fmt">اتنزّل %1$d%%</string>
+    <string name="update_installing">بيسطّب…</string>
+    <string name="update_installed_again">التحديث اتسطّب. افتح التطبيق تاني عشان يتفعّل.</string>
+    <string name="update_failed">التحديث فشل</string>
+    <string name="update_needs_confirm">أكّد التسطيب على الشاشة</string>
+    <string name="update_needs_confirm_detail">أندرويد بيطلب ضغطة واحدة. اقبلها عشان يخلص. لو طلب منك تسمح بالتسطيب من Ironclax OS، شغّلها واضغط تحديث تاني.</string>
+    <string name="update_install_permission">اسمح بـ "تسطيب تطبيقات مش معروفة" لـ Ironclax OS وبعدين دوّر على تحديث تاني.</string>
+    <string name="update_custom_source">مصدر تحديث مخصص (اختياري)</string>
+    <string name="update_feed_hint">اختياري. سيبه فاضي عشان التطبيق يحدّث تلقائيًا من مصدر الإصدار الرسمي.</string>
+    <string name="update_feed_hint_label">رابط تحديث مخصص (اختياري)</string>
+    <string name="update_feed_save">احفظ الرابط</string>
+    <string name="update_feed_saved">رابط التحديث المخصص اتحفظ</string>
+    <string name="update_feed_cleared">رجعنا لمصدر التحديث التلقائي الرسمي</string>
+    <string name="update_default_feed" translatable="false">https://ais-pre-u5dgsx5axes4w2tjefjlrb-528486795455.europe-west1.run.app/downloads/latest.json</string>
+
+    <!-- Per-app password protection -->
+    <string name="require_password_short">محتاج رمز</string>
+    <string name="app_pin_title_fmt">افتح %1$s</string>
+    <string name="app_pin_helper_default">بيستخدم رمز الإدارة لحد ما تحدد رمز مخصص للتطبيقات في الإدارة.</string>
+    <string name="app_pin_helper_custom">ادخل رمز فتح التطبيقات اللي اتحدد في الإدارة.</string>
+    <string name="app_pin_section_title">رمز فتح التطبيقات</string>
+    <string name="app_pin_status_default">بيستخدم رمز الإدارة حاليًا</string>
+    <string name="app_pin_status_custom">رمز مخصص للتطبيقات مفعّل</string>
+    <string name="app_pin_set_button">حدد الرمز</string>
+    <string name="app_pin_change_title">رمز فتح التطبيقات</string>
+    <string name="app_pin_reset_default">استخدم رمز الإدارة</string>
+    <string name="app_pin_updated">رمز فتح التطبيقات اتحدّث</string>
+    <string name="app_pin_reset_done">التطبيقات المقفولة بتستخدم رمز الإدارة دلوقتي</string>
+    <string name="log_app_pin_changed">رمز فتح التطبيقات اتغيّر</string>
+    <string name="log_app_pin_reset">رمز التطبيقات رجع لرمز الإدارة</string>
+
+    <!-- Custom lock screen -->
+    <string name="eyebrow_custom_lock_screen">شاشة القفل المخصصة</string>
+    <string name="custom_lock_enable">استبدل شاشة قفل النظام</string>
+    <string name="custom_lock_enable_desc">اعرض شاشة قفل زجاجية فيها الساعة والودجات واختصارات التطبيقات أول ما الشاشة تنور.</string>
+    <string name="lock_widget_battery_title">ودجت البطارية</string>
+    <string name="lock_widget_battery_desc">اعرض نسبة البطارية وحالة الشحن</string>
+    <string name="lock_widget_stats_title">ودجت السلسلة والتركيز</string>
+    <string name="lock_widget_stats_desc">اعرض السلسلة النظيفة وعادات النهارده ودقايق التركيز</string>
+    <string name="lock_widget_note_title">ودجت الملاحظة المخصصة</string>
+    <string name="lock_widget_note_desc">اعرض تذكير الإدارة أو رسالة التعافي على شاشة القفل</string>
+    <string name="lock_note_hint">ملاحظة شاشة القفل (اختياري — لو فاضية هتعرض سبب قفل الجهاز)</string>
+    <string name="lock_note_save">احفظ الملاحظة</string>
+    <string name="lock_note_saved">ملاحظة شاشة القفل اتحفظت</string>
+    <string name="lock_quick_apps_button">شريط التشغيل السريع (%1$d)</string>
+    <string name="lock_quick_apps_title">اختار تطبيقات التشغيل السريع (حد أقصى %1$d)</string>
+    <string name="lock_quick_apps_empty">اسمح بتطبيق واحد على الأقل الأول عشان تثبّته في شاشة القفل.</string>
+    <string name="lock_quick_apps_max_toast">تقدر تثبّت لحد %1$d تطبيقات في التشغيل السريع</string>
+    <string name="lock_quick_apps_saved_fmt">اتحفظ %1$d تطبيق للتشغيل السريع</string>
+    <string name="lock_preview_button">عاين شاشة القفل</string>
+    <string name="lock_service_notification_title">شاشة قفل Ironclax شغالة</string>
+    <string name="lock_service_notification_text">بتستنى إضاءة الشاشة طول ما وضع الكشك شغال.</string>
+    <string name="lock_pill_active">قفل IRONCLAX</string>
+    <string name="lock_pill_panic">قفل الطوارئ</string>
+    <string name="lock_battery_label">البطارية</string>
+    <string name="lock_battery_charging_fmt">%1$d%% · بيشحن</string>
+    <string name="lock_battery_unplugged_fmt">%1$d%% · جاهز</string>
+    <string name="lock_widget_streak_title">التعافي والتركيز</string>
+    <string name="lock_widget_streak_value_fmt">%1$d يوم سلسلة</string>
+    <string name="lock_widget_streak_detail_fmt">%1$d/%2$d عادات · %3$d د تركيز</string>
+    <string name="lock_widget_note_title_card">تذكير التركيز</string>
+    <string name="lock_widget_note_default">خليك مركز. قرار نظيف واحد في كل مرة.</string>
+    <string name="lock_quick_dock_label">تشغيل سريع</string>
+    <string name="lock_swipe_unlock_hint">اسحب لفوق عشان تفتح</string>
+    <string name="lock_unlock_button">افتح القفل</string>
+    <string name="log_custom_lock_enabled">شاشة القفل المخصصة اشتغلت</string>
+    <string name="log_custom_lock_disabled">شاشة القفل المخصصة اتقفلت</string>
+    <string name="lock_battery_unknown">--%</string>
+    <string name="lock_battery_charging">بيشحن</string>
+    <string name="lock_battery_discharging">على البطارية</string>
+    <string name="lock_note_label">ملاحظة الإدارة</string>
+    <string name="lock_quick_launch_label">تشغيل سريع</string>
+    <string name="lock_swipe_hint">اسحب لفوق أو اضغط فتح القفل</string>
+
+    <!-- App PIN & badge accessibility -->
+    <string name="app_pin_label">رمز فتح التطبيقات (من 4 لـ 50 حرف)</string>
+    <string name="app_pin_hint">ادخل رمز التطبيق…</string>
+    <string name="app_pin_helper">ادخل رمز فتح التطبيقات (أو رمز الإدارة لو مفيش رمز مخصص).</string>
+    <string name="app_locked_badge">محتاج رمز مرور</string>
+    <string name="app_locked_content_desc_fmt">%1$s (محتاج رمز مرور)</string>
+
+    <!-- Scheduled kiosk & day allowlists -->
+    <string name="allowlist_weekdays">أيام الأسبوع</string>
+    <string name="allowlist_weekends">نهاية الأسبوع</string>
+    <string name="allowlist_scope_desc">قوائم منفصلة لأيام الأسبوع ولنهاية الأسبوع بتشتغل طول ما الجدول مفعّل.</string>
+    <string name="eyebrow_schedule">جدول الكشك</string>
+    <string name="schedule_desc">شغّل وضع الكشك في الساعات اللي تحددها بس. برّه الساعات دي الجهاز بيشتغل كموبايل عادي.</string>
+    <string name="schedule_toggle">فعّل الجدول</string>
+    <string name="schedule_windows_hint">الفترات (مثلًا Mon-Fri 08:00-15:00)</string>
+    <string name="schedule_save">احفظ الجدول</string>
+    <string name="schedule_hint_default">فترة واحدة في كل سطر (مثلًا Mon-Fri 08:00-17:00 أو 20:00-07:00).</string>
+    <string name="schedule_saved">جدول الكشك اتحفظ</string>
+    <string name="schedule_invalid_fmt">جدول مش صحيح في السطر %1$d: %2$s</string>
+    <string name="schedule_active_now">حالة الجدول: الكشك شغال دلوقتي</string>
+    <string name="schedule_paused_now">حالة الجدول: برّه ساعات الكشك (موبايل عادي)</string>
+    <string name="log_schedule_enabled">جدول الكشك اشتغل</string>
+    <string name="log_schedule_disabled">جدول الكشك اتقفل</string>
+    <string name="log_schedule_saved">جدول الكشك اتحدّث</string>
+
+    <!-- Admin UI polish & Kiosk Browser access -->
+    <string name="admin_chip_all">الكل</string>
+    <string name="admin_chip_device">الجهاز</string>
+    <string name="admin_chip_security">الأمان</string>
+    <string name="admin_chip_browser">الوضع والمتصفح</string>
+    <string name="admin_chip_lock_screen">شاشة القفل</string>
+    <string name="admin_chip_apps">التطبيقات والجدول</string>
+    <string name="admin_chip_locks">الأقفال</string>
+    <string name="admin_active_badge">مدير الجهاز مفعّل</string>
+    <string name="apps_search_hint">ابحث في التطبيقات المثبتة…</string>
+    <string name="apps_filter_empty">مفيش تطبيقات مطابقة للبحث.</string>
+    <string name="apps_single_mode_note">وضع التطبيق الواحد بيثبّت أول تطبيق مسموح: %1$s.</string>
+    <string name="apps_single_mode_none">وضع التطبيق الواحد محتاج تطبيق مسموح واحد على الأقل.</string>
+    <string name="custom_lock_status_armed">شغالة: بتظهر أول ما الشاشة تنور طول ما وضع الكشك شغال.</string>
+    <string name="custom_lock_status_needs_kiosk">في الانتظار: شغّل اللانشر الافتراضي فوق عشان تشتغل عند الإضاءة. المعاينة شغالة تحت.</string>
+    <string name="custom_lock_status_off">مقفولة: سلوك القفل العادي هو اللي شغال. المعاينة شغالة تحت.</string>
+    <string name="browser_show_on_home">إظهار متصفح الكشك في الرئيسية</string>
+    <string name="browser_show_on_home_desc">بيضيف زر متصفح الكشك على الشاشة الرئيسية في وضع التطبيقات المتعددة</string>
+    <string name="action_browser">المتصفح</string>
+    <string name="browser_back">رجوع</string>
+    <string name="browser_forward">لقدام</string>
+    <string name="browser_reload">تحديث</string>
+    <string name="browser_allowed_sites_label">المواقع المسموحة:</string>
+    <string name="browser_no_domains_empty">مفيش مواقع مسموحة متضافة لسه.\nافتح الإدارة → الوضع والمتصفح عشان تضيف مواقع.</string>
+
+    <!-- Lock Screen Customization & Extended Widgets -->
+    <string name="lock_customize_action">تخصيص شاشة القفل</string>
+    <string name="lock_open_customizer_button">تخصيص الثيم والساعة والودجات…</string>
+    <string name="lock_customizer_title">تخصيص شاشة القفل</string>
+    <string name="lock_customizer_subtitle">التعديلات بتتطبق فوراً مع توحيد مقاس الودجات</string>
+    <string name="lock_customizer_reset">استرجاع</string>
+    <string name="lock_cust_theme_label">خلفية الشاشة</string>
+    <string name="lock_cust_accent_label">اللون المميز</string>
+    <string name="lock_cust_clock_label">شكل الساعة</string>
+    <string name="lock_cust_surface_label">شكل الكروت والحواف</string>
+    <string name="lock_cust_global_size_label">مقاس الودجات (موحد أو مخصص)</string>
+    <string name="lock_cust_widgets_label">الودجات وترتيبها</string>
+    <string name="lock_theme_midnight">منتصف الليل</string>
+    <string name="lock_theme_aurora">الشفق</string>
+    <string name="lock_theme_obsidian">أوبسيديان</string>
+    <string name="lock_theme_amethyst">أميثيست</string>
+    <string name="lock_theme_solar">شمسي</string>
+    <string name="lock_theme_amoled">AMOLED</string>
+    <string name="lock_accent_teal">تركواز</string>
+    <string name="lock_accent_sky">سماوي</string>
+    <string name="lock_accent_indigo">نيلي</string>
+    <string name="lock_accent_emerald">زمردي</string>
+    <string name="lock_accent_amber">كهرماني</string>
+    <string name="lock_accent_rose">وردي</string>
+    <string name="lock_accent_snow">أبيض</string>
+    <string name="lock_clock_editorial">عصري</string>
+    <string name="lock_clock_bold">عريض</string>
+    <string name="lock_clock_stacked">رأسي</string>
+    <string name="lock_clock_compact">مدمج</string>
+    <string name="lock_clock_24h">نظام 24 ساعة</string>
+    <string name="lock_clock_seconds">إظهار الثواني</string>
+    <string name="lock_card_frosted">زجاجي</string>
+    <string name="lock_card_tinted">ملون</string>
+    <string name="lock_card_solid">داكن</string>
+    <string name="lock_card_outline">محدد</string>
+    <string name="lock_corner_sharp">حاد</string>
+    <string name="lock_corner_rounded">ناعم</string>
+    <string name="lock_corner_pill">دائري</string>
+    <string name="lock_size_small_short">1×1 ص</string>
+    <string name="lock_size_medium_short">2×1 و</string>
+    <string name="lock_size_large_short">2×2 ك</string>
+    <string name="lock_size_all_small">الكل صغير</string>
+    <string name="lock_size_all_medium">الكل وسط</string>
+    <string name="lock_size_all_large">الكل كبير</string>
+    <string name="lock_size_mode_small">مقاس صغير موحد</string>
+    <string name="lock_size_mode_medium">مقاس وسط موحد</string>
+    <string name="lock_size_mode_large">مقاس كبير موحد</string>
+    <string name="lock_size_mode_mixed">مقاس مخصص</string>
+    <string name="lock_widget_move_up">طلّع الودجت لفوق</string>
+    <string name="lock_widget_move_down">نزّل الودجت لتحت</string>
+    <string name="lock_show_customize_btn_title">إظهار زر التخصيص على شاشة القفل</string>
+    <string name="lock_show_customize_btn_desc">بيفتح التخصيص المباشر من شاشة القفل بعد رمز الإدارة</string>
+    <string name="lock_admin_summary_fmt">الثيم: %1$s · %2$d/%3$d ودجات مفعلة · %4$s</string>
+
+    <string name="lock_widget_habits_title">العادات اليومية</string>
+    <string name="lock_widget_habits_desc">نسبة إنجاز عادات النهارده والهدف اللي عليه الدور</string>
+    <string name="lock_widget_tasks_title">المهام اليومية</string>
+    <string name="lock_widget_tasks_desc">عدد المهام المفتوحة والأولوية العالية وأهم مهمة</string>
+    <string name="lock_widget_focus_title">التركيز العميق</string>
+    <string name="lock_widget_focus_desc">دقايق التركيز النهارده والجلسات وتقدم هدف 60 دقيقة</string>
+    <string name="lock_widget_goals_title">مراحل الأهداف</string>
+    <string name="lock_widget_goals_desc">نسبة تقدم الهدف النشط وتاريخ التسليم المستهدف</string>
+    <string name="lock_widget_schedule_title">جدول الكشك</string>
+    <string name="lock_widget_schedule_desc">الحالة الحالية ومعاد التحويل الجاي وعدد التطبيقات</string>
+    <string name="lock_widget_shield_title">درع الجهاز</string>
+    <string name="lock_widget_shield_desc">حالة مالك الجهاز والتطبيقات المحمية وتنبيهات العبث</string>
+
+    <string name="lock_badge_charging">بيشحن</string>
+    <string name="lock_badge_ready">جاهز</string>
+    <string name="lock_battery_source_ac">شحن سريع AC</string>
+    <string name="lock_battery_source_usb">شحن USB</string>
+    <string name="lock_battery_source_wireless">شحن لاسلكي</string>
+    <string name="lock_battery_source_battery">على البطارية</string>
+    <string name="lock_battery_footer_fmt">%1$s · %2$d°C</string>
+
+    <string name="lock_widget_streak_best_urges_fmt">الأحسن %1$d يوم · %2$d رغبة قاومتها</string>
+    <string name="lock_badge_logged">اتسجل</string>
+    <string name="lock_badge_today">النهارده</string>
+    <string name="lock_streak_milestone_fmt">تقدم المرحلة: %1$d / %2$d يوم نظيف</string>
+
+    <string name="lock_habits_none_value">مفيش عادات</string>
+    <string name="lock_habits_none_detail">ضيف عادات يومية من التركيز والنمو</string>
+    <string name="lock_habits_value_fmt">خلصت %1$d / %2$d</string>
+    <string name="lock_habits_all_done">كل عادات النهارده خلصت</string>
+    <string name="lock_habits_next_fmt">الجاية: %1$s</string>
+
+    <string name="lock_tasks_none_value">مفيش مهام</string>
+    <string name="lock_tasks_none_detail">ضيف مهام من قسم التركيز والنمو</string>
+    <string name="lock_tasks_open_fmt">%1$d مهمة مفتوحة</string>
+    <string name="lock_tasks_all_done">كل المهام الحالية خلصت</string>
+    <string name="lock_tasks_high_badge_fmt">%1$d مهمة</string>
+
+    <string name="lock_focus_minutes_fmt">%1$d د النهارده</string>
+    <string name="lock_focus_sessions_fmt">%1$d جلسة تركيز متسجلة</string>
+    <string name="lock_focus_goal_met">حققت هدف 60 دقيقة تركيز النهارده</string>
+    <string name="lock_focus_goal_remaining_fmt">فاضل %1$d د على هدف 60 دقيقة</string>
+
+    <string name="lock_goals_none_value">مفيش أهداف</string>
+    <string name="lock_goals_none_detail">حدد أهداف ومراحل من التركيز والنمو</string>
+    <string name="lock_goals_milestones_fmt">خلصت %1$d/%2$d مراحل</string>
+    <string name="lock_goals_count_fmt">%1$d أهداف نشطة</string>
+
+    <string name="lock_schedule_always_on">كشك 24/7</string>
+    <string name="lock_schedule_apps_fmt">%1$d تطبيق مسموح دلوقتي</string>
+    <string name="lock_badge_24_7">دايماً</string>
+    <string name="lock_schedule_kiosk_hours">ساعات الكشك</string>
+    <string name="lock_schedule_normal_hours">موبايل عادي</string>
+    <string name="lock_schedule_next_flip_fmt">التغيير الجاي الساعة %1$s</string>
+    <string name="lock_schedule_no_flip">مفيش تغيير قريب</string>
+    <string name="lock_badge_active">شغال</string>
+    <string name="lock_badge_paused">متوقف</string>
+
+    <string name="lock_shield_enforced">مالك الجهاز</string>
+    <string name="lock_shield_preview">وضع المعاينة</string>
+    <string name="lock_shield_detail_fmt">%1$d تطبيق برمز · %2$d تنبيهات</string>
+    <string name="lock_badge_owner">مقفول</string>
+    <string name="lock_badge_preview">معاينة</string>
+    <string name="lock_shield_guard_on">حارس النوافذ شغال</string>
+    <string name="lock_shield_guard_off">حارس النوافذ مقفول</string>
+    <string name="lock_shield_feeds_blocked">حظر Reels/Shorts شغال</string>
+    <string name="lock_shield_feeds_open">الفيديوهات القصيرة مفتوحة</string>
+
+    <!-- Folder creation & drag-and-drop -->
+    <string name="folder_name_label">اسم المجلد</string>
+    <string name="folder_name_required">اكتب اسم المجلد الأول</string>
+    <string name="folder_no_eligible_apps">اسمح بتطبيق واحد على الأقل الأول قبل ما تضيفه في مجلد.</string>
+    <string name="folder_default_name">مجلد</string>
+    <string name="folder_app_added_fmt">اتضاف %1$s إلى %2$s</string>
+
+    <!-- Passcode creation helpers -->
+    <string name="passcode_create_helper">بيقبل من 4 لـ 50 حرف (أرقام وحروف ورموز).</string>
+    <string name="app_pin_create_helper">رمز مخصص من 4 لـ 50 حرف للتطبيقات المقفولة. تقدر ترجّعه لرمز الإدارة.</string>
+
+    <!-- Lock screen unlock security (Swipe / PIN / Alphanumeric Password) -->
+    <string name="lock_security_eyebrow">أمان فتح شاشة القفل</string>
+    <string name="lock_security_swipe">سحب</string>
+    <string name="lock_security_pin">PIN</string>
+    <string name="lock_security_password">كلمة مرور</string>
+    <string name="lock_security_set_button">حدد كلمة القفل</string>
+    <string name="lock_security_status_swipe">مفيش كلمة سر لشاشة القفل — السحب أو الضغط يفتح على طول</string>
+    <string name="lock_security_status_pin_custom">مطلوب رقم PIN على شاشة القفل (رمز مخصص)</string>
+    <string name="lock_security_status_pin_default">مطلوب رقم PIN (بيستخدم رمز الإدارة حاليًا)</string>
+    <string name="lock_security_status_password_custom">مطلوبة كلمة مرور أبجدية رقمية على شاشة القفل</string>
+    <string name="lock_security_status_password_default">مطلوبة كلمة مرور أبجدية رقمية (بيستخدم رمز الإدارة)</string>
+    <string name="lock_security_dialog_pin_title">حدد رقم PIN لشاشة القفل</string>
+    <string name="lock_security_dialog_password_title">حدد كلمة مرور لشاشة القفل</string>
+    <string name="lock_security_pin_hint">4–50 رقم…</string>
+    <string name="lock_security_password_hint">كلمة مرور بحروف وأرقام (4–50 حرف)…</string>
+    <string name="lock_security_pin_helper">أرقام بس (من 4 لـ 50 رقم).</string>
+    <string name="lock_security_password_helper">بيقبل حروف وأرقام ورموز (من 4 لـ 50 حرف).</string>
+    <string name="lock_security_pin_error">رقم PIN لازم يكون من 4 لـ 50 رقم فقط.</string>
+    <string name="lock_security_password_error">كلمة المرور لازم تكون من 4 لـ 50 حرف من غير فراغ.</string>
+    <string name="lock_security_saved">كلمة سر شاشة القفل اتحدّثت</string>
+    <string name="lock_security_reset_default">استخدم رمز الإدارة</string>
+    <string name="lock_security_reset_done">شاشة القفل بقت تستخدم رمز الإدارة</string>
+    <string name="lock_unlock_prompt_pin_title">ادخل رقم PIN</string>
+    <string name="lock_unlock_prompt_pin_helper">ادخل رقم PIN عشان تفتح الكشك.</string>
+    <string name="lock_unlock_prompt_password_title">ادخل كلمة المرور</string>
+    <string name="lock_unlock_prompt_password_helper">ادخل كلمة المرور الأبجدية الرقمية (حروف وأرقام أو رموز).</string>
+    <string name="lock_unlock_pin_hint">ادخل رقم PIN…</string>
+    <string name="lock_unlock_password_hint">ادخل كلمة المرور…</string>
+    <string name="lock_unlock_required_for_shortcut">يجب إلغاء قفل الشاشة قبل تشغيل التطبيقات السريعة</string>
+    <string name="lock_swipe_unlock_pin_hint">اسحب لفوق أو اضغط فتح عشان تدخل PIN</string>
+    <string name="lock_swipe_unlock_password_hint">اسحب لفوق أو اضغط فتح عشان تدخل كلمة المرور</string>
+    <string name="log_lock_security_changed">إعداد أمان شاشة القفل اتحدّث</string>
+
+    <!-- Admin Section Organization & Visibility -->
+    <string name="admin_organize_sections">تنظيم الأقسام</string>
+    <string name="admin_organize_sections_desc">رتّب الأقسام بالأسهم أو اقفل المفتاح لإخفاء أي قسم من إعدادات الإدارة.</string>
+    <string name="admin_section_move_up">طلّع القسم لفوق</string>
+    <string name="admin_section_move_down">نزّل القسم لتحت</string>
+    <string name="admin_show_hidden_fmt">إظهار المخفي (%1$d)</string>
+    <string name="admin_hide_hidden_fmt">إخفاء المخفي (%1$d)</string>
+    <string name="admin_hidden_none">المخفي (0)</string>
+    <string name="admin_no_hidden_toast">مفيش أقسام مخفية دلوقتي. استخدم تنظيم الأقسام لإخفاء أي قسم.</string>
+    <string name="admin_section_hidden_badge">قسم مخفي</string>
+    <string name="admin_section_unhide">إظهار</string>
+    <string name="admin_section_reset_default">رجّع الافتراضي</string>
+    <string name="admin_sections_reset_toast">اترجّع الترتيب والظهور الافتراضي للأقسام</string>
+    <string name="admin_hidden_all_filtered">كل الأقسام في التبويب ده مخفية. اضغط إظهار المخفي فوق عشان تشوفها أو ترجعها.</string>
+    <string name="admin_cat_device">الجهاز</string>
+    <string name="admin_cat_security">الأمان</string>
+    <string name="admin_cat_device_security">الجهاز والأمان</string>
+    <string name="admin_cat_browser">الوضع والمتصفح</string>
+    <string name="admin_cat_lock_screen">شاشة القفل</string>
+    <string name="admin_cat_apps">التطبيقات والجدول</string>
+    <string name="admin_cat_locks">الأقفال</string>
+
+    <!-- Digital Detox -->
+    <string name="eyebrow_digital_detox">ديتوكس رقمي</string>
+    <string name="detox_status_off">مقفول — تقدر تفتح إعدادات الإدارة بالرمز</string>
+    <string name="detox_status_active_fmt">شغال — الإدارة مقفولة لمدة %1$s</string>
+    <string name="detox_desc">قفل اختياري بيمنع فتح إعدادات الإدارة تمامًا—حتى لو معاك رمز المرور—من ساعة واحدة لحد 90 يوم.</string>
+    <string name="detox_duration_fmt">مدة القفل: %1$s</string>
+    <string name="detox_bounds_hint">الحد الأدنى ساعة واحدة · الحد الأقصى 90 يوم</string>
+    <string name="detox_step_minus_1d">−1ي</string>
+    <string name="detox_step_minus_1h">−1س</string>
+    <string name="detox_step_plus_1h">+1س</string>
+    <string name="detox_step_plus_1d">+1ي</string>
+    <string name="detox_preset_1h">1س</string>
+    <string name="detox_preset_6h">6س</string>
+    <string name="detox_preset_1d">1ي</string>
+    <string name="detox_preset_7d">7ي</string>
+    <string name="detox_preset_30d">30ي</string>
+    <string name="detox_preset_90d">90ي</string>
+    <string name="detox_show_home_title">إظهار على الشاشة الرئيسية</string>
+    <string name="detox_show_home_desc">عرض عداد الديتوكس الرقمي على الشاشة الرئيسية للكشك</string>
+    <string name="detox_widget_title">إظهار كودجت على شاشة القفل</string>
+    <string name="detox_widget_desc">إضافة بطاقة مؤقت الديتوكس الرقمي على شاشة القفل المخصصة</string>
+    <string name="detox_preview_home">معاينة على الشاشة الرئيسية</string>
+    <string name="detox_enable_title">تفعيل قفل الديتوكس الرقمي</string>
+    <string name="detox_enable_desc">يمنع فتح إعدادات الإدارة نهائيًا—حتى برمز الإدارة—لحد ما الوقت يخلص</string>
+    <string name="detox_confirm_title_fmt">قفل إعدادات الإدارة لمدة %1$s؟</string>
+    <string name="detox_confirm_body_fmt">بمجرد التفعيل، هتتقفل إعدادات الإدارة تمامًا—حتى لو دخلت رمز الإدارة—لمدة %1$s ومش هتقدر تلغيها قبل ما الوقت يخلص.</string>
+    <string name="detox_confirm_action">ابدأ الديتوكس الرقمي</string>
+    <string name="detox_started_toast_fmt">الديتوكس الرقمي اشتغل — الإدارة مقفولة لمدة %1$s</string>
+    <string name="detox_admin_locked_title">الديتوكس الرقمي شغال</string>
+    <string name="detox_admin_locked_body_fmt">إعدادات الإدارة مقفولة تمامًا—حتى برمز الإدارة—لمدة %1$s.</string>
+    <string name="detox_admin_locked_toast_fmt">الديتوكس شغال: الإدارة مقفولة لمدة %1$s</string>
+    <string name="detox_home_title">الديتوكس الرقمي شغال</string>
+    <string name="detox_home_preview_title">معاينة الديتوكس الرقمي</string>
+    <string name="detox_home_countdown_fmt">الإدارة متعطلة · فاضل %1$s</string>
+    <string name="detox_home_preview_fmt">المدة المحددة %1$s · معاينة على الرئيسية</string>
+    <string name="detox_preview_close">إنهاء المعاينة</string>
+    <string name="log_detox_started_fmt">بدأ الديتوكس الرقمي (%1$s)</string>
+
+    <!-- Digital Detox Lock Screen Widget -->
+    <string name="lock_widget_detox_title">ديتوكس رقمي</string>
+    <string name="lock_widget_detox_desc">بيعرض الوقت الفاضل لقفل الإدارة أو المدة المضبوطة للديتوكس الرقمي</string>
+    <string name="lock_detox_active_detail">إعدادات الإدارة مقفولة</string>
+    <string name="lock_detox_ready_detail">جاهز للتشغيل من الإدارة</string>
+    <string name="lock_detox_footer_fmt">مدة القفل المستهدفة: %1$s</string>
+
+    <!-- 3D Typography & 8-Style Clock Selector -->
+    <string name="lock_cust_preview_label">معاينة مباشرة</string>
+    <string name="lock_clock_geometric">هندسي</string>
+    <string name="lock_clock_retro">رقمي</string>
+    <string name="lock_clock_serif">كلاسيكي</string>
+    <string name="lock_clock_tech_mono">تقني</string>
+    <string name="lock_clock_inline_label">خط الساعة والمعاينة المباشرة</string>
+
+    <!-- Admin 5-Tab Bottom Navigation -->
+    <string name="admin_nav_security">الأمان</string>
+    <string name="admin_nav_apps">التطبيقات</string>
+    <string name="admin_nav_display">الشاشة</string>
+    <string name="admin_nav_network">الشبكة</string>
+    <string name="admin_nav_system">النظام</string>
+
+    <!-- Display & Brightness Controls -->
+    <string name="eyebrow_display_brightness">الشاشة والسطوع</string>
+    <string name="display_desc">التحكم في مهلة قفل الشاشة وبقاء الإضاءة عند تفعيل مالك الجهاز.</string>
+    <string name="display_timeout_label">مهلة إغلاق الشاشة</string>
+    <string name="timeout_30s">30ث</string>
+    <string name="timeout_1m">1د</string>
+    <string name="timeout_2m">2د</string>
+    <string name="timeout_5m">5د</string>
+    <string name="timeout_10m">10د</string>
+    <string name="open_display_settings">فتح إعدادات الشاشة والسطوع</string>
+    <string name="display_timeout_saved_fmt">تم ضبط مهلة الشاشة على %1$s</string>
+    <string name="log_display_timeout_fmt">تم تحديث مهلة الشاشة (%1$s)</string>
+
+    <!-- Network & System Controls -->
+    <string name="eyebrow_network_system">الشبكة والتحكم بالنظام</string>
+    <string name="network_system_desc">تطبيق قيود الواي فاي والبلوتوث وUSB/ADB وDNS الخاص مع مالك الجهاز.</string>
+    <string name="lock_wifi_title">قفل إعدادات الواي فاي</string>
+    <string name="lock_wifi_desc">منع إضافة أو تعديل أو تغيير شبكات الواي فاي</string>
+    <string name="lock_bluetooth_title">قفل إعدادات البلوتوث</string>
+    <string name="lock_bluetooth_desc">منع الاقتران أو تعديل أجهزة البلوتوث</string>
+    <string name="lock_adb_title">قفل تصحيح USB (ADB)</string>
+    <string name="lock_adb_desc">منع تصحيح أخطاء USB وميزات المطورين</string>
+    <string name="network_private_dns_label">فرض نظام DNS الخاص</string>
+    <string name="dns_toggle_title">فلتر DNS العائلي التلقائي</string>
+    <string name="dns_toggle_desc">بيفعّل فلتر CleanBrowsing العائلي على الواي فاي والبيانات تلقائيًا من غير VPN</string>
+    <string name="dns_mode_auto">مقفول</string>
+    <string name="dns_mode_cleanbrowsing">CleanBrowsing</string>
+    <string name="dns_mode_cloudflare">Cloudflare</string>
+    <string name="dns_mode_custom">مخصص</string>
+    <string name="dns_host_hint">مضيف DNS الخاص (مثال: family.adguard-dns.com)</string>
+    <string name="dns_apply_button">تطبيق DNS الخاص</string>
+    <string name="dns_status_auto">مقفول — استخدام إعدادات DNS التلقائية بدون فلترة</string>
+    <string name="dns_status_cleanbrowsing">مُفعّل — فلتر CleanBrowsing العائلي (family-filter-dns.cleanbrowsing.org)</string>
+    <string name="dns_status_cloudflare">مُفعّل — فلتر Cloudflare Family للحماية (family.cloudflare-dns.com)</string>
+    <string name="dns_status_custom_fmt">مُفعّل — مضيف DoT: %1$s</string>
+    <string name="dns_status_preview_fmt">%1$s · وضع المعاينة (يحتاج مالك الجهاز لفرض DNS على الواي فاي)</string>
+    <string name="dns_status_sdk_note_fmt">%1$s · يحتاج أندرويد 10 أو أحدث لتطبيق DNS الخاص</string>
+    <string name="dns_status_retry_note_fmt">%1$s · في انتظار اتصال الواي فاي لتأكيد الخادم</string>
+    <string name="dns_invalid_host">أدخل اسم مضيف صحيح بدون مسافات أو http://</string>
+    <string name="dns_saved_toast">تم تحديث سياسة DNS الخاص</string>
+    <string name="log_dns_updated_fmt">تم تحديث DNS الخاص (%1$s)</string>
+    <string name="log_dns_disabled">تم إيقاف فلتر DNS الخاص</string>
+
+    <!-- Backup & Restore Configuration -->
+    <string name="eyebrow_backup_restore">النسخ الاحتياطي والاستعادة</string>
+    <string name="backup_restore_desc">تصدير كل سياسات الكشك والتطبيقات المسموحة وإعدادات DNS وشاشة القفل كملف JSON.</string>
+    <string name="backup_export_copy">نسخ ملف JSON</string>
+    <string name="backup_import_button">استيراد JSON</string>
+    <string name="backup_copied_toast">تم نسخ إعدادات JSON إلى الحافظة</string>
+    <string name="backup_import_title">استيراد ملف إعدادات JSON</string>
+    <string name="backup_import_hint">ألصق نسخة الإعدادات الاحتياطية JSON هنا…</string>
+    <string name="backup_import_apply">استعادة الإعدادات</string>
+    <string name="backup_import_success_fmt">تمت استعادة %1$d إعدادًا بنجاح</string>
+    <string name="backup_import_error_fmt">فشل الاستيراد: %1$s</string>
+    <string name="log_backup_exported">تم نسخ النسخة الاحتياطية</string>
+    <string name="log_backup_imported_fmt">تمت استعادة الإعدادات (%1$d بند)</string>
+
+    <!-- Hold 10s to remove apps from kiosk screen -->
+    <string name="hold_to_remove_title">الضغط المطوّل 10 ثواني لإزالة التطبيقات</string>
+    <string name="hold_to_remove_desc">اضغط مطوّلًا بثبات على أي تطبيق في شاشة الكشك لمدة 10 ثواني لإزالته بدون فتح الإدارة</string>
+    <string name="hold_remove_countdown_fmt">استمر %2$dث لإزالة %1$s…</string>
+    <string name="app_removed_hold_toast_fmt">تمت إزالة %1$s من شاشة الكشك</string>
+    <string name="log_hold_remove_enabled">تم تفعيل إزالة التطبيقات بالضغط المطوّل</string>
+    <string name="log_hold_remove_disabled">تم تعطيل إزالة التطبيقات بالضغط المطوّل</string>
+    <string name="log_app_removed_hold_fmt">تمت إزالة %1$s من شاشة الكشك (ضغط مطوّل 10ث)</string>
+
+    <!-- Password clipboard bar toggle & all in-app browsers toggle -->
+    <string name="allow_password_clipboard_title">السماح بالنسخ واللصق في شاشات كلمات السر</string>
+    <string name="allow_password_clipboard_desc">السماح بالنسخ والقص واللصق وتحديد الكل وشريط الحافظة عند فتح الإدارة أو التطبيقات المقفولة أو شاشة القفل. أوقفه لاحقًا لمنعها.</string>
+    <string name="log_password_clipboard_blocked">تم منع شريط النسخ واللصق عند فتح القفل</string>
+    <string name="log_password_clipboard_allowed">تم السماح بشريط النسخ واللصق عند فتح القفل</string>
+    <string name="lock_all_in_app_browsers">تعطيل جميع المتصفحات داخل التطبيقات</string>
+    <string name="lock_all_in_app_browsers_desc">إغلاق علامات Chrome المخصصة ومتصفحات WebView المدمجة داخل أي تطبيق</string>
+    <string name="log_all_in_app_browsers_on">تم تعطيل جميع المتصفحات داخل التطبيقات</string>
+    <string name="log_all_in_app_browsers_off">تم السماح بالمتصفحات داخل التطبيقات المسموحة</string>
+    <string name="in_app_browser_accessibility_toast">فعّل حارس النوافذ من إمكانية الوصول لإغلاق المتصفحات داخل التطبيقات تلقائيًا</string>
+
+    <!-- Main screen Light Mode & Egyptian Arabic dialect toggles -->
+    <string name="theme_switch_to_light">فاتح</string>
+    <string name="theme_switch_to_dark">غامق</string>
+    <string name="theme_switch_to_light_desc">حوّل للوضع الفاتح</string>
+    <string name="theme_switch_to_dark_desc">حوّل للوضع الغامق</string>
+    <string name="locale_switch_to_arabic">عربي</string>
+    <string name="locale_switch_to_english">EN</string>
+    <string name="locale_switch_to_arabic_desc">غيّر للعربي المصري</string>
+    <string name="locale_switch_to_english_desc">غيّر للإنجليزي</string>
+    <string name="button_style_3d">3D</string>
+    <string name="button_style_2d">2D</string>
+    <string name="button_style_toggle_desc">التبديل بين نمط الأزرار ثلاثية الأبعاد 3D والمسطحة 2D</string>
+    <string name="button_style_switch_to_2d">التحويل للأزرار المسطحة 2D</string>
+    <string name="button_style_switch_to_3d">التحويل للأزرار ثلاثية الأبعاد 3D</string>
+    <string name="display_button_style_title">أزرار ثلاثية الأبعاد 3D</string>
+    <string name="display_button_style_desc">استخدام أزرار بارزة بحواف ملموسة وانضغاط حقيقي</string>
+    <string name="display_light_mode_title">الوضع الفاتح</string>
+    <string name="display_light_mode_desc">شغّل المظهر الفاتح في الشاشة الرئيسية والإدارة والتركيز</string>
+    <string name="display_arabic_title">اللهجة المصرية (عربي)</string>
+    <string name="display_arabic_desc">اعرض الشاشة الرئيسية والإدارة والتركيز وشاشة القفل بالمصري</string>
+    <string name="log_theme_light">تم التحويل للوضع الفاتح</string>
+    <string name="log_theme_dark">تم التحويل للوضع الغامق</string>
+    <string name="log_locale_arabic">تم التحويل للعربي المصري</string>
+    <string name="log_locale_english">تم التحويل للإنجليزي</string>
+
+    <!-- Cloud Account & PC Sync -->
+    <string name="eyebrow_cloud_sync">حساب السحابة والمزامنة مع الكمبيوتر</string>
+    <string name="cloud_sync_desc">سجّل دخولك بالإيميل والباسورد أو جوجل عشان تتابع حالة الجهاز والحماية والنمو والملاحظات لايف من لوحة الويب. كل الميزات بتشتغل أوفلاين من غير حساب برضو.</string>
+    <string name="cloud_status_signed_out">أوفلاين فقط · غير مسجل دخول</string>
+    <string name="cloud_status_verified_fmt">متصل · %1$s</string>
+    <string name="cloud_status_unverified">فعّل إيميلك عشان تبدأ المزامنة</string>
+    <string name="cloud_detail_signed_out">سجّل دخول بالإيميل والباسورد أو جوجل لربط الجهاز بلوحة التحكم على الكمبيوتر.</string>
+    <string name="cloud_detail_unverified_fmt">بعتنالك رسالة تأكيد على %1$s. افتح الرابط في البريد وبعدين اضغط فحص التفعيل.</string>
+    <string name="cloud_last_synced_fmt">آخر مزامنة %1$s · الجهاز: %2$s</string>
+    <string name="cloud_last_synced_never">متصل · في انتظار أول مزامنة (الجهاز: %1$s)</string>
+    <string name="cloud_syncing_now">جاري المزامنة مع السحابة…</string>
+    <string name="cloud_email_hint">البريد الإلكتروني</string>
+    <string name="cloud_password_hint">كلمة المرور (6 حروف على الأقل)</string>
+    <string name="cloud_sign_in_email">تسجيل الدخول</string>
+    <string name="cloud_create_account">إنشاء حساب</string>
+    <string name="cloud_forgot_password">نسيت كلمة المرور؟</string>
+    <string name="cloud_sign_in_google">المتابعة باستخدام Google</string>
+    <string name="cloud_resend_verify">إعادة إرسال التفعيل</string>
+    <string name="cloud_refresh_verify">فحص التفعيل</string>
+    <string name="cloud_sync_now">مزامنة الآن</string>
+    <string name="cloud_sign_out">تسجيل الخروج</string>
+    <string name="cloud_reset_sent_toast">بعتنالك رابط إعادة تعيين كلمة المرور على إيميلك.</string>
+    <string name="cloud_account_created_verify_toast">الحساب اتعمل. راجع بريدك لتأكيد الإيميل.</string>
+    <string name="cloud_verify_sent_toast">بعتنالك رسالة التفعيل على بريدك.</string>
+    <string name="cloud_synced_toast">تمت المزامنة مع لوحة التحكم السحابية</string>
+    <string name="cloud_signed_in_toast">تم تسجيل الدخول في الحساب السحابي</string>
+    <string name="cloud_signed_out_toast">تم تسجيل الخروج من الحساب السحابي</string>
+    <string name="cloud_init_failed">تعذر تهيئة خدمة المزامنة السحابية</string>
+    <string name="cloud_invalid_credentials">ادخل إيميل صحيح وباسورد من 6 حروف على الأقل.</string>
+    <string name="cloud_not_signed_in">مفيش حساب مسجل دخول حاليًا.</string>
+    <string name="cloud_verify_pending_toast">الإيميل لسه متأكدش. افتح رابط التفعيل في البريد الأول.</string>
+    <string name="cloud_enter_email">اكتب بريدك الإلكتروني الأول.</string>
+    <string name="cloud_google_client_id_missing">تسجيل جوجل محتاج firebase_google_web_client_id في cloud_config.xml. استخدم الإيميل والباسورد أو ضيف المعرّف.</string>
+    <string name="cloud_google_signin_failed">فشل تسجيل الدخول بجوجل على الجهاز ده.</string>
+    <string name="cloud_google_cancelled">تم إلغاء تسجيل الدخول بجوجل.</string>
+    <string name="cloud_verify_required_short">تأكيد البريد الإلكتروني مطلوب قبل بدء المزامنة السحابية.</string>
+    <string name="cloud_sync_failed">فشلت المزامنة. راجع اتصال الإنترنت وجرب تاني.</string>
+    <string name="cloud_log_remote_applied">تم تطبيق تعديل سياسة عن بُعد من لوحة الكمبيوتر</string>
+    <string name="cloud_network_error">مفيش إنترنت حاليًا. الكشك شغال ومؤمّن أوفلاين.</string>
+    <string name="cloud_error_invalid_email">صيغة البريد الإلكتروني غير صحيحة.</string>
+    <string name="cloud_error_wrong_credentials">البريد الإلكتروني أو كلمة المرور غلط.</string>
+    <string name="cloud_error_email_exists">الحساب ده مسجل قبل كده. جرب تسجل دخول.</string>
+    <string name="cloud_error_weak_password">كلمة المرور لازم تكون 6 حروف على الأقل.</string>
+    <string name="cloud_error_too_many_requests">محاولات كتيرة. استنى دقيقة وجرب تاني.</string>
+    <string name="cloud_error_email_disabled">تسجيل الدخول بالإيميل والباسورد مقفول في لوحة Firebase Authentication.</string>
+    <string name="cloud_auth_failed">فشل التحقق من الحساب. حاول تاني.</string>
+</resources>

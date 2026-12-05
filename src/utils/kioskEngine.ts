@@ -21,7 +21,8 @@ export type HardwareLockPolicyKey =
   | 'usbTransferBlocked'
   | 'dateTimeLocked'
   | 'screenCaptureDisabled'
-  | 'keepScreenAwake';
+  | 'keepScreenAwake'
+  | 'blockPasswordClipboard';
 
 export interface HardwareLockPolicies {
   statusBarDisabled: boolean;
@@ -31,6 +32,7 @@ export interface HardwareLockPolicies {
   dateTimeLocked: boolean;
   screenCaptureDisabled: boolean;
   keepScreenAwake: boolean;
+  blockPasswordClipboard: boolean;
 }
 
 export type FamilyDnsMode = 'cloudflare' | 'cleanbrowsing' | 'off';
@@ -38,12 +40,14 @@ export type FamilyDnsMode = 'cloudflare' | 'cleanbrowsing' | 'off';
 export type BlockerShieldToggleKey =
   | 'disablePornOnBrowsers'
   | 'blockInAppBrowsers'
+  | 'blockAllInAppBrowsers'
   | 'blockUnsupportedBrowsers'
   | 'blockShortFormFeeds';
 
 export interface BlockerShieldPolicies {
   disablePornOnBrowsers: boolean;
   blockInAppBrowsers: boolean;
+  blockAllInAppBrowsers: boolean;
   inAppBrowserWhitelist: string[];
   blockUnsupportedBrowsers: boolean;
   blockShortFormFeeds: boolean;
@@ -61,6 +65,10 @@ export interface SimulatedAndroidApp {
   isSystemRestricted: boolean;
   isUnsupportedBrowser?: boolean;
   description: string;
+}
+
+export interface AllowedAppConfig {
+  passwordProtected: boolean;
 }
 
 export type KioskScreen =
@@ -98,6 +106,7 @@ export interface KioskState {
   kioskMode: KioskOperationMode;
   singleAppPackage: string | null;
   kioskTitle: string;
+  adminRestrictions: Record<RestrictionKey, boolean>;
   hardwareLocks: HardwareLockPolicies;
   blockerShields: BlockerShieldPolicies;
   appTimeLimits: Record<string, number>;
@@ -119,6 +128,7 @@ export interface KioskState {
   browserBlockedUrl: string | null;
   customApps: SimulatedAndroidApp[];
   allowedPackages: string[];
+  allowedApps: Record<string, AllowedAppConfig>;
   adminUnlocked: boolean;
   activeScreen: KioskScreen;
   activeAppPackage: string | null;
@@ -221,6 +231,13 @@ export const DEFAULT_IN_APP_BROWSER_WHITELIST = [
   'com.Slack',
 ];
 
+export const DEFAULT_ADMIN_RESTRICTIONS: Record<RestrictionKey, boolean> = {
+  DISALLOW_SAFE_BOOT: true,
+  DISALLOW_FACTORY_RESET: true,
+  DISALLOW_ADD_USER: true,
+  DISALLOW_APPS_CONTROL: true,
+};
+
 export const DEFAULT_HARDWARE_LOCKS: HardwareLockPolicies = {
   statusBarDisabled: true,
   keyguardDisabled: false,
@@ -229,11 +246,13 @@ export const DEFAULT_HARDWARE_LOCKS: HardwareLockPolicies = {
   dateTimeLocked: true,
   screenCaptureDisabled: false,
   keepScreenAwake: true,
+  blockPasswordClipboard: false,
 };
 
 export const DEFAULT_BLOCKER_SHIELDS: BlockerShieldPolicies = {
   disablePornOnBrowsers: true,
   blockInAppBrowsers: true,
+  blockAllInAppBrowsers: false,
   inAppBrowserWhitelist: [...DEFAULT_IN_APP_BROWSER_WHITELIST],
   blockUnsupportedBrowsers: true,
   blockShortFormFeeds: true,
@@ -357,6 +376,7 @@ export function createInitialKioskState(): KioskState {
     kioskMode: 'multi_app',
     singleAppPackage: SELF_IMPROVEMENT_PACKAGE,
     kioskTitle: 'Kiosk Home',
+    adminRestrictions: { ...DEFAULT_ADMIN_RESTRICTIONS },
     hardwareLocks: { ...DEFAULT_HARDWARE_LOCKS },
     blockerShields: {
       ...DEFAULT_BLOCKER_SHIELDS,
@@ -388,6 +408,13 @@ export function createInitialKioskState(): KioskState {
       'com.enterprise.checkin',
       'com.enterprise.scanner',
     ],
+    allowedApps: {
+      [SELF_IMPROVEMENT_PACKAGE]: { passwordProtected: false },
+      [KIOSK_BROWSER_PACKAGE]: { passwordProtected: false },
+      'com.enterprise.pos': { passwordProtected: false },
+      'com.enterprise.checkin': { passwordProtected: false },
+      'com.enterprise.scanner': { passwordProtected: false },
+    },
     adminUnlocked: false,
     activeScreen: 'home',
     activeAppPackage: null,
@@ -430,11 +457,12 @@ export function getEnforcedRestrictions(state: KioskState): Record<RestrictionKe
       DISALLOW_APPS_CONTROL: false,
     };
   }
+  const configured = state.adminRestrictions ?? DEFAULT_ADMIN_RESTRICTIONS;
   return {
-    DISALLOW_SAFE_BOOT: true,
-    DISALLOW_FACTORY_RESET: true,
-    DISALLOW_ADD_USER: true,
-    DISALLOW_APPS_CONTROL: !state.adminUnlocked,
+    DISALLOW_SAFE_BOOT: configured.DISALLOW_SAFE_BOOT,
+    DISALLOW_FACTORY_RESET: configured.DISALLOW_FACTORY_RESET,
+    DISALLOW_ADD_USER: configured.DISALLOW_ADD_USER,
+    DISALLOW_APPS_CONTROL: configured.DISALLOW_APPS_CONTROL && !state.adminUnlocked,
   };
 }
 
@@ -576,6 +604,24 @@ export function getVisibleHomeApps(state: KioskState): SimulatedAndroidApp[] {
   );
 }
 
+export function syncAllowedAppsMap(
+  packages: string[],
+  existing?: Record<string, AllowedAppConfig>
+): Record<string, AllowedAppConfig> {
+  const next: Record<string, AllowedAppConfig> = {};
+  for (const pkg of packages) {
+    next[pkg] = {
+      passwordProtected: Boolean(existing?.[pkg]?.passwordProtected),
+    };
+  }
+  return next;
+}
+
+export function isAppPasswordProtected(state: KioskState, packageName: string): boolean {
+  if (!state.allowedPackages.includes(packageName)) return false;
+  return Boolean(state.allowedApps?.[packageName]?.passwordProtected);
+}
+
 /**
  * Allows any printable passcode (letters, digits, symbols, interior spaces)
  * between 4 and 50 characters inclusive. Rejects blank strings or ISO control chars.
@@ -601,17 +647,22 @@ export function isValidPackageName(packageName: string): boolean {
 export function extractHost(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   if (!trimmed) return '';
+  const explicitScheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(trimmed);
+  if (explicitScheme) {
+    const scheme = explicitScheme[1].toLowerCase();
+    if (scheme !== 'http' && scheme !== 'https') {
+      return '';
+    }
+  }
   const withScheme = trimmed.includes('://') ? trimmed : `https://${trimmed}`;
   try {
     const parsed = new URL(withScheme);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return '';
+    }
     return parsed.hostname.toLowerCase().replace(/^www\./, '');
   } catch {
-    return withScheme
-      .replace(/^[a-z]+:\/\//i, '')
-      .split('/')[0]
-      .split(':')[0]
-      .toLowerCase()
-      .replace(/^www\./, '');
+    return '';
   }
 }
 
@@ -651,9 +702,20 @@ export function isUrlAllowedInKioskBrowser(
   blockedKeywords: string[] = DEFAULT_BLOCKED_KEYWORDS,
   blockShortFormFeeds = true
 ): { allowed: boolean; host: string; reason?: string } {
+  const explicitScheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(rawUrl.trim());
+  if (explicitScheme) {
+    const scheme = explicitScheme[1].toLowerCase();
+    if (scheme !== 'http' && scheme !== 'https') {
+      return {
+        allowed: false,
+        host: '',
+        reason: `Blocked unsupported URI scheme (${scheme}:). Only http:// and https:// URLs are permitted.`,
+      };
+    }
+  }
   const host = extractHost(rawUrl);
   if (!host) {
-    return { allowed: false, host: '', reason: 'Enter a valid domain or URL.' };
+    return { allowed: false, host: '', reason: 'Enter a valid http:// or https:// domain or URL.' };
   }
   const blockedMatch = BLOCKED_DISTRACTION_DOMAINS.find(
     (blocked) => host === blocked || host.endsWith(`.${blocked}`)
@@ -934,10 +996,12 @@ export function addCustomApp(
     description: `Custom application (${trimmedPkg}) added by Admin and launched in LockTask mode.`,
   };
 
+  const nextAllowed = [...state.allowedPackages, trimmedPkg];
   const nextState: KioskState = {
     ...state,
     customApps: [...(state.customApps ?? []), newApp],
-    allowedPackages: [...state.allowedPackages, trimmedPkg],
+    allowedPackages: nextAllowed,
+    allowedApps: syncAllowedAppsMap(nextAllowed, state.allowedApps),
   };
 
   return {
@@ -1141,7 +1205,7 @@ export function attemptUninstallApp(
     const blocked: KioskState = {
       ...state,
       blockedNotice:
-        'KioskOS Launcher cannot be uninstalled while Device Owner is active (setUninstallBlocked = true).',
+        'Ironclax OS Launcher cannot be uninstalled while Device Owner is active (setUninstallBlocked = true).',
       events: appendEvent(
         state.events,
         'dpm.isUninstallBlocked("com.kiosk.launcher") -> true',
@@ -1335,9 +1399,12 @@ export function toggleAllowedApp(
     ? state.allowedPackages.filter((pkg) => pkg !== packageName)
     : [...state.allowedPackages, packageName];
 
+  const nextAllowedApps = syncAllowedAppsMap(nextPackages, state.allowedApps);
+
   const updated: KioskState = {
     ...state,
     allowedPackages: nextPackages,
+    allowedApps: nextAllowedApps,
   };
 
   return {
@@ -1349,6 +1416,118 @@ export function toggleAllowedApp(
       'info',
       timestamp
     ),
+  };
+}
+
+export function toggleAppPasswordProtection(
+  state: KioskState,
+  packageName: string,
+  enabled?: boolean,
+  timestamp = '08:31:16'
+): KioskState {
+  if (RESTRICTED_SYSTEM_PACKAGES.has(packageName) || !state.allowedPackages.includes(packageName)) {
+    return state;
+  }
+
+  const currentProtected = Boolean(state.allowedApps?.[packageName]?.passwordProtected);
+  const nextProtected = enabled !== undefined ? enabled : !currentProtected;
+  const nextAllowedApps = {
+    ...syncAllowedAppsMap(state.allowedPackages, state.allowedApps),
+    [packageName]: { passwordProtected: nextProtected },
+  };
+
+  return {
+    ...state,
+    allowedApps: nextAllowedApps,
+    events: appendEvent(
+      state.events,
+      `KioskPreferences.setAppPasswordProtected("${packageName}", ${nextProtected})`,
+      `${nextProtected ? 'Enabled' : 'Disabled'} App Access PIN protection for ${packageName}.`,
+      nextProtected ? 'enforced' : 'info',
+      timestamp
+    ),
+  };
+}
+
+export function verifyAppAccessPin(
+  state: KioskState,
+  packageName: string,
+  candidatePin: string,
+  timestamp = '08:31:10',
+  nowMs = Date.now()
+): { nextState: KioskState; verified: boolean; lockedOutSeconds?: number } {
+  const remaining = getPinLockoutRemainingSeconds(state, nowMs);
+  if (remaining > 0) {
+    return {
+      verified: false,
+      lockedOutSeconds: remaining,
+      nextState: {
+        ...state,
+        events: appendEvent(
+          state.events,
+          `AppAccessGate.verifyPin("${packageName}", ****) -> LOCKED (${remaining}s)`,
+          `App Access PIN entry temporarily locked for ${remaining}s after repeated failed attempts.`,
+          'blocked',
+          timestamp
+        ),
+      },
+    };
+  }
+
+  if (candidatePin !== state.adminPin) {
+    const nextAttempts = (state.failedPinAttempts ?? 0) + 1;
+    const triggerLockout = nextAttempts >= MAX_FAILED_PIN_ATTEMPTS;
+    const lockedUntilMs = triggerLockout
+      ? Math.max(state.pinLockedUntilMs ?? 0, nowMs + PIN_LOCKOUT_DURATION_MS)
+      : state.pinLockedUntilMs ?? 0;
+
+    const failedBase: KioskState = {
+      ...state,
+      failedPinAttempts: triggerLockout ? 0 : nextAttempts,
+      pinLockedUntilMs: lockedUntilMs,
+      events: appendEvent(
+        state.events,
+        triggerLockout
+          ? `AppAccessGate.verifyPin("${packageName}", ****) -> LOCKOUT_30S`
+          : `AppAccessGate.verifyPin("${packageName}", ****) -> false (${nextAttempts}/${MAX_FAILED_PIN_ATTEMPTS})`,
+        triggerLockout
+          ? `Too many failed App Access PIN attempts for ${packageName}. Security cooldown active for 30 seconds.`
+          : `Rejected invalid App Access PIN attempt for ${packageName} (${nextAttempts}/${MAX_FAILED_PIN_ATTEMPTS}).`,
+        'blocked',
+        timestamp
+      ),
+    };
+
+    const afterTamper = recordBypassAttempt(
+      failedBase,
+      `Invalid App Access PIN (${packageName}, ${nextAttempts}/${MAX_FAILED_PIN_ATTEMPTS})`,
+      4,
+      timestamp,
+      nowMs
+    );
+    const totalLockRemaining = getPinLockoutRemainingSeconds(afterTamper, nowMs);
+
+    return {
+      verified: false,
+      lockedOutSeconds: totalLockRemaining > 0 ? totalLockRemaining : undefined,
+      nextState: afterTamper,
+    };
+  }
+
+  return {
+    verified: true,
+    nextState: {
+      ...state,
+      failedPinAttempts: 0,
+      pinLockedUntilMs: 0,
+      events: appendEvent(
+        state.events,
+        `AppAccessGate.verifyPin("${packageName}", ****) -> true`,
+        `Verified App Access PIN to launch ${packageName}.`,
+        'allowed',
+        timestamp
+      ),
+    },
   };
 }
 
@@ -1419,6 +1598,7 @@ export function setKioskOperationMode(
     kioskMode: mode,
     singleAppPackage: nextSinglePkg,
     allowedPackages: nextAllowed,
+    allowedApps: syncAllowedAppsMap(nextAllowed, state.allowedApps),
   };
 
   return {
@@ -1478,6 +1658,7 @@ export function toggleHardwarePolicy(
     dateTimeLocked: `dpm.${nextValue ? 'addUserRestriction' : 'clearUserRestriction'}(DISALLOW_CONFIG_DATE_TIME)`,
     screenCaptureDisabled: `dpm.setScreenCaptureDisabled(admin, ${nextValue})`,
     keepScreenAwake: `window.${nextValue ? 'addFlags' : 'clearFlags'}(FLAG_KEEP_SCREEN_ON)`,
+    blockPasswordClipboard: `PinEditText.configureClipboardAndSelection(${!nextValue})`,
   };
 
   const updated: KioskState = {
@@ -1486,6 +1667,35 @@ export function toggleHardwarePolicy(
     events: appendEvent(
       state.events,
       apiNameMap[key],
+      `${key} set to ${nextValue}.`,
+      nextValue ? 'enforced' : 'info',
+      timestamp
+    ),
+  };
+  return recordAdminSettingMutation(updated, `${key}=${nextValue}`, timestamp, nowMs);
+}
+
+export function toggleAdminRestriction(
+  state: KioskState,
+  key: RestrictionKey,
+  enabled?: boolean,
+  timestamp = '08:31:24',
+  nowMs = Date.now()
+): KioskState {
+  const current = state.adminRestrictions ?? DEFAULT_ADMIN_RESTRICTIONS;
+  const nextValue = enabled !== undefined ? enabled : !current[key];
+  const nextRestrictions: Record<RestrictionKey, boolean> = {
+    ...current,
+    [key]: nextValue,
+  };
+
+  const apiCall = `dpm.${nextValue ? 'addUserRestriction' : 'clearUserRestriction'}(admin, UserManager.${key})`;
+  const updated: KioskState = {
+    ...state,
+    adminRestrictions: nextRestrictions,
+    events: appendEvent(
+      state.events,
+      apiCall,
       `${key} set to ${nextValue}.`,
       nextValue ? 'enforced' : 'info',
       timestamp
@@ -1531,6 +1741,7 @@ export function toggleBlockerShield(
   const apiLabelMap: Record<BlockerShieldToggleKey, string> = {
     disablePornOnBrowsers: `dpm.setApplicationRestrictions("com.android.chrome", SafeSearch=${nextValue}, Incognito=${!nextValue})`,
     blockInAppBrowsers: `KioskGuardAccessibilityService.blockInAppBrowsers(${nextValue}, whitelist=${current.inAppBrowserWhitelist.length})`,
+    blockAllInAppBrowsers: `KioskGuardAccessibilityService.blockAllInAppBrowsers(${nextValue})`,
     blockUnsupportedBrowsers: `dpm.setPackagesSuspended(UNSUPPORTED_BROWSERS, ${nextValue})`,
     blockShortFormFeeds: `KioskGuardAccessibilityService.blockShortFormFeeds(${nextValue})`,
   };
@@ -1683,14 +1894,38 @@ export function testInAppBrowserAccess(
   nowMs = Date.now()
 ): { nextState: KioskState; allowed: boolean; reason: string } {
   const shields = state.blockerShields ?? DEFAULT_BLOCKER_SHIELDS;
+  const isOwnLauncher = packageName === 'com.kiosk.launcher';
   const whitelisted =
-    packageName === 'com.kiosk.launcher' ||
+    isOwnLauncher ||
     shields.inAppBrowserWhitelist.some(
       (pkg) => pkg.trim().toLowerCase() === packageName.trim().toLowerCase()
     );
 
-  if (!shields.blockInAppBrowsers || whitelisted) {
-    const reason = !shields.blockInAppBrowsers
+  if (!isOwnLauncher && shields.blockAllInAppBrowsers) {
+    const reason = `Blocked embedded In-App Browser (WebView/CustomTab) inside ${packageName} — Disable All In-App Browsers is active.`;
+    const blocked: KioskState = {
+      ...state,
+      blockedAttemptsToday: (state.blockedAttemptsToday ?? 0) + 1,
+      blockedNotice: reason,
+      events: appendEvent(
+        state.events,
+        `KioskGuardAccessibilityService.blockAllInAppBrowsers("${packageName}")`,
+        reason,
+        'blocked',
+        timestamp
+      ),
+    };
+    return {
+      allowed: false,
+      reason,
+      nextState: recordBypassAttempt(blocked, `In-app WebView attempt: ${packageName}`, 6, timestamp, nowMs),
+    };
+  }
+
+  if (isOwnLauncher || !shields.blockInAppBrowsers || whitelisted) {
+    const reason = isOwnLauncher
+      ? `Allowed In-App Browser inside ${packageName} (Ironclax OS launcher is always exempt).`
+      : !shields.blockInAppBrowsers
       ? `Allowed In-App Browser inside ${packageName} (In-App Browser Shield is off).`
       : `Allowed In-App Browser inside ${packageName} (package is on Admin In-App Whitelist).`;
     return {

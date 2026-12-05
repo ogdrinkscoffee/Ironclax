@@ -34,7 +34,38 @@ service cloud.firestore {
     function isStringListBounded(arr, maxLen) {
       return arr is list
         && arr.size() <= maxLen
-        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 160));
+        && (arr.size() == 0
+          || (arr[0] is string && arr[0].size() <= 160
+            && arr[arr.size() - 1] is string && arr[arr.size() - 1].size() <= 160));
+    }
+
+    // Optional on purpose: a snapshot written before per-app passwords existed has
+    // no `protectedPackages`, and requiring it would reject that device's next
+    // write. Absence is valid; a present value must still be a bounded string list.
+    function isAbsentOrStringListBounded(data, field, maxLen) {
+      return !(field in data) || isStringListBounded(data[field], maxLen);
+    }
+
+    function isMapListBounded(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0
+          || (arr[0] is map && arr[arr.size() - 1] is map));
+    }
+
+    function isValidNoteEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['id', 'title', 'htmlContent'])
+        && entry.id is string && entry.id.size() >= 1 && entry.id.size() <= 80
+        && entry.title is string && entry.title.size() <= 160
+        && entry.htmlContent is string && entry.htmlContent.size() <= 50000;
+    }
+
+    function isValidNotesList(arr) {
+      return arr is list
+        && arr.size() <= 100
+        && (arr.size() == 0
+          || (isValidNoteEntry(arr[0]) && isValidNoteEntry(arr[arr.size() - 1])));
     }
 
     function isValidUserAccount(data, userId) {
@@ -54,6 +85,22 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAdminRestrictions(ar) {
+      return ar is map
+        && ar.keys().hasAll([
+          'DISALLOW_SAFE_BOOT', 'DISALLOW_FACTORY_RESET',
+          'DISALLOW_ADD_USER', 'DISALLOW_APPS_CONTROL'
+        ])
+        && ar.keys().hasOnly([
+          'DISALLOW_SAFE_BOOT', 'DISALLOW_FACTORY_RESET',
+          'DISALLOW_ADD_USER', 'DISALLOW_APPS_CONTROL'
+        ])
+        && ar.DISALLOW_SAFE_BOOT is bool
+        && ar.DISALLOW_FACTORY_RESET is bool
+        && ar.DISALLOW_ADD_USER is bool
+        && ar.DISALLOW_APPS_CONTROL is bool;
+    }
+
     function isValidHardwareLocks(hw) {
       return hw is map
         && hw.keys().hasAll([
@@ -62,7 +109,8 @@ service cloud.firestore {
         ])
         && hw.keys().hasOnly([
           'statusBarDisabled', 'keyguardDisabled', 'cameraDisabled',
-          'usbTransferBlocked', 'dateTimeLocked', 'screenCaptureDisabled', 'keepScreenAwake'
+          'usbTransferBlocked', 'dateTimeLocked', 'screenCaptureDisabled', 'keepScreenAwake',
+          'blockPasswordClipboard'
         ])
         && hw.statusBarDisabled is bool
         && hw.keyguardDisabled is bool
@@ -70,7 +118,8 @@ service cloud.firestore {
         && hw.usbTransferBlocked is bool
         && hw.dateTimeLocked is bool
         && hw.screenCaptureDisabled is bool
-        && hw.keepScreenAwake is bool;
+        && hw.keepScreenAwake is bool
+        && (!('blockPasswordClipboard' in hw) || hw.blockPasswordClipboard is bool);
     }
 
     function isValidBlockerShields(bs) {
@@ -81,12 +130,13 @@ service cloud.firestore {
           'blockedKeywords', 'strictShieldLockUntilMs'
         ])
         && bs.keys().hasOnly([
-          'disablePornOnBrowsers', 'blockInAppBrowsers', 'inAppBrowserWhitelist',
+          'disablePornOnBrowsers', 'blockInAppBrowsers', 'blockAllInAppBrowsers', 'inAppBrowserWhitelist',
           'blockUnsupportedBrowsers', 'blockShortFormFeeds', 'familyDnsMode',
           'blockedKeywords', 'strictShieldLockUntilMs'
         ])
         && bs.disablePornOnBrowsers is bool
         && bs.blockInAppBrowsers is bool
+        && (!('blockAllInAppBrowsers' in bs) || bs.blockAllInAppBrowsers is bool)
         && isStringListBounded(bs.inAppBrowserWhitelist, 60)
         && bs.blockUnsupportedBrowsers is bool
         && bs.blockShortFormFeeds is bool
@@ -110,8 +160,8 @@ service cloud.firestore {
           'ownerId', 'deviceId', 'deviceLabel', 'platform', 'isOnline',
           'isDeviceOwner', 'kioskMode', 'singleAppPackage', 'kioskTitle',
           'activeScreen', 'lockTaskActive', 'adminPinSalt', 'adminPinHash',
-          'allowedPackages', 'allowedDomains', 'hardwareLocks', 'blockerShields',
-          'appTimeLimits', 'appUsageSeconds', 'downtimeSchedule',
+          'allowedPackages', 'allowedDomains', 'adminRestrictions', 'hardwareLocks',
+          'blockerShields', 'appTimeLimits', 'appUsageSeconds', 'downtimeSchedule',
           'focusBlockUntilMs', 'panicLockUntilMs', 'panicCount',
           'blockedAttemptsToday', 'tamperWarningsCount', 'tamperEscalationTier',
           'pinLockedUntilMs', 'lastModifiedBy', 'createdAt', 'updatedAt'
@@ -120,8 +170,8 @@ service cloud.firestore {
           'ownerId', 'deviceId', 'deviceLabel', 'platform', 'isOnline',
           'isDeviceOwner', 'kioskMode', 'singleAppPackage', 'kioskTitle',
           'activeScreen', 'lockTaskActive', 'adminPinSalt', 'adminPinHash',
-          'allowedPackages', 'allowedDomains', 'hardwareLocks', 'blockerShields',
-          'appTimeLimits', 'appUsageSeconds', 'downtimeSchedule',
+          'allowedPackages', 'protectedPackages', 'allowedDomains', 'adminRestrictions', 'hardwareLocks',
+          'blockerShields', 'appTimeLimits', 'appUsageSeconds', 'downtimeSchedule',
           'focusBlockUntilMs', 'panicLockUntilMs', 'panicCount',
           'blockedAttemptsToday', 'tamperWarningsCount', 'tamperEscalationTier',
           'pinLockedUntilMs', 'lastModifiedBy', 'createdAt', 'updatedAt'
@@ -143,7 +193,9 @@ service cloud.firestore {
         && data.adminPinSalt is string && data.adminPinSalt.size() >= 16 && data.adminPinSalt.size() <= 64
         && data.adminPinHash is string && data.adminPinHash.size() == 64 && data.adminPinHash.matches('^[a-f0-9]{64}$')
         && isStringListBounded(data.allowedPackages, 120)
+        && isAbsentOrStringListBounded(data, 'protectedPackages', 120)
         && isStringListBounded(data.allowedDomains, 120)
+        && isValidAdminRestrictions(data.adminRestrictions)
         && isValidHardwareLocks(data.hardwareLocks)
         && isValidBlockerShields(data.blockerShields)
         && data.appTimeLimits is map && data.appTimeLimits.size() <= 100
@@ -165,15 +217,13 @@ service cloud.firestore {
       return data.keys().hasAll([
           'ownerId', 'profileId', 'cleanStreakDays', 'longestCleanStreakDays',
           'lastCleanCheckInDate', 'cleanCheckInDates', 'urgeVictories',
-          'whyIStarted', 'affirmations', 'activeAffirmationIndex',
-          'lastAffirmationCommittedDate', 'focusSessions', 'habits',
+          'whyIStarted', 'focusSessions', 'habits',
           'tasks', 'goals', 'notes', 'lastUpdatedSource', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'ownerId', 'profileId', 'cleanStreakDays', 'longestCleanStreakDays',
           'lastCleanCheckInDate', 'cleanCheckInDates', 'urgeVictories',
-          'whyIStarted', 'affirmations', 'activeAffirmationIndex',
-          'lastAffirmationCommittedDate', 'focusSessions', 'habits',
+          'whyIStarted', 'focusSessions', 'habits',
           'tasks', 'goals', 'notes', 'lastUpdatedSource', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
@@ -187,14 +237,11 @@ service cloud.firestore {
         && isStringListBounded(data.cleanCheckInDates, 400)
         && data.urgeVictories is number && data.urgeVictories >= 0 && data.urgeVictories <= 1000000
         && data.whyIStarted is string && data.whyIStarted.size() <= 2000
-        && data.affirmations is list && data.affirmations.size() <= 80 && (data.affirmations.size() == 0 || data.affirmations[0] is map)
-        && data.activeAffirmationIndex is number && data.activeAffirmationIndex >= 0 && data.activeAffirmationIndex <= 1000
-        && data.lastAffirmationCommittedDate is string && data.lastAffirmationCommittedDate.size() <= 20
-        && data.focusSessions is list && data.focusSessions.size() <= 200 && (data.focusSessions.size() == 0 || data.focusSessions[0] is map)
-        && data.habits is list && data.habits.size() <= 80 && (data.habits.size() == 0 || data.habits[0] is map)
-        && data.tasks is list && data.tasks.size() <= 150 && (data.tasks.size() == 0 || data.tasks[0] is map)
-        && data.goals is list && data.goals.size() <= 50 && (data.goals.size() == 0 || data.goals[0] is map)
-        && data.notes is list && data.notes.size() <= 100 && (data.notes.size() == 0 || data.notes[0] is map)
+        && isMapListBounded(data.focusSessions, 200)
+        && isMapListBounded(data.habits, 80)
+        && isMapListBounded(data.tasks, 150)
+        && isMapListBounded(data.goals, 50)
+        && isValidNotesList(data.notes)
         && data.lastUpdatedSource is string && data.lastUpdatedSource in ['mobile_app', 'web_simulator', 'pc_web']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -244,22 +291,23 @@ service cloud.firestore {
               && incoming().diff(existing()).affectedKeys().hasOnly([
                 'deviceLabel', 'platform', 'isOnline', 'isDeviceOwner', 'kioskMode',
                 'singleAppPackage', 'kioskTitle', 'activeScreen', 'lockTaskActive',
-                'adminPinSalt', 'adminPinHash', 'allowedPackages', 'allowedDomains',
-                'hardwareLocks', 'blockerShields', 'appTimeLimits', 'appUsageSeconds',
-                'downtimeSchedule', 'focusBlockUntilMs', 'panicLockUntilMs', 'panicCount',
-                'blockedAttemptsToday', 'tamperWarningsCount', 'tamperEscalationTier',
-                'pinLockedUntilMs', 'lastModifiedBy', 'updatedAt'
+                'adminPinSalt', 'adminPinHash', 'allowedPackages', 'protectedPackages', 'allowedDomains',
+                'adminRestrictions', 'hardwareLocks', 'blockerShields', 'appTimeLimits',
+                'appUsageSeconds', 'downtimeSchedule', 'focusBlockUntilMs', 'panicLockUntilMs',
+                'panicCount', 'blockedAttemptsToday', 'tamperWarningsCount',
+                'tamperEscalationTier', 'pinLockedUntilMs', 'lastModifiedBy', 'updatedAt'
               ])
             )
             ||
             (
               incoming().lastModifiedBy == 'pc_web'
               && incoming().diff(existing()).affectedKeys().hasOnly([
-                'kioskMode', 'singleAppPackage', 'kioskTitle', 'allowedPackages',
-                'allowedDomains', 'hardwareLocks', 'blockerShields', 'appTimeLimits',
-                'appUsageSeconds', 'downtimeSchedule', 'focusBlockUntilMs', 'panicLockUntilMs',
-                'blockedAttemptsToday', 'tamperWarningsCount', 'tamperEscalationTier',
-                'pinLockedUntilMs', 'adminPinSalt', 'adminPinHash', 'lastModifiedBy', 'updatedAt'
+                'kioskMode', 'singleAppPackage', 'kioskTitle', 'allowedPackages', 'protectedPackages',
+                'allowedDomains', 'adminRestrictions', 'hardwareLocks', 'blockerShields',
+                'appTimeLimits', 'appUsageSeconds', 'downtimeSchedule', 'focusBlockUntilMs',
+                'panicLockUntilMs', 'blockedAttemptsToday', 'tamperWarningsCount',
+                'tamperEscalationTier', 'pinLockedUntilMs', 'adminPinSalt', 'adminPinHash',
+                'lastModifiedBy', 'updatedAt'
               ])
             )
           );
@@ -287,8 +335,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'cleanStreakDays', 'longestCleanStreakDays', 'lastCleanCheckInDate',
-            'cleanCheckInDates', 'urgeVictories', 'whyIStarted', 'affirmations',
-            'activeAffirmationIndex', 'lastAffirmationCommittedDate', 'focusSessions',
+            'cleanCheckInDates', 'urgeVictories', 'whyIStarted', 'focusSessions',
             'habits', 'tasks', 'goals', 'notes', 'lastUpdatedSource', 'updatedAt'
           ]);
         allow delete: if false;

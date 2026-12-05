@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Copy, Terminal } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { EASE_SETTLE } from './MotionPrimitives';
+import { useI18n } from '../i18n/LocaleProvider';
 
 interface CommandStep {
   id: string;
@@ -10,27 +13,15 @@ interface CommandStep {
 
 const STEPS: CommandStep[] = [
   {
-    id: 'ci-build',
-    title: 'Build the APK in CI',
-    hint: 'Upload the downloaded project to GitHub and run the bundled workflow — no Android Studio needed.',
-    command: 'gh workflow run build-apk.yml && gh run download -n KioskOS-debug-apk',
-  },
-  {
-    id: 'local-build',
-    title: 'Or build locally',
-    hint: 'Open android-kiosk-launcher in Android Studio, or run the helper script with JDK 17 and the Android SDK.',
-    command: 'bash build-apk.sh',
-  },
-  {
     id: 'install',
-    title: 'Install on a factory-reset device',
-    hint: 'The device must have no Google or user accounts before it can become Device Owner.',
-    command: 'adb install -r app/build/outputs/apk/debug/app-debug.apk',
+    title: 'Install IronclaxOS.apk on a factory-reset device',
+    hint: 'Use the Download APK button first. The device must have no Google or user accounts before it can become Device Owner.',
+    command: 'adb install -r IronclaxOS.apk',
   },
   {
     id: 'device-owner',
     title: 'Set Device Owner',
-    hint: 'Enforces DISALLOW_SAFE_BOOT, DISALLOW_FACTORY_RESET, DISALLOW_ADD_USER and DISALLOW_APPS_CONTROL immediately.',
+    hint: 'Grants the admin APIs. Kiosk locks start once Ironclax OS is the Home app (Admin → Default launcher), so a device you keep using stays untouched.',
     command: 'adb shell dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver',
   },
   {
@@ -77,31 +68,51 @@ const MATRIX: { requirement: string; implementation: string }[] = [
     requirement: 'Reboot resilience',
     implementation: 'LOCKED_BOOT_COMPLETED receiver and full configChanges handling',
   },
-  {
-    requirement: 'APK pipeline',
-    implementation: 'Bundled build-apk.yml workflow and build-apk.sh',
-  },
 ];
 
 export const AdbProvisioningView: React.FC = () => {
+  const { tr } = useI18n();
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleCopy = async (id: string, command: string) => {
+    setCopyError(null);
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+      setCopyError(tr('Clipboard access is unavailable in this browser. Copy the command manually.'));
+      return;
+    }
     try {
       await navigator.clipboard.writeText(command);
       setCopiedId(id);
-      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(
+        () => setCopiedId((prev) => (prev === id ? null : prev)),
+        1800
+      );
     } catch {
-      // Clipboard blocked; ignore silently
+      setCopyError(tr('Clipboard permission denied. Select and copy the command manually.'));
     }
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <section aria-labelledby="adb-provisioning-heading" className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Provision a device</h2>
+        <h2 id="adb-provisioning-heading" className="font-display text-xl font-bold text-slate-900 dark:text-white">
+          {tr("Provision a device")}
+        </h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Six steps from source to a locked-down phone running{' '}
+          {tr("Four steps after downloading IronclaxOS.apk to lock down a phone running")}{' '}
           <span className="font-mono text-[13px] text-slate-800 dark:text-slate-200">
             com.kiosk.launcher
           </span>
@@ -109,47 +120,88 @@ export const AdbProvisioningView: React.FC = () => {
         </p>
       </div>
 
+      {copyError && (
+        <p
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+        >
+          {copyError}
+        </p>
+      )}
+
+      <div aria-live="polite" className="sr-only">
+        {copiedId ? tr('Copied command to clipboard') : ''}
+      </div>
+
       <ol className="surface divide-y divide-slate-200/80 dark:divide-white/10">
         {STEPS.map((step, index) => (
-          <li key={step.id} className="px-5 py-4">
+          <motion.li
+            key={step.id}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: index * 0.045, ease: EASE_SETTLE }}
+            className="px-4 py-4 sm:px-5"
+          >
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                {index + 1}
+              <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/90 bg-gradient-to-b from-white to-slate-100 font-mono text-[11px] font-bold tabular-nums text-slate-700 shadow-xs dark:border-white/15 dark:from-white/10 dark:to-white/[0.03] dark:text-sky-300">
+                {String(index + 1).padStart(2, '0')}
               </span>
               <div className="min-w-0 flex-1">
                 <h3 className="text-[13px] font-semibold text-slate-900 dark:text-white">
-                  {step.title}
+                  {tr(step.title)}
                 </h3>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                  {step.hint}
+                  {tr(step.hint)}
                 </p>
-                <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-white/10 dark:bg-black/40">
+                <div className="mt-2.5 flex items-center gap-2 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-white/10 dark:bg-black/40">
                   <Terminal className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                  <code className="min-w-0 flex-1 truncate text-[11px] text-slate-800 dark:text-slate-200">
+                  <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-[11px] text-slate-800 dark:text-slate-200">
                     {step.command}
                   </code>
-                  <button
+                  <motion.button
                     type="button"
-                    onClick={() => handleCopy(step.id, step.command)}
-                    aria-label={`Copy command for ${step.title}`}
-                    className="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
+                    whileTap={{ scale: 0.9 }}
+                    transition={{ duration: 0.12, ease: EASE_SETTLE }}
+                    onClick={() => void handleCopy(step.id, step.command)}
+                    aria-label={`${tr('Copy command for')} ${tr(step.title)}`}
+                    className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-md p-1.5 text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
                   >
-                    {copiedId === step.id ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                  </button>
+                    <AnimatePresence mode="wait" initial={false}>
+                      {copiedId === step.id ? (
+                        <motion.span
+                          key="copied"
+                          initial={{ scale: 0.6, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.6, opacity: 0 }}
+                          transition={{ duration: 0.14, ease: EASE_SETTLE }}
+                          className="inline-flex"
+                        >
+                          <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                        </motion.span>
+                      ) : (
+                        <motion.span
+                          key="copy"
+                          initial={{ scale: 0.6, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.6, opacity: 0 }}
+                          transition={{ duration: 0.14, ease: EASE_SETTLE }}
+                          className="inline-flex"
+                        >
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                  </motion.button>
                 </div>
               </div>
             </div>
-          </li>
+          </motion.li>
         ))}
       </ol>
 
-      <details className="surface group px-5 py-4">
+      <details className="surface group px-4 py-4 sm:px-5">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-semibold text-slate-900 dark:text-white">
-          Verification matrix
+          {tr("Verification matrix")}
           <ChevronDown
             className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180"
             aria-hidden="true"
@@ -157,15 +209,15 @@ export const AdbProvisioningView: React.FC = () => {
         </summary>
         <dl className="mt-4 space-y-3">
           {MATRIX.map((row) => (
-            <div key={row.requirement}>
+            <div key={tr(row.requirement)}>
               <dt className="text-xs font-medium text-slate-900 dark:text-slate-100">
-                {row.requirement}
+                {tr(row.requirement)}
               </dt>
-              <dd className="text-xs text-slate-500 dark:text-slate-400">{row.implementation}</dd>
+              <dd className="text-xs text-slate-500 dark:text-slate-400 break-words">{tr(row.implementation)}</dd>
             </div>
           ))}
         </dl>
       </details>
-    </div>
+    </section>
   );
 };

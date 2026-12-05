@@ -12,9 +12,17 @@
     <color name="accent_soft">#0B3B36</color>
     <color name="success">#34D399</color>
     <color name="divider">#1E293B</color>
+    <color name="divider_rim">#2B3B52</color>
+    <color name="surface_elevated">#141D2B</color>
+    <color name="card_shadow">#70000000</color>
     <color name="danger">#F87171</color>
     <color name="pill_bg">#151E29</color>
     <color name="chip_bg">#151E29</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
+    <color name="btn_dark_bg">#090E17</color>
+    <color name="btn_dark_secondary_bg">#0D1522</color>
+    <color name="btn_dark_fg">#F8FAFC</color>
+    <color name="segmented_unchecked_bg">#1E293B</color>
+    <color name="nav_active">#2DD4BF</color>
 </resources>

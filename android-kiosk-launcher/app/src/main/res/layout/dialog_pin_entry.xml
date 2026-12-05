@@ -7,42 +7,94 @@
     android:paddingTop="4dp"
     android:paddingEnd="24dp">
 
-    <TextView
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="4-digit PIN"
-        android:textColor="@color/text_secondary"
-        android:textSize="12sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-    <EditText
-        android:id="@+id/pinInput"
+        <TextView
+            android:id="@+id/pinFieldLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/pin_label_passcode"
+            android:textAlignment="viewStart"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/pinCharCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:textColor="@color/text_secondary"
+            android:textDirection="ltr"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/pinInputRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:backgroundTint="@color/divider"
-        android:gravity="center"
-        android:hint="••••"
-        android:inputType="number|numberPassword"
-        android:maxLength="4"
-        android:textColor="@color/text_primary"
-        android:textColorHint="@color/text_secondary"
-        android:textSize="24sp" />
+        android:background="@drawable/bg_input_rounded"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="6dp"
+        android:paddingBottom="4dp">
+
+        <com.kiosk.launcher.ui.PinEditText
+            android:id="@+id/pinInput"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@null"
+            android:ellipsize="none"
+            android:gravity="center_vertical|start"
+            android:hint="@string/pin_hint"
+            android:imeOptions="actionDone"
+            android:inputType="textPassword"
+            android:maxLength="50"
+            android:maxLines="1"
+            android:minHeight="42dp"
+            android:scrollHorizontally="true"
+            android:singleLine="true"
+            android:textAlignment="viewStart"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            android:textDirection="ltr"
+            android:textSize="16sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pinShowToggle"
+            style="@style/Widget.IronclaxOS.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:text="@string/show" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/pinError"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="Incorrect PIN"
+        android:text="@string/pin_error_incorrect"
+        android:textAlignment="viewStart"
         android:textColor="@color/danger"
         android:textSize="12sp"
         android:visibility="gone" />
 
     <TextView
+        android:id="@+id/pinHelper"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:text="Default PIN is 1234 until you change it in Admin."
+        android:text="@string/pin_helper_default"
+        android:textAlignment="viewStart"
         android:textColor="@color/text_secondary"
         android:textSize="11sp" />
 </LinearLayout>

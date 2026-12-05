@@ -1,11 +1,15 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --font-display: "Outfit", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
 @layer base {
   :root {
     --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-    --page-bg: #f6f7f9;
+    --page-bg: #f3f5f8;
     --page-fg: #0b1220;
   }
 
@@ -16,6 +20,8 @@
   body {
     font-family: var(--font-sans);
     background-color: var(--page-bg);
+    background-image: radial-gradient(circle at 18% 0%, rgb(14 165 233 / 0.06), transparent 46%),
+      radial-gradient(circle at 86% 10%, rgb(15 23 42 / 0.04), transparent 38%);
     color: var(--page-fg);
     font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
@@ -23,18 +29,37 @@
     transition: background-color 150ms ease, color 150ms ease;
   }
 
+  /* Arabic gets its own stack and no negative tracking, which breaks Arabic joins. */
+  html[dir="rtl"] body {
+    font-family: "Noto Kufi Arabic", var(--font-sans);
+    font-feature-settings: normal;
+  }
+
   html.dark body {
     --page-bg: #070b11;
     --page-fg: #e7ecf3;
+    background-image: radial-gradient(circle at 18% 0%, rgb(56 189 248 / 0.08), transparent 42%),
+      radial-gradient(circle at 86% 12%, rgb(14 165 233 / 0.05), transparent 36%);
   }
 
-  /* Tight, balanced headings; mono is reserved for code and machine values. */
+  /* Tight, balanced display headings; mono is reserved for code, PINs, and telemetry. */
   h1,
   h2,
   h3,
-  h4 {
-    letter-spacing: -0.02em;
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
     text-wrap: balance;
+  }
+
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] h4,
+  html[dir="rtl"] .font-display {
+    font-family: "Noto Kufi Arabic", var(--font-sans);
+    letter-spacing: 0;
   }
 
   p {
@@ -77,29 +102,357 @@
 }
 
 @layer components {
-  /* One surface treatment for every card in the app. */
+  /* Tactile 3D spatial surface with crisp specular top edge & layered elevation */
   .surface {
-    @apply rounded-xl border border-slate-200/80 bg-white dark:border-white/10 dark:bg-[#0d131b];
+    @apply rounded-2xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50/75 dark:border-white/[0.11] dark:from-[#121a26] dark:to-[#0c121b];
+    box-shadow:
+      0 1px 0 0 rgb(255 255 255 / 0.9) inset,
+      0 1px 2px 0 rgb(15 23 42 / 0.05),
+      0 10px 24px -10px rgb(15 23 42 / 0.11),
+      0 2px 6px -1px rgb(15 23 42 / 0.05);
+  }
+
+  html.dark .surface {
+    box-shadow:
+      0 1px 0 0 rgb(255 255 255 / 0.08) inset,
+      0 -1px 0 0 rgb(0 0 0 / 0.45) inset,
+      0 16px 32px -12px rgb(0 0 0 / 0.65),
+      0 3px 8px -2px rgb(0 0 0 / 0.45);
   }
 
   .surface-muted {
-    @apply rounded-xl border border-slate-200/70 bg-slate-50/80 dark:border-white/10 dark:bg-white/[0.03];
+    @apply rounded-xl border border-slate-200/80 bg-slate-100/70 dark:border-white/[0.08] dark:bg-white/[0.035];
+    box-shadow:
+      0 1px 2px 0 rgb(15 23 42 / 0.05) inset,
+      0 1px 0 0 rgb(255 255 255 / 0.7);
+  }
+
+  html.dark .surface-muted {
+    box-shadow:
+      0 1px 3px 0 rgb(0 0 0 / 0.45) inset,
+      0 1px 0 0 rgb(255 255 255 / 0.04);
+  }
+
+  .spatial-tilt {
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400;
+    @apply font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400;
   }
 
   .stat-value {
-    @apply text-2xl font-semibold tabular-nums tracking-tight text-slate-900 dark:text-white;
+    @apply font-display text-2xl font-bold tabular-nums tracking-tight text-slate-900 dark:text-white;
   }
 
   .btn-primary {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200;
+    @apply relative overflow-hidden inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-800 bg-gradient-to-b from-slate-800 to-slate-950 px-3.5 text-[13px] font-semibold text-white transition-[transform,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:from-slate-700 hover:to-slate-900 dark:border-sky-300/40 dark:from-white dark:to-slate-200 dark:text-slate-950 dark:hover:from-white dark:hover:to-slate-100;
+    will-change: transform;
+  }
+
+  .btn-primary::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      110deg,
+      transparent 25%,
+      rgb(255 255 255 / 0.22) 50%,
+      transparent 75%
+    );
+    transform: translate3d(-125%, 0, 0);
+    transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+
+  .dark .btn-primary::after {
+    background: linear-gradient(
+      110deg,
+      transparent 25%,
+      rgb(15 23 42 / 0.14) 50%,
+      transparent 75%
+    );
   }
 
   .btn-quiet {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08];
+    @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200/90 bg-gradient-to-b from-white to-slate-50 px-3 text-[13px] font-medium text-slate-700 transition-[transform,background-color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-slate-50 dark:border-white/10 dark:from-[#151f2d] dark:to-[#101823] dark:text-slate-200 dark:hover:from-[#192536] dark:hover:to-[#121c29];
+    will-change: transform;
+  }
+}
+
+/* 3D Tactile Keycap Mode (default when data-button-style is not "2d") */
+html:not([data-button-style="2d"]) :where(
+  button:not(:disabled):not([data-no-keycap]):not([role="menuitemradio"]):not(.recharts-wrapper button),
+  a.btn-primary,
+  a.btn-quiet
+) {
+  transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: center;
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.72) inset,
+    0 2.5px 0 0 rgb(148 163 184 / 0.55),
+    0 5px 10px -3px rgb(15 23 42 / 0.1);
+}
+
+html.dark:not([data-button-style="2d"]) :where(
+  button:not(:disabled):not([data-no-keycap]):not([role="menuitemradio"]):not(.recharts-wrapper button),
+  a.btn-primary,
+  a.btn-quiet
+) {
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.1) inset,
+    0 2.5px 0 0 rgb(2 6 23 / 0.85),
+    0 6px 14px -4px rgb(0 0 0 / 0.45);
+}
+
+html:not([data-button-style="2d"]) :where(
+  button:not(:disabled):not([data-no-keycap]):not([role="menuitemradio"]):not(.recharts-wrapper button),
+  a.btn-primary,
+  a.btn-quiet
+):hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+html:not([data-button-style="2d"]) :where(
+  button:not(:disabled):not([data-no-keycap]):not([role="menuitemradio"]):not(.recharts-wrapper button),
+  a.btn-primary,
+  a.btn-quiet
+):active {
+  transform: translate3d(0, 2px, 0) scale3d(0.985, 0.985, 1);
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.45) inset,
+    0 1px 0 0 rgb(148 163 184 / 0.45),
+    0 2px 4px -2px rgb(15 23 42 / 0.12);
+}
+
+html.dark:not([data-button-style="2d"]) :where(
+  button:not(:disabled):not([data-no-keycap]):not([role="menuitemradio"]):not(.recharts-wrapper button),
+  a.btn-primary,
+  a.btn-quiet
+):active {
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.06) inset,
+    0 1px 0 0 rgb(2 6 23 / 0.85),
+    0 2px 5px -2px rgb(0 0 0 / 0.45);
+}
+
+html:not([data-button-style="2d"]) .btn-primary:not(:disabled) {
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.24) inset,
+    0 3px 0 0 #020617,
+    0 10px 20px -6px rgb(15 23 42 / 0.35);
+}
+
+html.dark:not([data-button-style="2d"]) .btn-primary:not(:disabled) {
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.85) inset,
+    0 3px 0 0 #94a3b8,
+    0 10px 22px -6px rgb(2 132 199 / 0.28);
+}
+
+html:not([data-button-style="2d"]) .btn-primary:not(:disabled):hover {
+  transform: translate3d(0, -1.5px, 0);
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.28) inset,
+    0 4px 0 0 #020617,
+    0 14px 26px -6px rgb(2 132 199 / 0.3);
+}
+
+html.dark:not([data-button-style="2d"]) .btn-primary:not(:disabled):hover {
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.9) inset,
+    0 4px 0 0 #94a3b8,
+    0 14px 26px -6px rgb(56 189 248 / 0.32);
+}
+
+html:not([data-button-style="2d"]) .btn-primary:not(:disabled):active {
+  transform: translate3d(0, 2px, 0) scale3d(0.985, 0.985, 1);
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.2) inset,
+    0 1px 0 0 #020617,
+    0 4px 8px -4px rgb(15 23 42 / 0.3);
+}
+
+html.dark:not([data-button-style="2d"]) .btn-primary:not(:disabled):active {
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.7) inset,
+    0 1px 0 0 #94a3b8,
+    0 4px 8px -4px rgb(2 132 199 / 0.25);
+}
+
+html:not([data-button-style="2d"]) .btn-primary:hover::after {
+  transform: translate3d(125%, 0, 0);
+}
+
+html:not([data-button-style="2d"]) .btn-quiet:not(:disabled) {
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.9) inset,
+    0 3px 0 0 rgb(203 213 225 / 0.95),
+    0 6px 12px -4px rgb(15 23 42 / 0.08);
+}
+
+html.dark:not([data-button-style="2d"]) .btn-quiet:not(:disabled) {
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.09) inset,
+    0 3px 0 0 rgb(2 6 23 / 0.85),
+    0 6px 14px -4px rgb(0 0 0 / 0.42);
+}
+
+html:not([data-button-style="2d"]) .btn-quiet:not(:disabled):active {
+  transform: translate3d(0, 2px, 0) scale3d(0.985, 0.985, 1);
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.7) inset,
+    0 1px 0 0 rgb(203 213 225 / 0.9),
+    0 2px 5px -2px rgb(15 23 42 / 0.08);
+}
+
+html.dark:not([data-button-style="2d"]) .btn-quiet:not(:disabled):active {
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.06) inset,
+    0 1px 0 0 rgb(2 6 23 / 0.85),
+    0 2px 6px -2px rgb(0 0 0 / 0.4);
+}
+
+/* 2D Flat Button Mode: crisp 1px borders, zero bevel ledge or vertical press travel */
+html[data-button-style="2d"] :where(
+  button:not(:disabled):not(.recharts-wrapper button),
+  a.btn-primary,
+  a.btn-quiet
+) {
+  box-shadow: none;
+  background-image: none;
+  background-color: #ffffff;
+  transform: none;
+  transition-property: opacity, background-color, border-color, color;
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
+}
+
+html.dark[data-button-style="2d"] :where(
+  button:not(:disabled):not(.recharts-wrapper button),
+  a.btn-primary,
+  a.btn-quiet
+) {
+  background-color: #141d2b;
+}
+
+html[data-button-style="2d"] .btn-primary {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+
+html.dark[data-button-style="2d"] .btn-primary {
+  background-color: #f1f5f9 !important;
+  color: #0b1220 !important;
+}
+
+html[data-button-style="2d"] .btn-quiet {
+  background-color: #ffffff !important;
+  color: #334155 !important;
+}
+
+html.dark[data-button-style="2d"] .btn-quiet {
+  background-color: #151e29 !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-button-style="2d"] :where(
+  button:not(:disabled):not(.recharts-wrapper button),
+  a.btn-primary,
+  a.btn-quiet
+):hover {
+  transform: none;
+  box-shadow: none;
+}
+
+html[data-button-style="2d"] :where(
+  button:not(:disabled):not(.recharts-wrapper button),
+  a.btn-primary,
+  a.btn-quiet
+):active {
+  transform: none;
+  opacity: 0.86;
+}
+
+html[data-button-style="2d"] .btn-primary::after {
+  display: none;
+}
+
+/* Universal low-specificity focus/switch feedback */
+:where([role="switch"]:not(:disabled)) {
+  transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: center;
+}
+
+/* Compositor-only 60fps graphic keyframes */
+@keyframes ironclax-orbit-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ironclax-orbit-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ironclax-sweep {
+  0% {
+    transform: translate3d(0, -100%, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(0, 100%, 0);
+    opacity: 0;
+  }
+}
+
+.gpu-orbit-cw {
+  animation: ironclax-orbit-cw 18s linear infinite;
+  will-change: transform;
+}
+
+.gpu-orbit-ccw {
+  animation: ironclax-orbit-ccw 26s linear infinite;
+  will-change: transform;
+}
+
+.gpu-sweep {
+  animation: ironclax-sweep 3.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .btn-primary::after {
+    display: none;
   }
 }
 
@@ -133,13 +486,13 @@
 
 .kiosk-rich-editor ul {
   list-style-type: disc;
-  padding-left: 1.5em;
+  padding-inline-start: 1.5em;
   margin: 0.45em 0;
 }
 
 .kiosk-rich-editor ol {
   list-style-type: decimal;
-  padding-left: 1.5em;
+  padding-inline-start: 1.5em;
   margin: 0.45em 0;
 }
 
@@ -169,7 +522,7 @@
 .kiosk-rich-editor td {
   border: 1px solid #cbd5e1;
   padding: 0.5em 0.7em;
-  text-align: left;
+  text-align: start;
   min-width: 80px;
 }
 
@@ -208,4 +561,54 @@
 
 .dark .kiosk-rich-editor hr {
   border-top-color: #334155;
+}
+
+/*
+ * Arabic must not inherit negative tracking: it squeezes the joins between
+ * letters. Kept outside @layer base so Tailwind's tracking-* utilities, which
+ * live in the utilities layer, cannot override it.
+ */
+html[dir="rtl"] h1,
+html[dir="rtl"] h2,
+html[dir="rtl"] h3,
+html[dir="rtl"] h4 {
+  /* Arabic glyphs carry tall ascenders, deep descenders and harakat that the
+     compact LTR leading cannot hold; without this the lines overlap. */
+  line-height: 1.5;
+}
+
+/* Compact LTR leading classes are too tight for Arabic script too. */
+html[dir="rtl"] .leading-tight,
+html[dir="rtl"] .leading-snug {
+  line-height: 1.45;
+}
+
+html[dir="rtl"] [class*="tracking-"],
+html[dir="rtl"] .eyebrow {
+  letter-spacing: 0;
+}
+
+html[dir="rtl"] .eyebrow {
+  font-family: "Noto Kufi Arabic", var(--font-sans);
+}
+
+/* RTL: mirror directional glyphs so "next" still points in reading direction. */
+html[dir="rtl"] svg.lucide-chevron-left,
+html[dir="rtl"] svg.lucide-chevron-right,
+html[dir="rtl"] svg.lucide-chevrons-left,
+html[dir="rtl"] svg.lucide-chevrons-right,
+html[dir="rtl"] svg.lucide-arrow-left,
+html[dir="rtl"] svg.lucide-arrow-right {
+  transform: scaleX(-1);
+}
+
+/* Progress and range inputs read right-to-left too. */
+html[dir="rtl"] input[type="range"] {
+  direction: rtl;
+}
+
+/* Charts plot numbers left-to-right; keep "50%" from flipping to "%50" in Arabic. */
+html[dir="rtl"] .recharts-cartesian-axis-tick-value,
+html[dir="rtl"] .recharts-label {
+  direction: ltr;
 }

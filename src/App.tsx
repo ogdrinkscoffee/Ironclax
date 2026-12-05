@@ -3,50 +3,45 @@
  * Proprietary and confidential. Unauthorized copying, reverse-engineering,
  * modification, or redistribution of this file is strictly prohibited.
  */
-import { LegalFooter } from './components/LegalFooter';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Cloud,
-  Download,
-  FileCode2,
-  MonitorSmartphone,
-  Moon,
-  ShieldCheck,
-  Smartphone,
-  Sun,
-  Terminal,
-  TrendingUp,
-} from 'lucide-react';
-import {
+  DocumentData,
+  QueryDocumentSnapshot,
   Timestamp,
   collection,
   doc,
   getDoc,
+  getDocs,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
-import { AndroidDeviceSimulator } from './components/AndroidDeviceSimulator';
-import { PolicyInspectorPanel } from './components/PolicyInspectorPanel';
-import { SelfImprovementWorkspace } from './components/SelfImprovementWorkspace';
-import { SourceExplorerView } from './components/SourceExplorerView';
-import { AdbProvisioningView } from './components/AdbProvisioningView';
-import { PolicySummary } from './components/PolicySummary';
-import { PcRemoteWorkspace } from './components/PcRemoteWorkspace';
-import { ANDROID_PROJECT_FILES } from './data/androidProjectFiles';
-import { buildZipArchive } from './utils/zipBuilder';
+import { AuthModal, AuthModalMode } from './components/AuthModal';
+import { DashboardSection, SignedInDashboard } from './components/SignedInDashboard';
+import { TURNSTILE_SITE_KEY } from './components/TurnstileChallenge';
+import { WelcomeScrollPage } from './components/WelcomeScrollPage';
+import { useI18n } from './i18n/LocaleProvider';
+import { APK_META } from './generated/apkMeta';
+import { evaluateSimulatorVersionReset } from './utils/stateReset';
 import {
-  OperationType,
   User,
   auth,
   db,
-  handleFirestoreError,
+  formatFirebaseAuthError,
   onAuthStateChanged,
+  refreshCurrentUser,
+  resendVerificationEmail,
+  sendPasswordReset,
+  signInWithEmailAccount,
   signInWithGoogleAccount,
   signOutAccount,
+  signUpWithEmailAccount,
   testConnection,
 } from './firebase';
 import {
@@ -62,63 +57,40 @@ import {
 } from './utils/cloudSyncEngine';
 import {
   BlockerShieldToggleKey,
-  DEFAULT_BLOCKER_SHIELDS,
-  DEFAULT_DOWNTIME_SCHEDULE,
-  DEFAULT_HARDWARE_LOCKS,
   DowntimeSchedule,
   FamilyDnsMode,
   HardwareLockPolicyKey,
-  KIOSK_BROWSER_PACKAGE,
   KioskOperationMode,
   KioskState,
-  PinGateTarget,
-  SELF_IMPROVEMENT_PACKAGE,
-  activateStrictShieldLock,
-  addCustomApp,
+  RestrictionKey,
   advanceAppUsage,
-  attemptUninstallApp,
   clearPanicLockdown,
   createInitialKioskState,
   ensureUsageDateCurrent,
   getLocalDateIso,
-  launchApp,
-  navigateKioskBrowser,
-  openPinGate,
   resetAppUsage,
   resetTamperDiagnostics,
-  returnToKioskHome,
-  setAdminSystemUnlock,
   setAppTimeLimit,
   setFamilyDnsMode,
   setFocusBlockSession,
   setKioskOperationMode,
   simulateDeviceReboot,
-  submitPin,
   testInAppBrowserAccess,
-  toggleAllowedApp,
+  toggleAdminRestriction,
   toggleBlockerShield,
   toggleDeviceOwnerMode,
   toggleHardwarePolicy,
   triggerPanicLockdown,
-  updateAdminPin,
-  updateAllowedDomains,
-  updateBlockedKeywords,
   updateDowntimeSchedule,
-  updateInAppBrowserWhitelist,
-  updateKioskTitle,
 } from './utils/kioskEngine';
 import {
   SelfImprovementState,
-  addCustomAffirmation,
   addGoal,
   addGoalMilestone,
   addHabit,
   addTask,
-  commitTodaysAffirmation,
   createInitialSelfImprovementState,
   createNote,
-  cycleAffirmation,
-  deleteAffirmation,
   deleteGoal,
   deleteHabit,
   deleteNote,
@@ -134,16 +106,19 @@ import {
   updateNote,
   updateWhyIStarted,
 } from './utils/selfImprovementEngine';
+import { parseSelfImprovementPayload, parseStoredKioskPayload } from './utils/validation';
 
-type WorkspaceTab = 'simulator' | 'growth' | 'policy' | 'pc' | 'source' | 'adb';
 type ThemeMode = 'light' | 'dark';
 
 const STORAGE_KEY = 'kioskos_simulator_state_v1';
+const STORAGE_VERSION_KEY = 'kioskos_state_version_v1';
 const SI_STORAGE_KEY = 'kioskos_self_improvement_v1';
 const PIN_SALT_STORAGE_KEY = 'kioskos_pin_salt_v1';
 const THEME_STORAGE_KEY = 'kioskos_theme_v1';
 const DEFAULT_DEVICE_ID = 'primary-kiosk';
 const DEFAULT_PROFILE_ID = 'main';
+const DEVICE_PAGE_SIZE = 20;
+const LOCAL_SAVE_DEBOUNCE_MS = 300;
 
 function loadInitialTheme(): ThemeMode {
   if (typeof window === 'undefined') return 'light';
@@ -193,85 +168,23 @@ function loadInitialState(): KioskState {
   }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
+    const storedVersion = window.localStorage.getItem(STORAGE_VERSION_KEY);
+    const resetCheck = evaluateSimulatorVersionReset({
+      storedVersion,
+      currentVersion: `${APK_META.version}+${APK_META.versionCode}`,
+      hasStoredSimulatorState: Boolean(raw),
+    });
+    if (storedVersion !== resetCheck.nextVersionMarker) {
+      window.localStorage.setItem(STORAGE_VERSION_KEY, resetCheck.nextVersionMarker);
+    }
+    if (resetCheck.shouldResetKioskState) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      return createInitialKioskState();
+    }
     if (!raw) return createInitialKioskState();
-    const parsed = JSON.parse(raw) as Partial<KioskState>;
-    const base = createInitialKioskState();
-    const migratedAllowed = Array.isArray(parsed.allowedPackages)
-      ? parsed.allowedPackages
-      : base.allowedPackages;
-    const migratedState: KioskState = {
-      ...base,
-      ...parsed,
-      hardwareLocks: {
-        ...DEFAULT_HARDWARE_LOCKS,
-        ...(parsed.hardwareLocks ?? {}),
-      },
-      blockerShields: {
-        ...DEFAULT_BLOCKER_SHIELDS,
-        ...(parsed.blockerShields ?? {}),
-        inAppBrowserWhitelist: Array.isArray(parsed.blockerShields?.inAppBrowserWhitelist)
-          ? parsed.blockerShields.inAppBrowserWhitelist
-          : DEFAULT_BLOCKER_SHIELDS.inAppBrowserWhitelist,
-        blockedKeywords: Array.isArray(parsed.blockerShields?.blockedKeywords)
-          ? parsed.blockerShields.blockedKeywords
-          : DEFAULT_BLOCKER_SHIELDS.blockedKeywords,
-      },
-      appTimeLimits:
-        parsed.appTimeLimits && typeof parsed.appTimeLimits === 'object'
-          ? parsed.appTimeLimits
-          : {},
-      appUsageSeconds:
-        parsed.appUsageSeconds && typeof parsed.appUsageSeconds === 'object'
-          ? parsed.appUsageSeconds
-          : {},
-      usageDateIso:
-        typeof parsed.usageDateIso === 'string' && parsed.usageDateIso.length === 10
-          ? parsed.usageDateIso
-          : base.usageDateIso,
-      downtimeSchedule: {
-        ...DEFAULT_DOWNTIME_SCHEDULE,
-        ...(parsed.downtimeSchedule ?? {}),
-      },
-      focusBlockUntilMs:
-        typeof parsed.focusBlockUntilMs === 'number' ? parsed.focusBlockUntilMs : 0,
-      panicLockUntilMs:
-        typeof parsed.panicLockUntilMs === 'number' ? parsed.panicLockUntilMs : 0,
-      panicCount: typeof parsed.panicCount === 'number' ? parsed.panicCount : 0,
-      lastClipboardWipedAt:
-        typeof parsed.lastClipboardWipedAt === 'string' || parsed.lastClipboardWipedAt === null
-          ? parsed.lastClipboardWipedAt
-          : null,
-      blockedAttemptsToday:
-        typeof parsed.blockedAttemptsToday === 'number' ? parsed.blockedAttemptsToday : 0,
-      allowedDomains:
-        Array.isArray(parsed.allowedDomains) && parsed.allowedDomains.length > 0
-          ? parsed.allowedDomains
-          : base.allowedDomains,
-      kioskMode: parsed.kioskMode ?? base.kioskMode,
-      singleAppPackage:
-        parsed.singleAppPackage !== undefined ? parsed.singleAppPackage : base.singleAppPackage,
-      kioskTitle: parsed.kioskTitle ?? base.kioskTitle,
-      failedPinAttempts: typeof parsed.failedPinAttempts === 'number' ? parsed.failedPinAttempts : 0,
-      pinLockedUntilMs: typeof parsed.pinLockedUntilMs === 'number' ? parsed.pinLockedUntilMs : 0,
-      distrustScore: typeof parsed.distrustScore === 'number' ? parsed.distrustScore : 0,
-      tamperEscalationTier:
-        parsed.tamperEscalationTier === 1 || parsed.tamperEscalationTier === 2
-          ? parsed.tamperEscalationTier
-          : 0,
-      adminToggleTimestampsMs: Array.isArray(parsed.adminToggleTimestampsMs)
-        ? parsed.adminToggleTimestampsMs
-        : [],
-      bypassAttemptTimestampsMs: Array.isArray(parsed.bypassAttemptTimestampsMs)
-        ? parsed.bypassAttemptTimestampsMs
-        : [],
-      tamperWarningsCount:
-        typeof parsed.tamperWarningsCount === 'number' ? parsed.tamperWarningsCount : 0,
-      allowedPackages: migratedAllowed,
-      customApps: Array.isArray(parsed.customApps) ? parsed.customApps : [],
-      activeScreen: parsed.activeScreen === 'rebooting' ? 'home' : parsed.activeScreen ?? 'home',
-      events: Array.isArray(parsed.events) && parsed.events.length > 0 ? parsed.events : base.events,
-    };
-    return ensureUsageDateCurrent(migratedState, getLocalDateIso());
+    const parsed: unknown = JSON.parse(raw);
+    const validatedState = parseStoredKioskPayload(parsed, createInitialKioskState());
+    return ensureUsageDateCurrent(validatedState, getLocalDateIso());
   } catch {
     return createInitialKioskState();
   }
@@ -284,48 +197,29 @@ function loadInitialSelfImprovement(): SelfImprovementState {
   try {
     const raw = window.localStorage.getItem(SI_STORAGE_KEY);
     if (!raw) return createInitialSelfImprovementState();
-    const parsed = JSON.parse(raw) as Partial<SelfImprovementState>;
-    const base = createInitialSelfImprovementState();
-    return {
-      ...base,
-      ...parsed,
-      cleanCheckInDates:
-        Array.isArray(parsed.cleanCheckInDates) && parsed.cleanCheckInDates.length > 0
-          ? parsed.cleanCheckInDates
-          : base.cleanCheckInDates,
-      affirmations:
-        Array.isArray(parsed.affirmations) && parsed.affirmations.length > 0
-          ? parsed.affirmations
-          : base.affirmations,
-      activeAffirmationIndex:
-        typeof parsed.activeAffirmationIndex === 'number' ? parsed.activeAffirmationIndex : 0,
-      lastAffirmationCommittedDate:
-        parsed.lastAffirmationCommittedDate !== undefined
-          ? parsed.lastAffirmationCommittedDate
-          : null,
-      focusSessions: Array.isArray(parsed.focusSessions) ? parsed.focusSessions : base.focusSessions,
-      habits: Array.isArray(parsed.habits) ? parsed.habits : base.habits,
-      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : base.tasks,
-      goals: Array.isArray(parsed.goals) ? parsed.goals : base.goals,
-      notes: Array.isArray(parsed.notes) ? parsed.notes : base.notes,
-    };
+    const parsed: unknown = JSON.parse(raw);
+    return parseSelfImprovementPayload(parsed, createInitialSelfImprovementState());
   } catch {
     return createInitialSelfImprovementState();
   }
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('simulator');
+  const { tr } = useI18n();
+  const [activeSection, setActiveSection] = useState<DashboardSection>('status');
   const [themeMode, setThemeMode] = useState<ThemeMode>(loadInitialTheme);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signin');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authRefreshNonce, setAuthRefreshNonce] = useState(0);
   const isDark = themeMode === 'dark';
   const [state, setState] = useState<KioskState>(loadInitialState);
   const [selfImprovement, setSelfImprovement] = useState<SelfImprovementState>(
     loadInitialSelfImprovement
   );
 
-  // Optional Cross-Device Firebase Auth & Cloud Sync State
+  // Cross-Device Firebase Auth & Cloud Sync State
   const [user, setUser] = useState<User | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -336,12 +230,44 @@ export default function App() {
   const [pendingOfflineSync, setPendingOfflineSync] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncedDevices, setSyncedDevices] = useState<CloudDeviceSnapshot[]>([]);
+  const [devicesLoading, setDevicesLoading] = useState(false);
+  const [hasMoreDevices, setHasMoreDevices] = useState(false);
+  const [loadingMoreDevices, setLoadingMoreDevices] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>(DEFAULT_DEVICE_ID);
   const [pinSalt, setPinSalt] = useState<string>(getOrCreatePinSalt);
+  const [syncRetryNonce, setSyncRetryNonce] = useState(0);
 
   const applyingRemoteDeviceRef = useRef(false);
   const applyingRemoteGrowthRef = useRef(false);
   const hasEnsuredCloudProfileRef = useRef<string | null>(null);
+  const ensuredCloudDocsRef = useRef<Set<string>>(new Set());
+  const devicesCursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+  const syncInFlightRef = useRef(false);
+  const syncRetryAttemptRef = useRef(0);
+  const syncBackoffUntilRef = useRef(0);
+  const authActionBusyRef = useRef(false);
+  const authFailuresRef = useRef(0);
+  const authCooldownUntilRef = useRef(0);
+  const rebootTimerRef = useRef<number | null>(null);
+  const stateRef = useRef(state);
+  const selfImprovementRef = useRef(selfImprovement);
+  const syncedDevicesRef = useRef(syncedDevices);
+  stateRef.current = state;
+  selfImprovementRef.current = selfImprovement;
+  syncedDevicesRef.current = syncedDevices;
+
+  const lastDeviceDigestRef = useRef<string | null>(null);
+  const lastGrowthDigestRef = useRef<string | null>(null);
+
+  const computeDeviceDigest = useCallback((payload: Omit<CloudDeviceSnapshot, 'createdAt' | 'updatedAt'>) => {
+    const { lastModifiedBy: _lmb, ...rest } = payload;
+    return JSON.stringify(rest);
+  }, []);
+
+  const computeGrowthDigest = useCallback((payload: Omit<CloudGrowthSnapshot, 'createdAt' | 'updatedAt'>) => {
+    const { lastUpdatedSource: _lus, ...rest } = payload;
+    return JSON.stringify(rest);
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
@@ -354,46 +280,101 @@ export default function App() {
   }, [isDark, themeMode]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota errors
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, LOCAL_SAVE_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
   }, [state]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SI_STORAGE_KEY, JSON.stringify(selfImprovement));
-    } catch {
-      // Ignore storage quota errors
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(SI_STORAGE_KEY, JSON.stringify(selfImprovement));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, LOCAL_SAVE_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
   }, [selfImprovement]);
 
-  // Network listeners + startup Firestore check (non-blocking for offline mode)
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    void testConnection().then((ok) => setCloudConnected(ok));
+    const flushLocalStorage = () => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stateRef.current));
+        window.localStorage.setItem(SI_STORAGE_KEY, JSON.stringify(selfImprovementRef.current));
+      } catch {
+        // Ignore storage quota errors
+      }
+    };
+    window.addEventListener('pagehide', flushLocalStorage);
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('pagehide', flushLocalStorage);
+      flushLocalStorage();
     };
   }, []);
 
-  // Auth listener (optional account; mobile works 100% signed out)
+  // Network listeners + startup Firestore check (non-blocking for offline mode)
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser);
-      setAuthLoading(false);
-      if (!nextUser) {
-        setSyncedDevices([]);
-        hasEnsuredCloudProfileRef.current = null;
+    let mounted = true;
+    const handleOnline = () => {
+      syncBackoffUntilRef.current = 0;
+      syncRetryAttemptRef.current = 0;
+      setIsOnline(true);
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    void testConnection()
+      .then((ok) => {
+        if (mounted) setCloudConnected(ok);
+      })
+      .catch(() => {
+        if (mounted) setCloudConnected(false);
+      });
+    return () => {
+      mounted = false;
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      if (rebootTimerRef.current !== null) {
+        window.clearTimeout(rebootTimerRef.current);
       }
-    });
-    return () => unsub();
+    };
   }, []);
+
+  // Auth listener (Email + Google)
+  useEffect(() => {
+    const unsub = onAuthStateChanged(
+      auth,
+      (nextUser) => {
+        setUser(nextUser);
+        if (nextUser) {
+          setActiveSection('status');
+          setAuthModalOpen(false);
+        } else {
+          setSyncedDevices([]);
+          setDevicesLoading(false);
+          setHasMoreDevices(false);
+          setSyncError(null);
+          setSelectedDeviceId(DEFAULT_DEVICE_ID);
+          devicesCursorRef.current = null;
+          hasEnsuredCloudProfileRef.current = null;
+          ensuredCloudDocsRef.current.clear();
+          lastDeviceDigestRef.current = null;
+          lastGrowthDigestRef.current = null;
+          syncRetryAttemptRef.current = 0;
+          syncBackoffUntilRef.current = 0;
+        }
+      },
+      (err) => {
+        setAuthError(err instanceof Error ? err.message : tr('Authentication listener failed.'));
+      }
+    );
+    return () => unsub();
+  }, [tr]);
 
   const pushLocalToCloud = useCallback(
     async (
@@ -401,10 +382,21 @@ export default function App() {
       kioskSnapshot: KioskState,
       growthSnapshot: SelfImprovementState,
       source: SyncSourceTag,
-      overrideSalt?: string
+      overrideSalt?: string,
+      forcePush = false
     ) => {
+      if (!targetUser.emailVerified) {
+        setSyncError(tr('Verify your account email to enable cloud sync. Local mode stays active.'));
+        return;
+      }
       if (!navigator.onLine) {
         setPendingOfflineSync(true);
+        return;
+      }
+      if (syncInFlightRef.current) {
+        return;
+      }
+      if (!forcePush && Date.now() < syncBackoffUntilRef.current) {
         return;
       }
 
@@ -414,6 +406,39 @@ export default function App() {
       const devicePath = `users/${targetUser.uid}/devices/${selectedDeviceId}`;
       const growthPath = `users/${targetUser.uid}/growth/${DEFAULT_PROFILE_ID}`;
 
+      const knownDevice = syncedDevicesRef.current.find((d) => d.deviceId === selectedDeviceId);
+      const isAndroidTarget = knownDevice?.platform === 'android';
+      const canPushSimulatorDevice = !isAndroidTarget && selectedDeviceId === DEFAULT_DEVICE_ID;
+      const devicePayload = buildDeviceSyncPayload({
+        state: kioskSnapshot,
+        ownerId: targetUser.uid,
+        deviceId: selectedDeviceId,
+        deviceLabel: knownDevice?.deviceLabel ?? 'Pixel Kiosk Mobile',
+        platform: knownDevice?.platform ?? 'web_simulator',
+        isOnline: navigator.onLine,
+        adminPinSalt: activeSalt,
+        adminPinHash: pinHash,
+        source,
+      });
+
+      const growthPayload = buildGrowthSyncPayload({
+        growth: growthSnapshot,
+        ownerId: targetUser.uid,
+        profileId: DEFAULT_PROFILE_ID,
+        source,
+      });
+
+      const nextDeviceDigest = computeDeviceDigest(devicePayload);
+      const nextGrowthDigest = computeGrowthDigest(growthPayload);
+      const deviceChanged = canPushSimulatorDevice && (forcePush || nextDeviceDigest !== lastDeviceDigestRef.current);
+      const growthChanged = forcePush || nextGrowthDigest !== lastGrowthDigestRef.current;
+
+      if (!deviceChanged && !growthChanged && hasEnsuredCloudProfileRef.current === targetUser.uid) {
+        setPendingOfflineSync(false);
+        return;
+      }
+
+      syncInFlightRef.current = true;
       setSyncBusy(true);
       setSyncError(null);
       try {
@@ -438,84 +463,115 @@ export default function App() {
             });
           }
           hasEnsuredCloudProfileRef.current = targetUser.uid;
+          ensuredCloudDocsRef.current.add(userPath);
         }
 
         const deviceRef = doc(db, 'users', targetUser.uid, 'devices', selectedDeviceId);
-        const devicePayload = buildDeviceSyncPayload({
-          state: kioskSnapshot,
-          ownerId: targetUser.uid,
-          deviceId: selectedDeviceId,
-          deviceLabel:
-            syncedDevices.find((d) => d.deviceId === selectedDeviceId)?.deviceLabel ??
-            'Pixel Kiosk Mobile',
-          platform:
-            syncedDevices.find((d) => d.deviceId === selectedDeviceId)?.platform ??
-            'web_simulator',
-          isOnline: navigator.onLine,
-          adminPinSalt: activeSalt,
-          adminPinHash: pinHash,
-          source,
-        });
-
-        const devSnap = await getDoc(deviceRef);
-        if (!devSnap.exists()) {
-          await setDoc(deviceRef, {
-            ...devicePayload,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          const { ownerId: _o, deviceId: _d, ...updatable } = devicePayload;
-          await updateDoc(deviceRef, {
-            ...updatable,
-            updatedAt: serverTimestamp(),
-          });
-        }
-
         const growthRef = doc(db, 'users', targetUser.uid, 'growth', DEFAULT_PROFILE_ID);
-        const growthPayload = buildGrowthSyncPayload({
-          growth: growthSnapshot,
-          ownerId: targetUser.uid,
-          profileId: DEFAULT_PROFILE_ID,
-          source,
-        });
-        const growthSnap = await getDoc(growthRef);
-        if (!growthSnap.exists()) {
-          await setDoc(growthRef, {
-            ...growthPayload,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          const { ownerId: _go, profileId: _gp, ...updatableGrowth } = growthPayload;
-          await updateDoc(growthRef, {
-            ...updatableGrowth,
-            updatedAt: serverTimestamp(),
-          });
+
+        // Fetch existence metadata in parallel only for docs not yet known to exist in this session
+        const [devExists, growthExists] = await Promise.all([
+          !deviceChanged
+            ? Promise.resolve(false)
+            : ensuredCloudDocsRef.current.has(devicePath)
+            ? Promise.resolve(true)
+            : getDoc(deviceRef).then((snap) => snap.exists()),
+          !growthChanged
+            ? Promise.resolve(false)
+            : ensuredCloudDocsRef.current.has(growthPath)
+            ? Promise.resolve(true)
+            : getDoc(growthRef).then((snap) => snap.exists()),
+        ]);
+
+        if (deviceChanged || growthChanged) {
+          const batch = writeBatch(db);
+          if (deviceChanged) {
+            if (!devExists) {
+              batch.set(deviceRef, {
+                ...devicePayload,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+            } else {
+              const { ownerId: _o, deviceId: _d, ...updatable } = devicePayload;
+              batch.update(deviceRef, {
+                ...updatable,
+                updatedAt: serverTimestamp(),
+              });
+            }
+          }
+          if (growthChanged) {
+            if (!growthExists) {
+              batch.set(growthRef, {
+                ...growthPayload,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              });
+            } else {
+              const { ownerId: _go, profileId: _gp, ...updatableGrowth } = growthPayload;
+              batch.update(growthRef, {
+                ...updatableGrowth,
+                updatedAt: serverTimestamp(),
+              });
+            }
+          }
+          await batch.commit();
+          if (deviceChanged) {
+            ensuredCloudDocsRef.current.add(devicePath);
+            lastDeviceDigestRef.current = nextDeviceDigest;
+          }
+          if (growthChanged) {
+            ensuredCloudDocsRef.current.add(growthPath);
+            lastGrowthDigestRef.current = nextGrowthDigest;
+          }
         }
 
+        syncRetryAttemptRef.current = 0;
+        syncBackoffUntilRef.current = 0;
         setPendingOfflineSync(false);
         setCloudConnected(true);
         setLastSyncedAt(formatClockNow());
       } catch (err) {
         if (isNetworkUnavailableError(err)) {
+          const attempt = Math.min(5, syncRetryAttemptRef.current);
+          syncRetryAttemptRef.current = attempt + 1;
+          syncBackoffUntilRef.current = Date.now() + Math.min(60_000, 2_000 * 2 ** attempt);
           setPendingOfflineSync(true);
-          setSyncError('Offline or Firestore unreachable — changes remain saved locally and will sync later.');
+          setSyncError(tr('Offline or Firestore unreachable — changes remain saved locally and will sync later.'));
         } else {
-          setSyncError(err instanceof Error ? err.message : 'Sync failed.');
-          handleFirestoreError(err, OperationType.WRITE, `${userPath} / ${devicePath} / ${growthPath}`);
+          setSyncError(
+            err instanceof Error
+              ? err.message
+              : tr('Cloud sync failed. Local data remains saved safely.')
+          );
         }
       } finally {
+        syncInFlightRef.current = false;
         setSyncBusy(false);
       }
     },
-    [pinSalt, selectedDeviceId, syncedDevices]
+    [pinSalt, selectedDeviceId, computeDeviceDigest, computeGrowthDigest, tr]
   );
 
-  // Attach real-time Firestore listeners ONLY when authenticated
+  // Attach bounded single-doc Firestore listeners + cursor-paginated device list (20/page)
   useEffect(() => {
     if (!user) return;
+    if (!user.emailVerified) {
+      setSyncError(tr('Verify your account email to enable cloud sync. Local mode stays active.'));
+      return;
+    }
     let cancelled = false;
+    lastDeviceDigestRef.current = null;
+    lastGrowthDigestRef.current = null;
+    devicesCursorRef.current = null;
+    setDevicesLoading(true);
+    setSyncError(null);
+
+    const toDeviceSnapshot = (raw: CloudDeviceSnapshot): CloudDeviceSnapshot => ({
+      ...raw,
+      createdAt: raw.createdAt instanceof Timestamp ? raw.createdAt.toMillis() : raw.createdAt,
+      updatedAt: raw.updatedAt instanceof Timestamp ? raw.updatedAt.toMillis() : raw.updatedAt,
+    });
 
     const initAndSubscribe = async () => {
       try {
@@ -532,85 +588,166 @@ export default function App() {
           });
         }
         hasEnsuredCloudProfileRef.current = user.uid;
+        ensuredCloudDocsRef.current.add(`users/${user.uid}`);
 
         const devRef = doc(db, 'users', user.uid, 'devices', selectedDeviceId);
-        const devSnap = await getDoc(devRef);
-        if (!devSnap.exists()) {
-          const pinHash = await hashPinWithSalt(state.adminPin, pinSalt);
-          await setDoc(devRef, {
-            ...buildDeviceSyncPayload({
-              state,
-              ownerId: user.uid,
-              deviceId: selectedDeviceId,
-              adminPinSalt: pinSalt,
-              adminPinHash: pinHash,
-              source: 'web_simulator',
-            }),
+        const growthRef = doc(db, 'users', user.uid, 'growth', DEFAULT_PROFILE_ID);
+        const devicesPageQuery = query(
+          collection(db, 'users', user.uid, 'devices'),
+          where('ownerId', '==', user.uid),
+          limit(DEVICE_PAGE_SIZE)
+        );
+
+        const [devSnap, gSnap, devicesPageSnap] = await Promise.all([
+          getDoc(devRef),
+          getDoc(growthRef),
+          getDocs(devicesPageQuery),
+        ]);
+
+        const batch = writeBatch(db);
+        let batchHasWrites = false;
+        let seededDevicePayload: Omit<CloudDeviceSnapshot, 'createdAt' | 'updatedAt'> | null = null;
+        let seededGrowthPayload: Omit<CloudGrowthSnapshot, 'createdAt' | 'updatedAt'> | null = null;
+
+        if (!devSnap.exists() && selectedDeviceId === DEFAULT_DEVICE_ID) {
+          const currentState = stateRef.current;
+          const pinHash = await hashPinWithSalt(currentState.adminPin, pinSalt);
+          seededDevicePayload = buildDeviceSyncPayload({
+            state: currentState,
+            ownerId: user.uid,
+            deviceId: selectedDeviceId,
+            adminPinSalt: pinSalt,
+            adminPinHash: pinHash,
+            source: 'web_simulator',
+          });
+          batch.set(devRef, {
+            ...seededDevicePayload,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
+          batchHasWrites = true;
         }
 
-        const growthRef = doc(db, 'users', user.uid, 'growth', DEFAULT_PROFILE_ID);
-        const gSnap = await getDoc(growthRef);
         if (!gSnap.exists()) {
-          await setDoc(growthRef, {
-            ...buildGrowthSyncPayload({
-              growth: selfImprovement,
-              ownerId: user.uid,
-              profileId: DEFAULT_PROFILE_ID,
-              source: 'web_simulator',
-            }),
+          seededGrowthPayload = buildGrowthSyncPayload({
+            growth: selfImprovementRef.current,
+            ownerId: user.uid,
+            profileId: DEFAULT_PROFILE_ID,
+            source: 'web_simulator',
+          });
+          batch.set(growthRef, {
+            ...seededGrowthPayload,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
+          batchHasWrites = true;
         }
+
+        if (batchHasWrites) {
+          await batch.commit();
+        }
+        if (devSnap.exists() || seededDevicePayload) {
+          ensuredCloudDocsRef.current.add(`users/${user.uid}/devices/${selectedDeviceId}`);
+        }
+        ensuredCloudDocsRef.current.add(`users/${user.uid}/growth/${DEFAULT_PROFILE_ID}`);
+        if (seededDevicePayload) {
+          lastDeviceDigestRef.current = computeDeviceDigest(seededDevicePayload);
+        }
+        if (seededGrowthPayload) {
+          lastGrowthDigestRef.current = computeGrowthDigest(seededGrowthPayload);
+        }
+
         if (!cancelled) {
+          const initialDocs = devicesPageSnap.docs.map((d) =>
+            toDeviceSnapshot(d.data() as CloudDeviceSnapshot)
+          );
+          devicesCursorRef.current =
+            devicesPageSnap.docs[devicesPageSnap.docs.length - 1] ?? null;
+          setHasMoreDevices(devicesPageSnap.docs.length === DEVICE_PAGE_SIZE);
+          setSyncedDevices(initialDocs);
+          const androidDevice = initialDocs.find((d) => d.platform === 'android');
+          if (
+            androidDevice &&
+            selectedDeviceId === DEFAULT_DEVICE_ID &&
+            !initialDocs.some((d) => d.deviceId === DEFAULT_DEVICE_ID && d.platform === 'android')
+          ) {
+            setSelectedDeviceId(androidDevice.deviceId);
+          }
           setCloudConnected(true);
+          setSyncError(null);
           setLastSyncedAt(formatClockNow());
         }
       } catch (err) {
-        if (isNetworkUnavailableError(err)) {
-          setPendingOfflineSync(true);
-        } else {
-          handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`);
+        if (!cancelled) {
+          if (isNetworkUnavailableError(err)) {
+            setPendingOfflineSync(true);
+            setSyncError(
+              tr('Offline or Firestore unreachable — local mode remains active and will sync when online.')
+            );
+          } else {
+            setCloudConnected(false);
+            setSyncError(
+              err instanceof Error
+                ? err.message
+                : tr('Could not load cloud device sync. Local mode stays active.')
+            );
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setDevicesLoading(false);
         }
       }
     };
 
     void initAndSubscribe();
 
-    const devicesQuery = query(
-      collection(db, 'users', user.uid, 'devices'),
-      where('ownerId', '==', user.uid)
-    );
-
-    const unsubDevices = onSnapshot(
-      devicesQuery,
+    // Listen ONLY to the active selected device document instead of subscribing to the whole collection
+    const unsubSelectedDevice = onSnapshot(
+      doc(db, 'users', user.uid, 'devices', selectedDeviceId),
       (snapshot) => {
-        const docs = snapshot.docs.map((d) => {
-          const raw = d.data() as CloudDeviceSnapshot;
-          return {
-            ...raw,
-            createdAt: raw.createdAt instanceof Timestamp ? raw.createdAt.toMillis() : raw.createdAt,
-            updatedAt: raw.updatedAt instanceof Timestamp ? raw.updatedAt.toMillis() : raw.updatedAt,
-          };
-        });
-        setSyncedDevices(docs);
+        if (!snapshot.exists()) return;
+        const matched = toDeviceSnapshot(snapshot.data() as CloudDeviceSnapshot);
+        ensuredCloudDocsRef.current.add(`users/${user.uid}/devices/${selectedDeviceId}`);
 
-        const matched = docs.find((d) => d.deviceId === selectedDeviceId) ?? docs[0];
-        if (matched && matched.lastModifiedBy === 'pc_web') {
+        setSyncedDevices((prev) => {
+          const exists = prev.some((d) => d.deviceId === matched.deviceId);
+          return exists
+            ? prev.map((d) => (d.deviceId === matched.deviceId ? matched : d))
+            : [matched, ...prev];
+        });
+
+        if (matched.platform !== 'android' && matched.lastModifiedBy === 'pc_web') {
           applyingRemoteDeviceRef.current = true;
-          setState((prev) => applyRemoteDeviceToKioskState(prev, matched));
+          const nextState = applyRemoteDeviceToKioskState(stateRef.current, matched);
+          const expectedPayload = buildDeviceSyncPayload({
+            state: nextState,
+            ownerId: user.uid,
+            deviceId: selectedDeviceId,
+            deviceLabel: matched.deviceLabel ?? 'Pixel Kiosk Mobile',
+            platform: matched.platform ?? 'web_simulator',
+            isOnline: navigator.onLine,
+            adminPinSalt: matched.adminPinSalt ?? pinSalt,
+            adminPinHash: matched.adminPinHash ?? '',
+            source: 'web_simulator',
+          });
+          lastDeviceDigestRef.current = computeDeviceDigest(expectedPayload);
+          setState(nextState);
           window.setTimeout(() => {
             applyingRemoteDeviceRef.current = false;
-          }, 150);
+          }, 0);
         }
         setLastSyncedAt(formatClockNow());
       },
       (error) => {
-        if (!isNetworkUnavailableError(error)) {
-          handleFirestoreError(error, OperationType.LIST, `users/${user.uid}/devices`);
+        if (isNetworkUnavailableError(error)) {
+          setPendingOfflineSync(true);
+        } else {
+          setSyncError(
+            error instanceof Error
+              ? error.message
+              : tr('Cloud listener paused. Local data remains saved safely.')
+          );
         }
       }
     );
@@ -619,79 +756,293 @@ export default function App() {
       doc(db, 'users', user.uid, 'growth', DEFAULT_PROFILE_ID),
       (snapshot) => {
         if (!snapshot.exists()) return;
+        ensuredCloudDocsRef.current.add(`users/${user.uid}/growth/${DEFAULT_PROFILE_ID}`);
         const remote = snapshot.data() as CloudGrowthSnapshot;
-        if (remote.lastUpdatedSource && remote.lastUpdatedSource !== 'web_simulator') {
+        const shouldHydrate =
+          lastGrowthDigestRef.current === null ||
+          Boolean(remote.lastUpdatedSource && remote.lastUpdatedSource !== 'web_simulator');
+        if (shouldHydrate) {
           applyingRemoteGrowthRef.current = true;
-          setSelfImprovement((prev) => applyRemoteGrowthToLocalState(prev, remote));
+          const nextGrowth = applyRemoteGrowthToLocalState(selfImprovementRef.current, remote);
+          const expectedGrowthPayload = buildGrowthSyncPayload({
+            growth: nextGrowth,
+            ownerId: user.uid,
+            profileId: DEFAULT_PROFILE_ID,
+            source: 'web_simulator',
+          });
+          lastGrowthDigestRef.current = computeGrowthDigest(expectedGrowthPayload);
+          setSelfImprovement(nextGrowth);
           window.setTimeout(() => {
             applyingRemoteGrowthRef.current = false;
-          }, 150);
+          }, 0);
         }
       },
       (error) => {
-        if (!isNetworkUnavailableError(error)) {
-          handleFirestoreError(error, OperationType.GET, `users/${user.uid}/growth/${DEFAULT_PROFILE_ID}`);
+        if (isNetworkUnavailableError(error)) {
+          setPendingOfflineSync(true);
+        } else {
+          setSyncError(
+            error instanceof Error
+              ? error.message
+              : tr('Growth sync listener paused. Local data remains saved safely.')
+          );
         }
       }
     );
 
     return () => {
       cancelled = true;
-      unsubDevices();
+      unsubSelectedDevice();
       unsubGrowth();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, selectedDeviceId]);
+  }, [user, selectedDeviceId, syncRetryNonce, authRefreshNonce]);
 
-  // Debounced auto-sync when local Kiosk or Growth state changes while signed in
+  const handleLoadMoreDevices = useCallback(async () => {
+    if (!user || !user.emailVerified || loadingMoreDevices || !hasMoreDevices || !devicesCursorRef.current) {
+      return;
+    }
+    setLoadingMoreDevices(true);
+    try {
+      const nextPageQuery = query(
+        collection(db, 'users', user.uid, 'devices'),
+        where('ownerId', '==', user.uid),
+        startAfter(devicesCursorRef.current),
+        limit(DEVICE_PAGE_SIZE)
+      );
+      const snap = await getDocs(nextPageQuery);
+      const moreDocs = snap.docs.map((d) => {
+        const raw = d.data() as CloudDeviceSnapshot;
+        return {
+          ...raw,
+          createdAt: raw.createdAt instanceof Timestamp ? raw.createdAt.toMillis() : raw.createdAt,
+          updatedAt: raw.updatedAt instanceof Timestamp ? raw.updatedAt.toMillis() : raw.updatedAt,
+        };
+      });
+      devicesCursorRef.current = snap.docs[snap.docs.length - 1] ?? null;
+      setHasMoreDevices(snap.docs.length === DEVICE_PAGE_SIZE);
+      if (moreDocs.length > 0) {
+        setSyncedDevices((prev) => {
+          const seen = new Set(prev.map((d) => d.deviceId));
+          return [...prev, ...moreDocs.filter((d) => !seen.has(d.deviceId))];
+        });
+      }
+    } catch (err) {
+      if (isNetworkUnavailableError(err)) {
+        setPendingOfflineSync(true);
+      } else {
+        setSyncError(
+          err instanceof Error ? err.message : tr('Failed to load additional synced devices.')
+        );
+      }
+    } finally {
+      setLoadingMoreDevices(false);
+    }
+  }, [user, loadingMoreDevices, hasMoreDevices, tr]);
+
+  // Debounced auto-sync when local Kiosk or Growth state changes while signed in & verified
   useEffect(() => {
-    if (!user || applyingRemoteDeviceRef.current) return;
+    if (!user || !user.emailVerified) return;
+    if (applyingRemoteDeviceRef.current || applyingRemoteGrowthRef.current) return;
     if (!isOnline) {
       setPendingOfflineSync(true);
       return;
     }
     const timer = window.setTimeout(() => {
-      void pushLocalToCloud(user, state, selfImprovement, 'web_simulator');
+      void pushLocalToCloud(user, stateRef.current, selfImprovementRef.current, 'web_simulator');
     }, 650);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, selfImprovement, user, isOnline]);
 
-  // Auto-flush queued offline changes when coming back online
+  // Flush queued offline changes only when transitioning online (not on failed retry loops)
   useEffect(() => {
-    if (user && isOnline && pendingOfflineSync) {
-      void pushLocalToCloud(user, state, selfImprovement, 'web_simulator');
+    if (user && user.emailVerified && isOnline && pendingOfflineSync) {
+      void pushLocalToCloud(user, stateRef.current, selfImprovementRef.current, 'web_simulator');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOnline, user, pendingOfflineSync]);
+  }, [isOnline, user]);
 
-  const handleSignInGoogle = async () => {
+  const runAuthChallengeAction = async (
+    challenge: { captchaToken: string; website: string },
+    action: () => Promise<unknown>,
+    fallbackError: string
+  ): Promise<boolean> => {
+    if (authActionBusyRef.current) return false;
+    if (challenge.website.trim().length > 0) {
+      setAuthError(tr('Automated submission rejected.'));
+      return false;
+    }
+    const turnstileEnabled = Boolean(TURNSTILE_SITE_KEY);
+    if (turnstileEnabled && !challenge.captchaToken) {
+      setAuthError(tr('Please complete the Turnstile verification challenge first.'));
+      return false;
+    }
+    const now = Date.now();
+    if (now < authCooldownUntilRef.current) {
+      const waitSecs = Math.max(1, Math.ceil((authCooldownUntilRef.current - now) / 1000));
+      setAuthError(tr('Too many sign-in attempts. Wait {s}s and try again.', { s: waitSecs }));
+      return false;
+    }
+
+    authActionBusyRef.current = true;
+    setAuthBusy(true);
     setAuthError(null);
     try {
-      await signInWithGoogleAccount();
+      if (turnstileEnabled) {
+        const verifyResponse = await fetch('/api/auth/verify-turnstile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            captchaToken: challenge.captchaToken,
+            website: challenge.website,
+          }),
+        });
+        const rawText = await verifyResponse.text();
+        let verifyData: { ok?: boolean; error?: string } = {};
+        if (rawText) {
+          try {
+            verifyData = JSON.parse(rawText) as { ok?: boolean; error?: string };
+          } catch {
+            verifyData = {};
+          }
+        }
+        if (!verifyResponse.ok || !verifyData.ok) {
+          setAuthError(
+            verifyData.error ??
+              tr('Bot verification failed ({status}). Please try again.', {
+                status: verifyResponse.status,
+              })
+          );
+          return false;
+        }
+      }
+
+      await action();
+      authFailuresRef.current = 0;
+      authCooldownUntilRef.current = 0;
+      return true;
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google Sign-In cancelled or blocked.');
+      const nextFails = authFailuresRef.current + 1;
+      authFailuresRef.current = nextFails;
+      if (nextFails >= 3) {
+        authCooldownUntilRef.current = Date.now() + Math.min(60_000, 5_000 * 2 ** (nextFails - 3));
+      }
+      setAuthError(err ? formatFirebaseAuthError(err) : fallbackError);
+      return false;
+    } finally {
+      authActionBusyRef.current = false;
+      setAuthBusy(false);
     }
   };
 
-  const handleSignOutGoogle = async () => {
+  const handleSignInGoogle = async (challenge: {
+    captchaToken: string;
+    website: string;
+  }): Promise<boolean> =>
+    runAuthChallengeAction(
+      challenge,
+      () => signInWithGoogleAccount(),
+      tr('Google Sign-In cancelled or blocked.')
+    );
+
+  const handleSignInEmail = async (params: {
+    email: string;
+    password: string;
+    captchaToken: string;
+    website: string;
+  }): Promise<boolean> =>
+    runAuthChallengeAction(
+      { captchaToken: params.captchaToken, website: params.website },
+      () => signInWithEmailAccount(params.email, params.password),
+      tr('Unable to sign in with email.')
+    );
+
+  const handleSignUpEmail = async (params: {
+    email: string;
+    password: string;
+    displayName: string;
+    captchaToken: string;
+    website: string;
+  }): Promise<boolean> =>
+    runAuthChallengeAction(
+      { captchaToken: params.captchaToken, website: params.website },
+      () => signUpWithEmailAccount(params.email, params.password, params.displayName),
+      tr('Unable to create account.')
+    );
+
+  const handlePasswordReset = async (email: string): Promise<boolean> => {
+    if (authActionBusyRef.current) return false;
+    authActionBusyRef.current = true;
+    setAuthBusy(true);
     setAuthError(null);
-    await signOutAccount();
+    try {
+      await sendPasswordReset(email);
+      return true;
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
+      return false;
+    } finally {
+      authActionBusyRef.current = false;
+      setAuthBusy(false);
+    }
+  };
+
+  const handleResendVerification = async (): Promise<boolean> => {
+    try {
+      await resendVerificationEmail();
+      return true;
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
+      return false;
+    }
+  };
+
+  const handleRefreshVerification = async (): Promise<boolean> => {
+    try {
+      const reloaded = await refreshCurrentUser();
+      if (reloaded) {
+        setUser(reloaded);
+        setAuthRefreshNonce((n) => n + 1);
+      }
+      return Boolean(reloaded?.emailVerified);
+    } catch (err) {
+      setAuthError(formatFirebaseAuthError(err));
+      return false;
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (authActionBusyRef.current) return;
+    authActionBusyRef.current = true;
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await signOutAccount();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : tr('Failed to sign out.'));
+    } finally {
+      authActionBusyRef.current = false;
+      setAuthBusy(false);
+    }
   };
 
   const handleRemoteUpdateSettings = async (
     updater: (current: KioskState) => KioskState,
     options?: { clearPinLockout?: boolean; newPlainPin?: string }
   ): Promise<{ ok: boolean; error?: string }> => {
-    if (!user) return { ok: false, error: 'Sign in first.' };
+    if (!user) return { ok: false, error: tr('Sign in first.') };
+    if (!user.emailVerified) {
+      return { ok: false, error: tr('Verify your account email before remote updates.') };
+    }
     if (!isOnline) {
-      return { ok: false, error: 'PC is offline — connect to push remote updates to your phone.' };
+      return { ok: false, error: tr('PC is offline — connect to push remote updates to your phone.') };
     }
 
-    const remoteSnap = syncedDevices.find((d) => d.deviceId === selectedDeviceId);
+    const remoteSnap = syncedDevicesRef.current.find((d) => d.deviceId === selectedDeviceId);
     const baseState: KioskState = remoteSnap
-      ? applyRemoteDeviceToKioskState(state, remoteSnap)
-      : state;
+      ? applyRemoteDeviceToKioskState(stateRef.current, remoteSnap)
+      : stateRef.current;
     const updatedState = updater(baseState);
 
     let nextSalt = pinSalt;
@@ -734,7 +1085,10 @@ export default function App() {
 
     try {
       applyingRemoteDeviceRef.current = true;
-      setState(updatedState);
+      if (remoteSnap?.platform !== 'android') {
+        lastDeviceDigestRef.current = computeDeviceDigest(payload);
+        setState(updatedState);
+      }
       await updateDoc(doc(db, 'users', user.uid, 'devices', selectedDeviceId), {
         ...pcAllowedFields,
         updatedAt: serverTimestamp(),
@@ -742,218 +1096,101 @@ export default function App() {
       setLastSyncedAt(formatClockNow());
       window.setTimeout(() => {
         applyingRemoteDeviceRef.current = false;
-      }, 250);
+      }, 0);
       return { ok: true };
     } catch (err) {
       applyingRemoteDeviceRef.current = false;
-      const msg = err instanceof Error ? err.message : 'Failed to push remote update.';
-      if (!isNetworkUnavailableError(err)) {
-        handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}/devices/${selectedDeviceId}`);
-      }
+      const msg = isNetworkUnavailableError(err)
+        ? tr('Network unavailable — remote update could not reach your phone.')
+        : err instanceof Error
+        ? err.message
+        : tr('Failed to push remote update.');
       return { ok: false, error: msg };
     }
   };
 
-  // Only a complete module (manifest present) may produce a downloadable archive.
-  const hasAndroidSources = ANDROID_PROJECT_FILES.some((file) =>
-    file.path.endsWith('AndroidManifest.xml')
+  const handleSetKioskMode = useCallback((mode: KioskOperationMode, singleAppPackage?: string | null) => {
+    setState((prev) => setKioskOperationMode(prev, mode, singleAppPackage, formatClockNow()));
+  }, []);
+
+  const handleToggleAdminRestriction = useCallback((key: RestrictionKey) => {
+    setState((prev) => toggleAdminRestriction(prev, key, undefined, formatClockNow()));
+  }, []);
+
+  const handleToggleHardwarePolicy = useCallback((key: HardwareLockPolicyKey) => {
+    setState((prev) => toggleHardwarePolicy(prev, key, undefined, formatClockNow()));
+  }, []);
+
+  const handleToggleBlockerShield = useCallback(
+    (key: BlockerShieldToggleKey): { ok: boolean; error?: string } => {
+      const res = toggleBlockerShield(stateRef.current, key, undefined, formatClockNow(), Date.now());
+      setState(res.nextState);
+      return { ok: res.ok, error: res.error };
+    },
+    []
   );
 
-  const handleDownloadZip = () => {
-    // Never emit an archive built from missing or placeholder sources.
-    if (!hasAndroidSources) return;
-    const zipBytes = buildZipArchive(
-      ANDROID_PROJECT_FILES.map((file) => ({
-        path: `android-kiosk-launcher/${file.path}`,
-        content: file.content,
-      }))
-    );
-    const blob = new Blob([zipBytes.buffer as ArrayBuffer], { type: 'application/zip' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'android-kiosk-launcher.zip';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleLaunchApp = (packageName: string) => {
-    setState((prev) => launchApp(prev, packageName, formatClockNow()));
-  };
-
-  const handleAttemptUninstall = (packageName: string) => {
-    setState((prev) => attemptUninstallApp(prev, packageName, formatClockNow()));
-  };
-
-  const handleOpenPinGate = (target: PinGateTarget) => {
-    setState((prev) => openPinGate(prev, target));
-  };
-
-  const handleSubmitPin = (pin: string): { verified: boolean; lockedOutSeconds?: number } => {
-    const { nextState, verified, lockedOutSeconds } = submitPin(
-      state,
-      pin,
-      formatClockNow(),
-      Date.now()
-    );
-    setState(nextState);
-    return { verified, lockedOutSeconds };
-  };
-
-  const handleCancelPinGate = () => {
-    setState((prev) => ({
-      ...prev,
-      activeScreen:
-        prev.pinGateTarget === 'exit_lock_task'
-          ? prev.activeAppPackage === SELF_IMPROVEMENT_PACKAGE
-            ? 'self_improvement'
-            : prev.activeAppPackage === KIOSK_BROWSER_PACKAGE
-            ? 'kiosk_browser'
-            : 'app_lock_task'
-          : 'home',
-      pinGateTarget: null,
-    }));
-  };
-
-  const handleToggleAllowedApp = (packageName: string) => {
-    setState((prev) => toggleAllowedApp(prev, packageName, formatClockNow()));
-  };
-
-  const handleAddCustomApp = (
-    label: string,
-    packageName: string
-  ): { ok: boolean; error?: string } => {
-    const res = addCustomApp(state, label, packageName, formatClockNow());
-    if (res.ok) {
-      setState(res.nextState);
-    }
-    return { ok: res.ok, error: res.error };
-  };
-
-  const handleUpdatePin = (
-    currentPin: string,
-    newPin: string,
-    confirmPin: string
-  ): { ok: boolean; error?: string } => {
-    const res = updateAdminPin(state, currentPin, newPin, confirmPin, formatClockNow());
-    if (res.ok) {
-      setState(res.nextState);
-    }
-    return { ok: res.ok, error: res.error };
-  };
-
-  const handleSetAdminUnlock = (unlocked: boolean) => {
-    setState((prev) => setAdminSystemUnlock(prev, unlocked, formatClockNow()));
-  };
-
-  const handleSetKioskMode = (mode: KioskOperationMode, singleAppPackage?: string | null) => {
-    setState((prev) => setKioskOperationMode(prev, mode, singleAppPackage, formatClockNow()));
-  };
-
-  const handleUpdateKioskTitle = (title: string) => {
-    setState((prev) => updateKioskTitle(prev, title, formatClockNow()));
-  };
-
-  const handleToggleHardwarePolicy = (key: HardwareLockPolicyKey) => {
-    setState((prev) => toggleHardwarePolicy(prev, key, undefined, formatClockNow()));
-  };
-
-  const handleToggleBlockerShield = (
-    key: BlockerShieldToggleKey
-  ): { ok: boolean; error?: string } => {
-    const res = toggleBlockerShield(state, key, undefined, formatClockNow(), Date.now());
+  const handleSetFamilyDnsMode = useCallback((mode: FamilyDnsMode): { ok: boolean; error?: string } => {
+    const res = setFamilyDnsMode(stateRef.current, mode, formatClockNow(), Date.now());
     setState(res.nextState);
     return { ok: res.ok, error: res.error };
-  };
+  }, []);
 
-  const handleSetFamilyDnsMode = (
-    mode: FamilyDnsMode
-  ): { ok: boolean; error?: string } => {
-    const res = setFamilyDnsMode(state, mode, formatClockNow(), Date.now());
-    setState(res.nextState);
-    return { ok: res.ok, error: res.error };
-  };
-
-  const handleUpdateInAppWhitelist = (packages: string[]) => {
-    setState((prev) => updateInAppBrowserWhitelist(prev, packages, formatClockNow()));
-  };
-
-  const handleUpdateBlockedKeywords = (keywords: string[]) => {
-    setState((prev) => updateBlockedKeywords(prev, keywords, formatClockNow()));
-  };
-
-  const handleActivateStrictLock = (minutes: number) => {
-    setState((prev) => activateStrictShieldLock(prev, minutes, formatClockNow(), Date.now()));
-  };
-
-  const handleTestInAppBrowser = (
-    packageName: string
-  ): { allowed: boolean; reason: string } => {
-    const res = testInAppBrowserAccess(state, packageName, formatClockNow());
+  const handleTestInAppBrowser = useCallback((packageName: string): { allowed: boolean; reason: string } => {
+    const res = testInAppBrowserAccess(stateRef.current, packageName, formatClockNow());
     setState(res.nextState);
     return { allowed: res.allowed, reason: res.reason };
-  };
+  }, []);
 
-  const handleUpdateAllowedDomains = (domains: string[]) => {
-    setState((prev) => updateAllowedDomains(prev, domains, formatClockNow()));
-  };
+  const handleSetAppTimeLimit = useCallback(
+    (packageName: string, minutes: number): { ok: boolean; error?: string } => {
+      const res = setAppTimeLimit(stateRef.current, packageName, minutes, formatClockNow(), Date.now());
+      setState(res.nextState);
+      return { ok: res.ok, error: res.error };
+    },
+    []
+  );
 
-  const handleNavigateBrowser = (url: string): { ok: boolean; reason?: string } => {
-    const res = navigateKioskBrowser(state, url, formatClockNow());
-    setState(res.nextState);
-    return { ok: res.ok, reason: res.reason };
-  };
-
-  const handleSetAppTimeLimit = (
-    packageName: string,
-    minutes: number
-  ): { ok: boolean; error?: string } => {
-    const res = setAppTimeLimit(state, packageName, minutes, formatClockNow(), Date.now());
+  const handleResetAppUsage = useCallback((packageName: string): { ok: boolean; error?: string } => {
+    const res = resetAppUsage(stateRef.current, packageName, formatClockNow(), Date.now());
     setState(res.nextState);
     return { ok: res.ok, error: res.error };
-  };
+  }, []);
 
-  const handleResetAppUsage = (packageName: string): { ok: boolean; error?: string } => {
-    const res = resetAppUsage(state, packageName, formatClockNow(), Date.now());
+  const handleUpdateDowntimeSchedule = useCallback(
+    (patch: Partial<DowntimeSchedule>): { ok: boolean; error?: string } => {
+      const res = updateDowntimeSchedule(stateRef.current, patch, formatClockNow(), Date.now());
+      setState(res.nextState);
+      return { ok: res.ok, error: res.error };
+    },
+    []
+  );
+
+  const handleSetFocusBlockSession = useCallback((minutes: number): { ok: boolean; error?: string } => {
+    const res = setFocusBlockSession(stateRef.current, minutes, formatClockNow(), Date.now());
     setState(res.nextState);
     return { ok: res.ok, error: res.error };
-  };
+  }, []);
 
-  const handleUpdateDowntimeSchedule = (
-    patch: Partial<DowntimeSchedule>
-  ): { ok: boolean; error?: string } => {
-    const res = updateDowntimeSchedule(state, patch, formatClockNow(), Date.now());
-    setState(res.nextState);
-    return { ok: res.ok, error: res.error };
-  };
-
-  const handleSetFocusBlockSession = (minutes: number): { ok: boolean; error?: string } => {
-    const res = setFocusBlockSession(state, minutes, formatClockNow(), Date.now());
-    setState(res.nextState);
-    return { ok: res.ok, error: res.error };
-  };
-
-  const handleAdvanceAppUsage = (packageName: string, deltaSeconds: number) => {
+  const handleAdvanceAppUsage = useCallback((packageName: string, deltaSeconds: number) => {
     setState((prev) =>
       advanceAppUsage(prev, packageName, deltaSeconds, formatClockNow(), Date.now())
     );
-  };
+  }, []);
 
-  const handleTriggerPanic = () => {
+  const handleTriggerPanic = useCallback(() => {
     setState((prev) => triggerPanicLockdown(prev, undefined, formatClockNow(), Date.now()));
-  };
+  }, []);
 
-  const handleClearPanicLockdown = () => {
+  const handleClearPanicLockdown = useCallback(() => {
     setState((prev) => clearPanicLockdown(prev, formatClockNow()));
-  };
+  }, []);
 
-  const handleResetTamperDiagnostics = () => {
+  const handleResetTamperDiagnostics = useCallback(() => {
     setState((prev) => resetTamperDiagnostics(prev, formatClockNow()));
-  };
+  }, []);
 
-  const handleSimulateRapidAdminToggles = () => {
+  const handleSimulateRapidAdminToggles = useCallback(() => {
     const ts = formatClockNow();
     const baseMs = Date.now();
     setState((prev) => {
@@ -963,372 +1200,175 @@ export default function App() {
       }
       return next;
     });
-  };
+  }, []);
 
-  const handleReturnHome = () => {
-    setState((prev) => returnToKioskHome(prev, formatClockNow()));
-  };
-
-  const handleToggleDeviceOwner = () => {
+  const handleToggleDeviceOwner = useCallback(() => {
     setState((prev) => toggleDeviceOwnerMode(prev, !prev.isDeviceOwner, formatClockNow()));
-  };
+  }, []);
 
-  const handleSimulateReboot = () => {
+  const handleSimulateReboot = useCallback(() => {
+    if (rebootTimerRef.current !== null) {
+      window.clearTimeout(rebootTimerRef.current);
+    }
     setState((prev) => ({ ...prev, activeScreen: 'rebooting', blockedNotice: null }));
-    window.setTimeout(() => {
+    rebootTimerRef.current = window.setTimeout(() => {
+      rebootTimerRef.current = null;
       setState((prev) => simulateDeviceReboot(prev, formatClockNow()));
     }, 450);
-  };
+  }, []);
 
-  const handleToggleOrientation = () => {
+  const handleToggleOrientation = useCallback(() => {
     setState((prev) => ({
       ...prev,
       orientation: prev.orientation === 'portrait' ? 'landscape' : 'portrait',
     }));
-  };
+  }, []);
 
-  const handleToggleFontScale = () => {
+  const handleToggleFontScale = useCallback(() => {
     setState((prev) => ({
       ...prev,
       fontScale: prev.fontScale === '1.0x' ? '1.15x' : '1.0x',
     }));
-  };
+  }, []);
 
-  const handleResetAll = () => {
+  const handleResetAll = useCallback(() => {
     setState(createInitialKioskState());
-  };
+  }, []);
 
-  const handleCreateNote = (
-    notebook: Parameters<typeof createNote>[1],
-    title?: string,
-    htmlContent?: string
-  ): string => {
-    const { nextState, createdNoteId } = createNote(
-      selfImprovement,
-      notebook,
-      title,
-      htmlContent
+  const handleRecordFocusSession = useCallback((minutes: number, label: string) => {
+    setSelfImprovement((prev) => recordFocusSession(prev, minutes, label));
+  }, []);
+
+  const handleCreateNote = useCallback(
+    (notebook: Parameters<typeof createNote>[1], title?: string, htmlContent?: string): string => {
+      const { nextState, createdNoteId } = createNote(
+        selfImprovementRef.current,
+        notebook,
+        title,
+        htmlContent
+      );
+      setSelfImprovement(nextState);
+      return createdNoteId;
+    },
+    []
+  );
+
+  if (!user) {
+    return (
+      <>
+        <WelcomeScrollPage
+          isDark={isDark}
+          onToggleTheme={() => setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+          onOpenAuthModal={(mode) => {
+            setAuthError(null);
+            setAuthModalMode(mode);
+            setAuthModalOpen(true);
+          }}
+        />
+        <AuthModal
+          open={authModalOpen}
+          initialMode={authModalMode}
+          authBusy={authBusy}
+          authError={authError}
+          onClose={() => setAuthModalOpen(false)}
+          onClearError={() => setAuthError(null)}
+          onGoogleSignIn={handleSignInGoogle}
+          onEmailSignIn={handleSignInEmail}
+          onEmailSignUp={handleSignUpEmail}
+          onPasswordReset={handlePasswordReset}
+        />
+      </>
     );
-    setSelfImprovement(nextState);
-    return createdNoteId;
-  };
+  }
 
   return (
-    <div className="flex min-h-screen flex-col text-slate-900 antialiased dark:text-slate-100">
-      {/* 3-Zone Single-Line Top Bar Contract */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-white/10 dark:bg-[#070b11]/85">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0">
-          <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveTab('simulator');
-            }}
-            className="inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-base font-semibold tracking-tight text-slate-900 dark:text-white"
-          >
-            <img
-              src="/app-icon.svg"
-              alt=""
-              width={28}
-              height={28}
-              className="w-7 h-7 rounded-lg shrink-0"
-            />
-            <span>KioskOS</span>
-          </a>
-
-          <nav
-            aria-label="Workspace sections"
-            className="order-last -mx-1 w-full overflow-x-auto px-1 sm:order-none sm:mx-0 sm:ml-auto sm:w-auto sm:px-0"
-          >
-            <div className="flex w-max items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-white/10 dark:bg-white/[0.04]">
-              {(
-                [
-                  { id: 'simulator', label: 'Simulator', shortLabel: 'Sim', Icon: Smartphone },
-                  { id: 'growth', label: 'Growth', shortLabel: 'Grow', Icon: TrendingUp },
-                  { id: 'policy', label: 'Policy', shortLabel: 'Policy', Icon: ShieldCheck },
-                  { id: 'pc', label: 'PC Sync', shortLabel: 'PC', Icon: MonitorSmartphone },
-                  { id: 'source', label: 'Source', shortLabel: 'Code', Icon: FileCode2 },
-                  { id: 'adb', label: 'Provision', shortLabel: 'ADB', Icon: Terminal },
-                ] as const
-              ).map((tab) => {
-                const active = activeTab === tab.id;
-                const Icon = tab.Icon;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    aria-current={active ? 'page' : undefined}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
-                        : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                    <span className="hidden sm:inline">{tab.label}</span>
-                    <span className="sm:hidden">{tab.shortLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-
-          <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setActiveTab('pc')}
-              className={`hidden min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors sm:inline-flex ${
-                user
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]'
-              }`}
-            >
-              <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{user ? 'Synced' : 'Sync'}</span>
-            </button>
-            <button
-              type="button"
-              data-testid="theme-toggle-button"
-              aria-pressed={isDark}
-              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              title={isDark ? 'Light mode' : 'Dark mode'}
-              onClick={() => setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
-            >
-              {isDark ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
-            <a
-              href="/downloads/KioskOS-debug.apk"
-              download="KioskOS-debug.apk"
-              aria-label="Download the KioskOS Android APK"
-              title="Download the signed debug APK (5.7 MB)"
-              className="btn-primary whitespace-nowrap"
-            >
-              <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Download APK</span>
-            </a>
-            <button
-              type="button"
-              onClick={handleDownloadZip}
-              disabled={!hasAndroidSources}
-              aria-label="Download Android project"
-              title={
-                hasAndroidSources
-                  ? 'Download the Kotlin project as a zip'
-                  : 'Native app module is incomplete — AndroidManifest.xml is missing'
-              }
-              className="btn-quiet whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Source zip</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main id="top" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
-        <div className="mb-7 max-w-2xl">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 dark:text-sky-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden="true" />
-            Device Owner · Native Kotlin
-          </div>
-          <h1 className="mt-2.5 text-[27px] font-semibold leading-[1.15] tracking-tight text-slate-900 dark:text-white sm:text-[33px]">
-            Android Device Owner Kiosk Launcher
-          </h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            Lock a phone down, allowlist what stays, and test every policy in the simulator before you
-            provision.
-          </p>
-          <ul className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-            <li>PIN-protected allowlist</li>
-            <li>LockTask lockdown</li>
-            <li>Blockers &amp; downtime</li>
-            <li>Cross-device sync</li>
-          </ul>
-        </div>
-
-        {activeTab === 'simulator' && (
-          <div
-            className={`grid grid-cols-1 gap-6 items-start ${
-              state.orientation === 'landscape'
-                ? 'xl:grid-cols-[640px_minmax(0,1fr)]'
-                : 'lg:grid-cols-[400px_minmax(0,1fr)]'
-            }`}
-          >
-            <AndroidDeviceSimulator
-              state={state}
-              selfImprovement={selfImprovement}
-              onLaunchApp={handleLaunchApp}
-              onAttemptUninstall={handleAttemptUninstall}
-              onOpenPinGate={handleOpenPinGate}
-              onSubmitPin={handleSubmitPin}
-              onCancelPinGate={handleCancelPinGate}
-              onToggleAllowedApp={handleToggleAllowedApp}
-              onAddCustomApp={handleAddCustomApp}
-              onUpdatePin={handleUpdatePin}
-              onSetAdminUnlock={handleSetAdminUnlock}
-              onSetKioskMode={handleSetKioskMode}
-              onUpdateKioskTitle={handleUpdateKioskTitle}
-              onToggleHardwarePolicy={handleToggleHardwarePolicy}
-              onToggleBlockerShield={handleToggleBlockerShield}
-              onSetFamilyDnsMode={handleSetFamilyDnsMode}
-              onUpdateAllowedDomains={handleUpdateAllowedDomains}
-              onUpdateInAppWhitelist={handleUpdateInAppWhitelist}
-              onUpdateBlockedKeywords={handleUpdateBlockedKeywords}
-              onActivateStrictLock={handleActivateStrictLock}
-              onTestInAppBrowser={handleTestInAppBrowser}
-              onNavigateBrowser={handleNavigateBrowser}
-              onSetAppTimeLimit={handleSetAppTimeLimit}
-              onResetAppUsage={handleResetAppUsage}
-              onUpdateDowntimeSchedule={handleUpdateDowntimeSchedule}
-              onSetFocusBlockSession={handleSetFocusBlockSession}
-              onAdvanceAppUsage={handleAdvanceAppUsage}
-              onTriggerPanic={handleTriggerPanic}
-              onReturnHome={handleReturnHome}
-              onDismissNotice={() => setState((prev) => ({ ...prev, blockedNotice: null }))}
-              onToggleHabitToday={(habitId) =>
-                setSelfImprovement((prev) => toggleHabitDate(prev, habitId, formatIsoDate()))
-              }
-              onToggleTask={(taskId) => setSelfImprovement((prev) => toggleTask(prev, taskId))}
-              onLogCleanDay={() => setSelfImprovement((prev) => logCleanDay(prev))}
-              onCycleAffirmation={(delta) =>
-                setSelfImprovement((prev) => cycleAffirmation(prev, delta))
-              }
-              onRecordFocusSession={(minutes, label) =>
-                setSelfImprovement((prev) => recordFocusSession(prev, minutes, label))
-              }
-              onQuickSaveDiaryNote={(title, body) => {
-                handleCreateNote('Diary', title, body);
-              }}
-              onOpenFullSelfImprovement={() => setActiveTab('growth')}
-            />
-            <PolicySummary state={state} onOpenPolicyInspector={() => setActiveTab('policy')} />
-          </div>
-        )}
-
-        {activeTab === 'growth' && (
-          <SelfImprovementWorkspace
-            state={selfImprovement}
-            isDark={isDark}
-            onLogCleanDay={() => setSelfImprovement((prev) => logCleanDay(prev))}
-            onResetCleanStreak={() => setSelfImprovement((prev) => resetCleanStreak(prev))}
-            onLogUrgeVictory={() => setSelfImprovement((prev) => logUrgeVictory(prev))}
-            onUpdateWhyIStarted={(text) =>
-              setSelfImprovement((prev) => updateWhyIStarted(prev, text))
-            }
-            onCycleAffirmation={(delta) =>
-              setSelfImprovement((prev) => cycleAffirmation(prev, delta))
-            }
-            onCommitAffirmation={() =>
-              setSelfImprovement((prev) => commitTodaysAffirmation(prev))
-            }
-            onAddCustomAffirmation={(text, focusArea) =>
-              setSelfImprovement((prev) => addCustomAffirmation(prev, text, focusArea))
-            }
-            onDeleteAffirmation={(id) =>
-              setSelfImprovement((prev) => deleteAffirmation(prev, id))
-            }
-            onRecordFocusSession={(minutes, label) =>
-              setSelfImprovement((prev) => recordFocusSession(prev, minutes, label))
-            }
-            onAddHabit={(title, cat) => setSelfImprovement((prev) => addHabit(prev, title, cat))}
-            onToggleHabitDate={(id, d) =>
-              setSelfImprovement((prev) => toggleHabitDate(prev, id, d))
-            }
-            onDeleteHabit={(id) => setSelfImprovement((prev) => deleteHabit(prev, id))}
-            onAddTask={(title, priority, cat, time) =>
-              setSelfImprovement((prev) => addTask(prev, title, priority, cat, time))
-            }
-            onToggleTask={(id) => setSelfImprovement((prev) => toggleTask(prev, id))}
-            onDeleteTask={(id) => setSelfImprovement((prev) => deleteTask(prev, id))}
-            onAddGoal={(title, cat, targetDate, why, milestones) =>
-              setSelfImprovement((prev) =>
-                addGoal(prev, title, cat, targetDate, why, milestones)
-              )
-            }
-            onToggleGoalMilestone={(gId, mId) =>
-              setSelfImprovement((prev) => toggleGoalMilestone(prev, gId, mId))
-            }
-            onAddGoalMilestone={(gId, title) =>
-              setSelfImprovement((prev) => addGoalMilestone(prev, gId, title))
-            }
-            onDeleteGoal={(gId) => setSelfImprovement((prev) => deleteGoal(prev, gId))}
-            onCreateNote={handleCreateNote}
-            onUpdateNote={(noteId, patch) =>
-              setSelfImprovement((prev) => updateNote(prev, noteId, patch))
-            }
-            onDeleteNote={(noteId) => setSelfImprovement((prev) => deleteNote(prev, noteId))}
-          />
-        )}
-
-        {activeTab === 'policy' && (
-          <PolicyInspectorPanel
-            state={state}
-            onToggleDeviceOwner={handleToggleDeviceOwner}
-            onSimulateReboot={handleSimulateReboot}
-            onToggleOrientation={handleToggleOrientation}
-            onToggleFontScale={handleToggleFontScale}
-            onToggleHardwarePolicy={handleToggleHardwarePolicy}
-            onToggleBlockerShield={handleToggleBlockerShield}
-            onSetFamilyDnsMode={handleSetFamilyDnsMode}
-            onTestInAppBrowser={handleTestInAppBrowser}
-            onSetAppTimeLimit={handleSetAppTimeLimit}
-            onResetAppUsage={handleResetAppUsage}
-            onUpdateDowntimeSchedule={handleUpdateDowntimeSchedule}
-            onSetFocusBlockSession={handleSetFocusBlockSession}
-            onAdvanceAppUsage={handleAdvanceAppUsage}
-            onTriggerPanic={handleTriggerPanic}
-            onClearPanicLockdown={handleClearPanicLockdown}
-            onResetTamperDiagnostics={handleResetTamperDiagnostics}
-            onSimulateRapidAdminToggles={handleSimulateRapidAdminToggles}
-            onSetKioskMode={(mode) => handleSetKioskMode(mode)}
-            onResetAll={handleResetAll}
-          />
-        )}
-
-        {activeTab === 'pc' && (
-          <PcRemoteWorkspace
-            user={user}
-            authLoading={authLoading}
-            authError={authError}
-            isOnline={isOnline}
-            cloudConnected={cloudConnected}
-            syncBusy={syncBusy}
-            lastSyncedAt={lastSyncedAt}
-            pendingOfflineSync={pendingOfflineSync}
-            syncError={syncError}
-            syncedDevices={syncedDevices}
-            selectedDeviceId={selectedDeviceId}
-            remoteDevice={syncedDevices.find((d) => d.deviceId === selectedDeviceId) ?? null}
-            localKioskState={state}
-            selfImprovement={selfImprovement}
-            onSelectDeviceId={setSelectedDeviceId}
-            onSignInGoogle={handleSignInGoogle}
-            onSignOutGoogle={handleSignOutGoogle}
-            onSyncNow={async () => {
-              if (user) await pushLocalToCloud(user, state, selfImprovement, 'web_simulator');
-            }}
-            onRemoteUpdateSettings={handleRemoteUpdateSettings}
-            onToggleHabitToday={(habitId) =>
-              setSelfImprovement((prev) => toggleHabitDate(prev, habitId, formatIsoDate()))
-            }
-            onLogCleanDay={() => setSelfImprovement((prev) => logCleanDay(prev))}
-            onLogUrgeVictory={() => setSelfImprovement((prev) => logUrgeVictory(prev))}
-            onOpenSelfImprovementTab={() => setActiveTab('growth')}
-          />
-        )}
-
-        {activeTab === 'source' && <SourceExplorerView />}
-
-        {activeTab === 'adb' && <AdbProvisioningView />}
-      </main>
-      <LegalFooter/>
-    </div>
+    <SignedInDashboard
+      user={user}
+      activeSection={activeSection}
+      onSelectSection={setActiveSection}
+      isDark={isDark}
+      onToggleTheme={() => setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+      authBusy={authBusy}
+      authError={authError}
+      isOnline={isOnline}
+      cloudConnected={cloudConnected}
+      syncBusy={syncBusy}
+      devicesLoading={devicesLoading}
+      lastSyncedAt={lastSyncedAt}
+      pendingOfflineSync={pendingOfflineSync}
+      syncError={syncError}
+      syncedDevices={syncedDevices}
+      hasMoreDevices={hasMoreDevices}
+      loadingMoreDevices={loadingMoreDevices}
+      selectedDeviceId={selectedDeviceId}
+      remoteDevice={syncedDevices.find((d) => d.deviceId === selectedDeviceId) ?? null}
+      localKioskState={state}
+      selfImprovement={selfImprovement}
+      onSelectDeviceId={setSelectedDeviceId}
+      onLoadMoreDevices={handleLoadMoreDevices}
+      onRetrySync={() => setSyncRetryNonce((n) => n + 1)}
+      onSignOut={handleSignOut}
+      onResendVerification={handleResendVerification}
+      onRefreshVerification={handleRefreshVerification}
+      onSyncNow={async () => {
+        if (user) {
+          try {
+            await pushLocalToCloud(user, state, selfImprovement, 'web_simulator', undefined, true);
+          } catch (err) {
+            setSyncError(err instanceof Error ? err.message : tr('Sync failed.'));
+          }
+        }
+      }}
+      onRemoteUpdateSettings={handleRemoteUpdateSettings}
+      onToggleDeviceOwner={handleToggleDeviceOwner}
+      onSimulateReboot={handleSimulateReboot}
+      onToggleOrientation={handleToggleOrientation}
+      onToggleFontScale={handleToggleFontScale}
+      onToggleAdminRestriction={handleToggleAdminRestriction}
+      onToggleHardwarePolicy={handleToggleHardwarePolicy}
+      onToggleBlockerShield={handleToggleBlockerShield}
+      onSetFamilyDnsMode={handleSetFamilyDnsMode}
+      onTestInAppBrowser={handleTestInAppBrowser}
+      onSetAppTimeLimit={handleSetAppTimeLimit}
+      onResetAppUsage={handleResetAppUsage}
+      onUpdateDowntimeSchedule={handleUpdateDowntimeSchedule}
+      onSetFocusBlockSession={handleSetFocusBlockSession}
+      onAdvanceAppUsage={handleAdvanceAppUsage}
+      onTriggerPanic={handleTriggerPanic}
+      onClearPanicLockdown={handleClearPanicLockdown}
+      onResetTamperDiagnostics={handleResetTamperDiagnostics}
+      onSimulateRapidAdminToggles={handleSimulateRapidAdminToggles}
+      onSetKioskMode={(mode) => handleSetKioskMode(mode)}
+      onResetAll={handleResetAll}
+      onLogCleanDay={() => setSelfImprovement((prev) => logCleanDay(prev))}
+      onResetCleanStreak={() => setSelfImprovement((prev) => resetCleanStreak(prev))}
+      onLogUrgeVictory={() => setSelfImprovement((prev) => logUrgeVictory(prev))}
+      onUpdateWhyIStarted={(text) => setSelfImprovement((prev) => updateWhyIStarted(prev, text))}
+      onRecordFocusSession={handleRecordFocusSession}
+      onAddHabit={(title, cat) => setSelfImprovement((prev) => addHabit(prev, title, cat))}
+      onToggleHabitDate={(id, d) => setSelfImprovement((prev) => toggleHabitDate(prev, id, d))}
+      onDeleteHabit={(id) => setSelfImprovement((prev) => deleteHabit(prev, id))}
+      onAddTask={(title, priority, cat, time) =>
+        setSelfImprovement((prev) => addTask(prev, title, priority, cat, time))
+      }
+      onToggleTask={(id) => setSelfImprovement((prev) => toggleTask(prev, id))}
+      onDeleteTask={(id) => setSelfImprovement((prev) => deleteTask(prev, id))}
+      onAddGoal={(title, cat, targetDate, why, milestones) =>
+        setSelfImprovement((prev) => addGoal(prev, title, cat, targetDate, why, milestones))
+      }
+      onToggleGoalMilestone={(gId, mId) =>
+        setSelfImprovement((prev) => toggleGoalMilestone(prev, gId, mId))
+      }
+      onAddGoalMilestone={(gId, title) =>
+        setSelfImprovement((prev) => addGoalMilestone(prev, gId, title))
+      }
+      onDeleteGoal={(gId) => setSelfImprovement((prev) => deleteGoal(prev, gId))}
+      onCreateNote={handleCreateNote}
+      onUpdateNote={(noteId, patch) => setSelfImprovement((prev) => updateNote(prev, noteId, patch))}
+      onDeleteNote={(noteId) => setSelfImprovement((prev) => deleteNote(prev, noteId))}
+      onToggleHabitToday={(habitId) =>
+        setSelfImprovement((prev) => toggleHabitDate(prev, habitId, formatIsoDate()))
+      }
+    />
   );
 }

@@ -24,6 +24,7 @@ import {
   getStrictShieldRemainingMinutes,
   getTamperWarningEvents,
   getVisibleHomeApps,
+  isAppPasswordProtected,
   isValidPinFormat,
   isWithinScheduleHours,
   launchApp,
@@ -40,7 +41,9 @@ import {
   simulateDeviceReboot,
   submitPin,
   testInAppBrowserAccess,
+  toggleAdminRestriction,
   toggleAllowedApp,
+  toggleAppPasswordProtection,
   toggleBlockerShield,
   toggleDeviceOwnerMode,
   toggleHardwarePolicy,
@@ -50,6 +53,7 @@ import {
   updateBlockedKeywords,
   updateDowntimeSchedule,
   updateInAppBrowserWhitelist,
+  verifyAppAccessPin,
 } from './kioskEngine';
 
 test('Device Owner automatically enforces all 4 UserManager restrictions', () => {
@@ -69,6 +73,17 @@ test('Device Owner automatically enforces all 4 UserManager restrictions', () =>
     DISALLOW_ADD_USER: false,
     DISALLOW_APPS_CONTROL: false,
   });
+
+  // Strong UserManager admin features are individually toggleable
+  const noSafeToggle = toggleAdminRestriction(state, 'DISALLOW_SAFE_BOOT', false);
+  assert.equal(getEnforcedRestrictions(noSafeToggle).DISALLOW_SAFE_BOOT, false);
+  assert.equal(getEnforcedRestrictions(noSafeToggle).DISALLOW_FACTORY_RESET, true);
+
+  const noResetToggle = toggleAdminRestriction(noSafeToggle, 'DISALLOW_FACTORY_RESET', false);
+  assert.equal(getEnforcedRestrictions(noResetToggle).DISALLOW_FACTORY_RESET, false);
+
+  const reEnabled = toggleAdminRestriction(noResetToggle, 'DISALLOW_SAFE_BOOT', true);
+  assert.equal(getEnforcedRestrictions(reEnabled).DISALLOW_SAFE_BOOT, true);
 });
 
 test('Settings and uninstallation are blocked unless unlocked with Admin PIN', () => {
@@ -250,7 +265,7 @@ test('Single-App and Browser-Only boot modes auto-launch pinned target on reboot
 test('BlockP & BlockerX shields block porn keywords, /shorts feeds, unsupported browsers, and non-whitelisted in-app browsers', () => {
   let state = createInitialKioskState();
 
-  // In-app browser check: blocks non-whitelisted packages (Instagram/Reddit), permits Slack & KioskOS
+  // In-app browser check: blocks non-whitelisted packages (Instagram/Reddit), permits Slack & Ironclax OS
   const igCheck = testInAppBrowserAccess(state, 'com.instagram.android');
   assert.equal(igCheck.allowed, false);
   assert.ok(igCheck.reason.includes('Blocked embedded In-App Browser'));
@@ -518,5 +533,100 @@ test('Emergency Panic Button kills active apps, scrubs browser & clipboard, lock
   assert.equal(getPanicLockRemainingMinutes(cleared, baseTime + 180_000), 0);
   const browserAfterClear = launchApp(cleared, KIOSK_BROWSER_PACKAGE, '09:14:05', baseTime + 185_000);
   assert.equal(browserAfterClear.activeScreen, 'kiosk_browser');
+});
+
+test('Per-app password protection toggles cleanly on allowed apps, verifies PIN with 5-attempt lockout, and survives reboot', () => {
+  const baseTime = 1_700_000_000_000;
+  let state = createInitialKioskState();
+
+  // Default allowed apps start unprotected
+  assert.equal(isAppPasswordProtected(state, 'com.enterprise.pos'), false);
+  assert.equal(state.allowedApps['com.enterprise.pos']?.passwordProtected, false);
+
+  // Restricted or non-allowed apps cannot be password-protected directly
+  const nonAllowedToggle = toggleAppPasswordProtection(state, 'com.android.camera2', true, '09:15:00');
+  assert.equal(isAppPasswordProtected(nonAllowedToggle, 'com.android.camera2'), false);
+  const restrictedToggle = toggleAppPasswordProtection(state, 'com.android.settings', true, '09:15:01');
+  assert.equal(isAppPasswordProtected(restrictedToggle, 'com.android.settings'), false);
+
+  // Enable password protection on Retail POS
+  state = toggleAppPasswordProtection(state, 'com.enterprise.pos', undefined, '09:15:02');
+  assert.equal(isAppPasswordProtected(state, 'com.enterprise.pos'), true);
+
+  // Adding a custom app preserves existing protected app flags and initializes the new app to false
+  const added = addCustomApp(state, 'Kindle Reader', 'com.amazon.kindle', '09:15:03');
+  assert.equal(added.ok, true);
+  state = added.nextState;
+  assert.equal(isAppPasswordProtected(state, 'com.enterprise.pos'), true);
+  assert.equal(isAppPasswordProtected(state, 'com.amazon.kindle'), false);
+
+  // Five failed App Access PIN attempts trigger 30s lockout and block even the right PIN during cooldown
+  for (let i = 0; i < 4; i += 1) {
+    const attempt = verifyAppAccessPin(state, 'com.enterprise.pos', '0000', '09:15:10', baseTime + i * 100);
+    assert.equal(attempt.verified, false);
+    assert.equal(attempt.lockedOutSeconds, undefined);
+    state = attempt.nextState;
+  }
+  const fifth = verifyAppAccessPin(state, 'com.enterprise.pos', '0000', '09:15:11', baseTime + 500);
+  assert.equal(fifth.verified, false);
+  assert.ok((fifth.lockedOutSeconds ?? 0) >= 29);
+  state = fifth.nextState;
+
+  const blockedDuringCooldown = verifyAppAccessPin(
+    state,
+    'com.enterprise.pos',
+    DEFAULT_KIOSK_PIN,
+    '09:15:12',
+    baseTime + 2000
+  );
+  assert.equal(blockedDuringCooldown.verified, false);
+  assert.ok((blockedDuringCooldown.lockedOutSeconds ?? 0) >= 25);
+
+  // After cooldown expires, valid PIN succeeds and resets failed attempts
+  const afterCooldown = verifyAppAccessPin(
+    state,
+    'com.enterprise.pos',
+    DEFAULT_KIOSK_PIN,
+    '09:15:45',
+    baseTime + 35_000
+  );
+  assert.equal(afterCooldown.verified, true);
+  assert.equal(afterCooldown.nextState.failedPinAttempts, 0);
+  assert.equal(afterCooldown.nextState.pinLockedUntilMs, 0);
+
+  // Protection survives reboot
+  const rebooted = simulateDeviceReboot(afterCooldown.nextState, '09:16:00', baseTime + 40_000);
+  assert.equal(isAppPasswordProtected(rebooted, 'com.enterprise.pos'), true);
+
+  // Removing an app from allowlist clears its passwordProtected entry cleanly
+  const hidden = toggleAllowedApp(rebooted, 'com.enterprise.pos', '09:16:05');
+  assert.equal(isAppPasswordProtected(hidden, 'com.enterprise.pos'), false);
+  assert.equal('com.enterprise.pos' in hidden.allowedApps, false);
+});
+
+test('blockPasswordClipboard and blockAllInAppBrowsers default to false and enforce cleanly when toggled on', () => {
+  let state = createInitialKioskState();
+  assert.equal(state.hardwareLocks.blockPasswordClipboard, false);
+  assert.equal(state.blockerShields.blockAllInAppBrowsers, false);
+
+  // Whitelisted com.Slack is allowed by default
+  assert.equal(testInAppBrowserAccess(state, 'com.Slack').allowed, true);
+
+  // Enabling Disable ALL In-App Browsers blocks even whitelisted apps like com.Slack, while preserving Ironclax OS launcher
+  const enabledAllInApp = toggleBlockerShield(state, 'blockAllInAppBrowsers', true, '09:20:00');
+  assert.equal(enabledAllInApp.ok, true);
+  state = enabledAllInApp.nextState;
+  assert.equal(state.blockerShields.blockAllInAppBrowsers, true);
+
+  const slackBlocked = testInAppBrowserAccess(state, 'com.Slack', '09:20:01');
+  assert.equal(slackBlocked.allowed, false);
+  assert.ok(slackBlocked.reason.includes('Disable All In-App Browsers is active'));
+
+  const ownAllowed = testInAppBrowserAccess(state, 'com.kiosk.launcher', '09:20:02');
+  assert.equal(ownAllowed.allowed, true);
+
+  // Toggling blockPasswordClipboard updates hardwareLocks state cleanly
+  const clipboardBlocked = toggleHardwarePolicy(state, 'blockPasswordClipboard', true, '09:20:03');
+  assert.equal(clipboardBlocked.hardwareLocks.blockPasswordClipboard, true);
 });
 
