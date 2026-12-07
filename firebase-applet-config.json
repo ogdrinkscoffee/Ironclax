@@ -1,9 +1,12 @@
 {
-  "projectId": "ironclax-e9daa",
-  "appId": "1:1040168572062:web:56060b9afc81fed754d78f",
-  "apiKey": "AIzaSyCX5u1mn9-Hg930Mu7ufVL4IP70M-tQ78E",
-  "authDomain": "ironclax-e9daa.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-kioskosandroidde-3cc55565-6960-4022-8bbe-add7ccccf9a3",
-  "storageBucket": "ironclax-e9daa.firebasestorage.app",
-  "messagingSenderId": "781123897506"
+  "projectId": "golden-pottery-vk4jk",
+  "appId": "1:64908379811:web:9cc391f3e1a10d0a802116",
+  "apiKey": "AIzaSyBHEZjFVQmoXzAMePprnicNZuSK1ahBVc0",
+  "authDomain": "golden-pottery-vk4jk.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426",
+  "storageBucket": "golden-pottery-vk4jk.firebasestorage.app",
+  "messagingSenderId": "64908379811",
+  "measurementId": "",
+  "oAuthClientId": "64908379811-tg0pbcfq7rptd0vlat0uqhb9ifdm4j0q.apps.googleusercontent.com",
+  "recaptchaSiteKey": ""
 }
