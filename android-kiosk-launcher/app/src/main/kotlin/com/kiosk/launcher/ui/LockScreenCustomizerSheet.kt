@@ -417,8 +417,6 @@ class LockScreenCustomizerSheet(
             }
         }
 
-        lateinit var renderWidgetsList: () -> Unit
-
         fun syncGlobalSizeBar() {
             val prevSyncing = syncing
             syncing = true
@@ -447,7 +445,7 @@ class LockScreenCustomizerSheet(
             syncing = prevSyncing
         }
 
-        renderWidgetsList = {
+        fun renderWidgetsList() {
             widgetsContainer.removeAllViews()
             val slots = prefs.lockWidgetSlots()
             val accent = accentColor()
@@ -518,7 +516,7 @@ class LockScreenCustomizerSheet(
                 downBtn.isEnabled = index < slots.lastIndex
                 downBtn.alpha = if (index < slots.lastIndex) 1f else 0.3f
                 downBtn.setOnClickListener {
-                    val next = LockScreenConfig.moveSlot(prefs.lockWidgetSlots(), slot.type, +1)
+                    val next = LockScreenConfig.moveSlot(prefs.lockWidgetSlots(), slot.type, 1)
                     prefs.setLockWidgetSlots(next)
                     renderWidgetsList()
                     onChanged()
