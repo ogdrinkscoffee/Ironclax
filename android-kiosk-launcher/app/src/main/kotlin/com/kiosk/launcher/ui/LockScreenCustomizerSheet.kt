@@ -265,6 +265,34 @@ class LockScreenCustomizerSheet(
             }
         }
 
+        fun syncGlobalSizeBar() {
+            val prevSyncing = syncing
+            syncing = true
+            val slots = prefs.lockWidgetSlots()
+            val uniform = LockScreenConfig.uniformSizeOrNull(slots)
+            when (uniform) {
+                LockWidgetSize.SMALL -> {
+                    globalSizeGroup.check(R.id.custAllSmall)
+                    globalSizeMode.setText(R.string.lock_size_mode_small)
+                }
+                LockWidgetSize.MEDIUM -> {
+                    globalSizeGroup.check(R.id.custAllMedium)
+                    globalSizeMode.setText(R.string.lock_size_mode_medium)
+                }
+                LockWidgetSize.LARGE -> {
+                    globalSizeGroup.check(R.id.custAllLarge)
+                    globalSizeMode.setText(R.string.lock_size_mode_large)
+                }
+                null -> {
+                    globalSizeGroup.clearChecked()
+                    globalSizeMode.setText(R.string.lock_size_mode_mixed)
+                }
+            }
+            globalSizeMode.setTextColor(accentColor())
+            styleGroup(globalSizeGroup, accentColor())
+            syncing = prevSyncing
+        }
+
         fun renderWidgetsList() {
             widgetsContainer.removeAllViews()
             val slots = prefs.lockWidgetSlots()
@@ -344,34 +372,6 @@ class LockScreenCustomizerSheet(
 
                 widgetsContainer.addView(row)
             }
-        }
-
-        fun syncGlobalSizeBar() {
-            val prevSyncing = syncing
-            syncing = true
-            val slots = prefs.lockWidgetSlots()
-            val uniform = LockScreenConfig.uniformSizeOrNull(slots)
-            when (uniform) {
-                LockWidgetSize.SMALL -> {
-                    globalSizeGroup.check(R.id.custAllSmall)
-                    globalSizeMode.setText(R.string.lock_size_mode_small)
-                }
-                LockWidgetSize.MEDIUM -> {
-                    globalSizeGroup.check(R.id.custAllMedium)
-                    globalSizeMode.setText(R.string.lock_size_mode_medium)
-                }
-                LockWidgetSize.LARGE -> {
-                    globalSizeGroup.check(R.id.custAllLarge)
-                    globalSizeMode.setText(R.string.lock_size_mode_large)
-                }
-                null -> {
-                    globalSizeGroup.clearChecked()
-                    globalSizeMode.setText(R.string.lock_size_mode_mixed)
-                }
-            }
-            globalSizeMode.setTextColor(accentColor())
-            styleGroup(globalSizeGroup, accentColor())
-            syncing = prevSyncing
         }
 
         fun renderThemeSwatches() {
