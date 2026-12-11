@@ -1065,7 +1065,7 @@
 
     <!-- 60s Urge Reset Overlay -->
     <string name="urge_reset_eyebrow">60-SECOND URGE RESET</string>
-    <string name="urge_reset_title">Pause &amp; Reclaim Focus</string>
+    <string name="urge_reset_overlay_title">Pause &amp; Reclaim Focus</string>
     <string name="urge_reset_default_reason">Distraction Guard</string>
     <string name="urge_reset_reason_fmt">Intercepted: %1$s</string>
     <string name="urge_reset_seconds_fmt">%1$ds</string>

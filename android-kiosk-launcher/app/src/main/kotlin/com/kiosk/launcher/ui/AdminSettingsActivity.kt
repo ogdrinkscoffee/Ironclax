@@ -1733,7 +1733,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private fun confirmReleaseOwner() {
         runProtectedReleaseAction(
             actionType = CooldownEngine.ACTION_DISABLE_DEVICE_OWNER,
-            label = getString(R.string.release_owner)
+            label = getString(R.string.release_owner_confirm_action)
         ) {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.release_owner_confirm_title)
