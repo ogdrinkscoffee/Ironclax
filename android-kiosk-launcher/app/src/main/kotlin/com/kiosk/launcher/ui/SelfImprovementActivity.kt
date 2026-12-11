@@ -435,7 +435,10 @@ class SelfImprovementActivity : AppCompatActivity() {
 
     private fun renderOverview() {
         val progress = repo.todayHabitProgress()
-        findViewById<TextView>(R.id.siStreakValue).text = prefs.streak.toString()
+        val siStreak = findViewById<TextView>(R.id.siStreakValue)
+        val currentStreak = prefs.streak
+        val prevStreak = siStreak.text?.toString()?.toIntOrNull() ?: 0
+        siStreak.animateCountUp(targetValue = currentStreak, fromValue = prevStreak)
         findViewById<TextView>(R.id.siStreakMeta).text =
             getString(R.string.streak_meta_si_fmt, prefs.bestStreak, lastCleanDayText())
         findViewById<TextView>(R.id.siUrgeStat).text =
@@ -510,10 +513,16 @@ class SelfImprovementActivity : AppCompatActivity() {
     }
 
     private fun renderFocusToday() {
-        focusTodayLabel.text = getString(
-            R.string.focus_today_fmt,
-            repo.todayFocusMinutes(),
-            repo.todayFocusSessionsCount()
+        val minutes = repo.todayFocusMinutes()
+        val sessions = repo.todayFocusSessionsCount()
+        val prevMinutes = (focusTodayLabel.getTag(R.id.focusTodayLabel) as? Int) ?: 0
+        focusTodayLabel.setTag(R.id.focusTodayLabel, minutes)
+        focusTodayLabel.animateCountUp(
+            targetValue = minutes,
+            fromValue = prevMinutes,
+            formatter = { animatedMins ->
+                getString(R.string.focus_today_fmt, animatedMins, sessions)
+            }
         )
     }
 

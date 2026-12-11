@@ -763,7 +763,9 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     private fun renderStreak() {
-        streakValue.text = prefs.streak.toString()
+        val current = prefs.streak
+        val previous = streakValue.text?.toString()?.toIntOrNull() ?: 0
+        streakValue.animateCountUp(targetValue = current, fromValue = previous)
         val progress = focus.todayHabitProgress()
         streakMeta.text = getString(
             R.string.streak_meta_fmt,

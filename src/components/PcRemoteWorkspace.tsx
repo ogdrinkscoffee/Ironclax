@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EASE_SETTLE } from './MotionPrimitives';
+import { AnimatedCountUp } from './AnimatedCountUp';
 import {
   AuditEventEntry,
   BlockerShieldToggleKey,
@@ -888,7 +889,8 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
                 <div className="text-[11px] text-slate-600 dark:text-slate-400">{tr("Clean Streak")}</div>
                 <div className="text-xs font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
-                  {selfImprovement.cleanStreakDays}{" "}{pluralDays(selfImprovement.cleanStreakDays)}{"\n                "}</div>
+                  <AnimatedCountUp value={selfImprovement.cleanStreakDays} />{" "}{pluralDays(selfImprovement.cleanStreakDays)}
+                </div>
               </div>
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
                 <div className="text-[11px] text-slate-600 dark:text-slate-400">{tr("Offline Guarantee")}</div>
@@ -1079,7 +1081,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 <div>
                   <div className="text-xs font-medium text-slate-600 dark:text-slate-400">{tr("Clean Recovery Streak")}</div>
                   <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
-                    {selfImprovement.cleanStreakDays}{" "}{pluralDays(selfImprovement.cleanStreakDays)}
+                    <AnimatedCountUp value={selfImprovement.cleanStreakDays} />{" "}{pluralDays(selfImprovement.cleanStreakDays)}
                   </div>
                   <div className="text-xs text-slate-600 dark:text-slate-400 mt-1 tabular-nums">
                     {tr("Best:")}{" "}{selfImprovement.longestCleanStreakDays}d · {selfImprovement.urgeVictories}{' '}

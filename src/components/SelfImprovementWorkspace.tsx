@@ -32,6 +32,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
 import { EASE_SETTLE, SPRING_MODAL, SPRING_SNAPPY, SvgProgressRing } from './MotionPrimitives';
+import { AnimatedCountUp } from './AnimatedCountUp';
 import { RichNotesEditor } from './RichNotesEditor';
 import {
   GoalItem,
@@ -385,9 +386,10 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
             </div>
             <div className="flex flex-wrap items-baseline gap-6 pt-1">
               <div>
-                <span className="text-3xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                  {state.cleanStreakDays}
-                </span>
+                <AnimatedCountUp
+                  value={state.cleanStreakDays}
+                  className="text-3xl font-bold text-slate-900 dark:text-slate-100 tabular-nums"
+                />
                 <span className="text-sm text-slate-600 dark:text-slate-400 ms-1.5">{tr("clean days")}</span>
               </div>
               <div className="text-xs text-slate-600 dark:text-slate-400">
@@ -540,7 +542,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
           <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-3">
             <div className="text-slate-600 dark:text-slate-400">{tr('7-Day Deep Focus')}</div>
             <div className="mt-0.5 font-mono text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-              {weeklyFocusMinutes}m · {weeklyFocusSessions} {tr('sessions')}
+              <AnimatedCountUp value={weeklyFocusMinutes} formatter={(v) => `${v}m`} /> · {weeklyFocusSessions} {tr('sessions')}
             </div>
           </div>
           <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-3">
@@ -1046,7 +1048,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
             <span className="text-sky-700 dark:text-sky-400">
               {tr('7d Focus:')}{' '}
               <span dir="ltr">
-                {weeklyFocusMinutes}m ({weeklyFocusSessions})
+                <AnimatedCountUp value={weeklyFocusMinutes} formatter={(v) => `${v}m`} /> ({weeklyFocusSessions})
               </span>
             </span>
             <span className="text-rose-700 dark:text-rose-400">

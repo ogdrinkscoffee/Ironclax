@@ -457,7 +457,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <motion.div variants={slideUpBlockVariants} className="max-w-2xl">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
-                01 · {t('features.eyebrow')}
+                {t('features.eyebrow')}
               </p>
               <h2
                 id="chapter-locks-heading"
@@ -515,7 +515,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
             <motion.div variants={slideUpBlockVariants} className="lg:col-span-6">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
-                02 · {tr('Shields, DNS & Daily Limits')}
+                {tr('Shields, DNS & Daily Limits')}
               </p>
               <h2
                 id="chapter-shields-heading"
@@ -702,7 +702,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               className="order-1 lg:order-2 lg:col-span-6"
             >
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
-                03 · {tr('Recovery & Focus Studio')}
+                {tr('Recovery & Focus Studio')}
               </p>
               <h2
                 id="chapter-growth-heading"
@@ -732,7 +732,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
             <motion.div variants={slideUpBlockVariants} className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
               <div className="max-w-2xl">
                 <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
-                  03B · {tr('Interactive Mechanics Preview')}
+                  {tr('Interactive Mechanics Preview')}
                 </p>
                 <h2
                   id="interactive-preview-heading"
@@ -922,7 +922,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
             <motion.div variants={slideUpBlockVariants} className="max-w-2xl">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
-                03C · {tr('Competitive Completeness')}
+                {tr('Competitive Completeness')}
               </p>
               <h2
                 id="comparison-matrix-heading"
