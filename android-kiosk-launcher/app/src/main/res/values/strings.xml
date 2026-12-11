@@ -1018,4 +1018,116 @@
     <string name="icon_cat_security">Security</string>
     <string name="icon_cat_focus">Focus</string>
     <string name="icon_cat_symbols">Symbols</string>
+
+    <!-- Release Friction Modes, Local DNS VPN & v2 Hardening -->
+    <string name="release_mode_label">Release friction mode</string>
+    <string name="release_mode_cooldown">Cooldown</string>
+    <string name="release_mode_ironclad">Ironclad</string>
+    <string name="release_mode_partner">Partner</string>
+    <string name="release_mode_schedule_wifi">Schedule/Wi-Fi</string>
+    <string name="release_mode_desc_cooldown">Requires waiting out your chosen cooldown delay (default 24h) before loosening shields or removing Device Owner.</string>
+    <string name="release_mode_desc_ironclad">Blocks loosening shields or removing Device Owner while kiosk mode is active.</string>
+    <string name="release_mode_desc_partner">Requires entering a single-use code held by your accountability partner to unlock protection.</string>
+    <string name="release_mode_desc_schedule_wifi">Only allows protection changes outside kiosk hours or when connected to a trusted Wi-Fi network.</string>
+    <string name="cooloff_delay_label">Cooldown delay duration</string>
+    <string name="cooloff_0m">0m</string>
+    <string name="cooloff_12h">12h</string>
+    <string name="cooloff_24h">24h</string>
+    <string name="cooloff_3d">3d</string>
+    <string name="cooloff_7d">7d</string>
+    <string name="cooloff_30d">30d</string>
+    <string name="partner_cosign_button_set">Set Partner Co-Sign Code</string>
+    <string name="partner_cosign_button_active">Partner Co-Sign Code Active (Replace)</string>
+    <string name="partner_cosign_dialog_title">Accountability Partner Code</string>
+    <string name="partner_cosign_dialog_hint">Ask your partner to enter a secret 4+ character code…</string>
+    <string name="partner_cosign_verify_title">Partner Co-Sign Required</string>
+    <string name="partner_cosign_verify_hint">Enter your partner\'s co-sign code to proceed…</string>
+    <string name="partner_cosign_saved">Partner co-sign code saved</string>
+    <string name="partner_cosign_invalid">Incorrect partner co-sign code</string>
+    <string name="trusted_wifi_hint">Trusted Wi-Fi SSIDs (comma-separated)</string>
+    <string name="trusted_wifi_save">Save Trusted Wi-Fi</string>
+    <string name="trusted_wifi_saved_fmt">Saved %1$d trusted Wi-Fi network(s)</string>
+    <string name="pending_cooldown_banner_fmt">Unlock cooldown active for "%1$s" · %2$s remaining</string>
+    <string name="pending_cooldown_cancel">Cancel Unlock Request (Stay Clean)</string>
+    <string name="pending_cooldown_cancelled_toast">Unlock request cancelled — staying protected</string>
+    <string name="cooldown_started_toast_fmt">Cooldown started (%1$s). Return here when the timer finishes to apply this change.</string>
+    <string name="cooldown_ready_toast">Cooldown elapsed — change permitted</string>
+    <string name="setup_checklist_button">Open 6-Step Health Checklist</string>
+
+    <string name="vpn_dns_title">Always-On Local DNS VPN Shield</string>
+    <string name="vpn_dns_desc">Routes system DNS queries locally to block adult domains, DoH bypasses, and blocked keywords with zero latency.</string>
+    <string name="utility_exemptions_title">OAuth &amp; Essential Utility Safe Harbor</string>
+    <string name="utility_exemptions_desc">Keeps bank logins, Google/Microsoft OAuth flows, dialer, and camera utilities exempt from in-app browser blocks.</string>
+    <string name="monochrome_launcher_title">Monochrome (Grayscale) Launcher</string>
+    <string name="monochrome_launcher_desc">Desaturates all app icons on the home grid to reduce dopamine visual triggers.</string>
+    <string name="unknown_sources_title">Block Unknown APK Sideloading</string>
+    <string name="unknown_sources_desc">Prevents installing APKs from outside managed sources while locked.</string>
+
+    <!-- 60s Urge Reset Overlay -->
+    <string name="urge_reset_eyebrow">60-SECOND URGE RESET</string>
+    <string name="urge_reset_title">Pause &amp; Reclaim Focus</string>
+    <string name="urge_reset_default_reason">Distraction Guard</string>
+    <string name="urge_reset_reason_fmt">Intercepted: %1$s</string>
+    <string name="urge_reset_seconds_fmt">%1$ds</string>
+    <string name="urge_reset_breathe_in">Breathe in slowly (4s)</string>
+    <string name="urge_reset_breathe_hold">Hold steady (4s)</string>
+    <string name="urge_reset_breathe_out">Exhale completely (6s)</string>
+    <string name="urge_reset_breathe_complete">Urge wave passed — choose your next step</string>
+    <string name="urge_reset_streak_fmt">%1$dd clean streak · %2$d urges resisted</string>
+    <string name="urge_reset_choose_recovery">Choose Recovery (Log Victory)</string>
+    <string name="urge_reset_return_home">Return Home</string>
+    <string name="urge_reset_victory_toast_fmt">Victory logged (%1$d total urges resisted)</string>
+
+    <!-- 6-Step Setup Checklist, Panic Tile & Streak Widget -->
+    <string name="checklist_title">Protection Readiness</string>
+    <string name="checklist_eyebrow">6-STEP HEALTH CHECK</string>
+    <string name="checklist_score_fmt">%1$d of %2$d protections active</string>
+    <string name="checklist_subtitle">Verify every Android enforcement layer so bypass attempts, OEM battery killers, and DNS leaks stay sealed.</string>
+    <string name="checklist_done_button">Apply Policy &amp; Finish</string>
+    <string name="checklist_applied_toast">All active protection policies applied</string>
+    <string name="check_fix_button">Fix now</string>
+    <string name="check_enable_dns_button">Enable Family DNS + VPN</string>
+    <string name="check_step_owner_title">Device Owner Authority</string>
+    <string name="check_step_owner_ok">Device Owner is bound to Ironclax OS.</string>
+    <string name="check_step_owner_missing">Preview mode only — provision via WebUSB ADB on desktop to seal uninstalls and settings.</string>
+    <string name="check_step_home_title">Default Home Launcher</string>
+    <string name="check_step_home_ok">Ironclax OS owns the Home screen.</string>
+    <string name="check_step_home_missing">Select Ironclax OS as your Home app so LockTask and Kiosk Grid enforce.</string>
+    <string name="check_step_access_title">Accessibility Urge &amp; Window Guard</string>
+    <string name="check_step_access_ok">Window Guard &amp; Reels/Shorts URL scanner are running.</string>
+    <string name="check_step_access_missing">Enable Ironclax Window Guard in Accessibility Settings to close Reels/Shorts and trigger Urge Reset.</string>
+    <string name="check_step_overlay_title">Display Over Other Apps</string>
+    <string name="check_step_overlay_ok">Overlay permission is granted.</string>
+    <string name="check_step_overlay_missing">Allow Display Over Other Apps so 60s Urge Reset can appear reliably over any feed.</string>
+    <string name="check_step_battery_title">Unrestricted Battery Survival</string>
+    <string name="check_step_battery_ok">Battery optimization exemption active.</string>
+    <string name="check_step_battery_missing">Disable battery optimization so Samsung/OEM doze never kills background recovery guards.</string>
+    <string name="check_step_dns_title">Adult Content &amp; DoH DNS Shield</string>
+    <string name="check_step_dns_ok">Private DNS / Local DNS VPN filter is enabled.</string>
+    <string name="check_step_dns_missing">Turn on CleanBrowsing Family DNS + Local DNS VPN to block adult domains &amp; DoH bypasses.</string>
+
+    <string name="panic_tile_label">Panic Lock</string>
+    <string name="panic_tile_ready">15m Lockdown</string>
+    <string name="panic_tile_active">Locked (15m)</string>
+    <string name="widget_streak_eyebrow">IRONCLAX RECOVERY</string>
+    <string name="widget_streak_days_fmt">%1$dd Clean</string>
+    <string name="widget_streak_detail_fmt">Best %1$dd · %2$d urges resisted</string>
+
+    <!-- Launcher Search & Recovery Studio Milestones / Slip Reflection -->
+    <string name="home_search_hint">Search allowed apps…</string>
+    <string name="home_search_clear_desc">Clear app search</string>
+    <string name="home_search_empty_fmt">No allowed apps match "%1$s"</string>
+    <string name="action_checklist_short">Health Check</string>
+    <string name="milestones_heading">RECOVERY MILESTONES</string>
+    <string name="milestone_badge_unlocked_fmt">%1$dd ✓</string>
+    <string name="milestone_badge_locked_fmt">%1$dd</string>
+    <string name="insight_7d_fmt">Today: %1$dm focus · %2$d urges resisted · %3$d slip reflection(s) logged</string>
+    <string name="slip_reflect_action">Log Slip &amp; Reflect</string>
+    <string name="slip_dialog_title">Log Slip &amp; Reset Clean Streak</string>
+    <string name="slip_dialog_subtitle">Your best streak (%1$dd) and urge victories (%2$d) stay preserved. Name the trigger so you can block it next time.</string>
+    <string name="slip_trigger_hint">Trigger (e.g., Boredom, Late-night scroll, Stress)</string>
+    <string name="slip_reflection_hint">Next prevention step (e.g., Charge phone outside bedroom)</string>
+    <string name="slip_logged_toast">Reflection saved — shields stay active for day 1</string>
+    <string name="slip_history_heading">RECENT SLIP REFLECTIONS</string>
+    <string name="slip_history_entry_fmt">%1$s (was %2$dd) · %3$s</string>
 </resources>

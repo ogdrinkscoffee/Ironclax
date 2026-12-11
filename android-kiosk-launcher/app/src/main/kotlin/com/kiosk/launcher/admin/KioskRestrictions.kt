@@ -1,5 +1,6 @@
 package com.kiosk.launcher.admin
 
+import android.os.Build
 import android.os.UserManager
 
 /**
@@ -21,6 +22,8 @@ object KioskRestrictions {
         val wifiLocked: Boolean = false,
         val bluetoothLocked: Boolean = false,
         val adbLocked: Boolean = false,
+        val unknownSourcesLocked: Boolean = false,
+        val vpnConfigLocked: Boolean = false,
         val statusBarLocked: Boolean,
         val keyguardDisabled: Boolean,
         val cameraDisabled: Boolean,
@@ -39,6 +42,8 @@ object KioskRestrictions {
         val screenCaptureDisabled: Boolean,
         val suspendUnsupportedBrowsers: Boolean,
         val blockPackageUninstalls: Boolean,
+        val userControlDisabledForOwnPackage: Boolean,
+        val autoTimeRequired: Boolean,
         val stayAwakeSetting: String
     )
 
@@ -58,20 +63,24 @@ object KioskRestrictions {
         UserManager.DISALLOW_DATA_ROAMING
     )
 
-    val MANAGED_RESTRICTIONS: List<String> = listOf(
-        UserManager.DISALLOW_SAFE_BOOT,
-        UserManager.DISALLOW_FACTORY_RESET,
-        UserManager.DISALLOW_ADD_USER,
-        UserManager.DISALLOW_APPS_CONTROL,
-        UserManager.DISALLOW_CONFIG_DATE_TIME,
-        UserManager.DISALLOW_USB_FILE_TRANSFER,
-        UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA,
-        UserManager.DISALLOW_CONFIG_WIFI,
-        UserManager.DISALLOW_CONFIG_BLUETOOTH,
-        UserManager.DISALLOW_DEBUGGING_FEATURES
-    )
+    val MANAGED_RESTRICTIONS: List<String> = buildList {
+        add(UserManager.DISALLOW_SAFE_BOOT)
+        add(UserManager.DISALLOW_FACTORY_RESET)
+        add(UserManager.DISALLOW_ADD_USER)
+        add(UserManager.DISALLOW_APPS_CONTROL)
+        add(UserManager.DISALLOW_CONFIG_DATE_TIME)
+        add(UserManager.DISALLOW_USB_FILE_TRANSFER)
+        add(UserManager.DISALLOW_MOUNT_PHYSICAL_MEDIA)
+        add(UserManager.DISALLOW_CONFIG_WIFI)
+        add(UserManager.DISALLOW_CONFIG_BLUETOOTH)
+        add(UserManager.DISALLOW_DEBUGGING_FEATURES)
+        add(UserManager.DISALLOW_CONFIG_VPN)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            add(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY)
+        }
+    }
 
-    fun computeEnforced(config: Config): EnforcedState {
+    fun computeEnforced(config: Config, sdkInt: Int = Build.VERSION.SDK_INT): EnforcedState {
         val unlocked = config.temporaryAdminUnlockActive
         val restrictions = LinkedHashMap<String, Boolean>()
 
@@ -90,6 +99,11 @@ object KioskRestrictions {
         restrictions[UserManager.DISALLOW_CONFIG_WIFI] = config.wifiLocked && !unlocked
         restrictions[UserManager.DISALLOW_CONFIG_BLUETOOTH] = config.bluetoothLocked && !unlocked
         restrictions[UserManager.DISALLOW_DEBUGGING_FEATURES] = config.adbLocked && !unlocked
+        restrictions[UserManager.DISALLOW_CONFIG_VPN] = config.vpnConfigLocked && !unlocked
+        if (sdkInt >= Build.VERSION_CODES.Q) {
+            restrictions[UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY] =
+                config.unknownSourcesLocked && !unlocked
+        }
 
         return EnforcedState(
             userRestrictions = restrictions,
@@ -99,6 +113,8 @@ object KioskRestrictions {
             screenCaptureDisabled = config.screenCaptureDisabled && !unlocked,
             suspendUnsupportedBrowsers = config.blockUnsupportedBrowsers && !unlocked,
             blockPackageUninstalls = config.disallowAppsControl && !unlocked,
+            userControlDisabledForOwnPackage = config.disallowAppsControl && !unlocked,
+            autoTimeRequired = config.dateTimeLocked && !unlocked,
             stayAwakeSetting = if (config.stayAwake) "7" else "0"
         )
     }

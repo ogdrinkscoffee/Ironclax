@@ -80,6 +80,16 @@ export interface AiDailyPrompt {
   writingStarter: string;
 }
 
+export const RECOVERY_MILESTONES = [1, 3, 7, 14, 30, 90] as const;
+
+export interface SlipLogEntry {
+  id: string;
+  date: string;
+  trigger: string;
+  reflection: string;
+  keptBestStreak: number;
+}
+
 export interface SelfImprovementState {
   cleanStreakDays: number;
   longestCleanStreakDays: number;
@@ -92,6 +102,12 @@ export interface SelfImprovementState {
   tasks: TaskItem[];
   goals: GoalItem[];
   notes: RichNote[];
+  slipLogs: SlipLogEntry[];
+  unlockedMilestones: number[];
+}
+
+export function computeUnlockedMilestones(bestStreakDays: number): number[] {
+  return RECOVERY_MILESTONES.filter((day) => bestStreakDays >= day);
 }
 
 export function formatIsoDate(date: Date = new Date()): string {
@@ -277,6 +293,8 @@ export function createInitialSelfImprovementState(todayStr = formatIsoDate()): S
           '<ul><li>Energy level: Steady</li><li>Top priority today: Deep work + physical training</li><li>Gratitude: Clear head waking up without late-night screen fatigue</li></ul>',
       },
     ],
+    slipLogs: [],
+    unlockedMilestones: computeUnlockedMilestones(14),
   };
 }
 
@@ -288,15 +306,20 @@ export function logCleanDay(
     return state;
   }
   const nextStreak = state.cleanStreakDays + 1;
+  const nextBest = Math.max(state.longestCleanStreakDays, nextStreak);
   const nextDates = state.cleanCheckInDates.includes(dateStr)
     ? state.cleanCheckInDates
     : [...state.cleanCheckInDates, dateStr];
+  const mergedMilestones = Array.from(
+    new Set([...(state.unlockedMilestones ?? []), ...computeUnlockedMilestones(nextBest)])
+  ).sort((a, b) => a - b);
   return {
     ...state,
     cleanStreakDays: nextStreak,
-    longestCleanStreakDays: Math.max(state.longestCleanStreakDays, nextStreak),
+    longestCleanStreakDays: nextBest,
     lastCleanCheckInDate: dateStr,
     cleanCheckInDates: nextDates,
+    unlockedMilestones: mergedMilestones,
   };
 }
 
@@ -306,6 +329,27 @@ export function resetCleanStreak(state: SelfImprovementState, todayStr = formatI
     cleanStreakDays: 0,
     lastCleanCheckInDate: null,
     cleanCheckInDates: state.cleanCheckInDates.filter((d) => d !== todayStr),
+  };
+}
+
+export function logSlipAndReflect(
+  state: SelfImprovementState,
+  trigger: string,
+  reflection: string,
+  todayStr = formatIsoDate()
+): SelfImprovementState {
+  const cleanTrigger = stripControlChars(trigger).trim().slice(0, 120) || 'Unplanned urge';
+  const cleanReflection = stripControlChars(reflection).trim().slice(0, 600) || 'Resetting environment and shields immediately.';
+  const entry: SlipLogEntry = {
+    id: `slip-${Date.now()}-${(state.slipLogs ?? []).length + 1}`,
+    date: todayStr,
+    trigger: cleanTrigger,
+    reflection: cleanReflection,
+    keptBestStreak: state.longestCleanStreakDays,
+  };
+  return {
+    ...resetCleanStreak(state, todayStr),
+    slipLogs: [entry, ...(state.slipLogs ?? [])].slice(0, 100),
   };
 }
 

@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.UserManager
 import android.provider.Settings
 import com.kiosk.launcher.R
+import com.kiosk.launcher.data.DirectBootPolicyMirror
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.recovery.KioskWatchdog
@@ -89,6 +90,9 @@ class DevicePolicyHelper(context: Context) {
     private fun enforcePolicy() {
         val state = restrictionState()
 
+        MonotonicClockGuard.checkAndRecord(prefs)
+        DirectBootPolicyMirror.syncFromPrefs(appContext, prefs)
+
         // The status bar toggle must win over lock task. LOCK_TASK_FEATURE_NONE used to
         // hide the shade no matter what was switched off here.
         runCatching { dpm.setStatusBarDisabled(admin, state.statusBarDisabled) }
@@ -106,6 +110,21 @@ class DevicePolicyHelper(context: Context) {
                 if (enabled) dpm.addUserRestriction(admin, key)
                 else dpm.clearUserRestriction(admin, key)
             }
+        }
+
+        // Prevent Force Stop and Clear Data on Ironclax OS itself while app control is locked.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                dpm.setUserControlDisabledPackages(
+                    admin,
+                    if (state.userControlDisabledForOwnPackage) listOf(appContext.packageName)
+                    else emptyList()
+                )
+            }
+            runCatching { dpm.setAutoTimeEnabled(admin, state.autoTimeRequired) }
+        } else {
+            @Suppress("DEPRECATION")
+            runCatching { dpm.setAutoTimeRequired(admin, state.autoTimeRequired) }
         }
 
         runCatching {
@@ -133,6 +152,8 @@ class DevicePolicyHelper(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             applyPrivateDnsPolicy()
         }
+
+        applyAlwaysOnVpnPolicy(enabled = prefs.vpnDnsEnabled && !prefs.isAdminTemporarilyUnlocked())
 
         // DISALLOW_APPS_CONTROL alone only hides the buttons in Settings on some builds;
         // blocking every installed package explicitly is what actually refuses an uninstall.
@@ -175,6 +196,11 @@ class DevicePolicyHelper(context: Context) {
         KioskRestrictions.allClearedRestrictionKeys().forEach { key ->
             runCatching { dpm.clearUserRestriction(admin, key) }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching { dpm.setUserControlDisabledPackages(admin, emptyList()) }
+            runCatching { dpm.setAutoTimeEnabled(admin, false) }
+        }
+        applyAlwaysOnVpnPolicy(enabled = false)
         runCatching { dpm.setPackagesSuspended(admin, UNSUPPORTED_BROWSERS, false) }
         // Release is the mirror of enforce for lock task too: no package may start it. The
         // features themselves are re-derived from the toggles on the next enforce pass and
@@ -186,6 +212,23 @@ class DevicePolicyHelper(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching { dpm.setGlobalPrivateDnsModeOpportunistic(admin) }
             runCatching { dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS) }
+        }
+        DirectBootPolicyMirror.syncFromPrefs(appContext, prefs)
+    }
+
+    private fun applyAlwaysOnVpnPolicy(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+        val vpnIntent = Intent(appContext, com.kiosk.launcher.service.KioskDnsVpnService::class.java)
+        runCatching {
+            if (enabled) {
+                dpm.setAlwaysOnVpnPackage(admin, appContext.packageName, true)
+                if (android.net.VpnService.prepare(appContext) == null) {
+                    appContext.startService(vpnIntent)
+                }
+            } else {
+                dpm.setAlwaysOnVpnPackage(admin, null, false)
+                appContext.stopService(vpnIntent)
+            }
         }
     }
 
@@ -465,6 +508,8 @@ class DevicePolicyHelper(context: Context) {
             wifiLocked = prefs.wifiLocked,
             bluetoothLocked = prefs.bluetoothLocked,
             adbLocked = prefs.adbLocked,
+            unknownSourcesLocked = prefs.unknownSourcesLocked,
+            vpnConfigLocked = prefs.vpnDnsEnabled,
             statusBarLocked = prefs.statusBarLocked,
             keyguardDisabled = prefs.keyguardDisabled,
             cameraDisabled = prefs.cameraDisabled,
@@ -518,6 +563,7 @@ class DevicePolicyHelper(context: Context) {
             launchablePackages = launchable,
             callingPackages = callingPackages(),
             essentialSystemPackages = essentialSystemPackages(),
+            essentialUtilityPackages = if (prefs.essentialUtilityExemptions) ESSENTIAL_UTILITY_PACKAGES.toSet() else emptySet(),
             installerPackages = installerPackages(),
             storePackages = listOf(PLAY_STORE_PACKAGE),
             unsupportedBrowsers = UNSUPPORTED_BROWSERS.toSet(),
@@ -719,6 +765,21 @@ class DevicePolicyHelper(context: Context) {
             "com.android.printspooler",
             "com.android.bips",
             "com.google.android.as"
+        )
+
+        val ESSENTIAL_UTILITY_PACKAGES = arrayOf(
+            "com.google.android.apps.messaging",
+            "com.samsung.android.messaging",
+            "com.android.messaging",
+            "com.google.android.apps.authenticator2",
+            "com.azure.authenticator",
+            "com.authy.authy",
+            "com.google.android.apps.maps",
+            "com.google.android.deskclock",
+            "com.sec.android.app.clockpackage",
+            "com.google.android.calendar",
+            "com.samsung.android.calendar",
+            "com.google.android.calculator"
         )
 
         val UNSUPPORTED_BROWSERS = arrayOf(

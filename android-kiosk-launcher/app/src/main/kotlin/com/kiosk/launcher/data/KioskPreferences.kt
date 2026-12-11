@@ -331,6 +331,84 @@ class KioskPreferences(context: Context) {
         get() = bool(KEY_ADB_LOCKED, false)
         set(value) = setBool(KEY_ADB_LOCKED, value)
 
+    var unknownSourcesLocked: Boolean
+        get() = bool(KEY_UNKNOWN_SOURCES_LOCKED, true)
+        set(value) = setBool(KEY_UNKNOWN_SOURCES_LOCKED, value)
+
+    var vpnDnsEnabled: Boolean
+        get() = bool(KEY_VPN_DNS_ENABLED, false)
+        set(value) = setBool(KEY_VPN_DNS_ENABLED, value)
+
+    var essentialUtilityExemptions: Boolean
+        get() = bool(KEY_ESSENTIAL_UTILITY_EXEMPTIONS, true)
+        set(value) = setBool(KEY_ESSENTIAL_UTILITY_EXEMPTIONS, value)
+
+    var monochromeLauncher: Boolean
+        get() = bool(KEY_MONOCHROME_LAUNCHER, false)
+        set(value) = setBool(KEY_MONOCHROME_LAUNCHER, value)
+
+    /** Release friction mode: "cooldown" (24h default), "ironclad", "partner_cosign", or "schedule_wifi". */
+    var releaseMode: String
+        get() = normalizeReleaseMode(prefs.getString(KEY_RELEASE_MODE, RELEASE_MODE_COOLDOWN))
+        set(value) { prefs.edit().putString(KEY_RELEASE_MODE, normalizeReleaseMode(value)).apply() }
+
+    /** Cooldown duration in minutes for protection loosening / safe exit. Default 1440 (24h). */
+    var coolOffDelayMinutes: Int
+        get() = clampCoolOffMinutes(prefs.getInt(KEY_COOL_OFF_DELAY_MINUTES, DEFAULT_COOL_OFF_MINUTES))
+        set(value) { prefs.edit().putInt(KEY_COOL_OFF_DELAY_MINUTES, clampCoolOffMinutes(value)).apply() }
+
+    var pendingProtectionDisableJson: String?
+        get() = prefs.getString(KEY_PENDING_PROTECTION_DISABLE, null)
+        set(value) {
+            val editor = prefs.edit()
+            if (value.isNullOrBlank()) editor.remove(KEY_PENDING_PROTECTION_DISABLE)
+            else editor.putString(KEY_PENDING_PROTECTION_DISABLE, value)
+            editor.apply()
+        }
+
+    fun trustedWifiSsids(): Set<String> =
+        prefs.getStringSet(KEY_TRUSTED_WIFI_SSIDS, emptySet())?.toSet() ?: emptySet()
+
+    fun setTrustedWifiSsids(ssids: Set<String>) {
+        val clean = ssids.map { it.trim().take(64) }.filter { it.isNotEmpty() }.toSet()
+        prefs.edit().putStringSet(KEY_TRUSTED_WIFI_SSIDS, clean).apply()
+    }
+
+    fun hasPartnerCoSignCode(): Boolean =
+        !prefs.getString(KEY_PARTNER_COSIGN_HASH, null).isNullOrBlank()
+
+    fun setPartnerCoSignCode(code: String) {
+        val clean = code.trim()
+        if (clean.length < 4) return
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        prefs.edit()
+            .putString(KEY_PARTNER_COSIGN_SALT, PinHash.toHex(salt))
+            .putString(KEY_PARTNER_COSIGN_HASH, digest(clean, salt))
+            .apply()
+    }
+
+    fun clearPartnerCoSignCode() {
+        prefs.edit()
+            .remove(KEY_PARTNER_COSIGN_SALT)
+            .remove(KEY_PARTNER_COSIGN_HASH)
+            .apply()
+    }
+
+    fun checkPartnerCoSignCode(code: String): Boolean {
+        val clean = code.trim()
+        val stored = prefs.getString(KEY_PARTNER_COSIGN_HASH, null) ?: return false
+        val salt = PinHash.hexToBytes(prefs.getString(KEY_PARTNER_COSIGN_SALT, "") ?: "")
+        return digest(clean, salt) == stored
+    }
+
+    var lastAnchorWallMs: Long
+        get() = prefs.getLong(KEY_ANCHOR_WALL_MS, 0L)
+        set(value) { prefs.edit().putLong(KEY_ANCHOR_WALL_MS, value).apply() }
+
+    var lastAnchorElapsedMs: Long
+        get() = prefs.getLong(KEY_ANCHOR_ELAPSED_MS, 0L)
+        set(value) { prefs.edit().putLong(KEY_ANCHOR_ELAPSED_MS, value).apply() }
+
     var privateDnsMode: String
         get() = com.kiosk.launcher.admin.KioskNetworkPolicy.normalizeDnsMode(
             prefs.getString(
@@ -1145,6 +1223,31 @@ class KioskPreferences(context: Context) {
         putRaw(KEY_POLICY_LOG, array.toString())
     }
 
+    fun auditEvents(): List<JSONObject> {
+        val raw = raw(KEY_AUDIT_EVENTS) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+        }.getOrDefault(emptyList())
+    }
+
+    fun appendAuditEvent(type: String, detail: String) {
+        val cleanType = type.trim().take(40).ifEmpty { "policy" }
+        val cleanDetail = detail.trim().take(240)
+        if (cleanDetail.isEmpty()) return
+        val existing = auditEvents().toMutableList()
+        val now = System.currentTimeMillis()
+        val event = JSONObject()
+            .put("id", "evt-" + now + "-" + existing.size)
+            .put("type", cleanType)
+            .put("detail", cleanDetail)
+            .put("atMs", now)
+        existing.add(0, event)
+        val array = JSONArray()
+        existing.take(60).forEach { array.put(it) }
+        putRaw(KEY_AUDIT_EVENTS, array.toString())
+    }
+
     // ------------------------------------------------------------------ helpers
     private fun bool(key: String, default: Boolean) = prefs.getBoolean(key, default)
 
@@ -1456,6 +1559,41 @@ class KioskPreferences(context: Context) {
         private const val KEY_MINDFUL_PAUSE_SECONDS = "mindful_pause_seconds_json"
         private const val KEY_MINIMALIST_ICONS = "minimalist_icons_enabled"
         private const val KEY_APP_ICON_OVERRIDES = "app_icon_overrides_json"
+        private const val KEY_UNKNOWN_SOURCES_LOCKED = "lock_unknown_sources_globally"
+        private const val KEY_VPN_DNS_ENABLED = "vpn_dns_enabled"
+        private const val KEY_ESSENTIAL_UTILITY_EXEMPTIONS = "essential_utility_exemptions"
+        private const val KEY_MONOCHROME_LAUNCHER = "monochrome_launcher_enabled"
+        private const val KEY_RELEASE_MODE = "release_mode"
+        private const val KEY_COOL_OFF_DELAY_MINUTES = "cool_off_delay_minutes"
+        private const val KEY_PENDING_PROTECTION_DISABLE = "pending_protection_disable_json"
+        private const val KEY_TRUSTED_WIFI_SSIDS = "trusted_wifi_ssids"
+        private const val KEY_PARTNER_COSIGN_HASH = "partner_cosign_hash"
+        private const val KEY_PARTNER_COSIGN_SALT = "partner_cosign_salt"
+        private const val KEY_ANCHOR_WALL_MS = "monotonic_anchor_wall_ms"
+        private const val KEY_ANCHOR_ELAPSED_MS = "monotonic_anchor_elapsed_ms"
+        private const val KEY_AUDIT_EVENTS = "audit_events_json"
+
+        const val RELEASE_MODE_COOLDOWN = "cooldown"
+        const val RELEASE_MODE_IRONCLAD = "ironclad"
+        const val RELEASE_MODE_PARTNER_COSIGN = "partner_cosign"
+        const val RELEASE_MODE_SCHEDULE_WIFI = "schedule_wifi"
+        const val DEFAULT_COOL_OFF_MINUTES = 1440
+
+        fun normalizeReleaseMode(raw: String?): String = when (raw?.trim()?.lowercase()) {
+            RELEASE_MODE_IRONCLAD -> RELEASE_MODE_IRONCLAD
+            RELEASE_MODE_PARTNER_COSIGN -> RELEASE_MODE_PARTNER_COSIGN
+            RELEASE_MODE_SCHEDULE_WIFI -> RELEASE_MODE_SCHEDULE_WIFI
+            else -> RELEASE_MODE_COOLDOWN
+        }
+
+        fun clampCoolOffMinutes(minutes: Int): Int = when {
+            minutes <= 0 -> 0
+            minutes <= 720 -> 720
+            minutes <= 1440 -> 1440
+            minutes <= 4320 -> 4320
+            minutes <= 10080 -> 10080
+            else -> 43200
+        }
 
         private val DEFAULT_DOMAINS = setOf("wikipedia.org", "khanacademy.org")
         private val DEFAULT_BLOCKED_KEYWORDS = setOf("porn", "xxx", "nsfw", "onlyfans", "hentai", "xvideos", "xnxx")

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Award,
   BookOpen,
   Check,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   Target,
   Timer,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   Area,
@@ -35,12 +37,14 @@ import {
   GoalItem,
   HabitItem,
   NoteNotebook,
+  RECOVERY_MILESTONES,
   RichNote,
   SelfImprovementState,
   TaskFilter,
   TaskPriority,
   buildLast30DaysProgress,
   buildLast7DaysFocusAndBlockedTrend,
+  computeUnlockedMilestones,
   formatCountdown,
   formatIsoDate,
   getDailyHabitProgress,
@@ -66,6 +70,7 @@ interface SelfImprovementWorkspaceProps {
   blockedAttemptsToday?: number;
   onLogCleanDay: () => void;
   onResetCleanStreak: () => void;
+  onRecordSlipAndReflect?: (trigger: string, reflection: string) => void;
   onLogUrgeVictory: () => void;
   onUpdateWhyIStarted: (text: string) => void;
   onRecordFocusSession: (minutes: number, label: string) => void;
@@ -101,6 +106,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   blockedAttemptsToday = 0,
   onLogCleanDay,
   onResetCleanStreak,
+  onRecordSlipAndReflect,
   onLogUrgeVictory,
   onUpdateWhyIStarted,
   onRecordFocusSession,
@@ -125,7 +131,10 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   // Urge grounding pause state
   const [showUrgePause, setShowUrgePause] = useState(false);
   const [pauseSeconds, setPauseSeconds] = useState(60);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [slipModalOpen, setSlipModalOpen] = useState(false);
+  const [slipTrigger, setSlipTrigger] = useState('');
+  const [slipReflection, setSlipReflection] = useState('');
+  const slipDialogRef = useRef<HTMLDivElement | null>(null);
 
   // Focus Mode Timer state
   const [focusDurationMins, setFocusDurationMins] = useState(25);
@@ -172,6 +181,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   const focusDialogRef = useRef<HTMLDivElement | null>(null);
 
   useDialogFocusTrap(focusFullscreen, focusDialogRef, () => setFocusFullscreen(false));
+  useDialogFocusTrap(slipModalOpen, slipDialogRef, () => setSlipModalOpen(false));
 
   const canRunSubmit = (key: string, cooldownMs = 350): boolean => {
     const now = Date.now();
@@ -246,6 +256,13 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
     const sum = progress30Days.reduce((acc, p) => acc + p.habitCompletionRate, 0);
     return Math.round(sum / progress30Days.length);
   }, [progress30Days]);
+  const unlockedMilestoneSet = useMemo(() => {
+    const computed = computeUnlockedMilestones(
+      Math.max(state.longestCleanStreakDays, state.cleanStreakDays)
+    );
+    return new Set([...(state.unlockedMilestones ?? []), ...computed]);
+  }, [state.longestCleanStreakDays, state.cleanStreakDays, state.unlockedMilestones]);
+  const recentSlipLogs = state.slipLogs ?? [];
 
   const handleSelectFocusPreset = (mins: number) => {
     setFocusRunning(false);
@@ -413,29 +430,17 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               <span>{tr("Urge Grounding Pause")}</span>
             </button>
 
-            {!confirmReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
-              >{"\n                "}{tr("Reset Streak")}{"\n              "}</button>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetCleanStreak();
-                    setConfirmReset(false);
-                  }}
-                  className="min-h-10 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold whitespace-nowrap"
-                >{"\n                  "}{tr("Confirm Reset")}{"\n                "}</button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300"
-                >{"\n                  "}{tr("Cancel")}{"\n                "}</button>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSlipTrigger('');
+                setSlipReflection('');
+                setSlipModalOpen(true);
+              }}
+              className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+            >
+              {tr('Log Slip & Reflect')}
+            </button>
           </div>
         </div>
 
@@ -494,6 +499,201 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
         )}
         </AnimatePresence>
       </section>
+
+      {/* Recovery Milestones & 7-Day Insight */}
+      <section className="surface p-5 space-y-4" aria-label={tr('Recovery Milestones')}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+            <Award className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <span>{tr('Recovery Milestones')}</span>
+          </div>
+          <span className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+            {tr('{n} of {total} unlocked', {
+              n: unlockedMilestoneSet.size,
+              total: RECOVERY_MILESTONES.length,
+            })}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+          {RECOVERY_MILESTONES.map((day) => {
+            const unlocked = unlockedMilestoneSet.has(day);
+            return (
+              <div
+                key={day}
+                className={`rounded-lg border p-2.5 text-center transition-colors ${
+                  unlocked
+                    ? 'border-sky-300 bg-sky-50/70 text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100'
+                    : 'border-slate-200 bg-slate-50/50 text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400'
+                }`}
+              >
+                <div className="font-mono text-sm font-bold tabular-nums">{day}d</div>
+                <div className="mt-0.5 text-[11px] font-medium">
+                  {unlocked ? tr('Earned') : tr('Target')}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-3">
+            <div className="text-slate-600 dark:text-slate-400">{tr('7-Day Deep Focus')}</div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              {weeklyFocusMinutes}m · {weeklyFocusSessions} {tr('sessions')}
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-3">
+            <div className="text-slate-600 dark:text-slate-400">{tr('Urge Defeats Logged')}</div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              {state.urgeVictories}
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-3">
+            <div className="text-slate-600 dark:text-slate-400">{tr('Slip Reflections')}</div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              {recentSlipLogs.length}
+            </div>
+          </div>
+        </div>
+
+        {recentSlipLogs.length > 0 && (
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              {tr('Recent Slip Reflections')}
+            </h4>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {recentSlipLogs.slice(0, 4).map((slip) => (
+                <div key={slip.id} className="py-2 text-xs flex flex-wrap items-baseline justify-between gap-2">
+                  <div>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">{slip.trigger}</span>
+                    <span className="mx-1.5 text-slate-400" aria-hidden="true">·</span>
+                    <span className="text-slate-600 dark:text-slate-300">{slip.reflection}</span>
+                  </div>
+                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    {slip.date} · {tr('Best kept: {d}d', { d: slip.keptBestStreak })}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      <AnimatePresence>
+        {slipModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: EASE_SETTLE }}
+            onClick={() => setSlipModalOpen(false)}
+            role="presentation"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              ref={slipDialogRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="slip-reflect-title"
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={SPRING_MODAL}
+              onClick={(e) => e.stopPropagation()}
+              className="surface w-full max-w-md p-6 space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 id="slip-reflect-title" className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {tr('Log Slip & Reset Clean Streak')}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                    {tr('Your best streak ({best}d) and {urges} urge victories stay preserved. Name the trigger so your shields can stop it next time.', {
+                      best: state.longestCleanStreakDays,
+                      urges: state.urgeVictories,
+                    })}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSlipModalOpen(false)}
+                  aria-label={tr('Close dialog')}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {tr('Primary Trigger')}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {['Boredom', 'Late-night fatigue', 'Stress', 'Lonely / idle'].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setSlipTrigger(tr(preset))}
+                      className="min-h-8 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      {tr(preset)}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={slipTrigger}
+                  onChange={(e) => setSlipTrigger(e.target.value)}
+                  placeholder={tr('Or type what triggered the slip…')}
+                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="slip-reflection-input" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {tr('Next Environment Fix')}
+                </label>
+                <textarea
+                  id="slip-reflection-input"
+                  rows={3}
+                  maxLength={600}
+                  value={slipReflection}
+                  onChange={(e) => setSlipReflection(e.target.value)}
+                  placeholder={tr('e.g., Charge phone in kitchen after 22:00 and block the browser domain.')}
+                  className="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSlipModalOpen(false)}
+                  className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300"
+                >
+                  {tr('Cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onRecordSlipAndReflect) {
+                      onRecordSlipAndReflect(slipTrigger, slipReflection);
+                    } else {
+                      onResetCleanStreak();
+                    }
+                    setSlipModalOpen(false);
+                  }}
+                  className="min-h-10 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-semibold whitespace-nowrap"
+                >
+                  {tr('Save Reflection & Reset Streak')}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Focus Mode Timer */}
       <section

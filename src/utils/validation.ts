@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AllowedAppConfig,
+  COOL_OFF_DELAY_OPTIONS,
   DEFAULT_ADMIN_RESTRICTIONS,
   DEFAULT_ALLY_CONFIG,
   DEFAULT_BLOCKER_SHIELDS,
@@ -13,11 +14,17 @@ import {
 } from './kioskEngine';
 import type {
   AllyAlertEntry,
+  AuditEventEntry,
   CoolOffDelayMinutes,
   KioskState,
   PendingProtectionDisable,
+  ReleaseFrictionMode,
 } from './kioskEngine';
-import type { SelfImprovementState } from './selfImprovementEngine';
+import {
+  RECOVERY_MILESTONES,
+  computeUnlockedMilestones,
+  type SelfImprovementState,
+} from './selfImprovementEngine';
 
 const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 
@@ -167,6 +174,36 @@ export const dailyPromptResponseSchema = z.object({
   focusTheme: z.string().trim().min(1).max(80).transform(stripControlChars).default('Daily Reflection'),
   goalReferenced: z.string().trim().min(1).max(120).transform(stripControlChars).default('Current clean streak'),
   writingStarter: z.string().trim().min(1).max(300).transform(stripControlChars).default('Today I noticed that...'),
+});
+
+// ---------- Backend Admin & Cooldown Route Schemas ----------
+
+export const verifyPinRequestSchema = z.object({
+  deviceId: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9_\-]+$/),
+  candidatePin: z.string().min(1).max(MAX_ADMIN_PIN_LENGTH),
+  adminPinSalt: z.string().trim().min(16).max(64).regex(/^[0-9a-fA-F]+$/),
+  adminPinHash: z.string().trim().length(64).regex(/^[a-f0-9]{64}$/),
+});
+
+export const cooldownRequestSchema = z.object({
+  deviceId: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9_\-]+$/),
+  actionType: z.enum(['disable_device_owner', 'weaken_shield', 'disable_dns']),
+  shieldKey: z
+    .enum([
+      'disablePornOnBrowsers',
+      'blockInAppBrowsers',
+      'blockAllInAppBrowsers',
+      'blockUnsupportedBrowsers',
+      'blockShortFormFeeds',
+    ])
+    .optional(),
+  label: z.string().trim().min(1).max(160).transform(stripControlChars),
+  delayMinutes: z.coerce.number().int().min(1).max(43200),
+});
+
+export const cooldownCompleteSchema = z.object({
+  deviceId: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9_\-]+$/),
+  cooldownToken: z.string().trim().min(8).max(200),
 });
 
 // ---------- Form Input Validation Schemas ----------
@@ -365,6 +402,14 @@ export const richNoteSchema = z.object({
   updatedAt: isoDateStringSchema.catch(''),
 });
 
+export const slipLogSchema = z.object({
+  id: z.string().trim().min(1).max(80).transform(stripControlChars),
+  date: isoDateStringSchema,
+  trigger: z.string().trim().min(1).max(120).transform(stripControlChars),
+  reflection: z.string().trim().min(1).max(600).transform(stripControlChars),
+  keptBestStreak: z.coerce.number().int().min(0).max(36500).catch(0),
+});
+
 export function parseSelfImprovementPayload(
   raw: unknown,
   fallback: SelfImprovementState
@@ -399,9 +444,21 @@ export function parseSelfImprovementPayload(
       ).slice(0, 400)
     : fallback.cleanCheckInDates;
 
+  const resolvedBestStreak = longestStreak.success ? longestStreak.data : fallback.longestCleanStreakDays;
+  const allowedMilestoneSet = new Set<number>(RECOVERY_MILESTONES);
+  const parsedMilestones = Array.isArray(obj.unlockedMilestones)
+    ? Array.from(
+        new Set(
+          obj.unlockedMilestones
+            .map((m) => Number(m))
+            .filter((m) => Number.isInteger(m) && allowedMilestoneSet.has(m))
+        )
+      ).sort((a, b) => a - b)
+    : computeUnlockedMilestones(resolvedBestStreak);
+
   return {
     cleanStreakDays: cleanStreak.success ? cleanStreak.data : fallback.cleanStreakDays,
-    longestCleanStreakDays: longestStreak.success ? longestStreak.data : fallback.longestCleanStreakDays,
+    longestCleanStreakDays: resolvedBestStreak,
     lastCleanCheckInDate:
       obj.lastCleanCheckInDate === null
         ? null
@@ -416,6 +473,8 @@ export function parseSelfImprovementPayload(
     tasks: safeArray(obj.tasks, taskItemSchema, 150, fallback.tasks),
     goals: safeArray(obj.goals, goalItemSchema, 50, fallback.goals),
     notes: safeArray(obj.notes, richNoteSchema, 100, fallback.notes),
+    slipLogs: safeArray(obj.slipLogs, slipLogSchema, 100, fallback.slipLogs ?? []),
+    unlockedMilestones: parsedMilestones,
   };
 }
 
@@ -445,6 +504,13 @@ const allyAlertSchema = z.object({
   summary: z.string().trim().min(1).max(400).transform(stripControlChars),
 });
 
+const auditEventSchema = z.object({
+  id: z.string().trim().min(1).max(80).transform(stripControlChars),
+  type: z.string().trim().min(1).max(40).transform(stripControlChars),
+  detail: z.string().trim().min(1).max(240).transform(stripControlChars),
+  atMs: z.coerce.number().int().min(0).catch(0),
+});
+
 const pendingProtectionDisableSchema = z.object({
   id: z.string().trim().min(1).max(80).transform(stripControlChars),
   actionType: z.enum(['disable_device_owner', 'weaken_shield', 'disable_dns']),
@@ -460,6 +526,8 @@ const pendingProtectionDisableSchema = z.object({
   label: z.string().trim().min(1).max(160).transform(stripControlChars),
   requestedAtMs: z.coerce.number().int().min(0),
   readyAtMs: z.coerce.number().int().min(0),
+  mode: z.enum(['cooldown', 'ironclad', 'partner_cosign', 'schedule_wifi']).optional(),
+  cooldownToken: z.string().trim().max(200).optional(),
 });
 
 function sanitizeStringArray(raw: unknown, maxItems: number, maxLen: number, fallback: string[]): string[] {
@@ -570,16 +638,35 @@ export function parseStoredKioskPayload(raw: unknown, fallback: KioskState): Kio
   }
 
   const profileParsed = z.enum(['work', 'study', 'deep_detox']).safeParse(obj.activeProfile);
+  const releaseModeParsed = z
+    .enum(['cooldown', 'ironclad', 'partner_cosign', 'schedule_wifi'])
+    .safeParse(obj.releaseMode);
   const rawDelay = Number(obj.coolOffDelayMinutes);
   const coolOffDelayMinutes: CoolOffDelayMinutes =
-    rawDelay === 0 || rawDelay === 5 || rawDelay === 15 || rawDelay === 60
-      ? rawDelay
+    (COOL_OFF_DELAY_OPTIONS as readonly number[]).includes(rawDelay)
+      ? (rawDelay as CoolOffDelayMinutes)
       : fallback.coolOffDelayMinutes;
 
   const pendingParsed = pendingProtectionDisableSchema.safeParse(obj.pendingProtectionDisable);
   const pendingProtectionDisable: PendingProtectionDisable | null = pendingParsed.success
     ? pendingParsed.data
     : null;
+
+  const auditEvents: AuditEventEntry[] = [];
+  if (Array.isArray(obj.auditEvents)) {
+    for (const item of obj.auditEvents) {
+      if (auditEvents.length >= 60) break;
+      const p = auditEventSchema.safeParse(item);
+      if (p.success) auditEvents.push(p.data);
+    }
+  }
+
+  const trustedWifiSsids = sanitizeStringArray(
+    obj.trustedWifiSsids,
+    20,
+    64,
+    fallback.trustedWifiSsids ?? []
+  );
 
   const allyRaw =
     obj.allyConfig && typeof obj.allyConfig === 'object' && !Array.isArray(obj.allyConfig)
@@ -612,8 +699,31 @@ export function parseStoredKioskPayload(raw: unknown, fallback: KioskState): Kio
         : fallback.singleAppPackage,
     kioskTitle: titleParsed.success ? titleParsed.data : fallback.kioskTitle,
     activeProfile: profileParsed.success ? profileParsed.data : null,
+    releaseMode: releaseModeParsed.success ? releaseModeParsed.data : (fallback.releaseMode ?? 'cooldown'),
     coolOffDelayMinutes,
     pendingProtectionDisable,
+    vpnDnsEnabled:
+      typeof obj.vpnDnsEnabled === 'boolean' ? obj.vpnDnsEnabled : (fallback.vpnDnsEnabled ?? true),
+    essentialUtilityExemptions:
+      typeof obj.essentialUtilityExemptions === 'boolean'
+        ? obj.essentialUtilityExemptions
+        : (fallback.essentialUtilityExemptions ?? true),
+    monochromeLauncher:
+      typeof obj.monochromeLauncher === 'boolean'
+        ? obj.monochromeLauncher
+        : (fallback.monochromeLauncher ?? false),
+    trustedWifiSsids,
+    partnerCoSignCodeHash:
+      typeof obj.partnerCoSignCodeHash === 'string' && /^[a-f0-9]{64}$/.test(obj.partnerCoSignCodeHash)
+        ? obj.partnerCoSignCodeHash
+        : (fallback.partnerCoSignCodeHash ?? ''),
+    lastHeartbeatMs: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .catch(fallback.lastHeartbeatMs ?? 0)
+      .parse(obj.lastHeartbeatMs),
+    auditEvents: auditEvents.length > 0 ? auditEvents : (fallback.auditEvents ?? []),
     allyConfig: {
       name:
         typeof allyRaw.name === 'string'

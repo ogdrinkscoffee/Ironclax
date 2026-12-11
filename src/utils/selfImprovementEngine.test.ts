@@ -6,6 +6,7 @@ import {
   addTask,
   buildLast30DaysProgress,
   buildLast7DaysFocusAndBlockedTrend,
+  computeUnlockedMilestones,
   createInitialSelfImprovementState,
   createNote,
   deleteTask,
@@ -17,6 +18,7 @@ import {
   getHabitStreak,
   getTodayFocusSummary,
   logCleanDay,
+  logSlipAndReflect,
   logUrgeVictory,
   recordFocusSession,
   resetCleanStreak,
@@ -162,3 +164,23 @@ test('buildLast7DaysFocusAndBlockedTrend aggregates focus minutes and today bloc
   assert.equal(yesterdayPoint.focusSessions, 1);
   assert.equal(yesterdayPoint.blockedAttempts, 0);
 });
+
+test('computeUnlockedMilestones and logSlipAndReflect preserve longest streak and urge victories', () => {
+  assert.deepEqual(computeUnlockedMilestones(0), []);
+  assert.deepEqual(computeUnlockedMilestones(14), [1, 3, 7, 14]);
+  assert.deepEqual(computeUnlockedMilestones(120), [1, 3, 7, 14, 30, 90]);
+
+  let state = createInitialSelfImprovementState('2026-11-19');
+  state = logUrgeVictory(state);
+  const prevBest = state.longestCleanStreakDays;
+  const prevUrges = state.urgeVictories;
+
+  state = logSlipAndReflect(state, 'Late-night exhaustion', 'Moving charger outside bedroom', '2026-11-19');
+  assert.equal(state.cleanStreakDays, 0);
+  assert.equal(state.longestCleanStreakDays, prevBest);
+  assert.equal(state.urgeVictories, prevUrges);
+  assert.equal(state.slipLogs?.length, 1);
+  assert.equal(state.slipLogs?.[0]?.trigger, 'Late-night exhaustion');
+  assert.equal(state.slipLogs?.[0]?.keptBestStreak, prevBest);
+});
+

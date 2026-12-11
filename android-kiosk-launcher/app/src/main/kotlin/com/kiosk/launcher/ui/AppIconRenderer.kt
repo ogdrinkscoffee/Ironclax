@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
@@ -47,20 +49,30 @@ object AppIconRenderer {
         entry: AppEntry,
         sizePx: Int = context.dp(52)
     ): Drawable {
+        val mono = prefs.monochromeLauncher
         val override = prefs.appIconOverride(entry.packageName)
         if (override != null) {
             return renderOverride(context, prefs, override, sizePx)
         }
         if (!prefs.minimalistIconsEnabled) {
-            return entry.icon
+            if (!mono) return entry.icon
+            val key = "raw_mono|${entry.packageName}|$sizePx"
+            val cached = cache.get(key)
+            if (cached != null) {
+                return BitmapDrawable(context.resources, cached)
+            }
+            val bitmap = applyGrayscale(drawableToBitmap(entry.icon, sizePx))
+            cache.put(key, bitmap)
+            return BitmapDrawable(context.resources, bitmap)
         }
         val palette = AppearanceController.palette(context, prefs)
-        val key = "auto|${entry.packageName}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$sizePx"
+        val key = "auto|${entry.packageName}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
         val cached = cache.get(key)
         if (cached != null) {
             return BitmapDrawable(context.resources, cached)
         }
-        val bitmap = buildMinimalistAppBitmap(context, entry.icon, palette, sizePx)
+        val base = buildMinimalistAppBitmap(context, entry.icon, palette, sizePx)
+        val bitmap = if (mono) applyGrayscale(base) else base
         cache.put(key, bitmap)
         return BitmapDrawable(context.resources, bitmap)
     }
@@ -71,15 +83,17 @@ object AppIconRenderer {
         override: AppIconOverride,
         sizePx: Int = context.dp(52)
     ): Drawable {
+        val mono = prefs.monochromeLauncher
         val palette = AppearanceController.palette(context, prefs)
         val clean = override.normalized()
         val key = "preset|${clean.presetId}|${clean.styleMode.id}|${clean.shape.id}|" +
-            "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$sizePx"
+            "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
         val cached = cache.get(key)
         if (cached != null) {
             return BitmapDrawable(context.resources, cached)
         }
-        val bitmap = buildOverrideBitmap(context, palette, clean, sizePx)
+        val base = buildOverrideBitmap(context, palette, clean, sizePx)
+        val bitmap = if (mono) applyGrayscale(base) else base
         cache.put(key, bitmap)
         return BitmapDrawable(context.resources, bitmap)
     }
@@ -90,19 +104,50 @@ object AppIconRenderer {
         itemCount: Int = 0,
         sizePx: Int = context.dp(52)
     ): Drawable {
+        val mono = prefs.monochromeLauncher
         if (!prefs.minimalistIconsEnabled) {
-            return ContextCompat.getDrawable(context, R.drawable.ic_folder)
-                ?: BitmapDrawable(context.resources, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+            val baseDrawable = ContextCompat.getDrawable(context, R.drawable.ic_folder)
+                ?: return BitmapDrawable(context.resources, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
+            if (!mono) return baseDrawable
+            val key = "folder_raw_mono|$sizePx"
+            val cached = cache.get(key)
+            if (cached != null) return BitmapDrawable(context.resources, cached)
+            val bitmap = applyGrayscale(drawableToBitmap(baseDrawable, sizePx))
+            cache.put(key, bitmap)
+            return BitmapDrawable(context.resources, bitmap)
         }
         val palette = AppearanceController.palette(context, prefs)
-        val key = "folder|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|${itemCount.coerceAtMost(4)}|$sizePx"
+        val key = "folder|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|${itemCount.coerceAtMost(4)}|$sizePx"
         val cached = cache.get(key)
         if (cached != null) {
             return BitmapDrawable(context.resources, cached)
         }
-        val bitmap = buildMinimalistFolderBitmap(context, palette, itemCount, sizePx)
+        val base = buildMinimalistFolderBitmap(context, palette, itemCount, sizePx)
+        val bitmap = if (mono) applyGrayscale(base) else base
         cache.put(key, bitmap)
         return BitmapDrawable(context.resources, bitmap)
+    }
+
+    private fun drawableToBitmap(source: Drawable, sizePx: Int): Bitmap {
+        val size = sizePx.coerceAtLeast(32)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val copy = source.constantState?.newDrawable()?.mutate() ?: source.mutate()
+        copy.setBounds(0, 0, size, size)
+        copy.draw(canvas)
+        return out
+    }
+
+    private fun applyGrayscale(source: Bitmap): Bitmap {
+        val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val matrix = ColorMatrix().apply { setSaturation(0f) }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = ColorMatrixColorFilter(matrix)
+        }
+        canvas.drawBitmap(source, 0f, 0f, paint)
+        source.recycle()
+        return out
     }
 
     private fun buildMinimalistAppBitmap(

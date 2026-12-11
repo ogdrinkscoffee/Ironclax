@@ -196,7 +196,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
-                                android:text="@string/reset_streak" />
+                                android:text="@string/slip_reflect_action" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -593,6 +593,67 @@
                                 android:text="@string/stat_urges_resisted"
                                 android:textColor="@color/text_secondary"
                                 android:textSize="10sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Recovery Milestones & Slip Reflections -->
+                <com.google.android.material.card.MaterialCardView
+                    style="@style/Widget.IronclaxOS.Card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="@dimen/si_card_padding">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/milestones_heading"
+                            android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
+
+                        <LinearLayout
+                            android:id="@+id/siMilestonesRow"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:baselineAligned="false"
+                            android:orientation="horizontal" />
+
+                        <TextView
+                            android:id="@+id/siInsightSummary"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text=""
+                            android:textAlignment="viewStart"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp" />
+
+                        <LinearLayout
+                            android:id="@+id/siSlipHistorySection"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/slip_history_heading"
+                                android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
+
+                            <LinearLayout
+                                android:id="@+id/siSlipHistoryContainer"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:orientation="vertical" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>

@@ -1,5 +1,8 @@
 import {
+  AuditEventEntry,
   BlockerShieldPolicies,
+  COOL_OFF_DELAY_OPTIONS,
+  CoolOffDelayMinutes,
   DEFAULT_ADMIN_RESTRICTIONS,
   DEFAULT_BLOCKER_SHIELDS,
   DEFAULT_DOWNTIME_SCHEDULE,
@@ -9,6 +12,8 @@ import {
   KioskOperationMode,
   KioskState,
   MAX_DAILY_APP_LIMIT_MINUTES,
+  PendingProtectionDisable,
+  ReleaseFrictionMode,
   RestrictionKey,
 } from './kioskEngine';
 import {
@@ -17,7 +22,9 @@ import {
   HabitItem,
   RichNote,
   SelfImprovementState,
+  SlipLogEntry,
   TaskItem,
+  computeUnlockedMilestones,
   createInitialSelfImprovementState,
 } from './selfImprovementEngine';
 import {
@@ -64,6 +71,16 @@ export interface CloudDeviceSnapshot {
   tamperWarningsCount: number;
   tamperEscalationTier: 0 | 1 | 2;
   pinLockedUntilMs: number;
+  releaseMode?: ReleaseFrictionMode;
+  coolOffDelayMinutes?: CoolOffDelayMinutes;
+  pendingProtectionDisable?: PendingProtectionDisable | null;
+  vpnDnsEnabled?: boolean;
+  essentialUtilityExemptions?: boolean;
+  monochromeLauncher?: boolean;
+  trustedWifiSsids?: string[];
+  partnerCoSignCodeHash?: string;
+  lastHeartbeatMs?: number;
+  auditEvents?: AuditEventEntry[];
   lastModifiedBy: SyncSourceTag;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -83,6 +100,8 @@ export interface CloudGrowthSnapshot {
   tasks: TaskItem[];
   goals: GoalItem[];
   notes: RichNote[];
+  slipLogs?: SlipLogEntry[];
+  unlockedMilestones?: number[];
   lastUpdatedSource: SyncSourceTag;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -277,6 +296,24 @@ export function buildDeviceSyncPayload(params: {
         ? state.tamperEscalationTier
         : 0,
     pinLockedUntilMs: Math.max(0, Math.floor(state.pinLockedUntilMs ?? 0)),
+    releaseMode: state.releaseMode ?? 'cooldown',
+    coolOffDelayMinutes: (COOL_OFF_DELAY_OPTIONS as readonly number[]).includes(
+      state.coolOffDelayMinutes ?? 1440
+    )
+      ? state.coolOffDelayMinutes
+      : 1440,
+    pendingProtectionDisable: state.pendingProtectionDisable ?? null,
+    vpnDnsEnabled: Boolean(state.vpnDnsEnabled ?? true),
+    essentialUtilityExemptions: Boolean(state.essentialUtilityExemptions ?? true),
+    monochromeLauncher: Boolean(state.monochromeLauncher ?? false),
+    trustedWifiSsids: clampStringList(state.trustedWifiSsids ?? [], 20, 64),
+    partnerCoSignCodeHash:
+      typeof state.partnerCoSignCodeHash === 'string' &&
+      /^[a-f0-9]{64}$/.test(state.partnerCoSignCodeHash)
+        ? state.partnerCoSignCodeHash
+        : '',
+    lastHeartbeatMs: Math.max(0, Math.floor(state.lastHeartbeatMs ?? 0)),
+    auditEvents: (state.auditEvents ?? []).slice(0, 60),
     lastModifiedBy: source,
   };
 }
@@ -306,6 +343,11 @@ export function buildGrowthSyncPayload(params: {
       ...n,
       htmlContent: sanitizeRichHtml(n.htmlContent),
     })),
+    slipLogs: (validated.slipLogs ?? []).slice(0, 100),
+    unlockedMilestones:
+      validated.unlockedMilestones && validated.unlockedMilestones.length > 0
+        ? validated.unlockedMilestones
+        : computeUnlockedMilestones(validated.longestCleanStreakDays),
     lastUpdatedSource: source,
   };
 }

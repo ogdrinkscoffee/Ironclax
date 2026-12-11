@@ -3,6 +3,7 @@ import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { APK_META } from './src/generated/apkMeta.js';
@@ -13,9 +14,13 @@ import {
   type RateLimitResult,
 } from './src/utils/rateLimiter.js';
 import {
+  cooldownCompleteSchema,
+  cooldownRequestSchema,
   dailyPromptRequestSchema,
   dailyPromptResponseSchema,
+  verifyPinRequestSchema,
 } from './src/utils/validation.js';
+import { verifyAdminPasscodeHash } from './src/utils/cloudSyncEngine.js';
 import { verifyTurnstileChallenge } from './src/utils/turnstile.js';
 import {
   buildProblemDetails,
@@ -53,6 +58,63 @@ const aiDailyQuota = new DailyCostQuota({
   perKeyDailyLimit: 100,
   globalDailyLimit: 2000,
 });
+
+const MAX_FAILED_PIN_ATTEMPTS_SERVER = 5;
+const SERVER_PIN_LOCKOUT_MS = 60_000;
+const MAX_TRACKED_ENTRIES = 5000;
+
+interface PinAttemptState {
+  failedAttempts: number;
+  lockedUntilMs: number;
+}
+
+interface ServerCooldownRecord {
+  uid: string;
+  deviceId: string;
+  actionType: 'disable_device_owner' | 'weaken_shield' | 'disable_dns';
+  shieldKey?: string;
+  label: string;
+  requestedAtMs: number;
+  readyAtMs: number;
+}
+
+const pinAttemptStore = new Map<string, PinAttemptState>();
+const serverCooldownStore = new Map<string, ServerCooldownRecord>();
+const runtimeCooldownSecret =
+  process.env.COOLDOWN_HMAC_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+
+function signCooldownPayload(record: ServerCooldownRecord): string {
+  const raw = Buffer.from(JSON.stringify(record), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', runtimeCooldownSecret)
+    .update(raw)
+    .digest('base64url');
+  return `${raw}.${sig}`;
+}
+
+function verifyCooldownToken(token: string): ServerCooldownRecord | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [raw, sig] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', runtimeCooldownSecret)
+    .update(raw)
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig, 'utf8');
+  const expBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as ServerCooldownRecord;
+    if (!parsed || typeof parsed.uid !== 'string' || typeof parsed.readyAtMs !== 'number') {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 function getClientKey(req: Request): string {
   return req.ip || req.socket.remoteAddress || 'unknown';
@@ -194,6 +256,274 @@ async function createApp() {
     }
 
     res.json({ ok: true });
+  });
+
+  app.post('/api/admin/verify-pin', async (req: Request, res: Response) => {
+    const clientKey = getClientKey(req);
+    const rateResult = authVerifyLimiter.consume(clientKey);
+    applyRateLimitHeaders(res, rateResult);
+    if (!rateResult.allowed) {
+      sendProblem(req, res, {
+        status: 429,
+        title: 'Rate Limit Exceeded',
+        detail: 'Too many PIN verification requests. Wait a minute and try again.',
+        code: 'pin_rate_limited',
+      });
+      return;
+    }
+
+    const bearerToken = extractBearerToken(req.header('authorization'));
+    if (!bearerToken) {
+      sendProblem(req, res, {
+        status: 401,
+        title: 'Unauthorized',
+        detail: 'Sign in with a verified account to verify the remote Admin PIN.',
+        code: 'missing_auth_token',
+      });
+      return;
+    }
+
+    const tokenCheck = await verifyFirebaseIdToken(bearerToken);
+    if (!tokenCheck.ok) {
+      sendProblem(req, res, {
+        status: tokenCheck.status,
+        title: tokenCheck.status === 401 ? 'Unauthorized' : 'Authentication Service Error',
+        detail: tokenCheck.error,
+        code: 'firebase_token_invalid',
+      });
+      return;
+    }
+
+    const parsed = verifyPinRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      sendProblem(req, res, {
+        status: 400,
+        title: 'Validation Failed',
+        detail: 'Invalid PIN verification payload.',
+        code: 'invalid_pin_payload',
+      });
+      return;
+    }
+
+    const nowMs = Date.now();
+    const attemptKey = `${tokenCheck.user.uid}:${parsed.data.deviceId}`;
+    const existing = pinAttemptStore.get(attemptKey) ?? { failedAttempts: 0, lockedUntilMs: 0 };
+
+    if (existing.lockedUntilMs > nowMs) {
+      const retryAfterSeconds = Math.ceil((existing.lockedUntilMs - nowMs) / 1000);
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+      sendProblem(req, res, {
+        status: 429,
+        title: 'Admin PIN Temporarily Locked',
+        detail: `Too many invalid Admin PIN attempts. Retry after ${retryAfterSeconds} seconds.`,
+        code: 'pin_lockout_active',
+      });
+      return;
+    }
+
+    const verified = await verifyAdminPasscodeHash(
+      parsed.data.candidatePin,
+      parsed.data.adminPinSalt,
+      parsed.data.adminPinHash
+    );
+
+    if (verified) {
+      pinAttemptStore.delete(attemptKey);
+      res.json({
+        ok: true,
+        verified: true,
+        remainingAttempts: MAX_FAILED_PIN_ATTEMPTS_SERVER,
+        lockedOutSeconds: 0,
+      });
+      return;
+    }
+
+    if (pinAttemptStore.size >= MAX_TRACKED_ENTRIES) {
+      const firstKey = pinAttemptStore.keys().next().value;
+      if (firstKey) pinAttemptStore.delete(firstKey);
+    }
+
+    const nextAttempts = existing.failedAttempts + 1;
+    const triggeredLockout = nextAttempts >= MAX_FAILED_PIN_ATTEMPTS_SERVER;
+    const lockedUntilMs = triggeredLockout ? nowMs + SERVER_PIN_LOCKOUT_MS : 0;
+    pinAttemptStore.set(attemptKey, {
+      failedAttempts: triggeredLockout ? 0 : nextAttempts,
+      lockedUntilMs,
+    });
+
+    const lockedOutSeconds = triggeredLockout ? Math.ceil(SERVER_PIN_LOCKOUT_MS / 1000) : 0;
+    if (triggeredLockout) {
+      res.setHeader('Retry-After', String(lockedOutSeconds));
+      sendProblem(req, res, {
+        status: 429,
+        title: 'Admin PIN Temporarily Locked',
+        detail: `Too many invalid Admin PIN attempts. Retry after ${lockedOutSeconds} seconds.`,
+        code: 'pin_lockout_triggered',
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      verified: false,
+      remainingAttempts: Math.max(0, MAX_FAILED_PIN_ATTEMPTS_SERVER - nextAttempts),
+      lockedOutSeconds: 0,
+    });
+  });
+
+  app.post('/api/policy/cooldown/request', async (req: Request, res: Response) => {
+    const clientKey = getClientKey(req);
+    const rateResult = authVerifyLimiter.consume(clientKey);
+    applyRateLimitHeaders(res, rateResult);
+    if (!rateResult.allowed) {
+      sendProblem(req, res, {
+        status: 429,
+        title: 'Rate Limit Exceeded',
+        detail: 'Too many cooldown requests. Please wait a minute.',
+        code: 'cooldown_rate_limited',
+      });
+      return;
+    }
+
+    const bearerToken = extractBearerToken(req.header('authorization'));
+    if (!bearerToken) {
+      sendProblem(req, res, {
+        status: 401,
+        title: 'Unauthorized',
+        detail: 'Authentication required to schedule a server-verified cooldown.',
+        code: 'missing_auth_token',
+      });
+      return;
+    }
+    const tokenCheck = await verifyFirebaseIdToken(bearerToken);
+    if (!tokenCheck.ok) {
+      sendProblem(req, res, {
+        status: tokenCheck.status,
+        title: tokenCheck.status === 401 ? 'Unauthorized' : 'Authentication Service Error',
+        detail: tokenCheck.error,
+        code: 'firebase_token_invalid',
+      });
+      return;
+    }
+
+    const parsed = cooldownRequestSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      sendProblem(req, res, {
+        status: 400,
+        title: 'Validation Failed',
+        detail: 'Invalid cooldown request payload.',
+        code: 'invalid_cooldown_payload',
+      });
+      return;
+    }
+
+    const requestedAtMs = Date.now();
+    const readyAtMs = requestedAtMs + parsed.data.delayMinutes * 60_000;
+    const record: ServerCooldownRecord = {
+      uid: tokenCheck.user.uid,
+      deviceId: parsed.data.deviceId,
+      actionType: parsed.data.actionType,
+      shieldKey: parsed.data.shieldKey,
+      label: parsed.data.label,
+      requestedAtMs,
+      readyAtMs,
+    };
+
+    const cooldownToken = signCooldownPayload(record);
+    if (serverCooldownStore.size >= MAX_TRACKED_ENTRIES) {
+      const oldest = serverCooldownStore.keys().next().value;
+      if (oldest) serverCooldownStore.delete(oldest);
+    }
+    serverCooldownStore.set(`${tokenCheck.user.uid}:${parsed.data.deviceId}`, record);
+
+    res.json({
+      ok: true,
+      requestedAtMs,
+      readyAtMs,
+      cooldownToken,
+    });
+  });
+
+  app.post('/api/policy/cooldown/complete', async (req: Request, res: Response) => {
+    const clientKey = getClientKey(req);
+    const rateResult = authVerifyLimiter.consume(clientKey);
+    applyRateLimitHeaders(res, rateResult);
+    if (!rateResult.allowed) {
+      sendProblem(req, res, {
+        status: 429,
+        title: 'Rate Limit Exceeded',
+        detail: 'Too many cooldown completion checks. Please wait.',
+        code: 'cooldown_rate_limited',
+      });
+      return;
+    }
+
+    const bearerToken = extractBearerToken(req.header('authorization'));
+    if (!bearerToken) {
+      sendProblem(req, res, {
+        status: 401,
+        title: 'Unauthorized',
+        detail: 'Authentication required to complete a server-verified cooldown.',
+        code: 'missing_auth_token',
+      });
+      return;
+    }
+    const tokenCheck = await verifyFirebaseIdToken(bearerToken);
+    if (!tokenCheck.ok) {
+      sendProblem(req, res, {
+        status: tokenCheck.status,
+        title: tokenCheck.status === 401 ? 'Unauthorized' : 'Authentication Service Error',
+        detail: tokenCheck.error,
+        code: 'firebase_token_invalid',
+      });
+      return;
+    }
+
+    const parsed = cooldownCompleteSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      sendProblem(req, res, {
+        status: 400,
+        title: 'Validation Failed',
+        detail: 'Invalid cooldown completion payload.',
+        code: 'invalid_cooldown_complete_payload',
+      });
+      return;
+    }
+
+    const verifiedRecord = verifyCooldownToken(parsed.data.cooldownToken);
+    if (
+      !verifiedRecord ||
+      verifiedRecord.uid !== tokenCheck.user.uid ||
+      verifiedRecord.deviceId !== parsed.data.deviceId
+    ) {
+      sendProblem(req, res, {
+        status: 403,
+        title: 'Invalid Cooldown Token',
+        detail: 'Cooldown token is invalid or belongs to another account/device.',
+        code: 'invalid_cooldown_token',
+      });
+      return;
+    }
+
+    const nowMs = Date.now();
+    if (nowMs < verifiedRecord.readyAtMs) {
+      const remainingSeconds = Math.ceil((verifiedRecord.readyAtMs - nowMs) / 1000);
+      sendProblem(req, res, {
+        status: 409,
+        title: 'Cooldown Period Not Elapsed',
+        detail: `Server clock confirms ${remainingSeconds}s remaining before release.`,
+        code: 'cooldown_not_ready',
+      });
+      return;
+    }
+
+    serverCooldownStore.delete(`${tokenCheck.user.uid}:${parsed.data.deviceId}`);
+    res.json({
+      ok: true,
+      completedAtMs: nowMs,
+      actionType: verifiedRecord.actionType,
+      shieldKey: verifiedRecord.shieldKey,
+    });
   });
 
   app.post('/api/notes/daily-prompt', async (req: Request, res: Response) => {

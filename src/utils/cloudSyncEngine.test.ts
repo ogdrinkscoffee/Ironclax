@@ -4,9 +4,15 @@ import { createHash } from 'node:crypto';
 import {
   createInitialKioskState,
   isAppPasswordProtected,
+  setReleaseMode,
   toggleAppPasswordProtection,
+  toggleMonochromeLauncher,
+  updateTrustedWifiSsids,
 } from './kioskEngine';
-import { createInitialSelfImprovementState } from './selfImprovementEngine';
+import {
+  createInitialSelfImprovementState,
+  logSlipAndReflect,
+} from './selfImprovementEngine';
 import {
   applyRemoteDeviceToKioskState,
   applyRemoteGrowthToLocalState,
@@ -204,3 +210,47 @@ test('per-app password flags survive cloud sync round-trips', () => {
   const cleared = applyRemoteDeviceToKioskState(protectedState, { ...payload, protectedPackages: [] });
   assert.equal(isAppPasswordProtected(cleared, 'com.enterprise.pos'), false);
 });
+
+test('v2 protection fields and compassionate slip logs survive cloud sync round-trips', () => {
+  const nowMs = 1_700_000_000_000;
+  let kiosk = createInitialKioskState();
+  kiosk = setReleaseMode(kiosk, 'schedule_wifi', '09:00:00', nowMs).nextState;
+  kiosk = toggleMonochromeLauncher(kiosk, true, '09:00:05', nowMs);
+  kiosk = updateTrustedWifiSsids(kiosk, ['Home-WiFi', 'Office-Net'], '09:00:10', nowMs);
+  kiosk.lastHeartbeatMs = nowMs;
+
+  const salt = '0123456789abcdef0123456789abcdef';
+  const payload = buildDeviceSyncPayload({
+    state: kiosk,
+    ownerId: 'uid_user_1',
+    deviceId: 'pixel-9',
+    adminPinSalt: salt,
+    adminPinHash: 'b'.repeat(64),
+    source: 'mobile_app',
+  });
+
+  assert.equal(payload.releaseMode, 'schedule_wifi');
+  assert.equal(payload.monochromeLauncher, true);
+  assert.deepEqual(payload.trustedWifiSsids, ['Home-WiFi', 'Office-Net']);
+  assert.equal(payload.lastHeartbeatMs, nowMs);
+  assert.ok((payload.auditEvents?.length ?? 0) >= 3);
+
+  const restoredDevice = applyRemoteDeviceToKioskState(createInitialKioskState(), payload);
+  assert.equal(restoredDevice.releaseMode, 'schedule_wifi');
+  assert.equal(restoredDevice.monochromeLauncher, true);
+  assert.deepEqual(restoredDevice.trustedWifiSsids, ['Home-WiFi', 'Office-Net']);
+  assert.equal(restoredDevice.lastHeartbeatMs, nowMs);
+
+  let growth = createInitialSelfImprovementState('2026-11-19');
+  growth = logSlipAndReflect(growth, 'Stress', 'Take a 10m walk instead', '2026-11-19');
+  const growthPayload = buildGrowthSyncPayload({
+    growth,
+    ownerId: 'uid_user_1',
+    source: 'mobile_app',
+  });
+  const restoredGrowth = applyRemoteGrowthToLocalState(createInitialSelfImprovementState('2026-11-19'), growthPayload);
+  assert.equal(restoredGrowth.slipLogs?.length, 1);
+  assert.equal(restoredGrowth.slipLogs?.[0]?.trigger, 'Stress');
+  assert.deepEqual(restoredGrowth.unlockedMilestones, [1, 3, 7, 14]);
+});
+

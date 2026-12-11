@@ -164,6 +164,16 @@
             android:excludeFromRecents="true"
             android:exported="false" />
         <activity
+            android:name=".ui.UrgeResetOverlayActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.IronclaxOS.LockScreen" />
+        <activity
+            android:name=".ui.OnboardingChecklistActivity"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+        <activity
             android:name=".ui.KioskLockScreenActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode"
             android:excludeFromRecents="true"
@@ -176,6 +186,7 @@
 
         <receiver
             android:name=".admin.KioskDeviceAdminReceiver"
+            android:directBootAware="true"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data
@@ -189,22 +200,27 @@
         <!-- Ends an expired temporary admin window while the launcher is not on screen. -->
         <receiver
             android:name=".receiver.AdminWindowReceiver"
+            android:directBootAware="true"
             android:exported="false" />
 
         <!-- Liveness check: restores the kiosk after a crash or a process death. -->
         <receiver
             android:name=".recovery.KioskWatchdogReceiver"
+            android:directBootAware="true"
             android:exported="false" />
 
         <!-- Schedule boundary: flips the device between kiosk and normal phone. -->
         <receiver
             android:name=".schedule.ScheduleReceiver"
+            android:directBootAware="true"
             android:exported="false" />
 
         <receiver
             android:name=".receiver.BootCompletedReceiver"
+            android:directBootAware="true"
             android:exported="false">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
@@ -212,6 +228,7 @@
 
         <receiver
             android:name=".receiver.ScreenLockReceiver"
+            android:directBootAware="true"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.USER_PRESENT" />
@@ -238,6 +255,38 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_guard_config" />
         </service>
+
+        <service
+            android:name=".service.KioskDnsVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".service.PanicTileService"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/panic_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".widget.StreakWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_streak_eyebrow">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/streak_widget_info" />
+        </receiver>
 
         <!-- Read-only access to the downloaded APK for the system package installer. -->
         <provider

@@ -82,6 +82,8 @@ class KioskApplication : Application() {
         // Re-apply policy on every cold start; a no-op unless this app is the device owner,
         // and a release pass whenever the kiosk is off or another launcher owns Home.
         policy.applyPolicy()
+        com.kiosk.launcher.data.DirectBootPolicyMirror.syncFromPrefs(this, prefs)
+        com.kiosk.launcher.recovery.KioskHealthWorker.schedule(this)
         ScreenLockService.sync(this)
         runCatching { com.kiosk.launcher.sync.CloudSyncManager.getInstance(this).startIfSignedIn() }
         registerPackageUpdates()

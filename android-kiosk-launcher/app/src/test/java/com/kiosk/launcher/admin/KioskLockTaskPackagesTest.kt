@@ -189,4 +189,52 @@ class KioskLockTaskPackagesTest {
         assertFalse("com.example.study" in panic)
         assertFalse("com.android.vending" in panic)
     }
+
+    @Test
+    fun essentialUtilityPackagesIncludedNormallyButStrippedInPanicMode() {
+        val utilities = listOf("com.google.android.apps.messaging", "com.google.android.apps.maps")
+
+        val normal = KioskLockTaskPackages.compute(
+            ownPackage = own,
+            panicLocked = false,
+            allowAllApps = false,
+            allowedPackages = listOf("com.example.study"),
+            launchablePackages = listOf("com.example.study"),
+            callingPackages = calling,
+            essentialSystemPackages = essential,
+            essentialUtilityPackages = utilities,
+            installerPackages = installers,
+            storePackages = stores,
+            unsupportedBrowsers = browsers,
+            disallowAppsControl = true,
+            installingUpdate = false,
+            adminTemporarilyUnlocked = false,
+            blockUnsupportedBrowsers = true,
+            sdkInt = 35
+        ).toSet()
+
+        assertTrue(utilities.all { it in normal })
+
+        val panic = KioskLockTaskPackages.compute(
+            ownPackage = own,
+            panicLocked = true,
+            allowAllApps = false,
+            allowedPackages = listOf("com.example.study"),
+            launchablePackages = listOf("com.example.study"),
+            callingPackages = calling,
+            essentialSystemPackages = essential,
+            essentialUtilityPackages = utilities,
+            installerPackages = installers,
+            storePackages = stores,
+            unsupportedBrowsers = browsers,
+            disallowAppsControl = true,
+            installingUpdate = false,
+            adminTemporarilyUnlocked = false,
+            blockUnsupportedBrowsers = true,
+            sdkInt = 35
+        ).toSet()
+
+        assertTrue(utilities.none { it in panic })
+    }
 }
+

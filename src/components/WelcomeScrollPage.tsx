@@ -74,6 +74,12 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
   const [appIconError, setAppIconError] = useState(false);
   const [heroImageError, setHeroImageError] = useState(false);
   const [heroPointer, setHeroPointer] = useState({ x: 0.5, y: 0.5 });
+  const [previewTab, setPreviewTab] = useState<'urge' | 'friction'>('urge');
+  const [selectedFrictionPreview, setSelectedFrictionPreview] = useState<
+    'cooldown' | 'ironclad' | 'partner_cosign' | 'schedule_wifi'
+  >('cooldown');
+  const [urgeTimerRunning, setUrgeTimerRunning] = useState(false);
+  const [urgeSecondsLeft, setUrgeSecondsLeft] = useState(60);
 
   const { scrollYProgress } = useScroll();
   const progressScaleX = useSpring(scrollYProgress, {
@@ -109,6 +115,18 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [langMenuOpen]);
+
+  useEffect(() => {
+    if (!urgeTimerRunning) return;
+    if (urgeSecondsLeft <= 0) {
+      setUrgeTimerRunning(false);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setUrgeSecondsLeft((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [urgeTimerRunning, urgeSecondsLeft]);
 
   const initialVariant = shouldReduceMotion ? false : 'hidden';
 
@@ -698,6 +716,339 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 )}
               </p>
             </motion.div>
+          </div>
+        </motion.section>
+
+        {/* Interactive Architecture & Friction Preview */}
+        <motion.section
+          initial={initialVariant}
+          whileInView="visible"
+          viewport={SCROLL_VIEWPORT}
+          variants={sectionContainerVariants}
+          aria-labelledby="interactive-preview-heading"
+          className="border-t border-slate-200/80 py-16 sm:py-20 dark:border-white/10"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
+            <motion.div variants={slideUpBlockVariants} className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+              <div className="max-w-2xl">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
+                  03B · {tr('Interactive Mechanics Preview')}
+                </p>
+                <h2
+                  id="interactive-preview-heading"
+                  className="font-display mt-2 text-[26px] font-bold tracking-tight text-slate-900 dark:text-white sm:text-[32px]"
+                >
+                  {tr('Test the urge-reset coach and release friction rules')}
+                </h2>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  aria-pressed={previewTab === 'urge'}
+                  onClick={() => setPreviewTab('urge')}
+                  className={`min-h-10 px-4 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap ${
+                    previewTab === 'urge'
+                      ? 'bg-sky-600 border-sky-600 text-white'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  {tr('60s Urge-Reset Coach')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={previewTab === 'friction'}
+                  onClick={() => setPreviewTab('friction')}
+                  className={`min-h-10 px-4 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap ${
+                    previewTab === 'friction'
+                      ? 'bg-sky-600 border-sky-600 text-white'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  {tr('4 Release Friction Modes')}
+                </button>
+              </div>
+            </motion.div>
+
+            <div className="surface p-6 sm:p-8">
+              {previewTab === 'urge' ? (
+                <div className="grid gap-6 md:grid-cols-12 items-center">
+                  <div className="md:col-span-5 flex flex-col items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-50/80 p-6 dark:border-white/10 dark:bg-white/[0.03]">
+                    <div className="font-mono text-4xl font-bold tabular-nums text-slate-900 dark:text-white">
+                      {String(urgeSecondsLeft).padStart(2, '0')}s
+                    </div>
+                    <p className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-400">
+                      {urgeSecondsLeft === 0
+                        ? tr('Reset Complete — Return Clean')
+                        : urgeSecondsLeft % 16 < 4
+                        ? tr('Inhale Slowly (4s)')
+                        : urgeSecondsLeft % 16 < 8
+                        ? tr('Hold Steady (4s)')
+                        : urgeSecondsLeft % 16 < 12
+                        ? tr('Exhale Long (4s)')
+                        : tr('Observe & Wait (4s)')}
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (urgeSecondsLeft === 0) setUrgeSecondsLeft(60);
+                          setUrgeTimerRunning((r) => !r);
+                        }}
+                        className="btn-primary min-h-10 px-4 text-xs whitespace-nowrap"
+                      >
+                        {urgeTimerRunning
+                          ? tr('Pause Coach')
+                          : urgeSecondsLeft === 0
+                          ? tr('Restart 60s')
+                          : tr('Start 60s Reset')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUrgeTimerRunning(false);
+                          setUrgeSecondsLeft(60);
+                        }}
+                        className="btn-quiet min-h-10 px-3.5 text-xs whitespace-nowrap"
+                      >
+                        {tr('Reset')}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="md:col-span-7 space-y-3">
+                    <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                      {tr('Intercept impulses before another app or browser opens')}
+                    </h3>
+                    <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                      {tr(
+                        'Whenever Ironclax OS blocks a short-form feed, WebView, or distraction domain on Android, it launches a full-screen Urge Reset overlay with box breathing, your saved Why I Started anchor, and a one-tap Return to Focus button.'
+                      )}
+                    </p>
+                    <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                      {tr('Android target: UrgeResetOverlayActivity · 4-4-4-4 breathing cadence')}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        { id: 'cooldown', label: 'Cooldown (24h Default)' },
+                        { id: 'ironclad', label: 'Ironclad Lock' },
+                        { id: 'partner_cosign', label: 'Partner Co-Sign' },
+                        { id: 'schedule_wifi', label: 'Schedule / Trusted Wi-Fi' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={selectedFrictionPreview === opt.id}
+                        onClick={() => setSelectedFrictionPreview(opt.id)}
+                        className={`min-h-10 px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap ${
+                          selectedFrictionPreview === opt.id
+                            ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {tr(opt.label)}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-5 dark:border-white/10 dark:bg-white/[0.03] space-y-2">
+                    {selectedFrictionPreview === 'cooldown' && (
+                      <>
+                        <div className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('Time-Delayed Cooldown (24h Default · 5m to 30d)')}
+                        </div>
+                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                          {tr(
+                            'Weakening DNS, shields, or Device Owner starts a server-signed cooldown anchored to monotonic uptime on Android. You can cancel anytime to stay clean.'
+                          )}
+                        </p>
+                      </>
+                    )}
+                    {selectedFrictionPreview === 'ironclad' && (
+                      <>
+                        <div className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('Ironclad Mode (Zero Bypass Until Window Ends)')}
+                        </div>
+                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                          {tr(
+                            'Completely refuses shield weakening or Device Owner exit while active. Ideal for deep recovery blocks and exam sprints.'
+                          )}
+                        </p>
+                      </>
+                    )}
+                    {selectedFrictionPreview === 'partner_cosign' && (
+                      <>
+                        <div className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('Accountability Partner Co-Sign')}
+                        </div>
+                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                          {tr(
+                            'Requires a trusted partner code hash generated offline or on PC before any blocking shield can be relaxed.'
+                          )}
+                        </p>
+                      </>
+                    )}
+                    {selectedFrictionPreview === 'schedule_wifi' && (
+                      <>
+                        <div className="text-sm font-bold text-slate-900 dark:text-white">
+                          {tr('Schedule Window + Trusted Wi-Fi SSID Gate')}
+                        </div>
+                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                          {tr(
+                            'Blocks administrative changes during Quiet Hours and outside your configured home or office Wi-Fi SSIDs.'
+                          )}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </motion.section>
+
+        {/* Competitive Completeness Matrix */}
+        <motion.section
+          initial={initialVariant}
+          whileInView="visible"
+          viewport={SCROLL_VIEWPORT}
+          variants={sectionContainerVariants}
+          aria-labelledby="comparison-matrix-heading"
+          className="border-t border-slate-200/80 py-16 sm:py-20 dark:border-white/10"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
+            <motion.div variants={slideUpBlockVariants} className="max-w-2xl">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
+                03C · {tr('Competitive Completeness')}
+              </p>
+              <h2
+                id="comparison-matrix-heading"
+                className="font-display mt-2 text-[26px] font-bold tracking-tight text-slate-900 dark:text-white sm:text-[32px]"
+              >
+                {tr('How Ironclax OS compares end-to-end')}
+              </h2>
+            </motion.div>
+
+            <div className="surface overflow-x-auto">
+              <table className="w-full min-w-[680px] text-start text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400">
+                    <th className="p-3.5 font-semibold text-start">{tr('Capability')}</th>
+                    <th className="p-3.5 font-bold text-sky-700 dark:text-sky-300 text-start">Ironclax OS</th>
+                    <th className="p-3.5 font-semibold text-start">{tr('Cold Turkey / BlockerX')}</th>
+                    <th className="p-3.5 font-semibold text-start">{tr('Opal / Jomo')}</th>
+                    <th className="p-3.5 font-semibold text-start">{tr('Brick')}</th>
+                    <th className="p-3.5 font-semibold text-start">{tr('OwnDroid / Test DPC')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
+                  {[
+                    [
+                      tr('Device Owner OS Lock + One UI Guard'),
+                      tr('Full DPM + Clear Data/Safe Boot Lock'),
+                      tr('Accessibility Only'),
+                      tr('Screen Time API'),
+                      tr('NFC + App Suspension'),
+                      tr('Manual Enterprise Flags'),
+                    ],
+                    [
+                      tr('Release Friction & Monotonic Timer'),
+                      tr('24h Cooldown + 4 Friction Modes'),
+                      tr('Timed Lock / Random Text'),
+                      tr('Timeout Friction'),
+                      tr('Physical Tap Only'),
+                      tr('Immediate Toggle'),
+                    ],
+                    [
+                      tr('Always-On Loopback DNS + In-App Guard'),
+                      tr('VpnService + Aho-Corasick Accessibility'),
+                      tr('Browser / Accessibility'),
+                      tr('DNS / Content'),
+                      tr('App Limits Only'),
+                      tr('Private DNS Toggle'),
+                    ],
+                    [
+                      tr('Safe Browser Setup (WebUSB ADB)'),
+                      tr('Built-In Step Wizard + Clean Exit'),
+                      tr('Play Store Only'),
+                      tr('App Store Only'),
+                      tr('Paired Hardware Tag'),
+                      tr('Manual CLI adb'),
+                    ],
+                    [
+                      tr('Minimalist Launcher + Recovery Studio'),
+                      tr('Monochrome Home + Streaks + Urge Reset'),
+                      tr('Blocker Only'),
+                      tr('Stats Only'),
+                      tr('Minimalist Mode'),
+                      tr('None'),
+                    ],
+                  ].map((row) => (
+                    <tr key={row[0]} className="text-slate-700 dark:text-slate-300">
+                      <td className="p-3.5 font-semibold text-slate-900 dark:text-white">{row[0]}</td>
+                      <td className="p-3.5 font-semibold text-emerald-700 dark:text-emerald-400">{row[1]}</td>
+                      <td className="p-3.5">{row[2]}</td>
+                      <td className="p-3.5">{row[3]}</td>
+                      <td className="p-3.5">{row[4]}</td>
+                      <td className="p-3.5">{row[5]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </motion.section>
+
+        {/* Architecture Guarantees & FAQ */}
+        <motion.section
+          initial={initialVariant}
+          whileInView="visible"
+          viewport={SCROLL_VIEWPORT}
+          variants={sectionContainerVariants}
+          aria-labelledby="faq-guarantees-heading"
+          className="border-t border-slate-200/80 py-16 sm:py-20 dark:border-white/10"
+        >
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
+            <h2
+              id="faq-guarantees-heading"
+              className="font-display text-[24px] font-bold tracking-tight text-slate-900 dark:text-white"
+            >
+              {tr('Architecture guarantees & everyday safety')}
+            </h2>
+            <div className="grid gap-5 md:grid-cols-3">
+              {[
+                {
+                  title: tr('Offline-First Lock Enforcement'),
+                  body: tr(
+                    'All Device Owner rules, DNS blocklists, cooldown timers, and recovery habits run locally on Android even in airplane mode.'
+                  ),
+                },
+                {
+                  title: tr('Samsung One UI & Direct Boot Safe'),
+                  body: tr(
+                    'Critical lock state mirrors into device-encrypted storage so protections apply immediately on LOCKED_BOOT_COMPLETED before PIN entry.'
+                  ),
+                },
+                {
+                  title: tr('Clean Guided Setup & Safe Exit'),
+                  body: tr(
+                    'Provision from Chrome via WebUSB ADB in minutes, and remove Device Owner cleanly inside Admin Settings once your release condition passes.'
+                  ),
+                },
+              ].map((card) => (
+                <div key={card.title} className="surface p-5 space-y-2">
+                  <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                    {card.title}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    {card.body}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
         </motion.section>
 

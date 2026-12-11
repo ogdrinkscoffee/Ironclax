@@ -48,6 +48,7 @@ import {
   setFamilyDnsMode,
   setFocusBlockSession,
   setKioskOperationMode,
+  setReleaseMode,
   simulateDeviceReboot,
   submitPin,
   testInAppBrowserAccess,
@@ -56,7 +57,10 @@ import {
   toggleAppPasswordProtection,
   toggleBlockerShield,
   toggleDeviceOwnerMode,
+  toggleEssentialUtilityExemptions,
   toggleHardwarePolicy,
+  toggleMonochromeLauncher,
+  toggleVpnDns,
   triggerPanicLockdown,
   updateAdminPin,
   updateAllyConfig,
@@ -64,6 +68,7 @@ import {
   updateBlockedKeywords,
   updateDowntimeSchedule,
   updateInAppBrowserWhitelist,
+  updateTrustedWifiSsids,
   verifyAppAccessPin,
 } from './kioskEngine';
 
@@ -726,5 +731,48 @@ test('Accountability Ally records uninstall, panic, and tamper alerts and format
 
   const cleared = clearAllyAlertLog(state, '11:02:00');
   assert.equal(cleared.allyAlertLog.length, 0);
+});
+
+test('v2 defaults to 24h cooldown and enforces ironclad, partner_cosign, schedule_wifi, and v2 toggles', () => {
+  const nowMs = 1_700_000_000_000;
+  let state = createInitialKioskState();
+  assert.equal(state.releaseMode, 'cooldown');
+  assert.equal(state.coolOffDelayMinutes, 1440);
+  assert.equal(state.vpnDnsEnabled, true);
+  assert.equal(state.essentialUtilityExemptions, true);
+
+  // Ironclad blocks Device Owner removal immediately
+  const ironclad = setReleaseMode(state, 'ironclad', '12:00:00', nowMs);
+  assert.equal(ironclad.ok, true);
+  const blockedIron = requestDeviceOwnerToggle(ironclad.nextState, false, '12:00:10', nowMs);
+  assert.equal(blockedIron.ok, false);
+  assert.ok(blockedIron.error?.includes('Ironclad'));
+
+  // Partner Co-Sign blocks unless verified
+  const cosign = setReleaseMode(state, 'partner_cosign', '12:01:00', nowMs).nextState;
+  const deniedCosign = requestToggleBlockerShield(cosign, 'blockShortFormFeeds', false, '12:01:05', nowMs);
+  assert.equal(deniedCosign.ok, false);
+  const approvedCosign = requestToggleBlockerShield(cosign, 'blockShortFormFeeds', false, '12:01:10', nowMs, {
+    coSignVerified: true,
+  });
+  assert.equal(approvedCosign.ok, true);
+
+  // Schedule / Wi-Fi enforces trusted SSID allowlist
+  state = updateTrustedWifiSsids(state, ['Home-Fiber'], '12:02:00', nowMs);
+  state = setReleaseMode(state, 'schedule_wifi', '12:02:05', nowMs).nextState;
+  state = updateDowntimeSchedule(state, { enabled: false, simulateActiveNow: false }, '12:02:10', nowMs).nextState;
+  const untrusted = requestSetFamilyDnsMode(state, 'off', '12:02:15', nowMs, { currentWifiSsid: 'CoffeeShop' });
+  assert.equal(untrusted.ok, false);
+  const trusted = requestSetFamilyDnsMode(state, 'off', '12:02:20', nowMs, { currentWifiSsid: 'Home-Fiber' });
+  assert.equal(trusted.ok, true);
+
+  // V2 boolean toggles append audit events cleanly
+  state = toggleVpnDns(state, false, '12:03:00', nowMs);
+  assert.equal(state.vpnDnsEnabled, false);
+  state = toggleEssentialUtilityExemptions(state, false, '12:03:05', nowMs);
+  assert.equal(state.essentialUtilityExemptions, false);
+  state = toggleMonochromeLauncher(state, true, '12:03:10', nowMs);
+  assert.equal(state.monochromeLauncher, true);
+  assert.ok((state.auditEvents?.length ?? 0) >= 4);
 });
 

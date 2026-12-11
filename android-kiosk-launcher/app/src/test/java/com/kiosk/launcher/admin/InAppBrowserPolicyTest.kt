@@ -123,4 +123,24 @@ class InAppBrowserPolicyTest {
             )
         )
     }
+
+    @Test
+    fun detectsOAuthBankingShortFormNodesAndAddressBars() {
+        assertTrue(InAppBrowserPolicy.isOAuthOrBankingFlow("https://accounts.google.com/o/oauth2/auth"))
+        assertTrue(InAppBrowserPolicy.isOAuthOrBankingFlow("com.example.auth.OAuthWebViewActivity"))
+        assertFalse(InAppBrowserPolicy.isOAuthOrBankingFlow("https://pornhub.com/watch"))
+
+        assertTrue(InAppBrowserPolicy.isShortFormFeedPackage("com.zhiliaoapp.musically"))
+        assertTrue(InAppBrowserPolicy.isShortFormFeedPackage("com.ss.android.ugc.trill"))
+        assertFalse(InAppBrowserPolicy.isShortFormFeedPackage("org.mozilla.firefox"))
+
+        assertTrue(InAppBrowserPolicy.isKnownShortFormFeedNodeId("com.google.android.youtube:id/reel_player_page_container"))
+        assertTrue(InAppBrowserPolicy.isKnownShortFormFeedNodeId("com.instagram.android:id/clips_viewer_view_pager"))
+        assertFalse(InAppBrowserPolicy.isKnownShortFormFeedNodeId("com.google.android.youtube:id/search_edit_text"))
+
+        assertTrue(InAppBrowserPolicy.isBrowserAddressBarId("com.android.chrome:id/url_bar"))
+        assertTrue(InAppBrowserPolicy.isBrowserAddressBarId("org.mozilla.firefox:id/mozac_browser_toolbar_url_view"))
+        assertFalse(InAppBrowserPolicy.isBrowserAddressBarId("com.android.chrome:id/tab_switcher_button"))
+    }
 }
+

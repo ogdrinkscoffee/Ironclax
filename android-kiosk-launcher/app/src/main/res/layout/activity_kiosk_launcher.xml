@@ -115,6 +115,15 @@
             android:text="@string/locale_switch_to_arabic"
             app:icon="@drawable/ic_language" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/checklistQuickButton"
+            style="@style/Widget.IronclaxOS.Button.CompactPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/action_checklist_short"
+            app:icon="@drawable/ic_widget_shield" />
+
     </LinearLayout>
 
     <!-- In-app update available -->
@@ -446,6 +455,53 @@
                 app:trackThickness="4dp" />
         </LinearLayout>
     </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/homeAppSearchRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_input_rounded"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="4dp">
+
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_preset_24_search"
+            app:tint="@color/text_secondary" />
+
+        <EditText
+            android:id="@+id/homeAppSearchInput"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@null"
+            android:hint="@string/home_search_hint"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1"
+            android:minHeight="44dp"
+            android:textAlignment="viewStart"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/homeAppSearchClear"
+            style="@style/Widget.IronclaxOS.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/home_search_clear_desc"
+            android:minWidth="40dp"
+            android:minHeight="40dp"
+            android:text="×"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/appGrid"

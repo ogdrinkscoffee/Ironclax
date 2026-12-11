@@ -53,6 +53,45 @@ service cloud.firestore {
           || (arr[0] is map && arr[arr.size() - 1] is map));
     }
 
+    function isAbsentOrBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isAbsentOrNumberNonNeg(data, field, maxVal) {
+      return !(field in data)
+        || (data[field] is number && data[field] >= 0 && data[field] <= maxVal);
+    }
+
+    function isAbsentOrMapListBounded(data, field, maxLen) {
+      return !(field in data) || isMapListBounded(data[field], maxLen);
+    }
+
+    function isAbsentOrReleaseMode(data, field) {
+      return !(field in data)
+        || (data[field] is string
+          && data[field] in ['cooldown', 'ironclad', 'partner_cosign', 'schedule_wifi']);
+    }
+
+    function isAbsentOrPendingDisable(data, field) {
+      return !(field in data)
+        || data[field] == null
+        || (data[field] is map && data[field].keys().hasAll(['id', 'actionType', 'label', 'requestedAtMs', 'readyAtMs']));
+    }
+
+    function isAbsentOrHex64Empty(data, field) {
+      return !(field in data)
+        || (data[field] is string
+          && (data[field].size() == 0 || (data[field].size() == 64 && data[field].matches('^[a-f0-9]{64}$'))));
+    }
+
+    function isAbsentOrMilestoneList(data, field) {
+      return !(field in data)
+        || (data[field] is list
+          && data[field].size() <= 20
+          && (data[field].size() == 0
+            || (data[field][0] is number && data[field][data[field].size() - 1] is number)));
+    }
+
     function isValidNoteEntry(entry) {
       return entry is map
         && entry.keys().hasAll(['id', 'title', 'htmlContent'])
@@ -174,7 +213,10 @@ service cloud.firestore {
           'blockerShields', 'appTimeLimits', 'appUsageSeconds', 'downtimeSchedule',
           'focusBlockUntilMs', 'panicLockUntilMs', 'panicCount',
           'blockedAttemptsToday', 'tamperWarningsCount', 'tamperEscalationTier',
-          'pinLockedUntilMs', 'lastModifiedBy', 'createdAt', 'updatedAt'
+          'pinLockedUntilMs', 'releaseMode', 'coolOffDelayMinutes', 'pendingProtectionDisable',
+          'vpnDnsEnabled', 'essentialUtilityExemptions', 'monochromeLauncher', 'trustedWifiSsids',
+          'partnerCoSignCodeHash', 'lastHeartbeatMs', 'auditEvents', 'buttonStyle',
+          'lastModifiedBy', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == userId
@@ -208,6 +250,17 @@ service cloud.firestore {
         && data.tamperWarningsCount is number && data.tamperWarningsCount >= 0 && data.tamperWarningsCount <= 100000
         && data.tamperEscalationTier is number && data.tamperEscalationTier in [0, 1, 2]
         && data.pinLockedUntilMs is number && data.pinLockedUntilMs >= 0
+        && isAbsentOrReleaseMode(data, 'releaseMode')
+        && isAbsentOrNumberNonNeg(data, 'coolOffDelayMinutes', 43200)
+        && isAbsentOrPendingDisable(data, 'pendingProtectionDisable')
+        && isAbsentOrBool(data, 'vpnDnsEnabled')
+        && isAbsentOrBool(data, 'essentialUtilityExemptions')
+        && isAbsentOrBool(data, 'monochromeLauncher')
+        && isAbsentOrStringListBounded(data, 'trustedWifiSsids', 20)
+        && isAbsentOrHex64Empty(data, 'partnerCoSignCodeHash')
+        && isAbsentOrNumberNonNeg(data, 'lastHeartbeatMs', 9999999999999)
+        && isAbsentOrMapListBounded(data, 'auditEvents', 60)
+        && (!('buttonStyle' in data) || (data.buttonStyle is string && data.buttonStyle.size() <= 40))
         && data.lastModifiedBy is string && data.lastModifiedBy in ['mobile_app', 'web_simulator', 'pc_web']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -224,7 +277,8 @@ service cloud.firestore {
           'ownerId', 'profileId', 'cleanStreakDays', 'longestCleanStreakDays',
           'lastCleanCheckInDate', 'cleanCheckInDates', 'urgeVictories',
           'whyIStarted', 'focusSessions', 'habits',
-          'tasks', 'goals', 'notes', 'lastUpdatedSource', 'createdAt', 'updatedAt'
+          'tasks', 'goals', 'notes', 'slipLogs', 'unlockedMilestones',
+          'lastUpdatedSource', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
         && data.ownerId == userId
@@ -242,6 +296,8 @@ service cloud.firestore {
         && isMapListBounded(data.tasks, 150)
         && isMapListBounded(data.goals, 50)
         && isValidNotesList(data.notes)
+        && isAbsentOrMapListBounded(data, 'slipLogs', 100)
+        && isAbsentOrMilestoneList(data, 'unlockedMilestones')
         && data.lastUpdatedSource is string && data.lastUpdatedSource in ['mobile_app', 'web_simulator', 'pc_web']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -290,12 +346,15 @@ service cloud.firestore {
               incoming().lastModifiedBy in ['mobile_app', 'web_simulator']
               && incoming().diff(existing()).affectedKeys().hasOnly([
                 'deviceLabel', 'platform', 'isOnline', 'isDeviceOwner', 'kioskMode',
-                'singleAppPackage', 'kioskTitle', 'activeScreen', 'lockTaskActive',
+                'singleAppPackage', 'kioskTitle', 'activeScreen', 'buttonStyle', 'lockTaskActive',
                 'adminPinSalt', 'adminPinHash', 'allowedPackages', 'protectedPackages', 'allowedDomains',
                 'adminRestrictions', 'hardwareLocks', 'blockerShields', 'appTimeLimits',
                 'appUsageSeconds', 'downtimeSchedule', 'focusBlockUntilMs', 'panicLockUntilMs',
                 'panicCount', 'blockedAttemptsToday', 'tamperWarningsCount',
-                'tamperEscalationTier', 'pinLockedUntilMs', 'lastModifiedBy', 'updatedAt'
+                'tamperEscalationTier', 'pinLockedUntilMs', 'releaseMode', 'coolOffDelayMinutes',
+                'pendingProtectionDisable', 'vpnDnsEnabled', 'essentialUtilityExemptions',
+                'monochromeLauncher', 'trustedWifiSsids', 'partnerCoSignCodeHash',
+                'lastHeartbeatMs', 'auditEvents', 'lastModifiedBy', 'updatedAt'
               ])
             )
             ||
@@ -307,6 +366,9 @@ service cloud.firestore {
                 'appTimeLimits', 'appUsageSeconds', 'downtimeSchedule', 'focusBlockUntilMs',
                 'panicLockUntilMs', 'blockedAttemptsToday', 'tamperWarningsCount',
                 'tamperEscalationTier', 'pinLockedUntilMs', 'adminPinSalt', 'adminPinHash',
+                'releaseMode', 'coolOffDelayMinutes', 'pendingProtectionDisable',
+                'vpnDnsEnabled', 'essentialUtilityExemptions', 'monochromeLauncher',
+                'trustedWifiSsids', 'partnerCoSignCodeHash', 'lastHeartbeatMs', 'auditEvents',
                 'lastModifiedBy', 'updatedAt'
               ])
             )
@@ -336,7 +398,8 @@ service cloud.firestore {
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'cleanStreakDays', 'longestCleanStreakDays', 'lastCleanCheckInDate',
             'cleanCheckInDates', 'urgeVictories', 'whyIStarted', 'focusSessions',
-            'habits', 'tasks', 'goals', 'notes', 'lastUpdatedSource', 'updatedAt'
+            'habits', 'tasks', 'goals', 'notes', 'slipLogs', 'unlockedMilestones',
+            'lastUpdatedSource', 'updatedAt'
           ]);
         allow delete: if isValidId(userId) && isValidId(profileId) && isVerifiedOwner(userId);
       }

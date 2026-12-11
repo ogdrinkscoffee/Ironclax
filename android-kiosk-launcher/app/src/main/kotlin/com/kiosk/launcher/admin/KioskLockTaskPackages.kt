@@ -17,6 +17,7 @@ object KioskLockTaskPackages {
         launchablePackages: Collection<String>,
         callingPackages: Collection<String>,
         essentialSystemPackages: Collection<String>,
+        essentialUtilityPackages: Collection<String> = emptySet(),
         installerPackages: Collection<String>,
         storePackages: Collection<String>,
         unsupportedBrowsers: Set<String>,
@@ -40,6 +41,9 @@ object KioskLockTaskPackages {
         } else {
             packages.addAll(allowedPackages)
         }
+
+        // Essential utilities (2FA SMS/Authenticator, Maps, Clock, Calculator) keep daily tasks frictionless.
+        packages.addAll(essentialUtilityPackages)
 
         // Core Google services, permission prompts, media/file pickers, WebView, and system
         // dialogs remain accessible while the kiosk is active.

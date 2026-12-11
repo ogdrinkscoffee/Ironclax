@@ -31,6 +31,7 @@ import com.kiosk.launcher.selfimprovement.HabitCategories
 import com.kiosk.launcher.selfimprovement.GoalCategories
 import com.kiosk.launcher.selfimprovement.Note
 import com.kiosk.launcher.selfimprovement.Notebooks
+import com.kiosk.launcher.selfimprovement.RecoveryMilestones
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.selfimprovement.TaskFilters
 import com.kiosk.launcher.selfimprovement.TaskPriorities
@@ -80,6 +81,10 @@ class SelfImprovementActivity : AppCompatActivity() {
     private lateinit var urgePanel: View
     private lateinit var urgeCountdown: TextView
     private lateinit var whyInput: EditText
+    private lateinit var milestonesRow: LinearLayout
+    private lateinit var insightSummary: TextView
+    private lateinit var slipHistorySection: View
+    private lateinit var slipHistoryContainer: LinearLayout
 
     private lateinit var taskCountLabel: TextView
     private lateinit var noteSearch: EditText
@@ -242,6 +247,10 @@ class SelfImprovementActivity : AppCompatActivity() {
         urgePanel = findViewById(R.id.siUrgePanel)
         urgeCountdown = findViewById(R.id.siUrgeCountdown)
         whyInput = findViewById(R.id.siWhyInput)
+        milestonesRow = findViewById(R.id.siMilestonesRow)
+        insightSummary = findViewById(R.id.siInsightSummary)
+        slipHistorySection = findViewById(R.id.siSlipHistorySection)
+        slipHistoryContainer = findViewById(R.id.siSlipHistoryContainer)
 
         taskCountLabel = findViewById(R.id.taskCountLabel)
         noteSearch = findViewById(R.id.noteSearch)
@@ -437,7 +446,67 @@ class SelfImprovementActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.statGoals).text = "${repo.goalProgress()}%"
         findViewById<TextView>(R.id.statUrges).text = repo.urgeVictories.toString()
 
+        renderMilestonesAndSlips()
         renderFocusToday()
+    }
+
+    private fun renderMilestonesAndSlips() {
+        val unlocked = repo.unlockedMilestones().toSet()
+        milestonesRow.removeAllViews()
+        val gapPx = dp(4)
+        RecoveryMilestones.ALL.forEachIndexed { idx, day ->
+            val earned = unlocked.contains(day)
+            val badge = TextView(this).apply {
+                text = getString(
+                    if (earned) R.string.milestone_badge_unlocked_fmt else R.string.milestone_badge_locked_fmt,
+                    day
+                )
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                typeface = android.graphics.Typeface.MONOSPACE
+                setBackgroundResource(if (earned) R.drawable.bg_day_on else R.drawable.bg_day_off)
+                setTextColor(
+                    ContextCompat.getColor(
+                        this@SelfImprovementActivity,
+                        if (earned) R.color.white else R.color.text_secondary
+                    )
+                )
+            }
+            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                if (idx > 0) marginStart = gapPx
+            }
+            milestonesRow.addView(badge, lp)
+        }
+
+        val slips = repo.slipLogs()
+        insightSummary.text = getString(
+            R.string.insight_7d_fmt,
+            repo.todayFocusMinutes(),
+            repo.urgeVictories,
+            slips.size
+        )
+
+        slipHistoryContainer.removeAllViews()
+        if (slips.isEmpty()) {
+            slipHistorySection.visibility = View.GONE
+        } else {
+            slipHistorySection.visibility = View.VISIBLE
+            slips.take(4).forEach { slip ->
+                val row = TextView(this).apply {
+                    text = getString(
+                        R.string.slip_history_entry_fmt,
+                        slip.trigger.ifBlank { "Trigger" },
+                        slip.previousStreakDays,
+                        slip.reflection
+                    )
+                    setTextColor(ContextCompat.getColor(this@SelfImprovementActivity, R.color.text_secondary))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                    setPadding(0, dp(3), 0, dp(3))
+                }
+                slipHistoryContainer.addView(row)
+            }
+        }
     }
 
     private fun renderFocusToday() {
@@ -795,18 +864,41 @@ class SelfImprovementActivity : AppCompatActivity() {
     }
 
     private fun confirmResetStreak() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.reset_streak_title)
-            .setMessage(R.string.reset_streak_message)
+        val padH = dp(20)
+        val padV = dp(8)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padH, padV, padH, 0)
+        }
+        val triggerInput = EditText(this).apply {
+            hint = getString(R.string.slip_trigger_hint)
+            setSingleLine(true)
+        }
+        val reflectionInput = EditText(this).apply {
+            hint = getString(R.string.slip_reflection_hint)
+            minLines = 2
+        }
+        container.addView(triggerInput)
+        container.addView(reflectionInput)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.slip_dialog_title)
+            .setMessage(getString(R.string.slip_dialog_subtitle, prefs.bestStreak, repo.urgeVictories))
+            .setView(container)
             .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.confirm_reset) { _, _ ->
-                repo.resetCleanStreak()
+            .setPositiveButton(R.string.slip_reflect_action) { _, _ ->
+                repo.recordSlipAndReflect(
+                    triggerInput.text.toString(),
+                    reflectionInput.text.toString()
+                )
                 CloudSyncManager.scheduleSyncIfSignedIn(this)
-                toast(getString(R.string.reset_streak_done))
+                toast(getString(R.string.slip_logged_toast))
                 renderOverview()
                 renderCharts()
             }
-            .show()
+            .create()
+        dialog.setOnShowListener { AppearanceController.applyToDialog(dialog, prefs) }
+        dialog.show()
     }
 
     // ------------------------------------------------------------------ dialogs

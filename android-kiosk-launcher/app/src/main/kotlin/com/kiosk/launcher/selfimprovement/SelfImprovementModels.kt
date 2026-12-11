@@ -86,3 +86,18 @@ data class DayProgress(
 )
 
 data class HabitProgress(val completed: Int, val total: Int)
+
+object RecoveryMilestones {
+    val ALL = listOf(1, 3, 7, 14, 30, 90)
+
+    fun unlockedFor(bestStreak: Int): List<Int> = ALL.filter { bestStreak >= it }
+}
+
+data class SlipLog(
+    val id: String,
+    val atMs: Long,
+    val trigger: String,
+    val reflection: String,
+    val previousStreakDays: Int
+)
+

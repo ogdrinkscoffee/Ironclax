@@ -134,6 +134,11 @@ export default function App() {
       onCompletePendingCoolOff={kiosk.handleCompletePendingCoolOff}
       onUpdateAllyConfig={kiosk.handleUpdateAllyConfig}
       onClearAllyAlerts={kiosk.handleClearAllyAlerts}
+      onSetReleaseMode={kiosk.handleSetReleaseMode}
+      onToggleVpnDns={kiosk.handleToggleVpnDns}
+      onToggleEssentialUtilityExemptions={kiosk.handleToggleEssentialUtilityExemptions}
+      onToggleMonochromeLauncher={kiosk.handleToggleMonochromeLauncher}
+      onUpdateTrustedWifiSsids={kiosk.handleUpdateTrustedWifiSsids}
       onSimulateReboot={kiosk.handleSimulateReboot}
       onToggleOrientation={kiosk.handleToggleOrientation}
       onToggleFontScale={kiosk.handleToggleFontScale}
@@ -155,6 +160,7 @@ export default function App() {
       onResetAll={kiosk.handleResetAll}
       onLogCleanDay={growth.handleLogCleanDay}
       onResetCleanStreak={growth.handleResetCleanStreak}
+      onRecordSlipAndReflect={growth.handleRecordSlipAndReflect}
       onLogUrgeVictory={growth.handleLogUrgeVictory}
       onUpdateWhyIStarted={growth.handleUpdateWhyIStarted}
       onRecordFocusSession={growth.handleRecordFocusSession}

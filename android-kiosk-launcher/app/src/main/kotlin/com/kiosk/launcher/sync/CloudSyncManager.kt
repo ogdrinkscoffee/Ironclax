@@ -38,7 +38,9 @@ import com.kiosk.launcher.selfimprovement.HabitCategories
 import com.kiosk.launcher.selfimprovement.Milestone
 import com.kiosk.launcher.selfimprovement.Note
 import com.kiosk.launcher.selfimprovement.Notebooks
+import com.kiosk.launcher.selfimprovement.RecoveryMilestones
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
+import com.kiosk.launcher.selfimprovement.SlipLog
 import com.kiosk.launcher.selfimprovement.Task
 import com.kiosk.launcher.selfimprovement.TaskPriorities
 import org.json.JSONObject
@@ -669,9 +671,28 @@ class CloudSyncManager private constructor(private val appContext: Context) {
             "tamperWarningsCount" to tamperCount,
             "tamperEscalationTier" to tamperTier,
             "pinLockedUntilMs" to prefs.pinLockedUntilMs.coerceAtLeast(0L),
+            "releaseMode" to prefs.releaseMode,
+            "coolOffDelayMinutes" to prefs.coolOffDelayMinutes,
+            "vpnDnsEnabled" to prefs.vpnDnsEnabled,
+            "essentialUtilityExemptions" to prefs.essentialUtilityExemptions,
+            "monochromeLauncher" to prefs.monochromeLauncher,
+            "trustedWifiSsids" to prefs.trustedWifiSsids().toList().take(20),
+            "lastHeartbeatMs" to prefs.launcherHeartbeatMs.coerceAtLeast(0L),
+            "auditEvents" to prefs.auditEvents().take(60).map { evt ->
+                hashMapOf<String, Any>(
+                    "id" to evt.optString("id", "evt").take(80),
+                    "type" to evt.optString("type", "policy").take(40),
+                    "detail" to evt.optString("detail", "").take(240),
+                    "atMs" to evt.optLong("atMs", 0L).coerceAtLeast(0L)
+                )
+            },
             "lastModifiedBy" to "mobile_app",
             "updatedAt" to FieldValue.serverTimestamp()
         )
+        val pendingDisable = parsePendingDisableMap(prefs.pendingProtectionDisableJson)
+        if (pendingDisable != null) {
+            updatable["pendingProtectionDisable"] = pendingDisable
+        }
 
         deviceRef.get()
             .addOnSuccessListener { snap ->
@@ -765,6 +786,17 @@ class CloudSyncManager private constructor(private val appContext: Context) {
             )
         }
 
+        val slipLogs = repo.slipLogs().take(100).map { s ->
+            hashMapOf<String, Any>(
+                "id" to s.id.ifBlank { UUID.randomUUID().toString() }.take(80),
+                "atMs" to s.atMs.coerceAtLeast(0L),
+                "trigger" to s.trigger.take(120),
+                "reflection" to s.reflection.take(600),
+                "previousStreakDays" to s.previousStreakDays.coerceAtLeast(0)
+            )
+        }
+        val milestones = RecoveryMilestones.unlockedFor(maxOf(prefs.bestStreak, prefs.streak))
+
         val updatable = hashMapOf<String, Any>(
             "cleanStreakDays" to prefs.streak.coerceIn(0, 36_500),
             "longestCleanStreakDays" to prefs.bestStreak.coerceIn(0, 36_500),
@@ -777,6 +809,8 @@ class CloudSyncManager private constructor(private val appContext: Context) {
             "tasks" to tasks,
             "goals" to goals,
             "notes" to notes,
+            "slipLogs" to slipLogs,
+            "unlockedMilestones" to milestones,
             "lastUpdatedSource" to "mobile_app",
             "updatedAt" to FieldValue.serverTimestamp()
         )
@@ -938,6 +972,27 @@ class CloudSyncManager private constructor(private val appContext: Context) {
             prefs.buttonStyle = com.kiosk.launcher.admin.AppearancePolicy.normalizeButtonStyle(style)
         }
 
+        (data["releaseMode"] as? String)?.let { prefs.releaseMode = it }
+        (data["coolOffDelayMinutes"] as? Number)?.toInt()?.let { prefs.coolOffDelayMinutes = it }
+        (data["vpnDnsEnabled"] as? Boolean)?.let { prefs.vpnDnsEnabled = it }
+        (data["essentialUtilityExemptions"] as? Boolean)?.let { prefs.essentialUtilityExemptions = it }
+        (data["monochromeLauncher"] as? Boolean)?.let { prefs.monochromeLauncher = it }
+        (data["trustedWifiSsids"] as? List<*>)
+            ?.mapNotNull { it as? String }
+            ?.filter { it.isNotBlank() }
+            ?.toSet()
+            ?.let { prefs.setTrustedWifiSsids(it) }
+        if (data.containsKey("pendingProtectionDisable")) {
+            val rawPending = data["pendingProtectionDisable"] as? Map<*, *>
+            if (rawPending == null) {
+                prefs.pendingProtectionDisableJson = null
+            } else {
+                val obj = JSONObject()
+                rawPending.forEach { (k, v) -> if (k is String && v != null) obj.put(k, v) }
+                prefs.pendingProtectionDisableJson = obj.toString()
+            }
+        }
+
         prefs.cloudLastSyncedAtMs = System.currentTimeMillis()
         prefs.logPolicy(appContext.getString(R.string.cloud_log_remote_applied))
         DevicePolicyHelper(appContext).applyPolicy()
@@ -1045,6 +1100,25 @@ class CloudSyncManager private constructor(private val appContext: Context) {
         }
         if (remoteNotes != null) {
             repo.replaceNotesFromCloud(remoteNotes)
+        }
+
+        val remoteSlips = (data["slipLogs"] as? List<*>)?.mapNotNull { item ->
+            val map = item as? Map<*, *> ?: return@mapNotNull null
+            val id = (map["id"] as? String).orEmpty().ifBlank { return@mapNotNull null }
+            val atMs = (map["atMs"] as? Number)?.toLong() ?: 0L
+            val trigger = (map["trigger"] as? String).orEmpty()
+            val reflection = (map["reflection"] as? String).orEmpty()
+            val prevStreak = (map["previousStreakDays"] as? Number)?.toInt() ?: 0
+            SlipLog(
+                id = id,
+                atMs = atMs,
+                trigger = trigger,
+                reflection = reflection,
+                previousStreakDays = prevStreak
+            )
+        }
+        if (remoteSlips != null) {
+            repo.replaceSlipLogsFromCloud(remoteSlips)
         }
 
         prefs.cloudLastSyncedAtMs = System.currentTimeMillis()
@@ -1159,5 +1233,24 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                 .replace("&gt;", ">")
                 .replace("&nbsp;", " ")
                 .trim()
+
+        private fun parsePendingDisableMap(rawJson: String?): HashMap<String, Any>? {
+            if (rawJson.isNullOrBlank()) return null
+            return runCatching {
+                val obj = JSONObject(rawJson)
+                val map = hashMapOf<String, Any>(
+                    "id" to obj.optString("id", "pending").take(80),
+                    "actionType" to obj.optString("actionType", "disable_device_owner").take(40),
+                    "label" to obj.optString("label", "Protection unlock").take(120),
+                    "requestedAtMs" to obj.optLong("requestedAtMs", 0L).coerceAtLeast(0L),
+                    "readyAtMs" to obj.optLong("readyAtMs", 0L).coerceAtLeast(0L)
+                )
+                val shield = obj.optString("shieldKey", "")
+                if (shield.isNotBlank()) map["shieldKey"] = shield.take(40)
+                val mode = obj.optString("mode", "")
+                if (mode.isNotBlank()) map["mode"] = mode.take(30)
+                map
+            }.getOrNull()
+        }
     }
 }

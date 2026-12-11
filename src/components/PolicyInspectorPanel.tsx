@@ -42,6 +42,7 @@ import {
   KioskState,
   PROTECTION_PROFILES,
   ProtectionProfileId,
+  ReleaseFrictionMode,
   RestrictionKey,
   UNSUPPORTED_BROWSER_PACKAGES,
   formatAllyDigestText,
@@ -60,6 +61,13 @@ import {
 import { useI18n } from '../i18n/LocaleProvider';
 import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
 
+function formatCoolOffOptionLabel(minutes: number): string {
+  if (minutes <= 0) return 'Off';
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)}h`;
+  return `${Math.round(minutes / 1440)}d`;
+}
+
 interface PolicyInspectorPanelProps {
   state: KioskState;
   onToggleDeviceOwner: () => { ok: boolean; error?: string; pending?: boolean };
@@ -69,6 +77,11 @@ interface PolicyInspectorPanelProps {
   onCompletePendingCoolOff: () => { ok: boolean; error?: string };
   onUpdateAllyConfig: (patch: Partial<AllyConfig>) => void;
   onClearAllyAlerts: () => void;
+  onSetReleaseMode?: (mode: ReleaseFrictionMode) => { ok: boolean; error?: string };
+  onToggleVpnDns?: () => void;
+  onToggleEssentialUtilityExemptions?: () => void;
+  onToggleMonochromeLauncher?: () => void;
+  onUpdateTrustedWifiSsids?: (ssids: string[]) => void;
   onSimulateReboot: () => void;
   onToggleOrientation: () => void;
   onToggleFontScale: () => void;
@@ -221,6 +234,11 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
   onCompletePendingCoolOff,
   onUpdateAllyConfig,
   onClearAllyAlerts,
+  onSetReleaseMode,
+  onToggleVpnDns,
+  onToggleEssentialUtilityExemptions,
+  onToggleMonochromeLauncher,
+  onUpdateTrustedWifiSsids,
   onSimulateReboot,
   onToggleOrientation,
   onToggleFontScale,
@@ -597,39 +615,158 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
           </div>
         </div>
 
-        {/* Strict Mode Cool-Off Delay */}
-        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-              {tr('Strict Mode Cool-Off Delay')}
+        {/* Release Friction Mode & Strict Mode Cool-Off Delay */}
+        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
+          {onSetReleaseMode && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  {tr('Release Friction Mode')}
+                </div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                  {tr('Controls how shields or Device Owner can be weakened (24h Cooldown default).')}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5" data-testid="release-friction-modes">
+                {(
+                  [
+                    { id: 'cooldown', label: 'Cooldown' },
+                    { id: 'ironclad', label: 'Ironclad' },
+                    { id: 'partner_cosign', label: 'Partner Co-Sign' },
+                    { id: 'schedule_wifi', label: 'Schedule / Wi-Fi' },
+                  ] as const
+                ).map((modeOpt) => {
+                  const active = (state.releaseMode ?? 'cooldown') === modeOpt.id;
+                  return (
+                    <button
+                      key={modeOpt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        const res = onSetReleaseMode(modeOpt.id);
+                        setDeviceAlert(res.ok ? null : res.error ?? null);
+                      }}
+                      className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${
+                        active
+                          ? 'bg-sky-600 border-sky-600 text-white'
+                          : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      {tr(modeOpt.label)}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="text-[11px] text-slate-600 dark:text-slate-400">
-              {tr('Requires waiting before Device Owner, web shields, or Family DNS can be weakened.')}
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                {tr('Strict Mode Cool-Off Delay')}
+              </div>
+              <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                {tr('Requires waiting before Device Owner, web shields, or Family DNS can be weakened.')}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="cooloff-delay-options">
+              {COOL_OFF_DELAY_OPTIONS.map((mins) => {
+                const active = (state.coolOffDelayMinutes ?? 1440) === mins;
+                return (
+                  <button
+                    key={mins}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      const res = onSetCoolOffDelay(mins);
+                      setDeviceAlert(res.ok ? null : res.error ?? null);
+                    }}
+                    className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-mono font-semibold whitespace-nowrap transition-colors ${
+                      active
+                        ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
+                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {mins === 0 ? tr('Off') : formatCoolOffOptionLabel(mins)}
+                  </button>
+                );
+              })}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5" data-testid="cooloff-delay-options">
-            {COOL_OFF_DELAY_OPTIONS.map((mins) => {
-              const active = (state.coolOffDelayMinutes ?? 5) === mins;
-              return (
+
+          {(onToggleVpnDns || onToggleEssentialUtilityExemptions || onToggleMonochromeLauncher) && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+              {onToggleVpnDns && (
                 <button
-                  key={mins}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    const res = onSetCoolOffDelay(mins);
-                    setDeviceAlert(res.ok ? null : res.error ?? null);
-                  }}
-                  className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-mono font-semibold whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
-                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+                  role="switch"
+                  aria-checked={state.vpnDnsEnabled ?? true}
+                  onClick={onToggleVpnDns}
+                  className={`min-h-11 px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 text-xs transition-colors ${
+                    state.vpnDnsEnabled ?? true
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
                   }`}
                 >
-                  {mins === 0 ? tr('Off') : `${mins}m`}
+                  <span className="font-semibold">{tr('Always-On DNS VPN')}</span>
+                  <span className="font-mono text-[11px]">
+                    {state.vpnDnsEnabled ?? true ? tr('On') : tr('Off')}
+                  </span>
                 </button>
-              );
-            })}
-          </div>
+              )}
+              {onToggleEssentialUtilityExemptions && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={state.essentialUtilityExemptions ?? true}
+                  onClick={onToggleEssentialUtilityExemptions}
+                  className={`min-h-11 px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 text-xs transition-colors ${
+                    state.essentialUtilityExemptions ?? true
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  <span className="font-semibold">{tr('2FA / SMS / Maps Safe')}</span>
+                  <span className="font-mono text-[11px]">
+                    {state.essentialUtilityExemptions ?? true ? tr('On') : tr('Off')}
+                  </span>
+                </button>
+              )}
+              {onToggleMonochromeLauncher && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={state.monochromeLauncher ?? true}
+                  onClick={onToggleMonochromeLauncher}
+                  className={`min-h-11 px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 text-xs transition-colors ${
+                    state.monochromeLauncher ?? true
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200'
+                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  <span className="font-semibold">{tr('Grayscale Icons')}</span>
+                  <span className="font-mono text-[11px]">
+                    {state.monochromeLauncher ?? true ? tr('On') : tr('Off')}
+                  </span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {onUpdateTrustedWifiSsids && (state.releaseMode ?? 'cooldown') === 'schedule_wifi' && (
+            <div className="pt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-600 dark:text-slate-400">
+                {tr('Trusted Wi-Fi SSIDs:')} {(state.trustedWifiSsids ?? []).join(', ') || tr('Any Wi-Fi')}
+              </span>
+              <button
+                type="button"
+                onClick={() => onUpdateTrustedWifiSsids(['Home-Fiber', 'Office-Corp'])}
+                className="min-h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+              >
+                {tr('Preset Trusted SSIDs')}
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
@@ -1394,6 +1531,33 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
           )}
         </div>
       </section>
+
+      {/* Policy Audit Trail */}
+      {(state.auditEvents ?? []).length > 0 && (
+        <section className="surface p-5">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{tr('Device Audit Events')}</h3>
+            <span className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+              {(state.auditEvents ?? []).length} {tr('entries')}
+            </span>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 mt-1 max-h-48 overflow-y-auto">
+            {(state.auditEvents ?? []).slice(0, 12).map((entry) => (
+              <div key={entry.id} className="py-2 flex items-start justify-between gap-3 text-xs">
+                <div className="min-w-0">
+                  <span className="font-mono text-[11px] font-semibold uppercase text-sky-700 dark:text-sky-400 me-2">
+                    {entry.type}
+                  </span>
+                  <span className="text-slate-800 dark:text-slate-200">{tr(entry.detail)}</span>
+                </div>
+                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
+                  {new Date(entry.atMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Android Policy Event Log */}
       <section className="surface p-5">

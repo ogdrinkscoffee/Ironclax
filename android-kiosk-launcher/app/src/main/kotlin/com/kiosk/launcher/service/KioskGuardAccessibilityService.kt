@@ -3,22 +3,32 @@ package com.kiosk.launcher.service
 import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
+import com.kiosk.launcher.admin.AhoCorasickMatcher
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.InAppBrowserPolicy
 import com.kiosk.launcher.data.KioskPreferences
+import com.kiosk.launcher.ui.UrgeResetOverlayActivity
 
 /**
- * Optional window guard. When enabled it returns to the kiosk launcher as soon as
- * an app outside the allowlist comes to the foreground (or during an active Panic Lock).
- * It never reads screen content: only the package name and window class of focus changes.
+ * Window, URL-bar keyword, and short-form-feed guard.
+ *
+ * Inspects accessibility node text/IDs strictly in volatile RAM when enabled—never persists
+ * viewed URLs or screen text—and redirects triggered urges into the 60s mindful reset overlay.
  */
 class KioskGuardAccessibilityService : AccessibilityService() {
 
     private var prefs: KioskPreferences? = null
     private var policy: DevicePolicyHelper? = null
+
+    private var cachedKeywords: Set<String> = emptySet()
+    private var keywordMatcher: AhoCorasickMatcher = AhoCorasickMatcher.compile(emptyList())
+    private var lastContentScanElapsedMs: Long = 0L
+    private var lastOverlayLaunchElapsedMs: Long = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -27,16 +37,26 @@ class KioskGuardAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val store = prefs ?: return
-        if (!store.guardEnabled && !store.blockAllInAppBrowsers && !store.isPanicLocked()) return
+        if (event == null) return
+        val eventType = event.eventType
+        val isWindowChange = eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        val isContentOrScroll = eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+            eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED
+        if (!isWindowChange && !isContentOrScroll) return
+
+        val store = prefs ?: KioskPreferences(this).also { prefs = it }
+        if (!store.guardEnabled &&
+            !store.blockAllInAppBrowsers &&
+            !store.blockShortFormFeeds &&
+            !store.isPanicLocked()
+        ) {
+            return
+        }
         // The system installer has to stay reachable while an in-app update runs.
         if (!store.isPanicLocked() && store.isInstallingUpdate()) return
-        // The guard belongs to the kiosk. While another launcher owns Home the kiosk is
-        // not in charge, so it must not keep bouncing the user's own launcher, Settings
-        // and the Google apps they opened back to a grid they were not using.
+
         val helper = policy ?: DevicePolicyHelper(this).also { policy = it }
-        // Out of the scheduled hours the device is a normal phone, so the guard stands down too.
+        // Out of scheduled hours the device is a normal phone, so the guard stands down too.
         if (!store.isKioskActiveNow() || !helper.isDefaultLauncher) return
 
         val packageName = event.packageName?.toString() ?: return
@@ -52,7 +72,19 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         if (store.isAdminTemporarilyUnlocked()) return
 
         val windowClassName = event.className?.toString().orEmpty()
-        if (InAppBrowserPolicy.shouldBlockWindow(
+        val nowElapsed = SystemClock.elapsedRealtime()
+
+        // Inspect volatile window content for short-form feeds, OAuth safe harbor, and blocked keywords.
+        val root = runCatching { rootInActiveWindow }.getOrNull()
+        val safeHarborFlow = if (store.essentialUtilityExemptions) {
+            InAppBrowserPolicy.isOAuthOrBankingFlow(windowClassName) ||
+                (root != null && treeMatchesOAuthOrBanking(root))
+        } else {
+            false
+        }
+
+        if (!safeHarborFlow &&
+            InAppBrowserPolicy.shouldBlockWindow(
                 blockAllInAppBrowsers = store.blockAllInAppBrowsers,
                 packageName = packageName,
                 className = windowClassName,
@@ -60,6 +92,7 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             )
         ) {
             performGlobalAction(GLOBAL_ACTION_HOME)
+            store.appendAuditEvent("browser_blocked", "Blocked in-app browser in $packageName")
             return
         }
 
@@ -68,10 +101,32 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (!store.guardEnabled) return
+        // Dedicated short-form video apps (TikTok) are blocked immediately.
+        if (store.blockShortFormFeeds && InAppBrowserPolicy.isShortFormFeedPackage(packageName)) {
+            triggerUrgeReset(store, "Short-Form Feed")
+            return
+        }
+
+        if (isContentOrScroll || isWindowChange) {
+            if (nowElapsed - lastContentScanElapsedMs >= CONTENT_SCAN_THROTTLE_MS) {
+                lastContentScanElapsedMs = nowElapsed
+                if (root != null) {
+                    if (store.blockShortFormFeeds && containsShortFormFeedNode(root)) {
+                        triggerUrgeReset(store, "Short-Form Feed")
+                        return
+                    }
+                    if (!safeHarborFlow && matchesBlockedKeywordInAddressBar(store, root)) {
+                        triggerUrgeReset(store, "Blocked Keyword")
+                        return
+                    }
+                }
+            }
+        }
+
+        if (!isWindowChange || !store.guardEnabled) return
 
         if (store.blockUnsupportedBrowsers && packageName in DevicePolicyHelper.UNSUPPORTED_BROWSERS) {
-            performGlobalAction(GLOBAL_ACTION_HOME)
+            triggerUrgeReset(store, "Unsupported Browser")
             return
         }
 
@@ -85,6 +140,91 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         if (store.isAllowed(packageName)) return
 
         performGlobalAction(GLOBAL_ACTION_HOME)
+    }
+
+    private fun triggerUrgeReset(store: KioskPreferences, reason: String) {
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        val nowElapsed = SystemClock.elapsedRealtime()
+        if (nowElapsed - lastOverlayLaunchElapsedMs > OVERLAY_DEBOUNCE_MS) {
+            lastOverlayLaunchElapsedMs = nowElapsed
+            store.appendAuditEvent("urge_blocked", "Intercepted $reason and launched Urge Reset")
+            UrgeResetOverlayActivity.launch(this, reason)
+        }
+    }
+
+    private fun ensureMatcher(store: KioskPreferences): AhoCorasickMatcher {
+        val current = store.blockedKeywords()
+        if (current != cachedKeywords) {
+            cachedKeywords = current
+            keywordMatcher = AhoCorasickMatcher.compile(current)
+        }
+        return keywordMatcher
+    }
+
+    private fun treeMatchesOAuthOrBanking(root: AccessibilityNodeInfo): Boolean {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_INSPECTED_NODES) {
+            val node = queue.removeFirst()
+            visited++
+            val viewId = node.viewIdResourceName
+            if (InAppBrowserPolicy.isBrowserAddressBarId(viewId) || viewId == null) {
+                val txt = node.text?.toString()
+                if (!txt.isNullOrBlank() && InAppBrowserPolicy.isOAuthOrBankingFlow(txt)) {
+                    return true
+                }
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return false
+    }
+
+    private fun containsShortFormFeedNode(root: AccessibilityNodeInfo): Boolean {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_INSPECTED_NODES) {
+            val node = queue.removeFirst()
+            visited++
+            val viewId = node.viewIdResourceName
+            if (node.isVisibleToUser && InAppBrowserPolicy.isKnownShortFormFeedNodeId(viewId)) {
+                return true
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return false
+    }
+
+    private fun matchesBlockedKeywordInAddressBar(
+        store: KioskPreferences,
+        root: AccessibilityNodeInfo
+    ): Boolean {
+        val matcher = ensureMatcher(store)
+        if (matcher.isEmpty) return false
+
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_INSPECTED_NODES) {
+            val node = queue.removeFirst()
+            visited++
+            val viewId = node.viewIdResourceName
+            if (InAppBrowserPolicy.isBrowserAddressBarId(viewId)) {
+                val text = node.text
+                if (!text.isNullOrBlank() && matcher.containsAny(text)) {
+                    return true
+                }
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return false
     }
 
     private fun isTextSelectionOrImeWindow(event: AccessibilityEvent, packageName: String): Boolean {
@@ -123,6 +263,9 @@ class KioskGuardAccessibilityService : AccessibilityService() {
 
     private companion object {
         const val ANDROID_FRAMEWORK_PACKAGE = "android"
+        const val MAX_INSPECTED_NODES = 48
+        const val CONTENT_SCAN_THROTTLE_MS = 400L
+        const val OVERLAY_DEBOUNCE_MS = 1800L
 
         val TEXT_SELECTION_HELPER_PACKAGES = setOf(
             "com.google.android.as",

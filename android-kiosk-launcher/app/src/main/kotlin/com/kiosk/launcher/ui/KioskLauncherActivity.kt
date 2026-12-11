@@ -16,6 +16,7 @@ import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -83,6 +84,9 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var streakValue: TextView
     private lateinit var streakMeta: TextView
     private lateinit var appCount: TextView
+    private lateinit var homeAppSearchRow: View
+    private lateinit var homeAppSearchInput: EditText
+    private lateinit var homeAppSearchClear: View
     private lateinit var reorderHomeButton: View
     private lateinit var openBrowserHomeButton: View
     private lateinit var appsHeaderRow: View
@@ -95,6 +99,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     /** Bumped per scan so a slow, stale result can't overwrite a newer one. */
     private var appsRequest = 0
     private var lastLoadedApps: List<AppEntry> = emptyList()
+    private var filterQuery: String = ""
     private var hasAutoLaunchedMode = false
     private var previewDetoxMode = false
 
@@ -159,6 +164,9 @@ class KioskLauncherActivity : AppCompatActivity() {
         streakValue = findViewById<TextView>(R.id.streakValue).apply { applyDisplayTypography(condensed = true) }
         streakMeta = findViewById(R.id.streakMeta)
         appCount = findViewById<TextView>(R.id.appCount).apply { applyMonoTypography() }
+        homeAppSearchRow = findViewById(R.id.homeAppSearchRow)
+        homeAppSearchInput = findViewById(R.id.homeAppSearchInput)
+        homeAppSearchClear = findViewById(R.id.homeAppSearchClear)
         reorderHomeButton = findViewById(R.id.reorderHomeButton)
         openBrowserHomeButton = findViewById(R.id.openBrowserHomeButton)
         appsHeaderRow = findViewById(R.id.appsHeaderRow)
@@ -218,6 +226,8 @@ class KioskLauncherActivity : AppCompatActivity() {
             private var dragMoved = false
             private var dragStartTimeMs = 0L
             private var dragCandidate: HomeItem.App? = null
+
+            override fun isLongPressDragEnabled(): Boolean = filterQuery.isBlank()
 
             override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
                 super.onSelectedChanged(viewHolder, actionState)
@@ -413,6 +423,21 @@ class KioskLauncherActivity : AppCompatActivity() {
         })
         touchHelper.attachToRecyclerView(grid)
 
+        homeAppSearchInput.addTextChangedListener(object : SimpleTextWatcher() {
+            override fun onTextChanged(text: String) {
+                filterQuery = text.trim()
+                homeAppSearchClear.visibility = if (filterQuery.isNotEmpty()) View.VISIBLE else View.GONE
+                if (lastLoadedApps.isNotEmpty()) {
+                    renderAppGrid(lastLoadedApps)
+                }
+            }
+        })
+        homeAppSearchClear.setOnClickListener {
+            homeAppSearchInput.setText("")
+        }
+        findViewById<View>(R.id.checklistQuickButton).setOnClickListener {
+            startActivity(Intent(this, OnboardingChecklistActivity::class.java))
+        }
         reorderHomeButton.setOnClickListener {
             HomeItemsReorderDialog.showFromLoadedApps(this, prefs, lastLoadedApps) {
                 renderAppGrid(lastLoadedApps)
@@ -771,21 +796,56 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     private fun renderAppGrid(all: List<AppEntry>) {
         val orderedItems = HomeItemsReorderDialog.buildOrderedItems(prefs, all)
+        val needle = filterQuery.lowercase(Locale.getDefault())
+        val displayedItems = if (needle.isEmpty()) {
+            orderedItems
+        } else {
+            orderedItems.mapNotNull { item ->
+                when (item) {
+                    is HomeItem.App -> {
+                        if (item.entry.label.lowercase(Locale.getDefault()).contains(needle) ||
+                            item.entry.packageName.lowercase(Locale.getDefault()).contains(needle)
+                        ) {
+                            item
+                        } else {
+                            null
+                        }
+                    }
+                    is HomeItem.Folder -> {
+                        val folderMatch = item.folder.name.lowercase(Locale.getDefault()).contains(needle)
+                        if (folderMatch) {
+                            item
+                        } else {
+                            val matchingEntries = item.entries.filter {
+                                it.label.lowercase(Locale.getDefault()).contains(needle) ||
+                                    it.packageName.lowercase(Locale.getDefault()).contains(needle)
+                            }
+                            if (matchingEntries.isNotEmpty()) {
+                                HomeItem.Folder(item.folder, matchingEntries)
+                            } else {
+                                null
+                            }
+                        }
+                    }
+                }
+            }
+        }
         val visibleCount = orderedItems.sumOf { item ->
             when (item) {
                 is HomeItem.App -> 1
                 is HomeItem.Folder -> item.entries.size
             }
         }
+        homeAppSearchRow.visibility = if (visibleCount > 4 || filterQuery.isNotEmpty()) View.VISIBLE else View.GONE
 
-        adapter.submitItems(orderedItems)
+        adapter.submitItems(displayedItems)
         appCount.text = if (prefs.allowAllApps) {
             getString(R.string.apps_count_all_fmt, visibleCount)
         } else {
             getString(R.string.apps_count_allowed_fmt, visibleCount, all.size)
         }
         reorderHomeButton.visibility =
-            if (!prefs.isPanicLocked() && orderedItems.size > 1) View.VISIBLE else View.GONE
+            if (!prefs.isPanicLocked() && filterQuery.isBlank() && orderedItems.size > 1) View.VISIBLE else View.GONE
 
         val orderedApps = orderedItems.flatMap { item ->
             when (item) {
@@ -795,13 +855,17 @@ class KioskLauncherActivity : AppCompatActivity() {
         }
         renderModeBanner(orderedApps)
 
-        val empty = orderedItems.isEmpty()
+        val empty = displayedItems.isEmpty()
         grid.visibility = if (empty) View.GONE else View.VISIBLE
         emptyApps.visibility = if (empty) View.VISIBLE else View.GONE
         if (empty) {
-            emptyApps.setText(
-                if (all.isEmpty()) R.string.no_launchable_apps else R.string.no_allowlisted_apps
-            )
+            if (filterQuery.isNotEmpty() && orderedItems.isNotEmpty()) {
+                emptyApps.text = getString(R.string.home_search_empty_fmt, filterQuery)
+            } else {
+                emptyApps.setText(
+                    if (all.isEmpty()) R.string.no_launchable_apps else R.string.no_allowlisted_apps
+                )
+            }
         }
     }
 

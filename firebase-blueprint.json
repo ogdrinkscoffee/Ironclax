@@ -150,6 +150,42 @@
         "pinLockedUntilMs": {
           "type": "number"
         },
+        "releaseMode": {
+          "type": "string",
+          "enum": ["cooldown", "ironclad", "partner_cosign", "schedule_wifi"]
+        },
+        "coolOffDelayMinutes": {
+          "type": "number"
+        },
+        "pendingProtectionDisable": {
+          "type": "object"
+        },
+        "vpnDnsEnabled": {
+          "type": "boolean"
+        },
+        "essentialUtilityExemptions": {
+          "type": "boolean"
+        },
+        "monochromeLauncher": {
+          "type": "boolean"
+        },
+        "trustedWifiSsids": {
+          "type": "array"
+        },
+        "partnerCoSignCodeHash": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastHeartbeatMs": {
+          "type": "number"
+        },
+        "auditEvents": {
+          "type": "array"
+        },
+        "buttonStyle": {
+          "type": "string",
+          "maxLength": 40
+        },
         "lastModifiedBy": {
           "type": "string",
           "enum": ["mobile_app", "web_simulator", "pc_web"]
@@ -247,6 +283,12 @@
           "type": "array"
         },
         "notes": {
+          "type": "array"
+        },
+        "slipLogs": {
+          "type": "array"
+        },
+        "unlockedMilestones": {
           "type": "array"
         },
         "lastUpdatedSource": {

@@ -16,6 +16,7 @@ import {
   KioskOperationMode,
   KioskState,
   ProtectionProfileId,
+  ReleaseFrictionMode,
   RestrictionKey,
   advanceAppUsage,
   applyProtectionProfile,
@@ -33,13 +34,18 @@ import {
   setCoolOffDelayMinutes,
   setFocusBlockSession,
   setKioskOperationMode,
+  setReleaseMode,
   simulateDeviceReboot,
   testInAppBrowserAccess,
   toggleAdminRestriction,
+  toggleEssentialUtilityExemptions,
   toggleHardwarePolicy,
+  toggleMonochromeLauncher,
+  toggleVpnDns,
   triggerPanicLockdown,
   updateAllyConfig,
   updateDowntimeSchedule,
+  updateTrustedWifiSsids,
 } from '../../../utils/kioskEngine';
 
 export function useKioskSimulator() {
@@ -210,6 +216,31 @@ export function useKioskSimulator() {
     setState((prev) => clearAllyAlertLog(prev, formatClockNow()));
   }, []);
 
+  const handleSetReleaseMode = useCallback(
+    (mode: ReleaseFrictionMode): { ok: boolean; error?: string } => {
+      const res = setReleaseMode(stateRef.current, mode, formatClockNow(), Date.now());
+      setState(res.nextState);
+      return { ok: res.ok, error: res.error };
+    },
+    []
+  );
+
+  const handleToggleVpnDns = useCallback(() => {
+    setState((prev) => toggleVpnDns(prev, undefined, formatClockNow(), Date.now()));
+  }, []);
+
+  const handleToggleEssentialUtilityExemptions = useCallback(() => {
+    setState((prev) => toggleEssentialUtilityExemptions(prev, undefined, formatClockNow(), Date.now()));
+  }, []);
+
+  const handleToggleMonochromeLauncher = useCallback(() => {
+    setState((prev) => toggleMonochromeLauncher(prev, undefined, formatClockNow(), Date.now()));
+  }, []);
+
+  const handleUpdateTrustedWifiSsids = useCallback((ssids: string[]) => {
+    setState((prev) => updateTrustedWifiSsids(prev, ssids, formatClockNow(), Date.now()));
+  }, []);
+
   const handleSimulateReboot = useCallback(() => {
     if (rebootTimerRef.current !== null) {
       window.clearTimeout(rebootTimerRef.current);
@@ -265,6 +296,11 @@ export function useKioskSimulator() {
     handleCompletePendingCoolOff,
     handleUpdateAllyConfig,
     handleClearAllyAlerts,
+    handleSetReleaseMode,
+    handleToggleVpnDns,
+    handleToggleEssentialUtilityExemptions,
+    handleToggleMonochromeLauncher,
+    handleUpdateTrustedWifiSsids,
     handleSimulateReboot,
     handleToggleOrientation,
     handleToggleFontScale,

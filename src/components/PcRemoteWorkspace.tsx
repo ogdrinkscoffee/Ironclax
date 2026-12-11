@@ -21,7 +21,10 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { EASE_SETTLE } from './MotionPrimitives';
 import {
+  AuditEventEntry,
   BlockerShieldToggleKey,
+  COOL_OFF_DELAY_OPTIONS,
+  CoolOffDelayMinutes,
   DEFAULT_ADMIN_RESTRICTIONS,
   DEFAULT_DOWNTIME_SCHEDULE,
   DEFAULT_HARDWARE_LOCKS,
@@ -29,11 +32,15 @@ import {
   HardwareLockPolicyKey,
   KioskState,
   MAX_ADMIN_PIN_LENGTH,
+  PendingProtectionDisable,
+  ReleaseFrictionMode,
   RestrictionKey,
+  appendAuditEntry,
   getAllInstalledApps,
   getAppRemainingSeconds,
   getFocusBlockRemainingMinutes,
   getPanicLockRemainingMinutes,
+  getPendingCoolOffRemainingSeconds,
   getPinLockoutRemainingSeconds,
   getStrictShieldRemainingMinutes,
 } from '../utils/kioskEngine';
@@ -140,6 +147,44 @@ const HARDWARE_LOCK_TOGGLES: {
   },
 ];
 
+function formatCoolOffOption(minutes: number): string {
+  if (minutes <= 0) return 'Off';
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)}h`;
+  return `${Math.round(minutes / 1440)}d`;
+}
+
+function formatHeartbeatStatus(
+  lastHeartbeatMs: number | undefined,
+  nowMs: number,
+  tr: (text: string, vars?: Record<string, string | number>) => string
+): { label: string; toneClass: string } {
+  if (!lastHeartbeatMs || lastHeartbeatMs <= 0) {
+    return {
+      label: tr('Heartbeat: Awaiting phone'),
+      toneClass: 'text-slate-500 dark:text-slate-400',
+    };
+  }
+  const ageSec = Math.max(0, Math.floor((nowMs - lastHeartbeatMs) / 1000));
+  if (ageSec < 120) {
+    return {
+      label: ageSec < 15 ? tr('Heartbeat: Online (<15s)') : tr('Heartbeat: Online ({s}s ago)', { s: ageSec }),
+      toneClass: 'text-emerald-700 dark:text-emerald-400',
+    };
+  }
+  const ageMin = Math.floor(ageSec / 60);
+  if (ageMin < 30) {
+    return {
+      label: tr('Heartbeat: Idle ({m}m ago)', { m: ageMin }),
+      toneClass: 'text-amber-700 dark:text-amber-400',
+    };
+  }
+  return {
+    label: tr('Heartbeat: Offline ({m}m ago)', { m: ageMin }),
+    toneClass: 'text-slate-600 dark:text-slate-400',
+  };
+}
+
 export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   user,
   authError,
@@ -204,6 +249,10 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   const [inAppWhitelistDraft, setInAppWhitelistDraft] = useState(
     (remoteDevice?.blockerShields ?? localKioskState.blockerShields).inAppBrowserWhitelist.join(', ')
   );
+  const [trustedSsidsDraft, setTrustedSsidsDraft] = useState(
+    (remoteDevice?.trustedWifiSsids ?? localKioskState.trustedWifiSsids ?? []).join(', ')
+  );
+  const [nowTickMs, setNowTickMs] = useState(() => Date.now());
 
   const today = formatIsoDate();
   const focusSummary = getTodayFocusSummary(selfImprovement, today);
@@ -242,8 +291,32 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
         tamperWarningsCount: activeStatusSource.tamperWarningsCount,
         tamperEscalationTier: activeStatusSource.tamperEscalationTier,
         pinLockedUntilMs: activeStatusSource.pinLockedUntilMs,
+        releaseMode: activeStatusSource.releaseMode ?? localKioskState.releaseMode ?? 'cooldown',
+        coolOffDelayMinutes:
+          activeStatusSource.coolOffDelayMinutes ?? localKioskState.coolOffDelayMinutes ?? 1440,
+        pendingProtectionDisable:
+          activeStatusSource.pendingProtectionDisable !== undefined
+            ? activeStatusSource.pendingProtectionDisable
+            : localKioskState.pendingProtectionDisable ?? null,
+        vpnDnsEnabled: activeStatusSource.vpnDnsEnabled ?? localKioskState.vpnDnsEnabled ?? true,
+        essentialUtilityExemptions:
+          activeStatusSource.essentialUtilityExemptions ??
+          localKioskState.essentialUtilityExemptions ??
+          true,
+        monochromeLauncher:
+          activeStatusSource.monochromeLauncher ?? localKioskState.monochromeLauncher ?? true,
+        trustedWifiSsids:
+          activeStatusSource.trustedWifiSsids ?? localKioskState.trustedWifiSsids ?? [],
+        lastHeartbeatMs:
+          activeStatusSource.lastHeartbeatMs ?? localKioskState.lastHeartbeatMs ?? 0,
+        auditEvents: activeStatusSource.auditEvents ?? localKioskState.auditEvents ?? [],
       }
     : localKioskState;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowTickMs(Date.now()), 10_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     setTitleDraft(remoteDevice?.kioskTitle ?? localKioskState.kioskTitle);
@@ -254,6 +327,9 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
     const bs = remoteDevice?.blockerShields ?? localKioskState.blockerShields;
     setBlockedKeywordsDraft(bs.blockedKeywords.join(', '));
     setInAppWhitelistDraft(bs.inAppBrowserWhitelist.join(', '));
+    setTrustedSsidsDraft(
+      (remoteDevice?.trustedWifiSsids ?? localKioskState.trustedWifiSsids ?? []).join(', ')
+    );
   }, [
     remoteDevice?.deviceId,
     remoteDevice?.kioskTitle,
@@ -261,17 +337,27 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
     remoteDevice?.downtimeSchedule?.endHour,
     remoteDevice?.allowedDomains,
     remoteDevice?.blockerShields,
+    remoteDevice?.trustedWifiSsids,
     localKioskState.kioskTitle,
     localKioskState.downtimeSchedule.startHour,
     localKioskState.downtimeSchedule.endHour,
     localKioskState.allowedDomains,
     localKioskState.blockerShields,
+    localKioskState.trustedWifiSsids,
   ]);
 
   const panicMinsLeft = getPanicLockRemainingMinutes(effectiveKioskForReadout);
   const focusMinsLeft = getFocusBlockRemainingMinutes(effectiveKioskForReadout);
   const strictMinsLeft = getStrictShieldRemainingMinutes(effectiveKioskForReadout);
   const pinLockoutSecs = getPinLockoutRemainingSeconds(effectiveKioskForReadout);
+  const pendingDisable = effectiveKioskForReadout.pendingProtectionDisable ?? null;
+  const pendingCoolOffSecs = getPendingCoolOffRemainingSeconds(effectiveKioskForReadout, nowTickMs);
+  const heartbeatInfo = formatHeartbeatStatus(
+    effectiveKioskForReadout.lastHeartbeatMs,
+    nowTickMs,
+    tr
+  );
+  const auditEvents: AuditEventEntry[] = effectiveKioskForReadout.auditEvents ?? [];
   const shieldsCount = SHIELD_TOGGLES.filter(
     (s) => effectiveKioskForReadout.blockerShields[s.key]
   ).length;
@@ -330,13 +416,73 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
     remoteUnlockBusyRef.current = true;
     setRemoteUnlockBusy(true);
     try {
-      const ok = await verifyAdminPasscodeHash(
-        adminPasswordInput,
-        remoteDevice.adminPinSalt,
-        remoteDevice.adminPinHash
-      );
+      let verified = false;
+      let handledByServer = false;
 
-      if (ok) {
+      if (isOnline && user && typeof user.getIdToken === 'function') {
+        try {
+          const idToken = await user.getIdToken();
+          const response = await fetch('/api/admin/verify-pin', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              deviceId: remoteDevice.deviceId,
+              candidatePin: adminPasswordInput,
+              adminPinSalt: remoteDevice.adminPinSalt,
+              adminPinHash: remoteDevice.adminPinHash,
+            }),
+          });
+
+          if (response.status === 429) {
+            const problem = (await response.json().catch(() => ({}))) as { detail?: string };
+            const retrySecs = Number.parseInt(response.headers.get('Retry-After') ?? '300', 10) || 300;
+            setRemoteVerifyCooldownUntil(Date.now() + retrySecs * 1000);
+            setPasswordError(
+              problem.detail ??
+                tr('Too many invalid Admin PIN attempts. Wait {secs}s before retrying.', {
+                  secs: retrySecs,
+                })
+            );
+            setAdminPasswordInput('');
+            return;
+          }
+
+          if (response.ok) {
+            const payload = (await response.json()) as {
+              verified?: boolean;
+              remainingAttempts?: number;
+            };
+            verified = payload.verified === true;
+            handledByServer = true;
+            if (!verified) {
+              const remaining = payload.remainingAttempts ?? Math.max(0, 5 - (failedVerifyCount + 1));
+              setFailedVerifyCount(Math.max(1, 5 - remaining));
+              setPasswordError(
+                tr('Incorrect Admin Password ({n}/5 attempts).', {
+                  n: Math.max(1, 5 - remaining),
+                })
+              );
+              setAdminPasswordInput('');
+              return;
+            }
+          }
+        } catch {
+          // Network or server fallback proceeds to offline salted SHA-256 check below.
+        }
+      }
+
+      if (!handledByServer) {
+        verified = await verifyAdminPasscodeHash(
+          adminPasswordInput,
+          remoteDevice.adminPinSalt,
+          remoteDevice.adminPinHash
+        );
+      }
+
+      if (verified) {
         setRemoteAdminUnlocked(true);
         setFailedVerifyCount(0);
         setRemoteVerifyCooldownUntil(0);
@@ -391,6 +537,190 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
       remoteSavingRef.current = false;
       setRemoteSavingBusy(false);
     }
+  };
+
+  const scheduleRemoteCooldown = async (
+    actionType: PendingProtectionDisable['actionType'],
+    label: string,
+    shieldKey?: BlockerShieldToggleKey
+  ) => {
+    const delayMinutes = effectiveKioskForReadout.coolOffDelayMinutes ?? 1440;
+    const now = Date.now();
+    let requestedAtMs = now;
+    let readyAtMs = now + delayMinutes * 60_000;
+    let cooldownToken: string | undefined;
+
+    if (remoteDevice && isOnline && user && typeof user.getIdToken === 'function') {
+      try {
+        const idToken = await user.getIdToken();
+        const res = await fetch('/api/policy/cooldown/request', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            deviceId: remoteDevice.deviceId,
+            actionType,
+            shieldKey,
+            label,
+            delayMinutes,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            requestedAtMs?: number;
+            readyAtMs?: number;
+            cooldownToken?: string;
+          };
+          if (typeof data.requestedAtMs === 'number') requestedAtMs = data.requestedAtMs;
+          if (typeof data.readyAtMs === 'number') readyAtMs = data.readyAtMs;
+          if (typeof data.cooldownToken === 'string') cooldownToken = data.cooldownToken;
+        }
+      } catch {
+        // Fallback to local timestamp window if network unavailable.
+      }
+    }
+
+    const pending: PendingProtectionDisable = {
+      id: `cooloff-${requestedAtMs}`,
+      actionType,
+      shieldKey,
+      label,
+      requestedAtMs,
+      readyAtMs,
+      mode: 'cooldown',
+      cooldownToken,
+    };
+
+    await applySettingAction(
+      (curr) => ({
+        ...curr,
+        pendingProtectionDisable: pending,
+        auditEvents: appendAuditEntry(
+          curr.auditEvents,
+          'cool_off',
+          `Queued server cooldown (${formatCoolOffOption(delayMinutes)}) for "${label}".`,
+          requestedAtMs
+        ),
+      }),
+      tr('Cooldown queued ({window}) before "{label}" can complete.', {
+        window: formatCoolOffOption(delayMinutes),
+        label: tr(label),
+      })
+    );
+  };
+
+  const handleCompleteRemoteCooldown = async () => {
+    if (!pendingDisable) return;
+    if (
+      pendingDisable.cooldownToken &&
+      remoteDevice &&
+      isOnline &&
+      user &&
+      typeof user.getIdToken === 'function'
+    ) {
+      try {
+        const idToken = await user.getIdToken();
+        const res = await fetch('/api/policy/cooldown/complete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            deviceId: remoteDevice.deviceId,
+            cooldownToken: pendingDisable.cooldownToken,
+          }),
+        });
+        if (!res.ok) {
+          const problem = (await res.json().catch(() => ({}))) as { detail?: string };
+          setActionFeedback({
+            type: 'error',
+            text: problem.detail ?? tr('Server cooldown timer has not finished yet.'),
+          });
+          return;
+        }
+      } catch {
+        // Check local ready timestamp if server unreachable.
+        if (Date.now() < pendingDisable.readyAtMs) {
+          setActionFeedback({
+            type: 'error',
+            text: tr('Cooldown timer still has {s}s remaining.', { s: pendingCoolOffSecs }),
+          });
+          return;
+        }
+      }
+    } else if (Date.now() < pendingDisable.readyAtMs) {
+      setActionFeedback({
+        type: 'error',
+        text: tr('Cooldown timer still has {s}s remaining.', { s: pendingCoolOffSecs }),
+      });
+      return;
+    }
+
+    await applySettingAction(
+      (curr) => {
+        const pending = curr.pendingProtectionDisable;
+        const base: KioskState = {
+          ...curr,
+          pendingProtectionDisable: null,
+          auditEvents: appendAuditEntry(
+            curr.auditEvents,
+            'cool_off_completed',
+            `Completed cooldown release: ${pending?.label ?? 'Protection change'}.`,
+            Date.now()
+          ),
+        };
+        if (pending?.actionType === 'disable_dns') {
+          return {
+            ...base,
+            vpnDnsEnabled: false,
+            blockerShields: { ...base.blockerShields, familyDnsMode: 'off' },
+          };
+        }
+        if (pending?.actionType === 'weaken_shield' && pending.shieldKey) {
+          return {
+            ...base,
+            blockerShields: { ...base.blockerShields, [pending.shieldKey]: false },
+          };
+        }
+        if (pending?.actionType === 'disable_device_owner') {
+          return { ...base, isDeviceOwner: false, lockTaskActive: false };
+        }
+        return base;
+      },
+      tr('Cooldown complete. Requested change applied cleanly.')
+    );
+  };
+
+  const canModifyWeakeningPolicy = (actionLabel: string): boolean => {
+    if (strictMinsLeft > 0) {
+      setActionFeedback({
+        type: 'error',
+        text: tr('Strict Anti-Relapse Lock active ({m}m left) — "{label}" is blocked.', {
+          m: strictMinsLeft,
+          label: actionLabel,
+        }),
+      });
+      return false;
+    }
+    const mode = effectiveKioskForReadout.releaseMode ?? 'cooldown';
+    if (mode === 'ironclad') {
+      setActionFeedback({
+        type: 'error',
+        text: tr('Ironclad release mode is active: weakening shields is locked until switched out.'),
+      });
+      return false;
+    }
+    if (mode === 'partner_cosign') {
+      setActionFeedback({
+        type: 'error',
+        text: tr('Partner Co-Sign mode requires your accountability partner approval code on the phone.'),
+      });
+      return false;
+    }
+    return true;
   };
 
   return (
@@ -607,13 +937,16 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   {tr("Live Device Owner telemetry synced under your account. View-only status requires no Admin Password.")}
                 </p>
               </div>
-              <span className="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                {remoteDevice
-                  ? tr('Last write: {src}', { src: remoteDevice.lastModifiedBy })
-                  : devicesLoading
-                  ? tr("Loading cloud telemetry...")
-                  : tr("Showing local device preview")}
-              </span>
+              <div className="flex flex-col sm:items-end gap-0.5 text-xs font-mono tabular-nums">
+                <span className={heartbeatInfo.toneClass}>{heartbeatInfo.label}</span>
+                <span className="text-slate-500 dark:text-slate-400">
+                  {remoteDevice
+                    ? tr('Last write: {src}', { src: remoteDevice.lastModifiedBy })
+                    : devicesLoading
+                    ? tr("Loading cloud telemetry...")
+                    : tr("Showing local device preview")}
+                </span>
+              </div>
             </div>
 
             {devicesLoading && !remoteDevice ? (
@@ -943,6 +1276,275 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 )}
                 </AnimatePresence>
 
+                {/* Pending Server-Verified Cooldown Banner */}
+                {pendingDisable && (
+                  <div
+                    role="status"
+                    data-testid="pc-pending-cooldown-banner"
+                    className="p-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-xs font-bold text-amber-950 dark:text-amber-100">
+                        {tr('Pending Unlock Request: {label}', { label: tr(pendingDisable.label) })}
+                      </div>
+                      <div className="text-xs font-mono tabular-nums text-amber-900 dark:text-amber-200">
+                        {pendingCoolOffSecs > 0
+                          ? tr('Wait timer remaining: {m}m ({s}s)', {
+                              m: Math.ceil(pendingCoolOffSecs / 60),
+                              s: pendingCoolOffSecs,
+                            })
+                          : tr('Cooldown elapsed — ready to apply or stay clean.')}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={remoteSavingBusy || pendingCoolOffSecs > 0}
+                        onClick={() => void handleCompleteRemoteCooldown()}
+                        className="min-h-10 px-3.5 py-2 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-xs font-semibold disabled:opacity-45 whitespace-nowrap"
+                      >
+                        {tr('Complete Unlock')}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={remoteSavingBusy}
+                        onClick={() =>
+                          void applySettingAction(
+                            (curr) => ({
+                              ...curr,
+                              pendingProtectionDisable: null,
+                              auditEvents: appendAuditEntry(
+                                curr.auditEvents,
+                                'cool_off_cancelled',
+                                `Cancelled pending unlock (${curr.pendingProtectionDisable?.label ?? 'shield'}); kept clean.`,
+                                Date.now()
+                              ),
+                            }),
+                            tr('Cancelled pending unlock — full protection kept active.')
+                          )
+                        }
+                        className="min-h-10 px-3.5 py-2 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 text-xs font-semibold whitespace-nowrap"
+                      >
+                        {tr('Cancel Unlock Request (Stay Clean)')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Release Friction, Cooldown & Always-On VPN Controls */}
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                    <div>
+                      <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        {tr('Release Friction & Cooldown Window')}
+                      </div>
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                        {tr('Default is 24h Cooldown before weakening shields or Device Owner.')}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          { id: 'cooldown', label: 'Cooldown' },
+                          { id: 'ironclad', label: 'Ironclad' },
+                          { id: 'partner_cosign', label: 'Partner Co-Sign' },
+                          { id: 'schedule_wifi', label: 'Schedule / Wi-Fi' },
+                        ] as const
+                      ).map((modeOpt) => {
+                        const active = (effectiveKioskForReadout.releaseMode ?? 'cooldown') === modeOpt.id;
+                        return (
+                          <button
+                            key={modeOpt.id}
+                            type="button"
+                            disabled={remoteSavingBusy}
+                            aria-pressed={active}
+                            onClick={() => {
+                              if (
+                                strictMinsLeft > 0 &&
+                                effectiveKioskForReadout.releaseMode === 'ironclad' &&
+                                modeOpt.id !== 'ironclad'
+                              ) {
+                                setActionFeedback({
+                                  type: 'error',
+                                  text: tr('Strict Ironclad lock active ({m}m left).', { m: strictMinsLeft }),
+                                });
+                                return;
+                              }
+                              void applySettingAction(
+                                (curr) => ({
+                                  ...curr,
+                                  releaseMode: modeOpt.id as ReleaseFrictionMode,
+                                  auditEvents: appendAuditEntry(
+                                    curr.auditEvents,
+                                    'release_mode',
+                                    `Remote release mode set to ${modeOpt.id}.`,
+                                    Date.now()
+                                  ),
+                                }),
+                                tr('Set release friction mode to {mode}.', { mode: tr(modeOpt.label) })
+                              );
+                            }}
+                            className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap ${
+                              active
+                                ? 'bg-sky-600 border-sky-600 text-white'
+                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            {tr(modeOpt.label)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {COOL_OFF_DELAY_OPTIONS.map((mins) => {
+                      const currentMins = effectiveKioskForReadout.coolOffDelayMinutes ?? 1440;
+                      const active = currentMins === mins;
+                      return (
+                        <button
+                          key={mins}
+                          type="button"
+                          disabled={remoteSavingBusy}
+                          aria-pressed={active}
+                          onClick={() => {
+                            if (mins < currentMins && strictMinsLeft > 0) {
+                              setActionFeedback({
+                                type: 'error',
+                                text: tr('Strict lock prevents shortening cool-off ({m}m left).', {
+                                  m: strictMinsLeft,
+                                }),
+                              });
+                              return;
+                            }
+                            void applySettingAction(
+                              (curr) => ({
+                                ...curr,
+                                coolOffDelayMinutes: mins as CoolOffDelayMinutes,
+                                auditEvents: appendAuditEntry(
+                                  curr.auditEvents,
+                                  'cool_off',
+                                  `Remote cool-off delay set to ${formatCoolOffOption(mins)}.`,
+                                  Date.now()
+                                ),
+                              }),
+                              tr('Updated cool-off window to {w}.', { w: formatCoolOffOption(mins) })
+                            );
+                          }}
+                          className={`min-h-9 px-2.5 py-1 rounded-lg border text-xs font-mono font-semibold whitespace-nowrap ${
+                            active
+                              ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {mins === 0 ? tr('Off') : formatCoolOffOption(mins)}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
+                    {(
+                      [
+                        {
+                          key: 'vpnDnsEnabled' as const,
+                          label: 'Local Always-On DNS VPN',
+                          active: effectiveKioskForReadout.vpnDnsEnabled ?? true,
+                        },
+                        {
+                          key: 'essentialUtilityExemptions' as const,
+                          label: '2FA / SMS / Maps Safe',
+                          active: effectiveKioskForReadout.essentialUtilityExemptions ?? true,
+                        },
+                        {
+                          key: 'monochromeLauncher' as const,
+                          label: 'Grayscale Launcher Icons',
+                          active: effectiveKioskForReadout.monochromeLauncher ?? true,
+                        },
+                      ]
+                    ).map((toggle) => (
+                      <button
+                        key={toggle.key}
+                        type="button"
+                        role="switch"
+                        aria-checked={toggle.active}
+                        disabled={remoteSavingBusy}
+                        onClick={() => {
+                          if (
+                            toggle.key === 'vpnDnsEnabled' &&
+                            toggle.active &&
+                            !canModifyWeakeningPolicy('Disable Always-On DNS VPN')
+                          ) {
+                            return;
+                          }
+                          if (
+                            toggle.key === 'vpnDnsEnabled' &&
+                            toggle.active &&
+                            (effectiveKioskForReadout.releaseMode ?? 'cooldown') === 'cooldown' &&
+                            (effectiveKioskForReadout.coolOffDelayMinutes ?? 1440) > 0
+                          ) {
+                            void scheduleRemoteCooldown('disable_dns', 'Disable Always-On DNS VPN');
+                            return;
+                          }
+                          void applySettingAction(
+                            (curr) => ({
+                              ...curr,
+                              [toggle.key]: !toggle.active,
+                              auditEvents: appendAuditEntry(
+                                curr.auditEvents,
+                                'policy',
+                                `${toggle.label} set to ${!toggle.active ? 'On' : 'Off'}.`,
+                                Date.now()
+                              ),
+                            }),
+                            tr('{label} {state} remotely.', {
+                              label: tr(toggle.label),
+                              state: !toggle.active ? tr('enabled') : tr('disabled'),
+                            })
+                          );
+                        }}
+                        className={`min-h-10 px-3 py-2 rounded-lg border flex items-center justify-between gap-2 text-xs font-semibold ${
+                          toggle.active
+                            ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300'
+                            : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <span>{tr(toggle.label)}</span>
+                        <span className="font-mono">{toggle.active ? tr('On') : tr('Off')}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {(effectiveKioskForReadout.releaseMode ?? 'cooldown') === 'schedule_wifi' && (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
+                      <input
+                        type="text"
+                        aria-label={tr('Trusted Wi-Fi SSIDs')}
+                        value={trustedSsidsDraft}
+                        onChange={(e) => setTrustedSsidsDraft(e.target.value)}
+                        placeholder="Home-Fiber, Office-Corp"
+                        className="flex-1 min-w-0 h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100"
+                      />
+                      <button
+                        type="button"
+                        disabled={remoteSavingBusy}
+                        onClick={() => {
+                          const ssids = Array.from(
+                            new Set(trustedSsidsDraft.split(/[,\n]+/).map((s) => s.trim()).filter(Boolean))
+                          ).slice(0, 20);
+                          void applySettingAction(
+                            (curr) => ({ ...curr, trustedWifiSsids: ssids }),
+                            tr('Saved {n} trusted Wi-Fi SSIDs.', { n: ssids.length })
+                          );
+                        }}
+                        className="h-10 px-4 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                      >
+                        {tr('Save Trusted Wi-Fi')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 {/* Troubleshooting & Recovery Actions */}
                 <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
                   <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -1098,12 +1700,15 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                           disabled={remoteSavingBusy}
                           aria-pressed={effectiveKioskForReadout.blockerShields.familyDnsMode === dns.id}
                           onClick={() => {
-                            if (dns.id === 'off' && strictMinsLeft > 0) {
-                              setActionFeedback({
-                                type: 'error',
-                                text: tr('Strict Anti-Relapse Lock active ({m}m left) — DNS cannot be turned off.', { m: strictMinsLeft }),
-                              });
-                              return;
+                            if (dns.id === 'off') {
+                              if (!canModifyWeakeningPolicy('Disable Family Private DNS')) return;
+                              if (
+                                (effectiveKioskForReadout.releaseMode ?? 'cooldown') === 'cooldown' &&
+                                (effectiveKioskForReadout.coolOffDelayMinutes ?? 1440) > 0
+                              ) {
+                                void scheduleRemoteCooldown('disable_dns', 'Disable Family Private DNS');
+                                return;
+                              }
                             }
                             void applySettingAction(
                               (curr) => ({
@@ -1149,12 +1754,19 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                             role="switch"
                             aria-checked={active}
                             onClick={() => {
-                              if (active && strictMinsLeft > 0) {
-                                setActionFeedback({
-                                  type: 'error',
-                                  text: tr('Strict Anti-Relapse Lock active ({m}m left).', { m: strictMinsLeft }),
-                                });
-                                return;
+                              if (active) {
+                                if (!canModifyWeakeningPolicy(`Disable ${shield.label}`)) return;
+                                if (
+                                  (effectiveKioskForReadout.releaseMode ?? 'cooldown') === 'cooldown' &&
+                                  (effectiveKioskForReadout.coolOffDelayMinutes ?? 1440) > 0
+                                ) {
+                                  void scheduleRemoteCooldown(
+                                    'weaken_shield',
+                                    `Disable ${shield.label}`,
+                                    shield.key
+                                  );
+                                  return;
+                                }
                               }
                               void applySettingAction(
                                 (curr) => ({
@@ -1720,7 +2332,34 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                       />
                     </div>
                   </div>
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={remoteSavingBusy}
+                      onClick={() => {
+                        const cleanList = (raw: string, stripUrls = false) =>
+                          Array.from(
+                            new Set(
+                              raw
+                                .split(/[,\n\s]+/)
+                                .map((s) => s.trim().toLowerCase())
+                                .filter(Boolean)
+                                .map((s) => (stripUrls ? s.replace(/^https?:\/\//, '').split('/')[0] ?? '' : s))
+                                .filter(Boolean)
+                            )
+                          ).join(', ');
+                        setAllowedDomainsDraft((d) => cleanList(d, true));
+                        setBlockedKeywordsDraft((k) => cleanList(k, false));
+                        setInAppWhitelistDraft((w) =>
+                          Array.from(
+                            new Set(w.split(/[,\n\s]+/).map((s) => s.trim()).filter(Boolean))
+                          ).join(', ')
+                        );
+                      }}
+                      className="h-10 w-full sm:w-auto px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-semibold whitespace-nowrap"
+                    >
+                      {tr("Normalize & Dedupe Lists")}
+                    </button>
                     <button
                       type="submit"
                       disabled={remoteSavingBusy}
@@ -1828,6 +2467,35 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
             )}
             </AnimatePresence>
           </section>
+
+          {/* Device Audit Events Timeline */}
+          {auditEvents.length > 0 && (
+            <section className="surface p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  {tr('Audit Events Timeline')}
+                </h3>
+                <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  {auditEvents.length} {tr('entries')}
+                </span>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-48 overflow-y-auto">
+                {auditEvents.slice(0, 15).map((entry) => (
+                  <div key={entry.id} className="py-2 flex items-start justify-between gap-3 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-mono text-[11px] font-semibold uppercase text-sky-700 dark:text-sky-400 me-2">
+                        {entry.type}
+                      </span>
+                      <span className="text-slate-800 dark:text-slate-200">{tr(entry.detail)}</span>
+                    </div>
+                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
+                      {new Date(entry.atMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Section 4: Pair Physical Android APK */}
           <section className="surface p-5 space-y-3">

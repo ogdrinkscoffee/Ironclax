@@ -44,6 +44,7 @@ import {
   KioskOperationMode,
   KioskState,
   ProtectionProfileId,
+  ReleaseFrictionMode,
   RestrictionKey,
 } from '../utils/kioskEngine';
 import {
@@ -98,6 +99,11 @@ interface SignedInDashboardProps {
   onCompletePendingCoolOff: () => { ok: boolean; error?: string };
   onUpdateAllyConfig: (patch: Partial<AllyConfig>) => void;
   onClearAllyAlerts: () => void;
+  onSetReleaseMode?: (mode: ReleaseFrictionMode) => { ok: boolean; error?: string };
+  onToggleVpnDns?: () => void;
+  onToggleEssentialUtilityExemptions?: () => void;
+  onToggleMonochromeLauncher?: () => void;
+  onUpdateTrustedWifiSsids?: (ssids: string[]) => void;
   onSimulateReboot: () => void;
   onToggleOrientation: () => void;
   onToggleFontScale: () => void;
@@ -119,6 +125,7 @@ interface SignedInDashboardProps {
   onResetAll: () => void;
   onLogCleanDay: () => void;
   onResetCleanStreak: () => void;
+  onRecordSlipAndReflect?: (trigger: string, reflection: string) => void;
   onLogUrgeVictory: () => void;
   onUpdateWhyIStarted: (text: string) => void;
   onRecordFocusSession: (minutes: number, label: string) => void;
@@ -776,6 +783,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     blockedAttemptsToday={localKioskState.blockedAttemptsToday ?? 0}
                     onLogCleanDay={onLogCleanDay}
                     onResetCleanStreak={props.onResetCleanStreak}
+                    onRecordSlipAndReflect={props.onRecordSlipAndReflect}
                     onLogUrgeVictory={onLogUrgeVictory}
                     onUpdateWhyIStarted={props.onUpdateWhyIStarted}
                     onRecordFocusSession={props.onRecordFocusSession}
@@ -805,6 +813,11 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     onCompletePendingCoolOff={props.onCompletePendingCoolOff}
                     onUpdateAllyConfig={props.onUpdateAllyConfig}
                     onClearAllyAlerts={props.onClearAllyAlerts}
+                    onSetReleaseMode={props.onSetReleaseMode}
+                    onToggleVpnDns={props.onToggleVpnDns}
+                    onToggleEssentialUtilityExemptions={props.onToggleEssentialUtilityExemptions}
+                    onToggleMonochromeLauncher={props.onToggleMonochromeLauncher}
+                    onUpdateTrustedWifiSsids={props.onUpdateTrustedWifiSsids}
                     onSimulateReboot={props.onSimulateReboot}
                     onToggleOrientation={props.onToggleOrientation}
                     onToggleFontScale={props.onToggleFontScale}

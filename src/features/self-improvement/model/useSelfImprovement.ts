@@ -24,6 +24,7 @@ import {
   deleteTask,
   formatIsoDate,
   logCleanDay,
+  logSlipAndReflect,
   logUrgeVictory,
   recordFocusSession,
   resetCleanStreak,
@@ -63,6 +64,10 @@ export function useSelfImprovement() {
 
   const handleResetCleanStreak = useCallback(() => {
     setSelfImprovement((prev) => resetCleanStreak(prev));
+  }, []);
+
+  const handleRecordSlipAndReflect = useCallback((trigger: string, reflection: string) => {
+    setSelfImprovement((prev) => logSlipAndReflect(prev, trigger, reflection));
   }, []);
 
   const handleLogUrgeVictory = useCallback(() => {
@@ -171,6 +176,7 @@ export function useSelfImprovement() {
     selfImprovementRef,
     handleLogCleanDay,
     handleResetCleanStreak,
+    handleRecordSlipAndReflect,
     handleLogUrgeVictory,
     handleUpdateWhyIStarted,
     handleRecordFocusSession,

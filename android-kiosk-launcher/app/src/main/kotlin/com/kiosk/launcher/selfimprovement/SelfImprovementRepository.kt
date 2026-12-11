@@ -46,6 +46,43 @@ class SelfImprovementRepository(
         putLongArray(KEY_CLEAN_DAYS, days)
     }
 
+    /** Logs a compassionate slip reflection without erasing longestCleanStreakDays or urgeVictories. */
+    fun recordSlipAndReflect(trigger: String, reflection: String) {
+        val prevStreak = prefs.streak.coerceAtLeast(0)
+        val cleanTrigger = trigger.trim().take(120).ifEmpty { "Impulse" }
+        val cleanReflection = reflection.trim().take(600).ifEmpty { "Resetting and staying committed." }
+        val atMs = System.currentTimeMillis()
+        mutate(KEY_SLIP_LOGS) { list ->
+            list.add(
+                0,
+                JSONObject()
+                    .put("id", "slip-" + atMs)
+                    .put("atMs", atMs)
+                    .put("trigger", cleanTrigger)
+                    .put("reflection", cleanReflection)
+                    .put("previousStreakDays", prevStreak)
+            )
+            while (list.size > 100) {
+                list.removeAt(list.lastIndex)
+            }
+        }
+        resetCleanStreak()
+        prefs.appendAuditEvent("slip_logged", "Slip logged ($cleanTrigger) · previous streak ${prevStreak}d preserved in best")
+    }
+
+    fun slipLogs(): List<SlipLog> = objects(KEY_SLIP_LOGS).map { item ->
+        SlipLog(
+            id = item.optString("id"),
+            atMs = item.optLong("atMs", 0L),
+            trigger = item.optString("trigger", ""),
+            reflection = item.optString("reflection", ""),
+            previousStreakDays = item.optInt("previousStreakDays", 0).coerceAtLeast(0)
+        )
+    }
+
+    fun unlockedMilestones(): List<Int> =
+        RecoveryMilestones.unlockedFor(maxOf(prefs.bestStreak, prefs.streak))
+
     var urgeVictories: Int
         get() = prefs.raw(KEY_URGE_VICTORIES)?.toIntOrNull() ?: 0
         set(value) = prefs.putRaw(KEY_URGE_VICTORIES, value.coerceAtLeast(0).toString())
@@ -460,6 +497,21 @@ class SelfImprovementRepository(
         prefs.putRaw(KEY_NOTES, array.toString())
     }
 
+    fun replaceSlipLogsFromCloud(logs: List<SlipLog>) {
+        val array = JSONArray()
+        logs.take(100).forEach { log ->
+            array.put(
+                JSONObject()
+                    .put("id", log.id.ifBlank { UUID.randomUUID().toString() }.take(80))
+                    .put("atMs", log.atMs.coerceAtLeast(0L))
+                    .put("trigger", log.trigger.take(120))
+                    .put("reflection", log.reflection.take(600))
+                    .put("previousStreakDays", log.previousStreakDays.coerceAtLeast(0))
+            )
+        }
+        prefs.putRaw(KEY_SLIP_LOGS, array.toString())
+    }
+
     // ------------------------------------------------------------------ storage
     private fun objects(key: String): List<JSONObject> {
         val raw = prefs.raw(key) ?: return emptyList()
@@ -513,5 +565,6 @@ class SelfImprovementRepository(
         private const val KEY_CLEAN_DAYS = "clean_days"
         private const val KEY_URGE_VICTORIES = "urge_victories"
         private const val KEY_WHY = "why_i_started"
+        private const val KEY_SLIP_LOGS = "slip_logs_json"
     }
 }

@@ -113,8 +113,18 @@ export interface ProtectionProfilePreset {
   strictLockMinutes: number;
 }
 
-export const COOL_OFF_DELAY_OPTIONS = [0, 5, 15, 60] as const;
+export const COOL_OFF_DELAY_OPTIONS = [0, 5, 15, 60, 720, 1440, 4320, 10080, 43200] as const;
 export type CoolOffDelayMinutes = (typeof COOL_OFF_DELAY_OPTIONS)[number];
+export const CONSUMER_COOL_OFF_OPTIONS = [0, 720, 1440, 4320, 10080, 43200] as const;
+
+export type ReleaseFrictionMode = 'cooldown' | 'ironclad' | 'partner_cosign' | 'schedule_wifi';
+
+export interface AuditEventEntry {
+  id: string;
+  type: string;
+  detail: string;
+  atMs: number;
+}
 
 export interface PendingProtectionDisable {
   id: string;
@@ -123,6 +133,8 @@ export interface PendingProtectionDisable {
   label: string;
   requestedAtMs: number;
   readyAtMs: number;
+  mode?: ReleaseFrictionMode;
+  cooldownToken?: string;
 }
 
 export interface AllyConfig {
@@ -153,8 +165,16 @@ export interface KioskState {
   singleAppPackage: string | null;
   kioskTitle: string;
   activeProfile: ProtectionProfileId | null;
+  releaseMode: ReleaseFrictionMode;
   coolOffDelayMinutes: CoolOffDelayMinutes;
   pendingProtectionDisable: PendingProtectionDisable | null;
+  vpnDnsEnabled: boolean;
+  essentialUtilityExemptions: boolean;
+  monochromeLauncher: boolean;
+  trustedWifiSsids: string[];
+  partnerCoSignCodeHash: string;
+  lastHeartbeatMs: number;
+  auditEvents: AuditEventEntry[];
   allyConfig: AllyConfig;
   allyAlertLog: AllyAlertEntry[];
   adminRestrictions: Record<RestrictionKey, boolean>;
@@ -498,8 +518,23 @@ export function createInitialKioskState(): KioskState {
     singleAppPackage: SELF_IMPROVEMENT_PACKAGE,
     kioskTitle: 'Kiosk Home',
     activeProfile: null,
-    coolOffDelayMinutes: 5,
+    releaseMode: 'cooldown',
+    coolOffDelayMinutes: 1440,
     pendingProtectionDisable: null,
+    vpnDnsEnabled: true,
+    essentialUtilityExemptions: true,
+    monochromeLauncher: false,
+    trustedWifiSsids: [],
+    partnerCoSignCodeHash: '',
+    lastHeartbeatMs: 1_700_000_000_000,
+    auditEvents: [
+      {
+        id: 'audit-init-1',
+        type: 'policy',
+        detail: 'Device Owner shield & 24h Cooldown policy armed.',
+        atMs: 1_700_000_000_000,
+      },
+    ],
     allyConfig: { ...DEFAULT_ALLY_CONFIG },
     allyAlertLog: [],
     adminRestrictions: { ...DEFAULT_ADMIN_RESTRICTIONS },
@@ -2794,6 +2829,144 @@ export function applyProtectionProfile(
   };
 }
 
+export function appendAuditEntry(
+  entries: AuditEventEntry[] | undefined,
+  type: string,
+  detail: string,
+  nowMs = Date.now()
+): AuditEventEntry[] {
+  const current = entries ?? [];
+  const next: AuditEventEntry = {
+    id: `audit-${nowMs}-${current.length + 1}`,
+    type: type.trim().slice(0, 40) || 'policy',
+    detail: detail.trim().slice(0, 240),
+    atMs: nowMs,
+  };
+  return [next, ...current].slice(0, 60);
+}
+
+export function setReleaseMode(
+  state: KioskState,
+  mode: ReleaseFrictionMode,
+  timestamp = '08:40:30',
+  nowMs = Date.now()
+): { nextState: KioskState; ok: boolean; error?: string } {
+  const strictRemaining = getStrictShieldRemainingMinutes(state, nowMs);
+  if (strictRemaining > 0 && state.releaseMode === 'ironclad' && mode !== 'ironclad') {
+    return {
+      ok: false,
+      error: `Strict Ironclad lock active for ${strictRemaining} more minutes.`,
+      nextState: recordBypassAttempt(state, `Ironclad releaseMode downgrade=${mode}`, 10, timestamp, nowMs),
+    };
+  }
+  const detail = `Release friction mode set to ${mode}.`;
+  return {
+    ok: true,
+    nextState: {
+      ...state,
+      releaseMode: mode,
+      auditEvents: appendAuditEntry(state.auditEvents, 'release_mode', detail, nowMs),
+      events: appendEvent(
+        state.events,
+        `CooldownEngine.setReleaseMode("${mode}")`,
+        detail,
+        'enforced',
+        timestamp
+      ),
+    },
+  };
+}
+
+export function toggleVpnDns(
+  state: KioskState,
+  enabled?: boolean,
+  timestamp = '08:40:35',
+  nowMs = Date.now()
+): KioskState {
+  const next = enabled !== undefined ? enabled : !state.vpnDnsEnabled;
+  const detail = `Local Always-On Loopback DNS VPN ${next ? 'enabled' : 'disabled'}.`;
+  return {
+    ...state,
+    vpnDnsEnabled: next,
+    auditEvents: appendAuditEntry(state.auditEvents, 'vpn_dns', detail, nowMs),
+    events: appendEvent(
+      state.events,
+      `dpm.setAlwaysOnVpnPackage("com.kiosk.launcher", ${next})`,
+      detail,
+      next ? 'enforced' : 'info',
+      timestamp
+    ),
+  };
+}
+
+export function toggleEssentialUtilityExemptions(
+  state: KioskState,
+  enabled?: boolean,
+  timestamp = '08:40:40',
+  nowMs = Date.now()
+): KioskState {
+  const next = enabled !== undefined ? enabled : !state.essentialUtilityExemptions;
+  const detail = `Essential utility exemptions (SMS, 2FA, Maps, Clock) ${next ? 'enabled' : 'disabled'}.`;
+  return {
+    ...state,
+    essentialUtilityExemptions: next,
+    auditEvents: appendAuditEntry(state.auditEvents, 'policy', detail, nowMs),
+    events: appendEvent(
+      state.events,
+      `KioskLockTaskPackages.essentialExemptions(${next})`,
+      detail,
+      next ? 'enforced' : 'info',
+      timestamp
+    ),
+  };
+}
+
+export function toggleMonochromeLauncher(
+  state: KioskState,
+  enabled?: boolean,
+  timestamp = '08:40:45',
+  nowMs = Date.now()
+): KioskState {
+  const next = enabled !== undefined ? enabled : !state.monochromeLauncher;
+  const detail = `Grayscale minimalist icon rendering ${next ? 'enabled' : 'disabled'}.`;
+  return {
+    ...state,
+    monochromeLauncher: next,
+    auditEvents: appendAuditEntry(state.auditEvents, 'appearance', detail, nowMs),
+    events: appendEvent(
+      state.events,
+      `AppIconRenderer.setMonochrome(${next})`,
+      detail,
+      'info',
+      timestamp
+    ),
+  };
+}
+
+export function updateTrustedWifiSsids(
+  state: KioskState,
+  ssids: string[],
+  timestamp = '08:40:50',
+  nowMs = Date.now()
+): KioskState {
+  const cleaned = Array.from(
+    new Set(ssids.map((s) => s.trim().slice(0, 64)).filter(Boolean))
+  ).slice(0, 20);
+  const detail = `Updated trusted Wi-Fi SSIDs (${cleaned.length}).`;
+  return {
+    ...state,
+    trustedWifiSsids: cleaned,
+    auditEvents: appendAuditEntry(state.auditEvents, 'schedule_wifi', detail, nowMs),
+    events: appendEvent(
+      state.events,
+      `CooldownEngine.setTrustedSsids(${cleaned.length})`,
+      detail,
+      'enforced',
+      timestamp
+    ),
+  };
+}
+
 export function getPendingCoolOffRemainingSeconds(
   state: KioskState,
   nowMs = Date.now()
@@ -2810,8 +2983,8 @@ export function setCoolOffDelayMinutes(
   timestamp = '08:41:00',
   nowMs = Date.now()
 ): { nextState: KioskState; ok: boolean; error?: string } {
-  const valid = COOL_OFF_DELAY_OPTIONS.includes(minutes) ? minutes : 5;
-  const current = state.coolOffDelayMinutes ?? 5;
+  const valid = COOL_OFF_DELAY_OPTIONS.includes(minutes) ? minutes : 1440;
+  const current = state.coolOffDelayMinutes ?? 1440;
   const strictRemaining = getStrictShieldRemainingMinutes(state, nowMs);
   if (valid < current && strictRemaining > 0) {
     return {
@@ -2826,6 +2999,12 @@ export function setCoolOffDelayMinutes(
     nextState: {
       ...state,
       coolOffDelayMinutes: valid,
+      auditEvents: appendAuditEntry(
+        state.auditEvents,
+        'cool_off',
+        valid === 0 ? 'Cool-off delay disabled.' : `Cool-off delay set to ${valid}m.`,
+        nowMs
+      ),
       events: appendEvent(
         state.events,
         `StrictCoolOff.setDelay(${valid}m)`,
@@ -2850,6 +3029,7 @@ function queuePendingDisable(
   return {
     ...state,
     pendingProtectionDisable: pending,
+    auditEvents: appendAuditEntry(state.auditEvents, 'cool_off', summary, nowMs),
     allyAlertLog: appendAllyAlert(
       state.allyAlertLog,
       'cool_off',
@@ -2868,11 +3048,91 @@ function queuePendingDisable(
   };
 }
 
+function evaluateNonCooldownReleaseGate(
+  state: KioskState,
+  actionLabel: string,
+  timestamp: string,
+  nowMs: number,
+  options?: { coSignVerified?: boolean; currentWifiSsid?: string }
+): { blocked: boolean; error?: string; nextState?: KioskState } {
+  const mode = state.releaseMode ?? 'cooldown';
+  if (mode === 'ironclad') {
+    const strictRemaining = getStrictShieldRemainingMinutes(state, nowMs);
+    const reason =
+      strictRemaining > 0
+        ? `Ironclad Lock active for ${strictRemaining}m: "${actionLabel}" is locked until expiry.`
+        : `Ironclad Lock active: "${actionLabel}" cannot be weakened while Device Owner shields are pinned.`;
+    return {
+      blocked: true,
+      error: reason,
+      nextState: recordBypassAttempt(
+        {
+          ...state,
+          auditEvents: appendAuditEntry(state.auditEvents, 'tamper', reason, nowMs),
+        },
+        `Ironclad block: ${actionLabel}`,
+        8,
+        timestamp,
+        nowMs
+      ),
+    };
+  }
+
+  if (mode === 'partner_cosign' && !options?.coSignVerified) {
+    const reason = `Accountability Partner Co-Sign required before "${actionLabel}".`;
+    return {
+      blocked: true,
+      error: reason,
+      nextState: {
+        ...state,
+        auditEvents: appendAuditEntry(state.auditEvents, 'partner_cosign', reason, nowMs),
+        events: appendEvent(
+          state.events,
+          `CooldownEngine.requirePartnerCoSign("${actionLabel}")`,
+          reason,
+          'blocked',
+          timestamp
+        ),
+      },
+    };
+  }
+
+  if (mode === 'schedule_wifi') {
+    const inQuietHours = isDowntimeActive(state, new Date(nowMs).getHours());
+    const trusted = state.trustedWifiSsids ?? [];
+    const currentSsid = (options?.currentWifiSsid ?? '').trim();
+    const ssidOk = trusted.length === 0 || (currentSsid.length > 0 && trusted.includes(currentSsid));
+    if (inQuietHours || !ssidOk) {
+      const reason = inQuietHours
+        ? `Scheduled Quiet Hours active: "${actionLabel}" is blocked until scheduled unlock hours.`
+        : `Trusted Wi-Fi verification required (${trusted.join(', ') || 'configured SSID'}) before "${actionLabel}".`;
+      return {
+        blocked: true,
+        error: reason,
+        nextState: {
+          ...state,
+          auditEvents: appendAuditEntry(state.auditEvents, 'schedule_wifi', reason, nowMs),
+          events: appendEvent(
+            state.events,
+            `CooldownEngine.checkScheduleWifi("${actionLabel}") -> BLOCKED`,
+            reason,
+            'blocked',
+            timestamp
+          ),
+        },
+      };
+    }
+  }
+
+  return { blocked: false };
+}
+
 export function requestDeviceOwnerToggle(
   state: KioskState,
   enabled: boolean,
   timestamp = '08:42:00',
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  options?: { coSignVerified?: boolean; currentWifiSsid?: string }
 ): { nextState: KioskState; ok: boolean; pending?: boolean; error?: string } {
   if (enabled) {
     return {
@@ -2894,14 +3154,20 @@ export function requestDeviceOwnerToggle(
     };
   }
 
+  const gate = evaluateNonCooldownReleaseGate(state, 'Disable Device Owner protection', timestamp, nowMs, options);
+  if (gate.blocked) {
+    return { ok: false, error: gate.error, nextState: gate.nextState ?? state };
+  }
+
   const delayMinutes = state.coolOffDelayMinutes ?? 0;
-  if (delayMinutes > 0) {
+  if ((state.releaseMode ?? 'cooldown') === 'cooldown' && delayMinutes > 0) {
     const pending: PendingProtectionDisable = {
       id: `cooloff-${nowMs}`,
       actionType: 'disable_device_owner',
       label: 'Disable Device Owner protection',
       requestedAtMs: nowMs,
       readyAtMs: nowMs + delayMinutes * 60_000,
+      mode: 'cooldown',
     };
     return {
       ok: false,
@@ -2922,13 +3188,21 @@ export function requestToggleBlockerShield(
   key: BlockerShieldToggleKey,
   enabled?: boolean,
   timestamp = '08:42:05',
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  options?: { coSignVerified?: boolean; currentWifiSsid?: string }
 ): { nextState: KioskState; ok: boolean; pending?: boolean; error?: string } {
   const current = state.blockerShields ?? DEFAULT_BLOCKER_SHIELDS;
   const nextValue = enabled !== undefined ? enabled : !current[key];
   const strictRemaining = getStrictShieldRemainingMinutes(state, nowMs);
 
-  if (!nextValue && strictRemaining === 0 && (state.coolOffDelayMinutes ?? 0) > 0) {
+  if (!nextValue && strictRemaining === 0) {
+    const gate = evaluateNonCooldownReleaseGate(state, `Disable ${key}`, timestamp, nowMs, options);
+    if (gate.blocked) {
+      return { ok: false, error: gate.error, nextState: gate.nextState ?? state };
+    }
+  }
+
+  if (!nextValue && strictRemaining === 0 && (state.releaseMode ?? 'cooldown') === 'cooldown' && (state.coolOffDelayMinutes ?? 0) > 0) {
     const delayMinutes = state.coolOffDelayMinutes;
     const pending: PendingProtectionDisable = {
       id: `cooloff-${nowMs}`,
@@ -2937,6 +3211,7 @@ export function requestToggleBlockerShield(
       label: `Disable ${key}`,
       requestedAtMs: nowMs,
       readyAtMs: nowMs + delayMinutes * 60_000,
+      mode: 'cooldown',
     };
     return {
       ok: false,
@@ -2953,10 +3228,18 @@ export function requestSetFamilyDnsMode(
   state: KioskState,
   mode: FamilyDnsMode,
   timestamp = '08:42:10',
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  options?: { coSignVerified?: boolean; currentWifiSsid?: string }
 ): { nextState: KioskState; ok: boolean; pending?: boolean; error?: string } {
   const strictRemaining = getStrictShieldRemainingMinutes(state, nowMs);
-  if (mode === 'off' && strictRemaining === 0 && (state.coolOffDelayMinutes ?? 0) > 0) {
+  if (mode === 'off' && strictRemaining === 0) {
+    const gate = evaluateNonCooldownReleaseGate(state, 'Disable Family Private DNS', timestamp, nowMs, options);
+    if (gate.blocked) {
+      return { ok: false, error: gate.error, nextState: gate.nextState ?? state };
+    }
+  }
+
+  if (mode === 'off' && strictRemaining === 0 && (state.releaseMode ?? 'cooldown') === 'cooldown' && (state.coolOffDelayMinutes ?? 0) > 0) {
     const delayMinutes = state.coolOffDelayMinutes;
     const pending: PendingProtectionDisable = {
       id: `cooloff-${nowMs}`,
@@ -2964,6 +3247,7 @@ export function requestSetFamilyDnsMode(
       label: 'Disable Family Private DNS',
       requestedAtMs: nowMs,
       readyAtMs: nowMs + delayMinutes * 60_000,
+      mode: 'cooldown',
     };
     return {
       ok: false,
@@ -2978,13 +3262,20 @@ export function requestSetFamilyDnsMode(
 
 export function cancelPendingCoolOff(
   state: KioskState,
-  timestamp = '08:42:20'
+  timestamp = '08:42:20',
+  nowMs = Date.now()
 ): KioskState {
   if (!state.pendingProtectionDisable) return state;
   const label = state.pendingProtectionDisable.label;
   return {
     ...state,
     pendingProtectionDisable: null,
+    auditEvents: appendAuditEntry(
+      state.auditEvents,
+      'cool_off_cancelled',
+      `Cancelled pending cool-off request (${label}); full protection kept active.`,
+      nowMs
+    ),
     events: appendEvent(
       state.events,
       'StrictCoolOff.cancel()',

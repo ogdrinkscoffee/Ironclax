@@ -11,7 +11,12 @@ import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.net.VpnService
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -47,6 +52,7 @@ import com.google.android.material.textfield.TextInputLayout
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.AppPasswordPolicy
 import com.kiosk.launcher.admin.AppearancePolicy
+import com.kiosk.launcher.admin.CooldownEngine
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.admin.KioskAppDataResetter
@@ -54,6 +60,7 @@ import com.kiosk.launcher.admin.KioskConfigBackup
 import com.kiosk.launcher.admin.KioskDeviceAdminReceiver
 import com.kiosk.launcher.admin.KioskNetworkPolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
+import com.kiosk.launcher.service.KioskDnsVpnService
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskFolder
@@ -218,6 +225,18 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private lateinit var modeGroup: MaterialButtonToggleGroup
     private lateinit var modeHint: TextView
     private lateinit var clearPanicButton: View
+    private lateinit var pendingCooldownBanner: View
+    private lateinit var pendingCooldownText: TextView
+    private lateinit var pendingCooldownCancelButton: MaterialButton
+    private lateinit var releaseModeGroup: MaterialButtonToggleGroup
+    private lateinit var releaseModeDetail: TextView
+    private lateinit var coolOffDelayLabel: TextView
+    private lateinit var coolOffDelayGroup: MaterialButtonToggleGroup
+    private lateinit var partnerCoSignButton: MaterialButton
+    private lateinit var trustedWifiLayout: View
+    private lateinit var trustedWifiInput: TextInputEditText
+    private lateinit var trustedWifiSaveButton: MaterialButton
+    private lateinit var openSetupChecklistButton: MaterialButton
     private lateinit var defaultLauncherSwitch: SwitchMaterial
     private lateinit var defaultLauncherDetail: TextView
     private lateinit var kioskStateDetail: TextView
@@ -270,6 +289,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private var syncingDnsUi = false
     private var syncingAdminLockSize = false
     private var syncingAdminLockSecurity = false
+    private var syncingReleaseModeUi = false
 
     /** The system Home picker is open and its answer is not in yet. */
     private var pendingHomeRequest = false
@@ -283,6 +303,19 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private val homeRoleLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             reconcileDefaultLauncherResult()
+        }
+
+    private val vpnPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == RESULT_OK) {
+                prefs.vpnDnsEnabled = true
+                runCatching { startService(Intent(this, KioskDnsVpnService::class.java)) }
+                applyLocks()
+                toast(getString(R.string.dns_saved_toast))
+            } else {
+                prefs.vpnDnsEnabled = false
+            }
+            renderNetworkSystem()
         }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -499,6 +532,18 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         domainsInput = findViewById(R.id.domainsInput)
         blockedKeywordsInput = findViewById(R.id.blockedKeywordsInput)
         clearPanicButton = findViewById(R.id.clearPanicButton)
+        pendingCooldownBanner = findViewById(R.id.pendingCooldownBanner)
+        pendingCooldownText = findViewById(R.id.pendingCooldownText)
+        pendingCooldownCancelButton = findViewById(R.id.pendingCooldownCancelButton)
+        releaseModeGroup = findViewById(R.id.releaseModeGroup)
+        releaseModeDetail = findViewById(R.id.releaseModeDetail)
+        coolOffDelayLabel = findViewById(R.id.coolOffDelayLabel)
+        coolOffDelayGroup = findViewById(R.id.coolOffDelayGroup)
+        partnerCoSignButton = findViewById(R.id.partnerCoSignButton)
+        trustedWifiLayout = findViewById(R.id.trustedWifiLayout)
+        trustedWifiInput = findViewById(R.id.trustedWifiInput)
+        trustedWifiSaveButton = findViewById(R.id.trustedWifiSaveButton)
+        openSetupChecklistButton = findViewById(R.id.openSetupChecklistButton)
         modeHint = findViewById(R.id.modeHint)
         defaultLauncherSwitch = findViewById(R.id.defaultLauncherSwitch)
         defaultLauncherDetail = findViewById(R.id.defaultLauncherDetail)
@@ -506,6 +551,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         activateAdminButton = findViewById(R.id.activateAdminButton)
         releaseOwnerButton = findViewById(R.id.releaseOwnerButton)
         releaseOwnerButton.setOnClickListener { confirmReleaseOwner() }
+        setupReleaseFrictionUi()
 
         backupExportButton = findViewById(R.id.backupExportButton)
         backupImportButton = findViewById(R.id.backupImportButton)
@@ -692,6 +738,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         renderDigitalDetox()
         renderDefaultLauncher()
         renderRecoveryState()
+        renderReleaseFriction()
         renderAdminWindow()
         renderUpdate()
         renderMode()
@@ -739,6 +786,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             renderDisplayTimeoutState()
             renderDnsState()
             renderRecoveryState()
+            renderReleaseFriction()
             renderAdminWindow()
             scheduleAdminWindowTick()
             updateGuardPermissionsStatus()
@@ -898,6 +946,17 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             prefs.minimalistIconsEnabled
         ) { enabled ->
             prefs.minimalistIconsEnabled = enabled
+            AppIconRenderer.clearCache()
+            if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
+        }
+        addToggle(
+            displayTogglesContainer,
+            getString(R.string.monochrome_launcher_title),
+            getString(R.string.monochrome_launcher_desc),
+            prefs.monochromeLauncher
+        ) { enabled ->
+            prefs.monochromeLauncher = enabled
             AppIconRenderer.clearCache()
             if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
             CloudSyncManager.scheduleSyncIfSignedIn(this)
@@ -1094,11 +1153,17 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         dnsFilterSwitch.setOnCheckedChangeListener { _, checked ->
             if (syncingDnsUi) return@setOnCheckedChangeListener
             if (!checked) {
-                prefs.privateDnsMode = KioskNetworkPolicy.DNS_MODE_AUTO
-                prefs.logPolicy(getString(R.string.log_dns_disabled))
-                applyLocks()
-                toast(getString(R.string.dns_saved_toast))
-                renderDnsState()
+                runProtectedReleaseAction(
+                    actionType = CooldownEngine.ACTION_DISABLE_DNS,
+                    label = getString(R.string.dns_toggle_title),
+                    onRevertUi = { renderDnsState() }
+                ) {
+                    prefs.privateDnsMode = KioskNetworkPolicy.DNS_MODE_AUTO
+                    prefs.logPolicy(getString(R.string.log_dns_disabled))
+                    applyLocks()
+                    toast(getString(R.string.dns_saved_toast))
+                    renderDnsState()
+                }
                 return@setOnCheckedChangeListener
             }
 
@@ -1190,6 +1255,33 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         ) {
             prefs.adbLocked = it
             applyLocks()
+        }
+        addToggle(
+            networkSystemTogglesContainer,
+            getString(R.string.vpn_dns_title),
+            getString(R.string.vpn_dns_desc),
+            prefs.vpnDnsEnabled
+        ) { enabled ->
+            if (enabled) {
+                val prepareIntent = if (!policy.isDeviceOwner) {
+                    runCatching { VpnService.prepare(this) }.getOrNull()
+                } else null
+                if (prepareIntent != null) {
+                    vpnPermissionLauncher.launch(prepareIntent)
+                } else {
+                    prefs.vpnDnsEnabled = true
+                    applyLocks()
+                }
+            } else {
+                runProtectedReleaseAction(
+                    actionType = CooldownEngine.ACTION_DISABLE_DNS,
+                    label = getString(R.string.vpn_dns_title),
+                    onRevertUi = { renderNetworkSystem() }
+                ) {
+                    prefs.vpnDnsEnabled = false
+                    applyLocks()
+                }
+            }
         }
         renderDnsState()
     }
@@ -1639,12 +1731,17 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     }
 
     private fun confirmReleaseOwner() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.release_owner_confirm_title)
-            .setMessage(R.string.release_owner_confirm_body)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.release_owner_confirm_action) { _, _ -> releaseOwner() }
-            .show()
+        runProtectedReleaseAction(
+            actionType = CooldownEngine.ACTION_DISABLE_DEVICE_OWNER,
+            label = getString(R.string.release_owner)
+        ) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.release_owner_confirm_title)
+                .setMessage(R.string.release_owner_confirm_body)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.release_owner_confirm_action) { _, _ -> releaseOwner() }
+                .show()
+        }
     }
 
     private fun releaseOwner() {
@@ -1733,23 +1830,29 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     }
 
     private fun dropDefaultLauncher() {
-        prefs.kioskEnabled = false
-        pendingHomeRequest = false
-        if (policy.isInLockTaskMode()) policy.stopKiosk(this)
-        val cleared = policy.clearHomeLauncher()
-        policy.applyPolicy()
-        ScreenLockService.sync(this)
-        renderDefaultLauncher()
-        renderCustomLockScreenStatus()
-        renderPolicyLog()
-        CloudSyncManager.scheduleSyncIfSignedIn(this)
-        if (cleared && !policy.isDefaultLauncher) {
-            prefs.logPolicy(getString(R.string.log_default_launcher_off))
-            toast(getString(R.string.default_launcher_cleared))
-            return
+        runProtectedReleaseAction(
+            actionType = CooldownEngine.ACTION_DISABLE_DEVICE_OWNER,
+            label = getString(R.string.default_launcher_title),
+            onRevertUi = { renderDefaultLauncher() }
+        ) {
+            prefs.kioskEnabled = false
+            pendingHomeRequest = false
+            if (policy.isInLockTaskMode()) policy.stopKiosk(this)
+            val cleared = policy.clearHomeLauncher()
+            policy.applyPolicy()
+            ScreenLockService.sync(this)
+            renderDefaultLauncher()
+            renderCustomLockScreenStatus()
+            renderPolicyLog()
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
+            if (cleared && !policy.isDefaultLauncher) {
+                prefs.logPolicy(getString(R.string.log_default_launcher_off))
+                toast(getString(R.string.default_launcher_cleared))
+                return@runProtectedReleaseAction
+            }
+            openDefaultLauncherSettings(Intent(Settings.ACTION_HOME_SETTINGS))
+            toast(getString(R.string.default_launcher_manual_off))
         }
-        openDefaultLauncherSettings(Intent(Settings.ACTION_HOME_SETTINGS))
-        toast(getString(R.string.default_launcher_manual_off))
     }
 
     private fun openDefaultLauncherPicker(intent: Intent): Boolean {
@@ -1800,6 +1903,295 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
 
     private fun renderRecoveryState() {
         clearPanicButton.visibility = if (prefs.isPanicLocked()) View.VISIBLE else View.GONE
+    }
+
+    // ------------------------------------------- release friction & checklist
+    private fun setupReleaseFrictionUi() {
+        pendingCooldownCancelButton.setOnClickListener {
+            CooldownEngine.cancelPending(prefs)
+            renderReleaseFriction()
+            renderPolicyLog()
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
+            toast(getString(R.string.pending_cooldown_cancelled_toast))
+        }
+
+        releaseModeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (syncingReleaseModeUi || !isChecked) return@addOnButtonCheckedListener
+            val targetMode = when (checkedId) {
+                R.id.releaseModeIronclad -> KioskPreferences.RELEASE_MODE_IRONCLAD
+                R.id.releaseModePartner -> KioskPreferences.RELEASE_MODE_PARTNER_COSIGN
+                R.id.releaseModeScheduleWifi -> KioskPreferences.RELEASE_MODE_SCHEDULE_WIFI
+                else -> KioskPreferences.RELEASE_MODE_COOLDOWN
+            }
+            val currentMode = prefs.releaseMode
+            if (targetMode == currentMode) return@addOnButtonCheckedListener
+
+            val applyMode = {
+                prefs.releaseMode = targetMode
+                prefs.logPolicy("Release mode -> $targetMode")
+                renderReleaseFriction()
+                renderPolicyLog()
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
+            }
+            val needsGate = policy.isDeviceOwner && prefs.kioskEnabled == true &&
+                currentMode != KioskPreferences.RELEASE_MODE_COOLDOWN
+            if (needsGate) {
+                runProtectedReleaseAction(
+                    actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                    label = getString(R.string.release_mode_label),
+                    onRevertUi = { renderReleaseFriction() },
+                    onAllowed = applyMode
+                )
+            } else {
+                applyMode()
+            }
+        }
+
+        coolOffDelayGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (syncingReleaseModeUi || !isChecked) return@addOnButtonCheckedListener
+            val nextDelay = when (checkedId) {
+                R.id.coolOff0m -> 0
+                R.id.coolOff12h -> 720
+                R.id.coolOff24h -> 1440
+                R.id.coolOff3d -> 4320
+                R.id.coolOff7d -> 10080
+                R.id.coolOff30d -> 43200
+                else -> 1440
+            }
+            val curDelay = prefs.coolOffDelayMinutes
+            if (nextDelay == curDelay) return@addOnButtonCheckedListener
+            val applyDelay = {
+                prefs.coolOffDelayMinutes = nextDelay
+                prefs.logPolicy("Cooldown delay -> ${nextDelay}m")
+                renderReleaseFriction()
+                renderPolicyLog()
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
+            }
+            if (nextDelay < curDelay && policy.isDeviceOwner && prefs.kioskEnabled == true) {
+                runProtectedReleaseAction(
+                    actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                    label = getString(R.string.cooloff_delay_label),
+                    onRevertUi = { renderReleaseFriction() },
+                    onAllowed = applyDelay
+                )
+            } else {
+                applyDelay()
+            }
+        }
+
+        partnerCoSignButton.setOnClickListener { promptSetPartnerCoSign() }
+
+        trustedWifiSaveButton.setOnClickListener {
+            val raw = trustedWifiInput.text?.toString().orEmpty()
+            val ssids = raw.split(',', '\n')
+                .map { it.trim().trim('"') }
+                .filter { it.isNotEmpty() }
+                .toSet()
+            prefs.setTrustedWifiSsids(ssids)
+            toast(getString(R.string.trusted_wifi_saved_fmt, ssids.size))
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
+        }
+
+        openSetupChecklistButton.setOnClickListener {
+            startActivity(Intent(this, OnboardingChecklistActivity::class.java))
+        }
+    }
+
+    private fun renderReleaseFriction() {
+        syncingReleaseModeUi = true
+        val mode = prefs.releaseMode
+        releaseModeGroup.check(
+            when (mode) {
+                KioskPreferences.RELEASE_MODE_IRONCLAD -> R.id.releaseModeIronclad
+                KioskPreferences.RELEASE_MODE_PARTNER_COSIGN -> R.id.releaseModePartner
+                KioskPreferences.RELEASE_MODE_SCHEDULE_WIFI -> R.id.releaseModeScheduleWifi
+                else -> R.id.releaseModeCooldown
+            }
+        )
+        releaseModeDetail.setText(
+            when (mode) {
+                KioskPreferences.RELEASE_MODE_IRONCLAD -> R.string.release_mode_desc_ironclad
+                KioskPreferences.RELEASE_MODE_PARTNER_COSIGN -> R.string.release_mode_desc_partner
+                KioskPreferences.RELEASE_MODE_SCHEDULE_WIFI -> R.string.release_mode_desc_schedule_wifi
+                else -> R.string.release_mode_desc_cooldown
+            }
+        )
+
+        val isCooldownMode = mode == KioskPreferences.RELEASE_MODE_COOLDOWN
+        coolOffDelayLabel.visibility = if (isCooldownMode) View.VISIBLE else View.GONE
+        coolOffDelayGroup.visibility = if (isCooldownMode) View.VISIBLE else View.GONE
+        coolOffDelayGroup.check(
+            when (prefs.coolOffDelayMinutes) {
+                0 -> R.id.coolOff0m
+                720 -> R.id.coolOff12h
+                4320 -> R.id.coolOff3d
+                10080 -> R.id.coolOff7d
+                43200 -> R.id.coolOff30d
+                else -> R.id.coolOff24h
+            }
+        )
+
+        partnerCoSignButton.visibility =
+            if (mode == KioskPreferences.RELEASE_MODE_PARTNER_COSIGN) View.VISIBLE else View.GONE
+        partnerCoSignButton.setText(
+            if (prefs.hasPartnerCoSignCode()) R.string.partner_cosign_button_active
+            else R.string.partner_cosign_button_set
+        )
+
+        trustedWifiLayout.visibility =
+            if (mode == KioskPreferences.RELEASE_MODE_SCHEDULE_WIFI) View.VISIBLE else View.GONE
+        if (trustedWifiInput.text.isNullOrBlank()) {
+            trustedWifiInput.setText(prefs.trustedWifiSsids().sorted().joinToString(", "))
+        }
+
+        val pending = CooldownEngine.currentPending(prefs)
+        if (pending != null) {
+            val remaining = CooldownEngine.remainingCooldownMs(pending)
+            pendingCooldownBanner.visibility = View.VISIBLE
+            pendingCooldownText.text = if (remaining > 0L) {
+                getString(
+                    R.string.pending_cooldown_banner_fmt,
+                    pending.label,
+                    CooldownEngine.formatRemaining(remaining)
+                )
+            } else {
+                getString(R.string.cooldown_ready_toast)
+            }
+        } else {
+            pendingCooldownBanner.visibility = View.GONE
+        }
+        syncingReleaseModeUi = false
+    }
+
+    private fun runProtectedReleaseAction(
+        actionType: String,
+        label: String,
+        onRevertUi: () -> Unit = {},
+        onAllowed: () -> Unit
+    ) {
+        when (
+            val outcome = CooldownEngine.evaluateOrStartRelease(
+                prefs = prefs,
+                actionType = actionType,
+                label = label,
+                currentWifiSsid = currentWifiSsidOrNull(),
+                isDeviceOwner = policy.isDeviceOwner
+            )
+        ) {
+            is CooldownEngine.GateOutcome.Allowed -> {
+                renderReleaseFriction()
+                onAllowed()
+            }
+            is CooldownEngine.GateOutcome.PendingCooldown -> {
+                onRevertUi()
+                renderReleaseFriction()
+                renderPolicyLog()
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
+                toast(
+                    getString(
+                        R.string.cooldown_started_toast_fmt,
+                        CooldownEngine.formatRemaining(outcome.remainingMs)
+                    )
+                )
+            }
+            is CooldownEngine.GateOutcome.BlockedIronclad -> {
+                onRevertUi()
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.release_mode_ironclad)
+                    .setMessage(outcome.reason)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+            is CooldownEngine.GateOutcome.BlockedOutsideScheduleOrWifi -> {
+                onRevertUi()
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.release_mode_schedule_wifi)
+                    .setMessage(outcome.reason)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+            }
+            is CooldownEngine.GateOutcome.RequiresPartnerCoSign -> {
+                onRevertUi()
+                promptVerifyPartnerCoSign(actionType, label, onAllowed)
+            }
+        }
+    }
+
+    private fun promptSetPartnerCoSign() {
+        PinGate.promptSetSecret(
+            context = this,
+            title = getString(R.string.partner_cosign_dialog_title),
+            fieldLabel = getString(R.string.release_mode_partner),
+            hint = getString(R.string.partner_cosign_dialog_hint),
+            helperText = getString(R.string.passcode_create_helper),
+            numericOnly = false,
+            validationError = getString(R.string.passcode_length_error),
+            onSave = { code ->
+                prefs.setPartnerCoSignCode(code)
+                prefs.logPolicy("Partner co-sign code updated")
+                renderReleaseFriction()
+                renderPolicyLog()
+                toast(getString(R.string.partner_cosign_saved))
+            }
+        )
+    }
+
+    private fun promptVerifyPartnerCoSign(
+        actionType: String,
+        label: String,
+        onAllowed: () -> Unit
+    ) {
+        if (!prefs.hasPartnerCoSignCode()) {
+            toast(getString(R.string.partner_cosign_button_set))
+            return
+        }
+        val input = EditText(this).apply {
+            hint = getString(R.string.partner_cosign_verify_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setTextColor(colorOf(R.color.text_primary))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.partner_cosign_verify_title)
+            .setMessage(label)
+            .setView(input)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.unlock) { _, _ ->
+                val entered = input.text?.toString().orEmpty()
+                val outcome = CooldownEngine.evaluateOrStartRelease(
+                    prefs = prefs,
+                    actionType = actionType,
+                    label = label,
+                    partnerCode = entered,
+                    currentWifiSsid = currentWifiSsidOrNull(),
+                    isDeviceOwner = policy.isDeviceOwner
+                )
+                if (outcome is CooldownEngine.GateOutcome.Allowed) {
+                    renderReleaseFriction()
+                    renderPolicyLog()
+                    onAllowed()
+                } else {
+                    toast(getString(R.string.partner_cosign_invalid))
+                }
+            }
+            .show()
+    }
+
+    private fun currentWifiSsidOrNull(): String? {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return null
+        val active = cm.activeNetwork ?: return null
+        val caps = cm.getNetworkCapabilities(active) ?: return null
+        if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val info = caps.transportInfo as? WifiInfo
+            val ssid = info?.ssid?.trim()?.trim('"')
+            if (!ssid.isNullOrBlank() && ssid != "<unknown ssid>") return ssid
+        }
+        @Suppress("DEPRECATION")
+        val wm = applicationContext.getSystemService(WifiManager::class.java)
+        @Suppress("DEPRECATION")
+        val legacySsid = wm?.connectionInfo?.ssid?.trim()?.trim('"')
+        return legacySsid?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
     }
 
     // ------------------------------------------- temporary system settings access
@@ -2324,12 +2716,32 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         }
         addToggle(
             browserTogglesContainer,
+            getString(R.string.utility_exemptions_title),
+            getString(R.string.utility_exemptions_desc),
+            prefs.essentialUtilityExemptions
+        ) {
+            prefs.essentialUtilityExemptions = it
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
+        }
+        addToggle(
+            browserTogglesContainer,
             getString(R.string.lock_unsupported_browsers),
             getString(R.string.lock_unsupported_browsers_desc),
             prefs.blockUnsupportedBrowsers
-        ) {
-            prefs.blockUnsupportedBrowsers = it
-            applyLocks()
+        ) { enabled ->
+            if (!enabled && policy.isDeviceOwner && prefs.kioskEnabled == true) {
+                runProtectedReleaseAction(
+                    actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                    label = getString(R.string.lock_unsupported_browsers),
+                    onRevertUi = { renderBrowserToggles() }
+                ) {
+                    prefs.blockUnsupportedBrowsers = false
+                    applyLocks()
+                }
+            } else {
+                prefs.blockUnsupportedBrowsers = enabled
+                applyLocks()
+            }
         }
         addToggle(
             browserTogglesContainer,
@@ -2337,20 +2749,31 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             getString(R.string.lock_all_in_app_browsers_desc),
             prefs.blockAllInAppBrowsers
         ) { enabled ->
-            prefs.blockAllInAppBrowsers = enabled
-            prefs.logPolicy(
-                getString(
-                    if (enabled) R.string.log_all_in_app_browsers_on
-                    else R.string.log_all_in_app_browsers_off
+            val applyBrowserState = { next: Boolean ->
+                prefs.blockAllInAppBrowsers = next
+                prefs.logPolicy(
+                    getString(
+                        if (next) R.string.log_all_in_app_browsers_on
+                        else R.string.log_all_in_app_browsers_off
+                    )
                 )
-            )
-            applyLocks()
-            if (enabled && !isAccessibilityServiceEnabled()) {
-                openSystemSettings(
-                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                    showUnlockedToast = false
-                )
-                toast(getString(R.string.in_app_browser_accessibility_toast))
+                applyLocks()
+                if (next && !isAccessibilityServiceEnabled()) {
+                    openSystemSettings(
+                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                        showUnlockedToast = false
+                    )
+                    toast(getString(R.string.in_app_browser_accessibility_toast))
+                }
+            }
+            if (!enabled && policy.isDeviceOwner && prefs.kioskEnabled == true) {
+                runProtectedReleaseAction(
+                    actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                    label = getString(R.string.lock_all_in_app_browsers),
+                    onRevertUi = { renderBrowserToggles() }
+                ) { applyBrowserState(false) }
+            } else {
+                applyBrowserState(enabled)
             }
         }
         addToggle(
@@ -2358,9 +2781,20 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             getString(R.string.lock_short_feeds),
             getString(R.string.lock_short_feeds_desc),
             prefs.blockShortFormFeeds
-        ) {
-            prefs.blockShortFormFeeds = it
-            applyLocks()
+        ) { enabled ->
+            if (!enabled && policy.isDeviceOwner && prefs.kioskEnabled == true) {
+                runProtectedReleaseAction(
+                    actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                    label = getString(R.string.lock_short_feeds),
+                    onRevertUi = { renderBrowserToggles() }
+                ) {
+                    prefs.blockShortFormFeeds = false
+                    applyLocks()
+                }
+            } else {
+                prefs.blockShortFormFeeds = enabled
+                applyLocks()
+            }
         }
     }
 
@@ -2396,13 +2830,45 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         }
         addToggle(
             strongRestrictionsContainer,
+            getString(R.string.unknown_sources_title),
+            getString(R.string.unknown_sources_desc),
+            prefs.unknownSourcesLocked
+        ) { enabled ->
+            if (!enabled && policy.isDeviceOwner && prefs.kioskEnabled == true) {
+                runProtectedReleaseAction(
+                    actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                    label = getString(R.string.unknown_sources_title),
+                    onRevertUi = { renderStrongRestrictions() }
+                ) {
+                    prefs.unknownSourcesLocked = false
+                    applyLocks()
+                }
+            } else {
+                prefs.unknownSourcesLocked = enabled
+                applyLocks()
+            }
+        }
+        addToggle(
+            strongRestrictionsContainer,
             getString(R.string.restriction_apps_control),
             getString(R.string.restriction_apps_control_desc),
             prefs.disallowAppsControl
-        ) {
-            prefs.disallowAppsControl = it
-            applyLocks()
-            if (!it) policy.forceReleaseAppControl()
+        ) { enabled ->
+            if (!enabled && policy.isDeviceOwner && prefs.kioskEnabled == true) {
+                runProtectedReleaseAction(
+                    actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                    label = getString(R.string.restriction_apps_control),
+                    onRevertUi = { renderStrongRestrictions() }
+                ) {
+                    prefs.disallowAppsControl = false
+                    applyLocks()
+                    policy.forceReleaseAppControl()
+                }
+            } else {
+                prefs.disallowAppsControl = enabled
+                applyLocks()
+                if (!enabled) policy.forceReleaseAppControl()
+            }
         }
     }
 

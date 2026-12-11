@@ -97,6 +97,219 @@
                         android:layout_marginTop="8dp"
                         android:text="@string/clear_panic_lock"
                         android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/pendingCooldownBanner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical"
+                        android:padding="10dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/pendingCooldownText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
+                            android:textColor="@color/danger"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/pendingCooldownCancelButton"
+                            style="@style/Widget.IronclaxOS.Button"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/pending_cooldown_cancel" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/release_mode_label"
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/releaseModeGroup"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/releaseModeCooldown"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:text="@string/release_mode_cooldown" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/releaseModeIronclad"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:text="@string/release_mode_ironclad" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/releaseModePartner"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:text="@string/release_mode_partner" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/releaseModeScheduleWifi"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:text="@string/release_mode_schedule_wifi" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <TextView
+                        android:id="@+id/releaseModeDetail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp" />
+
+                    <TextView
+                        android:id="@+id/coolOffDelayLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/cooloff_delay_label"
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/coolOffDelayGroup"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/coolOff0m"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:minWidth="0dp"
+                            android:text="@string/cooloff_0m" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/coolOff12h"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:minWidth="0dp"
+                            android:text="@string/cooloff_12h" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/coolOff24h"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:minWidth="0dp"
+                            android:text="@string/cooloff_24h" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/coolOff3d"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:minWidth="0dp"
+                            android:text="@string/cooloff_3d" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/coolOff7d"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:minWidth="0dp"
+                            android:text="@string/cooloff_7d" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/coolOff30d"
+                            style="@style/Widget.IronclaxOS.SegmentedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:minWidth="0dp"
+                            android:text="@string/cooloff_30d" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/partnerCoSignButton"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/partner_cosign_button_set" />
+
+                    <LinearLayout
+                        android:id="@+id/trustedWifiLayout"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="@string/trusted_wifi_hint">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/trustedWifiInput"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:inputType="textNoSuggestions"
+                                android:maxLines="1"
+                                android:textSize="13sp" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/trustedWifiSaveButton"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/trusted_wifi_save" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/openSetupChecklistButton"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/setup_checklist_button" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
