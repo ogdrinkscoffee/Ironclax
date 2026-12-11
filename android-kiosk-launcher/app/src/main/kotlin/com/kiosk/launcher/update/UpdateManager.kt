@@ -52,6 +52,7 @@ class UpdateManager(private val context: Context) {
         }
         list.addAll(UpdateManifest.candidateUrls(context.getString(R.string.update_default_feed)))
         list.add(GITHUB_RAW_FEED)
+        list.add(GITHUB_RAW_FEED_ALT)
         return list.distinct()
     }
 
@@ -174,6 +175,8 @@ class UpdateManager(private val context: Context) {
 
     private companion object {
         const val GITHUB_RAW_FEED =
+            "https://raw.githubusercontent.com/ogdrinkscoffee/Ironclax/main/public/downloads/latest.json"
+        const val GITHUB_RAW_FEED_ALT =
             "https://raw.githubusercontent.com/ogdrinkscoffee/KioskOS-Locker/main/public/downloads/latest.json"
 
         val worker = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->

@@ -429,7 +429,7 @@
     <string name="update_feed_save">احفظ الرابط</string>
     <string name="update_feed_saved">رابط التحديث المخصص اتحفظ</string>
     <string name="update_feed_cleared">رجعنا لمصدر التحديث التلقائي الرسمي</string>
-    <string name="update_default_feed" translatable="false">https://ais-pre-u5dgsx5axes4w2tjefjlrb-528486795455.europe-west1.run.app/downloads/latest.json</string>
+    <string name="update_default_feed" translatable="false">https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app/downloads/latest.json</string>
 
     <!-- Per-app password protection -->
     <string name="require_password_short">محتاج رمز</string>

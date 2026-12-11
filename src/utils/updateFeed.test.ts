@@ -15,11 +15,11 @@ test('resolveFeedOrigin falls back to hosted https origin for localhost requests
   const origin = resolveFeedOrigin({
     protocol: 'http',
     host: 'localhost:3000',
-    fallbackOrigin: 'https://ais-pre-u5dgsx5axes4w2tjefjlrb-528486795455.europe-west1.run.app',
+    fallbackOrigin: 'https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app',
   });
   assert.equal(
     origin,
-    'https://ais-pre-u5dgsx5axes4w2tjefjlrb-528486795455.europe-west1.run.app',
+    'https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app',
   );
 });
 

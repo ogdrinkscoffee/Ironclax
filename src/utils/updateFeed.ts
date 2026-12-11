@@ -16,7 +16,7 @@ export interface UpdateFeedPayload {
 }
 
 const DEFAULT_FALLBACK_ORIGIN =
-  'https://ais-pre-u5dgsx5axes4w2tjefjlrb-528486795455.europe-west1.run.app';
+  'https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app';
 
 const SAFE_HOST_RE = /^[a-z0-9.-]+(?::\d+)?$/i;
 const LOCAL_HOST_RE = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?$/i;
