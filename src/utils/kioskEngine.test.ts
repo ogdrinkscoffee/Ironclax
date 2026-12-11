@@ -8,10 +8,15 @@ import {
   activateStrictShieldLock,
   addCustomApp,
   advanceAppUsage,
+  applyProtectionProfile,
   attemptUninstallApp,
+  cancelPendingCoolOff,
+  clearAllyAlertLog,
   clearPanicLockdown,
+  completePendingCoolOffIfReady,
   createInitialKioskState,
   DEFAULT_KIOSK_PIN,
+  formatAllyDigestText,
   getAppRemainingSeconds,
   getAppScheduleOrLimitBlockReason,
   getEnforcedRestrictions,
@@ -20,6 +25,7 @@ import {
   getLocalDateIso,
   getLockTaskWhitelist,
   getPanicLockRemainingMinutes,
+  getPendingCoolOffRemainingSeconds,
   getPinLockoutRemainingSeconds,
   getStrictShieldRemainingMinutes,
   getTamperWarningEvents,
@@ -30,11 +36,15 @@ import {
   launchApp,
   navigateKioskBrowser,
   openPinGate,
+  requestDeviceOwnerToggle,
+  requestSetFamilyDnsMode,
+  requestToggleBlockerShield,
   resetAppUsage,
   resetTamperDiagnostics,
   returnToKioskHome,
   setAdminSystemUnlock,
   setAppTimeLimit,
+  setCoolOffDelayMinutes,
   setFamilyDnsMode,
   setFocusBlockSession,
   setKioskOperationMode,
@@ -49,6 +59,7 @@ import {
   toggleHardwarePolicy,
   triggerPanicLockdown,
   updateAdminPin,
+  updateAllyConfig,
   updateAllowedDomains,
   updateBlockedKeywords,
   updateDowntimeSchedule,
@@ -628,5 +639,92 @@ test('blockPasswordClipboard and blockAllInAppBrowsers default to false and enfo
   // Toggling blockPasswordClipboard updates hardwareLocks state cleanly
   const clipboardBlocked = toggleHardwarePolicy(state, 'blockPasswordClipboard', true, '09:20:03');
   assert.equal(clipboardBlocked.hardwareLocks.blockPasswordClipboard, true);
+});
+
+test('Quick Protection Profiles configure allowlists, kiosk modes, focus lock, and Strict Lock presets', () => {
+  const nowMs = 1_700_000_000_000;
+  let state = createInitialKioskState();
+
+  state = applyProtectionProfile(state, 'study', '09:30:00', nowMs);
+  assert.equal(state.activeProfile, 'study');
+  assert.equal(state.kioskMode, 'multi_app');
+  assert.equal(state.downtimeSchedule.enabled, true);
+  assert.equal(state.allowedDomains.includes('khanacademy.org'), true);
+  assert.equal(getFocusBlockRemainingMinutes(state, nowMs), 45);
+
+  state = applyProtectionProfile(state, 'deep_detox', '09:31:00', nowMs);
+  assert.equal(state.activeProfile, 'deep_detox');
+  assert.equal(state.kioskMode, 'single_app');
+  assert.equal(state.singleAppPackage, SELF_IMPROVEMENT_PACKAGE);
+  assert.deepEqual(state.allowedPackages, [SELF_IMPROVEMENT_PACKAGE, 'com.android.calculator2']);
+  assert.equal(getFocusBlockRemainingMinutes(state, nowMs), 60);
+  assert.equal(getStrictShieldRemainingMinutes(state, nowMs), 30);
+});
+
+test('Strict Mode Cool-Off delays disabling Device Owner or shields until wait elapses and supports cancel', () => {
+  const nowMs = 1_700_000_000_000;
+  let state = createInitialKioskState();
+
+  const delayRes = setCoolOffDelayMinutes(state, 15, '10:00:00', nowMs);
+  assert.equal(delayRes.ok, true);
+  state = delayRes.nextState;
+  assert.equal(state.coolOffDelayMinutes, 15);
+
+  // Attempting to weaken shield queues a pending cool-off request and logs an Ally alert
+  const shieldReq = requestToggleBlockerShield(state, 'blockShortFormFeeds', false, '10:01:00', nowMs);
+  assert.equal(shieldReq.ok, false);
+  assert.equal(shieldReq.pending, true);
+  state = shieldReq.nextState;
+  assert.equal(state.blockerShields.blockShortFormFeeds, true);
+  assert.ok(state.pendingProtectionDisable);
+  assert.ok(getPendingCoolOffRemainingSeconds(state, nowMs) >= 14 * 60);
+  assert.equal(state.allyAlertLog[0]?.category, 'cool_off');
+
+  // Cannot complete before cool-off finishes
+  const premature = completePendingCoolOffIfReady(state, '10:05:00', nowMs + 4 * 60_000);
+  assert.equal(premature.ok, false);
+
+  // Cancelling keeps protection intact
+  const cancelled = cancelPendingCoolOff(state, '10:05:10');
+  assert.equal(cancelled.pendingProtectionDisable, null);
+  assert.equal(cancelled.blockerShields.blockShortFormFeeds, true);
+
+  // Queue Device Owner disable and complete after cool-off elapses
+  const doReq = requestDeviceOwnerToggle(cancelled, false, '10:06:00', nowMs);
+  assert.equal(doReq.ok, false);
+  assert.equal(doReq.pending, true);
+  const completed = completePendingCoolOffIfReady(doReq.nextState, '10:22:00', nowMs + 16 * 60_000);
+  assert.equal(completed.ok, true);
+  assert.equal(completed.nextState.isDeviceOwner, false);
+  assert.equal(completed.nextState.pendingProtectionDisable, null);
+});
+
+test('Accountability Ally records uninstall, panic, and tamper alerts and formats digest cleanly', () => {
+  const nowMs = 1_700_000_000_000;
+  let state = createInitialKioskState();
+  state = updateAllyConfig(state, {
+    name: 'Sam\u0007',
+    contact: 'sam@example.com',
+    notifyOnTamper: true,
+    notifyOnCoolOff: true,
+  });
+  assert.equal(state.allyConfig.name, 'Sam');
+
+  // Unauthorized uninstall attempt logs an Ally alert
+  state = attemptUninstallApp(state, 'com.kiosk.launcher', '11:00:00', nowMs);
+  assert.equal(state.allyAlertLog[0]?.category, 'uninstall');
+  assert.equal(state.allyAlertLog[0]?.severity, 'high');
+
+  // Emergency panic logs an Ally alert
+  state = triggerPanicLockdown(state, 15, '11:01:00', nowMs + 1000);
+  assert.equal(state.allyAlertLog[0]?.category, 'panic');
+
+  const digest = formatAllyDigestText(state);
+  assert.ok(digest.includes('Sam (sam@example.com)'));
+  assert.ok(digest.includes('UNINSTALL'));
+  assert.ok(digest.includes('PANIC'));
+
+  const cleared = clearAllyAlertLog(state, '11:02:00');
+  assert.equal(cleared.allyAlertLog.length, 0);
 });
 

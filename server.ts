@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,14 @@ import {
   dailyPromptResponseSchema,
 } from './src/utils/validation.js';
 import { verifyTurnstileChallenge } from './src/utils/turnstile.js';
+import {
+  buildProblemDetails,
+  type BuildProblemDetailsInput,
+} from './src/shared/api/problemDetails.js';
+import {
+  extractBearerToken,
+  verifyFirebaseIdToken,
+} from './src/utils/firebaseTokenAuth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,6 +58,18 @@ function getClientKey(req: Request): string {
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
+function sendProblem(
+  req: Request,
+  res: Response,
+  options: Omit<BuildProblemDetailsInput, 'instance'>
+): void {
+  const problem = buildProblemDetails({
+    ...options,
+    instance: req.originalUrl || req.path,
+  });
+  res.status(problem.status).type('application/problem+json').json(problem);
+}
+
 function applyRateLimitHeaders(res: Response, result: RateLimitResult): void {
   res.setHeader('RateLimit-Limit', String(result.limit));
   res.setHeader('RateLimit-Remaining', String(result.remaining));
@@ -67,7 +87,12 @@ function createRateLimitMiddleware(
     const result = limiter.consume(getClientKey(req));
     applyRateLimitHeaders(res, result);
     if (!result.allowed) {
-      res.status(429).json({ error: message });
+      sendProblem(req, res, {
+        status: 429,
+        title: 'Rate Limit Exceeded',
+        detail: message,
+        code: 'rate_limit_exceeded',
+      });
       return;
     }
     next();
@@ -142,8 +167,11 @@ async function createApp() {
     const rateResult = authVerifyLimiter.consume(clientKey);
     applyRateLimitHeaders(res, rateResult);
     if (!rateResult.allowed) {
-      res.status(429).json({
-        error: 'Too many verification attempts. Wait a minute and try again.',
+      sendProblem(req, res, {
+        status: 429,
+        title: 'Rate Limit Exceeded',
+        detail: 'Too many verification attempts. Wait a minute and try again.',
+        code: 'auth_rate_limited',
       });
       return;
     }
@@ -156,7 +184,12 @@ async function createApp() {
       remoteIp: clientKey,
     });
     if (!verification.ok) {
-      res.status(verification.status).json({ error: verification.error });
+      sendProblem(req, res, {
+        status: verification.status,
+        title: 'Bot Verification Failed',
+        detail: verification.error ?? 'Verification failed. Please try again.',
+        code: 'turnstile_failed',
+      });
       return;
     }
 
@@ -168,20 +201,43 @@ async function createApp() {
     const minuteResult = aiMinuteLimiter.consume(clientKey);
     applyRateLimitHeaders(res, minuteResult);
     if (!minuteResult.allowed) {
-      res.status(429).json({
-        error: 'Too many prompt requests. Wait a minute and try again.',
+      sendProblem(req, res, {
+        status: 429,
+        title: 'Rate Limit Exceeded',
+        detail: 'Too many prompt requests. Wait a minute and try again.',
+        code: 'ai_rate_limited',
       });
       return;
     }
 
     const rawBody = (req.body ?? {}) as Record<string, unknown>;
     if (typeof rawBody.website === 'string' && rawBody.website.trim().length > 0) {
-      res.status(400).json({ error: 'Automated submission rejected.' });
+      sendProblem(req, res, {
+        status: 400,
+        title: 'Automated Submission Rejected',
+        detail: 'Automated submission rejected.',
+        code: 'honeypot_rejected',
+      });
       return;
     }
 
+    let quotaKey = clientKey;
+    const bearerToken = extractBearerToken(req.header('authorization'));
     const turnstileSecret = process.env.TURNSTILE_SECRET_KEY?.trim();
-    if (turnstileSecret) {
+
+    if (bearerToken) {
+      const tokenCheck = await verifyFirebaseIdToken(bearerToken);
+      if (!tokenCheck.ok) {
+        sendProblem(req, res, {
+          status: tokenCheck.status,
+          title: tokenCheck.status === 401 ? 'Unauthorized' : 'Authentication Service Error',
+          detail: tokenCheck.error,
+          code: 'firebase_token_invalid',
+        });
+        return;
+      }
+      quotaKey = `uid:${tokenCheck.user.uid}`;
+    } else if (turnstileSecret) {
       const turnstileCheck = await verifyTurnstileChallenge({
         captchaToken: rawBody.captchaToken,
         honeypot: rawBody.website,
@@ -189,44 +245,61 @@ async function createApp() {
         remoteIp: clientKey,
       });
       if (!turnstileCheck.ok) {
-        res.status(turnstileCheck.status).json({ error: turnstileCheck.error });
+        sendProblem(req, res, {
+          status: turnstileCheck.status,
+          title: 'Verification Required',
+          detail: turnstileCheck.error ?? 'Complete verification or sign in to continue.',
+          code: 'turnstile_required',
+        });
         return;
       }
     }
 
-    const dailyResult = aiDailyQuota.consume(clientKey);
+    const dailyResult = aiDailyQuota.consume(quotaKey);
     if (!dailyResult.allowed) {
       res.setHeader('Retry-After', String(dailyResult.resetAfterSeconds));
-      res.status(429).json({
-        error:
+      sendProblem(req, res, {
+        status: 429,
+        title: 'Daily Prompt Quota Reached',
+        detail:
           dailyResult.reason === 'global_daily_cap'
             ? 'Daily AI prompt capacity has been reached. Please try again tomorrow.'
             : 'Daily AI prompt limit reached for this client. Please try again tomorrow.',
+        code: dailyResult.reason ?? 'daily_quota_exceeded',
       });
       return;
     }
 
     if (activeAiRequests >= MAX_CONCURRENT_AI_REQUESTS) {
       res.setHeader('Retry-After', '5');
-      res.status(503).json({
-        error: 'Prompt service is currently busy. Please retry in a few seconds.',
+      sendProblem(req, res, {
+        status: 503,
+        title: 'Service Busy',
+        detail: 'Prompt service is currently busy. Please retry in a few seconds.',
+        code: 'ai_concurrency_limit',
       });
       return;
     }
 
     const parsedBody = dailyPromptRequestSchema.safeParse(req.body ?? {});
     if (!parsedBody.success) {
-      res.status(400).json({
-        error: 'Invalid daily prompt context payload.',
+      sendProblem(req, res, {
+        status: 400,
+        title: 'Validation Failed',
+        detail: 'Invalid daily prompt context payload.',
+        code: 'invalid_prompt_payload',
       });
       return;
     }
 
     const ai = getGeminiClient();
     if (!ai) {
-      res.status(503).json({
-        error:
+      sendProblem(req, res, {
+        status: 503,
+        title: 'Service Unconfigured',
+        detail:
           'GEMINI_API_KEY is not configured. Configure it in Settings > Secrets to generate AI Daily Prompts.',
+        code: 'ai_not_configured',
       });
       return;
     }
@@ -315,21 +388,36 @@ async function createApp() {
 
       const rawText = (response.text ?? '').trim();
       if (!rawText) {
-        res.status(502).json({ error: 'Prompt service returned an empty response. Please try again.' });
+        sendProblem(req, res, {
+          status: 502,
+          title: 'Upstream Empty Response',
+          detail: 'Prompt service returned an empty response. Please try again.',
+          code: 'ai_empty_response',
+        });
         return;
       }
 
       const rawJson: unknown = JSON.parse(rawText);
       const parsedPrompt = dailyPromptResponseSchema.safeParse(rawJson);
       if (!parsedPrompt.success) {
-        res.status(502).json({ error: 'Unexpected prompt format returned from prompt service.' });
+        sendProblem(req, res, {
+          status: 502,
+          title: 'Unexpected Upstream Format',
+          detail: 'Unexpected prompt format returned from prompt service.',
+          code: 'ai_invalid_schema',
+        });
         return;
       }
 
       res.json(parsedPrompt.data);
     } catch (err: unknown) {
       if (timeoutController.signal.aborted) {
-        res.status(504).json({ error: 'AI prompt generation timed out. Please try again.' });
+        sendProblem(req, res, {
+          status: 504,
+          title: 'Gateway Timeout',
+          detail: 'AI prompt generation timed out. Please try again.',
+          code: 'ai_timeout',
+        });
         return;
       }
       const rawMessage = err instanceof Error ? err.message : '';
@@ -348,11 +436,47 @@ async function createApp() {
             ? 'AI prompt quota reached. Please try again later.'
             : 'Failed to generate AI Daily Prompt. Please try again.';
       console.error('Daily prompt generation error (status=%d)', status);
-      res.status(status).json({ error: safeMessage });
+      sendProblem(req, res, {
+        status,
+        title: status === 403 ? 'Upstream Access Denied' : status === 429 ? 'Upstream Quota Exceeded' : 'Prompt Generation Failed',
+        detail: safeMessage,
+        code: 'ai_generation_error',
+      });
     } finally {
       clearTimeout(timeoutId);
       activeAiRequests = Math.max(0, activeAiRequests - 1);
     }
+  });
+
+  app.use('/api', (req: Request, res: Response) => {
+    sendProblem(req, res, {
+      status: 404,
+      title: 'Endpoint Not Found',
+      detail: `No API route matches ${req.method} ${req.path}.`,
+      code: 'api_not_found',
+    });
+  });
+
+  app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {
+    const status =
+      typeof err === 'object' &&
+      err !== null &&
+      'status' in err &&
+      typeof (err as { status?: unknown }).status === 'number'
+        ? (err as { status: number }).status
+        : 500;
+    const isSyntax = err instanceof SyntaxError || status === 400;
+    const normalizedStatus = isSyntax ? 400 : status === 413 ? 413 : 500;
+    sendProblem(req, res, {
+      status: normalizedStatus,
+      detail:
+        normalizedStatus === 400
+          ? 'Malformed JSON request payload.'
+          : normalizedStatus === 413
+            ? 'Request payload exceeds maximum allowed size.'
+            : 'Unexpected internal server error.',
+      code: normalizedStatus === 400 ? 'invalid_json' : 'server_error',
+    });
   });
 
   if (process.env.NODE_ENV !== 'production') {

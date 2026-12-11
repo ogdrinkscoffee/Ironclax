@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   User,
   createUserWithEmailAndPassword,
+  deleteUser,
   getAuth,
   onAuthStateChanged,
   sendEmailVerification,
@@ -128,6 +129,13 @@ export async function signOutAccount(): Promise<void> {
   await signOut(auth);
 }
 
+export async function deleteCurrentUserAccount(): Promise<void> {
+  if (!auth.currentUser) {
+    throw new Error('No signed-in user.');
+  }
+  await deleteUser(auth.currentUser);
+}
+
 export function formatFirebaseAuthError(error: unknown): string {
   const code =
     typeof error === 'object' && error !== null && 'code' in error
@@ -154,6 +162,8 @@ export function formatFirebaseAuthError(error: unknown): string {
       return 'Google Sign-In window was closed before completing.';
     case 'auth/popup-blocked':
       return 'Browser blocked the Google Sign-In popup. Allow popups for this site and try again.';
+    case 'auth/requires-recent-login':
+      return 'For security, please sign out and sign back in right before deleting your account.';
     case 'auth/network-request-failed':
       return 'Network error while contacting authentication service.';
     default:

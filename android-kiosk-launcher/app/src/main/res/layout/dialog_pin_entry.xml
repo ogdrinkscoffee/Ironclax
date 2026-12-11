@@ -59,7 +59,7 @@
             android:inputType="textPassword"
             android:maxLength="50"
             android:maxLines="1"
-            android:minHeight="42dp"
+            android:minHeight="48dp"
             android:scrollHorizontally="true"
             android:singleLine="true"
             android:textAlignment="viewStart"

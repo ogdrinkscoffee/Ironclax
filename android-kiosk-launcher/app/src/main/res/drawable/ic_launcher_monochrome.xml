@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Single-colour layer used by Android 13+ themed icons. -->
+<!-- Single-colour layer used by Android 13+ Material You themed icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -8,22 +8,22 @@
     <group
         android:pivotX="256"
         android:pivotY="256"
-        android:scaleX="0.86"
-        android:scaleY="0.86">
+        android:scaleX="0.78"
+        android:scaleY="0.78">
         <path
             android:fillColor="#00000000"
+            android:pathData="M256,98L130,148v100c0,86 54,160 126,184c72,-24 126,-98 126,-184v-100L256,98z"
             android:strokeColor="#FFFFFF"
-            android:strokeWidth="24"
             android:strokeLineJoin="round"
-            android:pathData="M256,96L128,148v98c0,85.5 54.6,160.9 128,186c73.4,-25.1 128,-100.5 128,-186v-98L256,96z" />
+            android:strokeWidth="24" />
         <path
             android:fillColor="#00000000"
+            android:pathData="M218,242v-28c0,-21 17,-38 38,-38s38,17 38,38v28"
             android:strokeColor="#FFFFFF"
-            android:strokeWidth="24"
             android:strokeLineCap="round"
-            android:pathData="M220,236v-28c0,-19.9 16.1,-36 36,-36s36,16.1 36,36v28" />
+            android:strokeWidth="22" />
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M218,232h76a22,22 0 0 1 22,22v52a22,22 0 0 1 -22,22h-76a22,22 0 0 1 -22,-22v-52a22,22 0 0 1 22,-22z" />
+            android:pathData="M212,238h88a20,20 0 0 1 20,20v58a20,20 0 0 1 -20,20h-88a20,20 0 0 1 -20,-20v-58a20,20 0 0 1 20,-20z" />
     </group>
 </vector>

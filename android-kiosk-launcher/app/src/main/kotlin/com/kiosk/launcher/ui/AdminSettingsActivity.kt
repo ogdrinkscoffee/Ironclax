@@ -239,6 +239,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private lateinit var cloudRefreshVerifyButton: MaterialButton
     private lateinit var cloudSyncNowButton: MaterialButton
     private lateinit var cloudSignOutButton: MaterialButton
+    private lateinit var cloudPrivacyButton: MaterialButton
+    private lateinit var cloudDeleteAccountButton: MaterialButton
 
     // In-App Updates
     private lateinit var updateStatus: TextView
@@ -517,6 +519,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         cloudRefreshVerifyButton = findViewById(R.id.cloudRefreshVerifyButton)
         cloudSyncNowButton = findViewById(R.id.cloudSyncNowButton)
         cloudSignOutButton = findViewById(R.id.cloudSignOutButton)
+        cloudPrivacyButton = findViewById(R.id.cloudPrivacyButton)
+        cloudDeleteAccountButton = findViewById(R.id.cloudDeleteAccountButton)
         setupCloudSyncUi()
 
         setupAdminWindowUi()
@@ -753,17 +757,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     }
 
     private fun applyResponsiveWidth() {
-        val content = findViewById<View>(R.id.adminContent)
-        content.post {
-            val maxPx = resources.getDimensionPixelSize(R.dimen.si_max_content_width)
-            val widthPx = resources.displayMetrics.widthPixels
-            val params = content.layoutParams
-            val target = min(widthPx, maxPx)
-            if (params.width != target) {
-                params.width = target
-                content.layoutParams = params
-            }
-        }
+        applyResponsiveMaxWidth(findViewById(R.id.adminContent), R.dimen.si_max_content_width)
+        applyResponsiveMaxWidth(findViewById(R.id.adminBottomNavRow), R.dimen.si_max_content_width)
     }
 
     // --------------------------------------------------- 5-section bottom navigation
@@ -1206,6 +1201,46 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             toast(getString(R.string.cloud_signed_out_toast))
             renderCloudSync()
         }
+
+        cloudPrivacyButton.setOnClickListener {
+            it.hapticLightTap()
+            showPrivacyPolicyDialog()
+        }
+
+        cloudDeleteAccountButton.setOnClickListener {
+            it.hapticReject()
+            confirmDeleteAccount()
+        }
+    }
+
+    private fun showPrivacyPolicyDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.privacy_policy_title)
+            .setMessage(R.string.privacy_policy_body)
+            .setPositiveButton(R.string.done) { d, _ -> d.dismiss() }
+            .show()
+    }
+
+    private fun confirmDeleteAccount() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.cloud_delete_account_confirm_title)
+            .setMessage(R.string.cloud_delete_account_confirm_msg)
+            .setNegativeButton(R.string.cancel) { d, _ ->
+                d.dismiss()
+            }
+            .setPositiveButton(R.string.cloud_delete_account_confirm_action) { d, _ ->
+                d.dismiss()
+                cloudSync.deleteAccountAndData { ok, err ->
+                    if (isFinishing || isDestroyed) return@deleteAccountAndData
+                    if (ok) {
+                        toast(getString(R.string.cloud_delete_account_success))
+                    } else {
+                        toast(err ?: getString(R.string.cloud_delete_account_failed))
+                    }
+                    renderCloudSync()
+                }
+            }
+            .show()
     }
 
     private fun renderCloudSync() {
@@ -1221,6 +1256,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         cloudRefreshVerifyButton.isEnabled = !busy
         cloudSyncNowButton.isEnabled = !busy && user?.isEmailVerified == true
         cloudSignOutButton.isEnabled = !busy
+        cloudDeleteAccountButton.isEnabled = !busy && user != null
+        cloudDeleteAccountButton.visibility = if (user != null) View.VISIBLE else View.GONE
 
         if (!err.isNullOrBlank()) {
             cloudSyncError.text = err
@@ -1740,10 +1777,15 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private fun setupHomeLayoutUi() {
         manageFoldersButton.setOnClickListener { showManageFoldersDialog() }
         reorderHomeIconsButton.setOnClickListener {
-            toast(getString(R.string.reorder_icons_hint))
-            startActivity(
-                Intent(this, KioskLauncherActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            HomeItemsReorderDialog.showFromRepo(
+                context = this,
+                prefs = prefs,
+                appsRepo = appRepo,
+                isStillAlive = { !isFinishing && !isDestroyed },
+                onChanged = {
+                    prefs.logPolicy(getString(R.string.log_home_icons_reordered))
+                    renderLogs()
+                }
             )
         }
     }
@@ -2766,8 +2808,29 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             row.findViewById<ImageView>(R.id.toggleIcon).setImageDrawable(entry.icon)
             row.findViewById<TextView>(R.id.toggleLabel).text = entry.label
 
-            val allowedForRow = isRowAllowed(entry.packageName)
             val passwordCheck = row.findViewById<MaterialCheckBox>(R.id.requirePasswordCheck)
+            val mindfulPauseButton = row.findViewById<MaterialButton>(R.id.mindfulPauseButton)
+
+            fun updateMindfulPauseText() {
+                val secs = prefs.mindfulPauseSeconds(entry.packageName)
+                mindfulPauseButton.text = if (secs > 0) {
+                    getString(R.string.mindful_pause_chip_fmt, secs)
+                } else {
+                    getString(R.string.mindful_pause_chip_off)
+                }
+            }
+            updateMindfulPauseText()
+            val pauseVisible = prefs.allowAllApps || allowedForRow
+            mindfulPauseButton.visibility = if (pauseVisible) View.VISIBLE else View.GONE
+            mindfulPauseButton.setOnClickListener {
+                it.hapticTick()
+                val currentSecs = prefs.mindfulPauseSeconds(entry.packageName)
+                val nextSecs = com.kiosk.launcher.admin.MindfulPausePolicy.cycleNext(currentSecs)
+                prefs.setMindfulPauseSeconds(entry.packageName, nextSecs)
+                updateMindfulPauseText()
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
+            }
+
             passwordCheck.setOnCheckedChangeListener(null)
             passwordCheck.isChecked = prefs.isAppPasswordRequired(entry.packageName)
             val passwordEnabled = prefs.allowAllApps || prefs.isAllowlistedAnywhere(entry.packageName)
@@ -2793,6 +2856,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                     prefs.allowAllApps || prefs.isAllowlistedAnywhere(entry.packageName)
                 passwordCheck.isEnabled = nextPasswordEnabled
                 passwordCheck.alpha = if (nextPasswordEnabled) 1f else 0.45f
+                val nextPauseVisible = prefs.allowAllApps || isRowAllowed(entry.packageName)
+                mindfulPauseButton.visibility = if (nextPauseVisible) View.VISIBLE else View.GONE
                 updateAppsSummaryHint(installed)
                 policy.applyPolicy()
                 CloudSyncManager.scheduleSyncIfSignedIn(this)

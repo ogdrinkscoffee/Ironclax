@@ -34,21 +34,21 @@
 
             <ImageButton
                 android:id="@+id/notePin"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/pin_note"
-                android:padding="10dp"
+                android:padding="12dp"
                 android:src="@android:drawable/star_off"
                 app:tint="@color/text_secondary" />
 
             <ImageButton
                 android:id="@+id/noteDelete"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/delete"
-                android:padding="10dp"
+                android:padding="12dp"
                 android:src="@android:drawable/ic_menu_close_clear_cancel"
                 app:tint="@color/text_secondary" />
         </LinearLayout>

@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n/LocaleProvider';
+import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
 import { EASE_SETTLE, SPRING_MODAL } from './MotionPrimitives';
 import { TURNSTILE_SITE_KEY, TurnstileChallenge } from './TurnstileChallenge';
 
@@ -68,6 +69,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState('');
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -78,16 +80,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialMode]);
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !authBusy) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [open, authBusy, onClose]);
+  const handleEscapeClose = useCallback(() => {
+    if (!authBusy) {
+      onClose();
+    }
+  }, [authBusy, onClose]);
+
+  useDialogFocusTrap(open, dialogRef, handleEscapeClose);
 
   const switchMode = (nextMode: AuthModalMode) => {
     setMode(nextMode);
@@ -197,6 +196,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
         >
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -212,7 +213,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={onClose}
               disabled={authBusy}
               aria-label={tr('Close dialog')}
-              className="absolute end-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-white"
+              className="absolute end-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -268,7 +269,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <span>{tr('Continue with Google')}</span>
                 </button>
 
-                <div className="my-4 flex items-center gap-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <div className="my-4 flex items-center gap-3 text-[11px] font-medium text-slate-600 dark:text-slate-400">
                   <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" aria-hidden="true" />
                   <span>{tr('or use email and password')}</span>
                   <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" aria-hidden="true" />

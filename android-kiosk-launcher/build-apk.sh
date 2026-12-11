@@ -4,7 +4,7 @@ set -euo pipefail
 if [ -x "./gradlew" ]; then
   GRADLE=./gradlew
 elif command -v gradle >/dev/null 2>&1; then
-  gradle wrapper --gradle-version 8.9
+  gradle wrapper --gradle-version 8.11.1
   GRADLE=./gradlew
 else
   echo "Neither ./gradlew nor system gradle found. Open android-kiosk-launcher in Android Studio or push to GitHub to run .github/workflows/main.yml."

@@ -264,7 +264,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'email', 'displayName', 'lastActiveDeviceId', 'updatedAt'
         ]);
-      allow delete: if false;
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
 
       match /devices/{deviceId} {
         allow get: if isValidId(userId) && isValidId(deviceId) && isVerifiedOwner(userId);
@@ -338,7 +338,7 @@ service cloud.firestore {
             'cleanCheckInDates', 'urgeVictories', 'whyIStarted', 'focusSessions',
             'habits', 'tasks', 'goals', 'notes', 'lastUpdatedSource', 'updatedAt'
           ]);
-        allow delete: if false;
+        allow delete: if isValidId(userId) && isValidId(profileId) && isVerifiedOwner(userId);
       }
     }
   }

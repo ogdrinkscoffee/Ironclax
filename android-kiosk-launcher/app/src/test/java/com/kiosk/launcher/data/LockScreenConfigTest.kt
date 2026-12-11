@@ -106,4 +106,25 @@ class LockScreenConfigTest {
         assertEquals(LockCardStyle.FROSTED, LockCardStyle.fromId("bad"))
         assertEquals(LockCornerStyle.ROUNDED, LockCornerStyle.fromId("bad"))
     }
+
+    @Test
+    fun `contrastingInkFor satisfies WCAG AA contrast across every LockAccent including Snow`() {
+        LockAccent.entries.forEach { accent ->
+            val ink = LockScreenConfig.contrastingInkFor(accent.colorArgb)
+            val ratio = LockScreenConfig.contrastRatio(ink, accent.colorArgb)
+            assertTrue(
+                "Expected >= 4.5:1 contrast for ${accent.id}, got $ratio",
+                ratio >= 4.5
+            )
+        }
+        assertEquals(0xFF0F172A.toInt(), LockScreenConfig.contrastingInkFor(LockAccent.SNOW.colorArgb))
+        assertEquals(0xFF0F172A.toInt(), LockScreenConfig.contrastingInkFor(LockAccent.AMBER.colorArgb))
+
+        val translucentSnow = LockScreenConfig.compositeOver(
+            0x26F8FAFC,
+            LockTheme.MIDNIGHT.endArgb
+        )
+        assertEquals(0xFFFFFFFF.toInt(), LockScreenConfig.contrastingInkFor(translucentSnow))
+        assertTrue(LockScreenConfig.contrastRatio(0xFFFFFFFF.toInt(), translucentSnow) >= 4.5)
+    }
 }

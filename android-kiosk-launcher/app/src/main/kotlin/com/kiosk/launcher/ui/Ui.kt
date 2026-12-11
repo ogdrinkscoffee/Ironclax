@@ -1,9 +1,11 @@
 package com.kiosk.launcher.ui
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Build
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -24,7 +26,76 @@ internal fun Context.dp(value: Int): Int = (value * resources.displayMetrics.den
 internal fun Context.colorOf(resId: Int): Int = ContextCompat.getColor(this, resId)
 
 /**
- * Typography and 60fps spatial motion system for Ironclax OS.
+ * Returns true when the OS animator duration scale is set to zero (reduced motion).
+ */
+internal fun Context.isReducedMotionEnabled(): Boolean {
+    val scale = runCatching {
+        Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+    }.getOrDefault(1f)
+    return scale <= 0f
+}
+
+/**
+ * Contextual native haptic cues that gracefully degrade to supported constants on older APIs.
+ */
+internal fun View.hapticConfirm() {
+    val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        HapticFeedbackConstants.CONFIRM
+    } else {
+        HapticFeedbackConstants.VIRTUAL_KEY
+    }
+    performHapticFeedback(code)
+}
+
+internal fun View.hapticReject() {
+    val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        HapticFeedbackConstants.REJECT
+    } else {
+        HapticFeedbackConstants.LONG_PRESS
+    }
+    performHapticFeedback(code)
+}
+
+internal fun View.hapticTick() {
+    val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+        HapticFeedbackConstants.CLOCK_TICK
+    } else {
+        HapticFeedbackConstants.KEYBOARD_TAP
+    }
+    performHapticFeedback(code)
+}
+
+internal fun View.hapticLightTap() {
+    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+}
+
+/**
+ * Modern Android 14+ close transition honoring system reduced-motion settings.
+ */
+@Suppress("DEPRECATION")
+internal fun Activity.finishWithFadeTransition() {
+    finish()
+    if (isReducedMotionEnabled()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        } else {
+            overridePendingTransition(0, 0)
+        }
+        return
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        overrideActivityTransition(
+            Activity.OVERRIDE_TRANSITION_CLOSE,
+            android.R.anim.fade_in,
+            android.R.anim.fade_out
+        )
+    } else {
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+    }
+}
+
+/**
+ * Typography and 60/120fps spatial motion system for Ironclax OS.
  */
 internal object UiTypography {
     val DISPLAY: Typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -95,8 +166,8 @@ internal fun TextView.applyMonoTypography(bold: Boolean = false) {
 }
 
 /**
- * Hardware-accelerated 60fps tactile 3D press reaction (scaleX/scaleY/translationZ only)
- * for cards, tiles, and quick controls. Honors system animator scale.
+ * Hardware-accelerated compositor-only tactile press reaction (`scaleX`/`scaleY`/`translationZ`)
+ * honoring system reduced-motion preferences.
  */
 internal fun View.enable3DPressPhysics(
     pressedScale: Float = 0.97f,
@@ -106,6 +177,9 @@ internal fun View.enable3DPressPhysics(
         translationZ = context.dp(restingTranslationZ.roundToInt()).toFloat()
     }
     setOnTouchListener { v, event ->
+        if (v.context.isReducedMotionEnabled()) {
+            return@setOnTouchListener false
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 val anim = v.animate()
@@ -135,13 +209,20 @@ internal fun View.enable3DPressPhysics(
 
 /**
  * Staggers compositor-only entrance transitions (`alpha`, `translationY`, `scaleX/Y`)
- * across a list of visible 3D cards or section containers at 60fps.
+ * across visible cards or section containers, skipped immediately under reduced motion.
  */
 internal fun Context.animateEntrance3D(views: List<View>, baseDelayMs: Long = 24L) {
-    val scale = runCatching {
-        Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-    }.getOrDefault(1f)
-    if (scale <= 0f) return
+    if (isReducedMotionEnabled()) {
+        views.forEach { view ->
+            if (view.visibility == View.VISIBLE) {
+                view.alpha = 1f
+                view.translationY = 0f
+                view.scaleX = 1f
+                view.scaleY = 1f
+            }
+        }
+        return
+    }
 
     val offset = dp(12).toFloat()
     views.forEachIndexed { idx, view ->
@@ -172,7 +253,7 @@ internal fun applyTypographyHierarchy(root: View) {
 }
 
 /**
- * Enables Android 15 (API 35) edge-to-edge display while keeping the top bar clear of
+ * Enables API 35/36 edge-to-edge display while keeping the top bar clear of
  * the status bar/display cutout and the bottom scrollable/content view clear of the
  * navigation bar and IME.
  */
@@ -229,3 +310,23 @@ internal fun AppCompatActivity.applyEdgeToEdge(topView: View, bottomView: View) 
         insets
     }
 }
+
+/**
+ * Caps a container's width at [maxWidthDimen] while fitting narrower/split-screen windows cleanly.
+ */
+internal fun AppCompatActivity.applyResponsiveMaxWidth(view: View, maxWidthDimen: Int) {
+    view.post {
+        val parent = view.parent as? View ?: return@post
+        val available = parent.width - parent.paddingStart - parent.paddingEnd
+        val fallback = resources.displayMetrics.widthPixels
+        val effectiveAvailable = if (available > 0) available else fallback
+        val maxPx = resources.getDimensionPixelSize(maxWidthDimen)
+        val target = minOf(maxPx, effectiveAvailable)
+        val params = view.layoutParams ?: return@post
+        if (params.width != target) {
+            params.width = target
+            view.layoutParams = params
+        }
+    }
+}
+

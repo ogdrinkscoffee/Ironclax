@@ -6,6 +6,7 @@ import {
   Compass,
   Heading1,
   Heading2,
+  Info,
   Italic,
   List,
   ListOrdered,
@@ -16,6 +17,7 @@ import {
   Quote,
   RefreshCw,
   Search,
+  Sparkles,
   Strikethrough,
   Table,
   Trash2,
@@ -36,6 +38,8 @@ import { useI18n } from '../i18n/LocaleProvider';
 import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
 import { TURNSTILE_SITE_KEY, TurnstileChallenge } from './TurnstileChallenge';
 import { escapeHtml, sanitizeRichHtml } from '../utils/validation';
+import { auth, onAuthStateChanged } from '../firebase';
+import { extractApiErrorMessage } from '../shared/api/problemDetails';
 
 export interface DailyPromptContext {
   cleanStreakDays: number;
@@ -107,6 +111,8 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState('');
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+  const [hasFirebaseSession, setHasFirebaseSession] = useState<boolean>(() => Boolean(auth.currentUser));
+  const [aiDisclosureOpen, setAiDisclosureOpen] = useState(false);
   const [notesPage, setNotesPage] = useState(1);
   const editorRef = useRef<HTMLDivElement | null>(null);
   const aiAbortRef = useRef<AbortController | null>(null);
@@ -115,8 +121,14 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
 
   useEffect(() => {
     isMountedRef.current = true;
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (isMountedRef.current) {
+        setHasFirebaseSession(Boolean(user));
+      }
+    });
     return () => {
       isMountedRef.current = false;
+      unsubscribe();
       aiAbortRef.current?.abort();
     };
   }, []);
@@ -250,7 +262,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
       setTurnstileResetKey((k) => k + 1);
       return;
     }
-    if (TURNSTILE_SITE_KEY && !captchaToken) {
+    if (TURNSTILE_SITE_KEY && !captchaToken && !hasFirebaseSession) {
       setAiError(tr('Please complete the Turnstile verification challenge first.'));
       return;
     }
@@ -269,9 +281,16 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
     setAiLoading(true);
     setAiError(null);
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (auth.currentUser) {
+        const idToken = await auth.currentUser.getIdToken().catch(() => null);
+        if (idToken) {
+          headers.Authorization = `Bearer ${idToken}`;
+        }
+      }
       const response = await fetch('/api/notes/daily-prompt', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         signal: controller.signal,
         body: JSON.stringify({
           ...promptContext,
@@ -281,17 +300,19 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
         }),
       });
       const rawText = await response.text();
-      let data: Partial<AiDailyPrompt> & { error?: string } = {};
+      let data: Partial<AiDailyPrompt> & Record<string, unknown> = {};
       if (rawText) {
         try {
-          data = JSON.parse(rawText) as Partial<AiDailyPrompt> & { error?: string };
+          data = JSON.parse(rawText) as Partial<AiDailyPrompt> & Record<string, unknown>;
         } catch {
           data = {};
         }
       }
       if (!isMountedRef.current) return;
       if (!response.ok || !data.question) {
-        setAiError(data.error ?? tr('Request failed ({status}).', { status: response.status }));
+        setAiError(
+          extractApiErrorMessage(data, tr('Request failed ({status}).', { status: response.status }))
+        );
         return;
       }
       setAiPrompt({
@@ -353,26 +374,55 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
           className="flex flex-wrap items-center justify-between gap-3"
         >
           <div>
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-400">
-              <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{tr("AI Daily Prompt")}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-400">
+                <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{tr("AI Daily Prompt")}</span>
+              </div>
+              <span
+                className="inline-flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800 dark:border-sky-800/70 dark:bg-sky-950/60 dark:text-sky-300"
+                title={tr("AI-generated reflection prompt created by Gemini AI using your streak, habit rate, and goal titles.")}
+              >
+                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                <span>{tr("AI-generated")}</span>
+              </span>
+              <button
+                type="button"
+                aria-expanded={aiDisclosureOpen}
+                aria-label={tr("AI prompt transparency disclosure")}
+                title={tr("About AI-generated prompts")}
+                onClick={() => setAiDisclosureOpen((open) => !open)}
+                className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+              >
+                <Info className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               {tr("Suggests a tailored reflection question using your")}{' '}
               <span className="font-mono tabular-nums">{promptContext.cleanStreakDays}d</span> {tr("clean streak, habit rate (")}<span dir="ltr">{promptContext.todayHabitPercent}%</span>) {tr("and active goals.")}
             </p>
+            {aiDisclosureOpen && (
+              <p
+                role="note"
+                className="mt-2 rounded-lg border border-slate-200/90 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
+              >
+                {tr("EU AI Act Art. 50 disclosure: Prompt questions and starters are AI-generated by Gemini using your streak count, habit completion rate, goal titles, and recent note titles. Full journal entries are never sent, and you decide whether to save or edit any prompt.")}
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <TurnstileChallenge
-              honeypot={honeypot}
-              onHoneypotChange={setHoneypot}
-              onTokenChange={setCaptchaToken}
-              resetCounter={turnstileResetKey}
-              compact
-            />
+            {!hasFirebaseSession && (
+              <TurnstileChallenge
+                honeypot={honeypot}
+                onHoneypotChange={setHoneypot}
+                onTokenChange={setCaptchaToken}
+                resetCounter={turnstileResetKey}
+                compact
+              />
+            )}
             <motion.button
               type="submit"
-              disabled={aiLoading || (Boolean(TURNSTILE_SITE_KEY) && !captchaToken)}
+              disabled={aiLoading || (Boolean(TURNSTILE_SITE_KEY) && !captchaToken && !hasFirebaseSession)}
               whileTap={{ scale: 0.96 }}
               transition={{ duration: 0.12, ease: EASE_SETTLE }}
               className="min-h-10 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
@@ -411,8 +461,13 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
             transition={{ duration: 0.2, ease: EASE_SETTLE }}
             className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5"
           >
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {aiPrompt.focusTheme}{" "}{tr("· Connected to:")}{" "}{aiPrompt.goalReferenced}
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+              <span className="rounded bg-sky-100/80 px-1.5 py-0.5 font-semibold text-sky-800 dark:bg-sky-900/50 dark:text-sky-300">
+                {tr("AI-generated")}
+              </span>
+              <span>
+                {aiPrompt.focusTheme}{" "}{tr("· Connected to:")}{" "}{aiPrompt.goalReferenced}
+              </span>
             </div>
             <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
               {aiPrompt.question}
@@ -569,7 +624,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                       <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                         {note.title}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                         {tr(note.notebook)} · <span className="tabular-nums">{note.updatedAt}</span>
                       </div>
                     </button>
@@ -631,7 +686,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
       {/* Notion-Style Rich Editor */}
       <section className="surface overflow-hidden min-w-0">
         {!activeNote ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">{"\n            "}{tr("Select or create a note to start writing.")}{"\n          "}</div>
+          <div className="p-10 text-center text-sm text-slate-600 dark:text-slate-400">{"\n            "}{tr("Select or create a note to start writing.")}{"\n          "}</div>
         ) : (
           <>
             {/* Note Title & Metadata */}

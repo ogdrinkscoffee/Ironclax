@@ -8,6 +8,13 @@
     android:orientation="vertical"
     android:padding="20dp">
 
+    <LinearLayout
+        android:id="@+id/launcherContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center_horizontal"
+        android:orientation="vertical">
+
     <!-- Status strip -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -366,15 +373,34 @@
                 android:textSize="11sp" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/reorderHomeButton"
+                style="@style/Widget.IronclaxOS.Button.Outlined"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:contentDescription="@string/reorder_icons_button"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:paddingStart="12dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="6dp"
+                android:text="@string/action_reorder"
+                android:textSize="11sp"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/openBrowserHomeButton"
                 style="@style/Widget.IronclaxOS.Button.Outlined"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:minWidth="0dp"
-                android:minHeight="34dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:paddingStart="12dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="6dp"
                 android:text="@string/action_browser"
                 android:textSize="11sp"
                 android:visibility="gone" />
@@ -451,7 +477,7 @@
             android:id="@+id/focusButton"
             style="@style/Widget.IronclaxOS.Button.Outlined"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/action_focus" />
 
@@ -459,7 +485,7 @@
             android:id="@+id/adminButton"
             style="@style/Widget.IronclaxOS.Button.Outlined"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:text="@string/action_admin" />
@@ -468,11 +494,12 @@
             android:id="@+id/panicButton"
             style="@style/Widget.IronclaxOS.Button"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:backgroundTint="@color/danger"
             android:text="@string/action_panic"
             android:textColor="@color/white" />
+    </LinearLayout>
     </LinearLayout>
 </LinearLayout>

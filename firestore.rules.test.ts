@@ -22,7 +22,8 @@ test('firestore.rules enforces global default-deny and verified email ownership'
   assert.match(rulesContent, /request\.auth != null/);
   assert.match(rulesContent, /request\.auth\.token\.email_verified == true/);
   assert.match(rulesContent, /request\.auth\.uid == userId/);
-  assert.match(rulesContent, /allow delete: if false;/);
+  assert.match(rulesContent, /allow delete: if isValidId\(userId\) && isVerifiedOwner\(userId\);/);
+  assert.match(rulesContent, /allow delete: if isValidId\(userId\) && isValidId\(profileId\) && isVerifiedOwner\(userId\);/);
 });
 
 test('firestore.rules validates Dirty Dozen invariants: IDs, immutable fields, request.time, and field allowlists', () => {

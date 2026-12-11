@@ -936,4 +936,37 @@
     <string name="cloud_error_too_many_requests">Too many attempts. Please wait a minute and try again.</string>
     <string name="cloud_error_email_disabled">Email/Password sign-in is disabled in Firebase Authentication Console.</string>
     <string name="cloud_auth_failed">Authentication failed. Please try again.</string>
+
+    <!-- Single-tap home layout reordering (WCAG 2.5.7) -->
+    <string name="action_reorder">Reorder</string>
+    <string name="reorder_dialog_title">Reorder home icons</string>
+    <string name="reorder_dialog_desc">Use the up or down arrows to rearrange apps and folders with a single tap.</string>
+    <string name="reorder_move_earlier">Move earlier</string>
+    <string name="reorder_move_later">Move later</string>
+    <string name="reorder_empty">No allowed apps or folders to reorder yet.</string>
+    <string name="reorder_folder_count_fmt">Folder · %1$d apps</string>
+    <string name="log_home_icons_reordered">Home grid order updated</string>
+
+    <!-- Mindful Launch Pause -->
+    <string name="mindful_pause_chip_off">Pause: Off</string>
+    <string name="mindful_pause_chip_fmt">Pause: %1$ds</string>
+    <string name="mindful_pause_dialog_title">Take a Mindful Breath</string>
+    <string name="mindful_pause_subtitle">Intentional Launch Friction</string>
+    <string name="mindful_pause_why_heading">Why you started</string>
+    <string name="mindful_pause_why_default">Pause for a moment and reflect: Is opening this application intentional right now?</string>
+    <string name="mindful_pause_wait_fmt">Wait %1$ds</string>
+    <string name="mindful_pause_ready">Ready</string>
+    <string name="mindful_pause_open_now">Open App</string>
+
+    <!-- Privacy Policy &amp; Account Deletion -->
+    <string name="privacy_terms_action">Privacy &amp; Terms</string>
+    <string name="privacy_policy_title">Privacy Policy &amp; Security</string>
+    <string name="privacy_policy_body">Ironclax OS operates under a strict Local-First, Zero-Telemetry architecture:\n\n1. Device Ownership &amp; Local Enforcement: Your PINs, application rules, scheduled downtime, habits, tasks, and private notes are stored directly on your device. The launcher enforces kiosk mode and tamper protections entirely offline.\n\n2. Local Encryption: Sensitive identifiers and tokens are encrypted locally with AES-256-GCM using the hardware-backed Android Keystore.\n\n3. Cloud Sync: Connecting your account is completely optional. If signed in, policies and self-improvement logs are securely synchronized with Google Cloud Firestore solely to allow dashboard management from your personal computer.\n\n4. AI &amp; Privacy: Journal prompt suggestions on the web companion are generated on-demand without training on your personal entries.\n\n5. Self-Service Deletion: You have the right to permanently purge your cloud account and all synced devices at any time using the Delete Account option below.</string>
+    <string name="cloud_delete_account">Delete Account &amp; Data</string>
+    <string name="cloud_delete_account_confirm_title">Delete Account &amp; Cloud Data?</string>
+    <string name="cloud_delete_account_confirm_msg">This will permanently delete your account, synced device records, and cloud growth logs from the server. Local kiosk enforcement on this device will remain active.</string>
+    <string name="cloud_delete_account_confirm_action">Delete Everything</string>
+    <string name="cloud_delete_account_success">Your cloud account and all synced data have been permanently deleted.</string>
+    <string name="cloud_delete_account_failed">Could not delete account. Please check your connection and try again.</string>
+    <string name="cloud_delete_account_recent_login">For your security, please sign out and sign back in before deleting your account.</string>
 </resources>

@@ -9,4 +9,6 @@
     <dimen name="si_day_cell_height">52dp</dimen>
     <dimen name="si_day_cell_gap">5dp</dimen>
     <dimen name="si_day_cell_text">14sp</dimen>
+    <dimen name="launcher_max_content_width">960dp</dimen>
+    <dimen name="lock_card_max_width">560dp</dimen>
 </resources>

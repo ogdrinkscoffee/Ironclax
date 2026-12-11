@@ -42,13 +42,23 @@ class DiagnosticsActivity : AppCompatActivity() {
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
         toolbar.setNavigationOnClickListener { finish() }
-        applyEdgeToEdge(toolbar, findViewById(R.id.diagnosticsScroll))
+        val bottomBar = findViewById<android.view.View>(R.id.diagnosticsBottomBar)
+        applyEdgeToEdge(toolbar, bottomBar)
+        applyResponsiveMaxWidth(findViewById(R.id.diagnosticsContent), R.dimen.si_max_content_width)
+        applyResponsiveMaxWidth(findViewById(R.id.diagnosticsBottomInner), R.dimen.si_max_content_width)
 
         reportView = findViewById(R.id.diagnosticsReport)
 
-        findViewById<android.view.View>(R.id.diagnosticsRefresh).setOnClickListener { render() }
-        findViewById<android.view.View>(R.id.diagnosticsCopy).setOnClickListener { copyReport() }
+        findViewById<android.view.View>(R.id.diagnosticsRefresh).setOnClickListener {
+            it.hapticTick()
+            render()
+        }
+        findViewById<android.view.View>(R.id.diagnosticsCopy).setOnClickListener {
+            it.hapticConfirm()
+            copyReport()
+        }
         findViewById<android.view.View>(R.id.diagnosticsExport).setOnClickListener {
+            it.hapticLightTap()
             createFile.launch(getString(R.string.diagnostics_file_name_fmt, fileNameFormat.format(Date())))
         }
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   AllowedAppConfig,
   DEFAULT_ADMIN_RESTRICTIONS,
+  DEFAULT_ALLY_CONFIG,
   DEFAULT_BLOCKER_SHIELDS,
   DEFAULT_DOWNTIME_SCHEDULE,
   DEFAULT_HARDWARE_LOCKS,
@@ -10,7 +11,12 @@ import {
   MIN_ADMIN_PIN_LENGTH,
   syncAllowedAppsMap,
 } from './kioskEngine';
-import type { KioskState } from './kioskEngine';
+import type {
+  AllyAlertEntry,
+  CoolOffDelayMinutes,
+  KioskState,
+  PendingProtectionDisable,
+} from './kioskEngine';
 import type { SelfImprovementState } from './selfImprovementEngine';
 
 const CONTROL_CHARS_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
@@ -430,6 +436,32 @@ const policyEventSchema = z.object({
   outcome: z.enum(['enforced', 'blocked', 'allowed', 'info']).catch('info'),
 });
 
+const allyAlertSchema = z.object({
+  id: z.string().trim().min(1).max(80).transform(stripControlChars),
+  timestamp: z.string().trim().max(30).transform(stripControlChars),
+  createdAtMs: z.coerce.number().int().min(0).catch(0),
+  category: z.enum(['tamper', 'uninstall', 'cool_off', 'panic']).catch('tamper'),
+  severity: z.enum(['high', 'medium', 'info']).catch('medium'),
+  summary: z.string().trim().min(1).max(400).transform(stripControlChars),
+});
+
+const pendingProtectionDisableSchema = z.object({
+  id: z.string().trim().min(1).max(80).transform(stripControlChars),
+  actionType: z.enum(['disable_device_owner', 'weaken_shield', 'disable_dns']),
+  shieldKey: z
+    .enum([
+      'disablePornOnBrowsers',
+      'blockInAppBrowsers',
+      'blockAllInAppBrowsers',
+      'blockUnsupportedBrowsers',
+      'blockShortFormFeeds',
+    ])
+    .optional(),
+  label: z.string().trim().min(1).max(160).transform(stripControlChars),
+  requestedAtMs: z.coerce.number().int().min(0),
+  readyAtMs: z.coerce.number().int().min(0),
+});
+
 function sanitizeStringArray(raw: unknown, maxItems: number, maxLen: number, fallback: string[]): string[] {
   if (!Array.isArray(raw)) return fallback;
   return Array.from(
@@ -528,6 +560,32 @@ export function parseStoredKioskPayload(raw: unknown, fallback: KioskState): Kio
     }
   }
 
+  const allyAlertLog: AllyAlertEntry[] = [];
+  if (Array.isArray(obj.allyAlertLog)) {
+    for (const item of obj.allyAlertLog) {
+      if (allyAlertLog.length >= 30) break;
+      const p = allyAlertSchema.safeParse(item);
+      if (p.success) allyAlertLog.push(p.data);
+    }
+  }
+
+  const profileParsed = z.enum(['work', 'study', 'deep_detox']).safeParse(obj.activeProfile);
+  const rawDelay = Number(obj.coolOffDelayMinutes);
+  const coolOffDelayMinutes: CoolOffDelayMinutes =
+    rawDelay === 0 || rawDelay === 5 || rawDelay === 15 || rawDelay === 60
+      ? rawDelay
+      : fallback.coolOffDelayMinutes;
+
+  const pendingParsed = pendingProtectionDisableSchema.safeParse(obj.pendingProtectionDisable);
+  const pendingProtectionDisable: PendingProtectionDisable | null = pendingParsed.success
+    ? pendingParsed.data
+    : null;
+
+  const allyRaw =
+    obj.allyConfig && typeof obj.allyConfig === 'object' && !Array.isArray(obj.allyConfig)
+      ? (obj.allyConfig as Record<string, unknown>)
+      : {};
+
   const allowedDomains = sanitizeStringArray(obj.allowedDomains, 120, 160, fallback.allowedDomains);
   const allowedPackages = sanitizeStringArray(
     obj.allowedPackages,
@@ -553,6 +611,28 @@ export function parseStoredKioskPayload(raw: unknown, fallback: KioskState): Kio
         ? stripControlChars(obj.singleAppPackage).trim().slice(0, 160) || null
         : fallback.singleAppPackage,
     kioskTitle: titleParsed.success ? titleParsed.data : fallback.kioskTitle,
+    activeProfile: profileParsed.success ? profileParsed.data : null,
+    coolOffDelayMinutes,
+    pendingProtectionDisable,
+    allyConfig: {
+      name:
+        typeof allyRaw.name === 'string'
+          ? stripControlChars(allyRaw.name).slice(0, 80)
+          : DEFAULT_ALLY_CONFIG.name,
+      contact:
+        typeof allyRaw.contact === 'string'
+          ? stripControlChars(allyRaw.contact).slice(0, 120)
+          : DEFAULT_ALLY_CONFIG.contact,
+      notifyOnTamper:
+        typeof allyRaw.notifyOnTamper === 'boolean'
+          ? allyRaw.notifyOnTamper
+          : DEFAULT_ALLY_CONFIG.notifyOnTamper,
+      notifyOnCoolOff:
+        typeof allyRaw.notifyOnCoolOff === 'boolean'
+          ? allyRaw.notifyOnCoolOff
+          : DEFAULT_ALLY_CONFIG.notifyOnCoolOff,
+    },
+    allyAlertLog,
     adminRestrictions: {
       DISALLOW_SAFE_BOOT:
         typeof arRaw.DISALLOW_SAFE_BOOT === 'boolean'

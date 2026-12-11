@@ -74,6 +74,8 @@ class SelfImprovementActivity : AppCompatActivity() {
     private lateinit var timerBar: LinearProgressIndicator
     private lateinit var focusIntentionInput: EditText
     private lateinit var timerStartButton: MaterialButton
+    private lateinit var thumbLogCleanButton: MaterialButton
+    private lateinit var thumbFocusToggleButton: MaterialButton
 
     private lateinit var urgePanel: View
     private lateinit var urgeCountdown: TextView
@@ -112,6 +114,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                 repo.recordFocusSession(completedMins)
                 CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                 toast(getString(R.string.focus_complete_toast, completedMins))
+                timerStartButton.hapticConfirm()
                 renderFocusToday()
                 timerStartButton.text = getString(R.string.timer_start)
             }
@@ -143,7 +146,7 @@ class SelfImprovementActivity : AppCompatActivity() {
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
         toolbar.setNavigationOnClickListener { finish() }
-        applyEdgeToEdge(toolbar, findViewById(R.id.siScroll))
+        applyEdgeToEdge(toolbar, findViewById(R.id.siBottomBar))
 
         bindViews()
         applyResponsiveWidth()
@@ -231,6 +234,8 @@ class SelfImprovementActivity : AppCompatActivity() {
         focusTodayLabel = findViewById(R.id.focusTodayLabel)
         timerBar = findViewById(R.id.timerBar)
         timerStartButton = findViewById(R.id.timerStart)
+        thumbLogCleanButton = findViewById(R.id.siThumbLogClean)
+        thumbFocusToggleButton = findViewById(R.id.siThumbFocusToggle)
         focusIntentionInput = findViewById(R.id.focusIntentionInput)
 
         urgePanel = findViewById(R.id.siUrgePanel)
@@ -255,34 +260,32 @@ class SelfImprovementActivity : AppCompatActivity() {
      * column on phones and a centered, wider column on 600dp+ screens.
      */
     private fun applyResponsiveWidth() {
-        val content = findViewById<View>(R.id.siContent)
-        content.post {
-            // Measure the scrolling parent rather than the display so the column
-            // also fits split-screen and freeform windows.
-            val parent = content.parent as? View ?: return@post
-            val available = parent.width - parent.paddingStart - parent.paddingEnd
-            if (available <= 0) return@post
-            val maxWidth = resources.getDimensionPixelSize(R.dimen.si_max_content_width)
-            content.layoutParams = (content.layoutParams as ViewGroup.MarginLayoutParams).apply {
-                width = min(maxWidth, available)
-            }
-        }
+        applyResponsiveMaxWidth(findViewById(R.id.siContent), R.dimen.si_max_content_width)
+        applyResponsiveMaxWidth(findViewById(R.id.siBottomInner), R.dimen.si_max_content_width)
     }
 
     private fun wireOverview() {
-        findViewById<View>(R.id.siMarkClean).setOnClickListener {
+        val onLogCleanDay: (View) -> Unit = { view ->
             val logged = repo.markCleanDay()
-            if (logged) CloudSyncManager.scheduleSyncIfSignedIn(this)
+            if (logged) {
+                view.hapticConfirm()
+                CloudSyncManager.scheduleSyncIfSignedIn(this)
+            } else {
+                view.hapticTick()
+            }
             toast(getString(if (logged) R.string.streak_logged_today else R.string.streak_already_logged))
             renderOverview()
             renderCharts()
         }
+        findViewById<View>(R.id.siMarkClean).setOnClickListener(onLogCleanDay)
+        thumbLogCleanButton.setOnClickListener(onLogCleanDay)
 
         findViewById<View>(R.id.siResetStreak).setOnClickListener { confirmResetStreak() }
 
         findViewById<View>(R.id.siUrgePauseToggle).setOnClickListener { toggleUrgePanel() }
         findViewById<View>(R.id.siUrgeClose).setOnClickListener { closeUrgePanel() }
         findViewById<View>(R.id.siLogVictory).setOnClickListener {
+            it.hapticConfirm()
             repo.logUrgeVictory()
             CloudSyncManager.scheduleSyncIfSignedIn(this)
             toast(getString(R.string.urge_logged))
@@ -291,19 +294,21 @@ class SelfImprovementActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.siWhySave).setOnClickListener {
+            it.hapticConfirm()
             repo.whyIStarted = whyInput.text.toString()
             CloudSyncManager.scheduleSyncIfSignedIn(this)
             toast(getString(R.string.reminder_saved))
         }
 
-        findViewById<View>(R.id.preset15m).setOnClickListener { selectFocusPreset(15) }
-        findViewById<View>(R.id.preset25m).setOnClickListener { selectFocusPreset(25) }
-        findViewById<View>(R.id.preset45m).setOnClickListener { selectFocusPreset(45) }
-        findViewById<View>(R.id.preset60m).setOnClickListener { selectFocusPreset(60) }
+        findViewById<View>(R.id.preset15m).setOnClickListener { it.hapticTick(); selectFocusPreset(15) }
+        findViewById<View>(R.id.preset25m).setOnClickListener { it.hapticTick(); selectFocusPreset(25) }
+        findViewById<View>(R.id.preset45m).setOnClickListener { it.hapticTick(); selectFocusPreset(45) }
+        findViewById<View>(R.id.preset60m).setOnClickListener { it.hapticTick(); selectFocusPreset(60) }
 
-        findViewById<View>(R.id.timerStart).setOnClickListener {
+        val onToggleFocus: (View) -> Unit = { view ->
             if (secondsLeft <= 0) secondsLeft = totalSeconds
             running = !running
+            view.hapticConfirm()
             timerStartButton.text =
                 getString(if (running) R.string.timer_pause else R.string.timer_start)
             if (running) {
@@ -312,6 +317,8 @@ class SelfImprovementActivity : AppCompatActivity() {
             }
             renderTimer()
         }
+        timerStartButton.setOnClickListener(onToggleFocus)
+        thumbFocusToggleButton.setOnClickListener(onToggleFocus)
         findViewById<View>(R.id.timerPause).setOnClickListener {
             running = false
             timerStartButton.text = getString(R.string.timer_start)
@@ -447,13 +454,15 @@ class SelfImprovementActivity : AppCompatActivity() {
         } else {
             0
         }
+        val toggleLabel = getString(if (running) R.string.timer_pause else R.string.timer_start)
+        timerStartButton.text = toggleLabel
+        thumbFocusToggleButton.text = toggleLabel
         focusDialog?.findViewById<TextView>(R.id.focusDialogTimer)?.text = timerText.text
         focusDialog?.findViewById<TextView>(R.id.focusDialogIntention)?.text = getString(
             R.string.focus_mode_label_fmt,
             focusIntentionInput.text.toString().ifBlank { getString(R.string.focus_deep_work) }
         )
-        focusDialog?.findViewById<MaterialButton>(R.id.focusDialogToggle)?.text =
-            getString(if (running) R.string.timer_pause else R.string.timer_start)
+        focusDialog?.findViewById<MaterialButton>(R.id.focusDialogToggle)?.text = toggleLabel
     }
 
     private fun renderCharts() {
@@ -507,6 +516,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                     )
                     isClickable = true
                     setOnClickListener {
+                        it.hapticConfirm()
                         repo.toggleHabitDay(habit.id, day)
                         CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                         renderHabits()
@@ -564,7 +574,8 @@ class SelfImprovementActivity : AppCompatActivity() {
             check.isChecked = task.done
             strike(title, task.done)
 
-            check.setOnCheckedChangeListener { _, checked ->
+            check.setOnCheckedChangeListener { buttonView, checked ->
+                buttonView.hapticConfirm()
                 repo.setTaskDone(task.id, checked)
                 CloudSyncManager.scheduleSyncIfSignedIn(this@SelfImprovementActivity)
                 strike(title, checked)

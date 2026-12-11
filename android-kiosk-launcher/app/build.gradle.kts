@@ -18,14 +18,20 @@ val hasReleaseSigning = keystorePropertiesFile.exists()
 
 android {
     namespace = "com.kiosk.launcher"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.kiosk.launcher"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 17
         versionName = "1.4.5"
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
     }
 
     signingConfigs {

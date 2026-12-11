@@ -98,6 +98,52 @@ export interface DowntimeSchedule {
   simulateActiveNow: boolean;
 }
 
+export type ProtectionProfileId = 'work' | 'study' | 'deep_detox';
+
+export interface ProtectionProfilePreset {
+  id: ProtectionProfileId;
+  label: string;
+  tagline: string;
+  kioskMode: KioskOperationMode;
+  singleAppPackage: string | null;
+  allowedPackages: string[];
+  allowedDomains: string[];
+  downtimeEnabled: boolean;
+  focusMinutes: number;
+  strictLockMinutes: number;
+}
+
+export const COOL_OFF_DELAY_OPTIONS = [0, 5, 15, 60] as const;
+export type CoolOffDelayMinutes = (typeof COOL_OFF_DELAY_OPTIONS)[number];
+
+export interface PendingProtectionDisable {
+  id: string;
+  actionType: 'disable_device_owner' | 'weaken_shield' | 'disable_dns';
+  shieldKey?: BlockerShieldToggleKey;
+  label: string;
+  requestedAtMs: number;
+  readyAtMs: number;
+}
+
+export interface AllyConfig {
+  name: string;
+  contact: string;
+  notifyOnTamper: boolean;
+  notifyOnCoolOff: boolean;
+}
+
+export type AllyAlertCategory = 'tamper' | 'uninstall' | 'cool_off' | 'panic';
+export type AllyAlertSeverity = 'high' | 'medium' | 'info';
+
+export interface AllyAlertEntry {
+  id: string;
+  timestamp: string;
+  createdAtMs: number;
+  category: AllyAlertCategory;
+  severity: AllyAlertSeverity;
+  summary: string;
+}
+
 export interface KioskState {
   isDeviceOwner: boolean;
   adminPin: string;
@@ -106,6 +152,11 @@ export interface KioskState {
   kioskMode: KioskOperationMode;
   singleAppPackage: string | null;
   kioskTitle: string;
+  activeProfile: ProtectionProfileId | null;
+  coolOffDelayMinutes: CoolOffDelayMinutes;
+  pendingProtectionDisable: PendingProtectionDisable | null;
+  allyConfig: AllyConfig;
+  allyAlertLog: AllyAlertEntry[];
   adminRestrictions: Record<RestrictionKey, boolean>;
   hardwareLocks: HardwareLockPolicies;
   blockerShields: BlockerShieldPolicies;
@@ -261,6 +312,76 @@ export const DEFAULT_BLOCKER_SHIELDS: BlockerShieldPolicies = {
   strictShieldLockUntilMs: 0,
 };
 
+export const DEFAULT_ALLY_CONFIG: AllyConfig = {
+  name: '',
+  contact: '',
+  notifyOnTamper: true,
+  notifyOnCoolOff: true,
+};
+
+export const PROTECTION_PROFILES: Record<ProtectionProfileId, ProtectionProfilePreset> = {
+  work: {
+    id: 'work',
+    label: 'Work',
+    tagline: 'Enterprise apps + Kiosk Browser work docs, 25m focus block.',
+    kioskMode: 'multi_app',
+    singleAppPackage: SELF_IMPROVEMENT_PACKAGE,
+    allowedPackages: [
+      SELF_IMPROVEMENT_PACKAGE,
+      KIOSK_BROWSER_PACKAGE,
+      'com.enterprise.pos',
+      'com.enterprise.checkin',
+      'com.enterprise.scanner',
+      'com.android.calculator2',
+    ],
+    allowedDomains: [
+      'wikipedia.org',
+      'developer.android.com',
+      'scholar.google.com',
+      'coursera.org',
+    ],
+    downtimeEnabled: false,
+    focusMinutes: 25,
+    strictLockMinutes: 0,
+  },
+  study: {
+    id: 'study',
+    label: 'Study',
+    tagline: 'Research browser + Calculator + Focus & Growth, Quiet Hours armed, 45m focus.',
+    kioskMode: 'multi_app',
+    singleAppPackage: SELF_IMPROVEMENT_PACKAGE,
+    allowedPackages: [
+      SELF_IMPROVEMENT_PACKAGE,
+      KIOSK_BROWSER_PACKAGE,
+      'com.android.calculator2',
+    ],
+    allowedDomains: [
+      'wikipedia.org',
+      'scholar.google.com',
+      'coursera.org',
+      'khanacademy.org',
+    ],
+    downtimeEnabled: true,
+    focusMinutes: 45,
+    strictLockMinutes: 0,
+  },
+  deep_detox: {
+    id: 'deep_detox',
+    label: 'Deep Detox',
+    tagline: 'Single-app Focus & Growth lock, Quiet Hours active, 60m Focus + 30m Strict Lock.',
+    kioskMode: 'single_app',
+    singleAppPackage: SELF_IMPROVEMENT_PACKAGE,
+    allowedPackages: [
+      SELF_IMPROVEMENT_PACKAGE,
+      'com.android.calculator2',
+    ],
+    allowedDomains: ['wikipedia.org'],
+    downtimeEnabled: true,
+    focusMinutes: 60,
+    strictLockMinutes: 30,
+  },
+};
+
 export const INSTALLED_APPS: SimulatedAndroidApp[] = [
   {
     packageName: SELF_IMPROVEMENT_PACKAGE,
@@ -376,6 +497,11 @@ export function createInitialKioskState(): KioskState {
     kioskMode: 'multi_app',
     singleAppPackage: SELF_IMPROVEMENT_PACKAGE,
     kioskTitle: 'Kiosk Home',
+    activeProfile: null,
+    coolOffDelayMinutes: 5,
+    pendingProtectionDisable: null,
+    allyConfig: { ...DEFAULT_ALLY_CONFIG },
+    allyAlertLog: [],
     adminRestrictions: { ...DEFAULT_ADMIN_RESTRICTIONS },
     hardwareLocks: { ...DEFAULT_HARDWARE_LOCKS },
     blockerShields: {
@@ -789,6 +915,26 @@ function appendEvent(
   return [next, ...events].slice(0, 36);
 }
 
+export function appendAllyAlert(
+  log: AllyAlertEntry[] | undefined,
+  category: AllyAlertCategory,
+  severity: AllyAlertSeverity,
+  summary: string,
+  timestamp: string,
+  nowMs = Date.now()
+): AllyAlertEntry[] {
+  const current = log ?? [];
+  const entry: AllyAlertEntry = {
+    id: `ally-${nowMs}-${Math.random().toString(36).slice(2, 6)}-${current.length + 1}`,
+    timestamp,
+    createdAtMs: nowMs,
+    category,
+    severity,
+    summary,
+  };
+  return [entry, ...current].slice(0, 30);
+}
+
 function applyDistrustAndEscalation(
   state: KioskState,
   delta: number,
@@ -839,6 +985,14 @@ function applyDistrustAndEscalation(
         nextTier >= 2
           ? { ...currentShields, strictShieldLockUntilMs: autoLockUntil }
           : currentShields,
+      allyAlertLog: appendAllyAlert(
+        nextState.allyAlertLog,
+        'tamper',
+        'high',
+        warningDetail,
+        timestamp,
+        nowMs
+      ),
       events: appendEvent(
         nextState.events,
         `TamperDiagnostics.escalateLockout(tier=${nextTier}, +${extraSeconds}s)`,
@@ -876,6 +1030,14 @@ export function recordAdminSettingMutation(
     ...state,
     adminToggleTimestampsMs: [],
     tamperWarningsCount: (state.tamperWarningsCount ?? 0) + 1,
+    allyAlertLog: appendAllyAlert(
+      state.allyAlertLog,
+      'tamper',
+      'high',
+      warningDetail,
+      timestamp,
+      nowMs
+    ),
     events: appendEvent(
       state.events,
       'TamperDiagnostics.warn("RAPID_ADMIN_TOGGLE")',
@@ -912,6 +1074,14 @@ export function recordBypassAttempt(
     working = {
       ...working,
       tamperWarningsCount: (working.tamperWarningsCount ?? 0) + 1,
+      allyAlertLog: appendAllyAlert(
+        working.allyAlertLog,
+        'tamper',
+        'high',
+        warningDetail,
+        timestamp,
+        nowMs
+      ),
       events: appendEvent(
         working.events,
         'TamperDiagnostics.warn("BYPASS_PROBE_SURGE")',
@@ -1206,6 +1376,14 @@ export function attemptUninstallApp(
       ...state,
       blockedNotice:
         'Ironclax OS Launcher cannot be uninstalled while Device Owner is active (setUninstallBlocked = true).',
+      allyAlertLog: appendAllyAlert(
+        state.allyAlertLog,
+        'uninstall',
+        'high',
+        'Blocked attempt to uninstall Ironclax OS Device Owner launcher.',
+        timestamp,
+        nowMs
+      ),
       events: appendEvent(
         state.events,
         'dpm.isUninstallBlocked("com.kiosk.launcher") -> true',
@@ -1221,6 +1399,14 @@ export function attemptUninstallApp(
     const blocked: KioskState = {
       ...state,
       blockedNotice: `Uninstalling ${label} is blocked unless unlocked with the Admin PIN.`,
+      allyAlertLog: appendAllyAlert(
+        state.allyAlertLog,
+        'uninstall',
+        'high',
+        `Blocked unauthorized uninstall attempt on ${label} (${packageName}).`,
+        timestamp,
+        nowMs
+      ),
       events: appendEvent(
         state.events,
         `PackageInstaller.uninstall("${packageName}") -> BLOCKED`,
@@ -2516,6 +2702,14 @@ export function triggerPanicLockdown(
       ...currentShields,
       strictShieldLockUntilMs: nextShieldLockUntil,
     },
+    allyAlertLog: appendAllyAlert(
+      state.allyAlertLog,
+      'panic',
+      'medium',
+      `Emergency Panic Lockdown engaged for ${remainingMins}m (${killedTarget}).`,
+      timestamp,
+      nowMs
+    ),
     events: nextEvents,
   };
 }
@@ -2537,3 +2731,372 @@ export function clearPanicLockdown(
     ),
   };
 }
+
+// ---------- Niche Upgrades: Quick Profiles, Cool-Off Delay & Ally Alert Log ----------
+
+export function applyProtectionProfile(
+  state: KioskState,
+  profileId: ProtectionProfileId,
+  timestamp = '08:40:00',
+  nowMs = Date.now()
+): KioskState {
+  const preset = PROTECTION_PROFILES[profileId];
+  const nextShields: BlockerShieldPolicies = {
+    ...(state.blockerShields ?? DEFAULT_BLOCKER_SHIELDS),
+    disablePornOnBrowsers: true,
+    blockInAppBrowsers: true,
+    blockUnsupportedBrowsers: true,
+    blockShortFormFeeds: true,
+    familyDnsMode:
+      state.blockerShields?.familyDnsMode === 'cleanbrowsing' ? 'cleanbrowsing' : 'cloudflare',
+    strictShieldLockUntilMs:
+      preset.strictLockMinutes > 0
+        ? Math.max(
+            state.blockerShields?.strictShieldLockUntilMs ?? 0,
+            nowMs + preset.strictLockMinutes * 60_000
+          )
+        : state.blockerShields?.strictShieldLockUntilMs ?? 0,
+  };
+
+  const nextSchedule: DowntimeSchedule = {
+    ...(state.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE),
+    enabled: preset.downtimeEnabled,
+    simulateActiveNow: preset.downtimeEnabled && profileId === 'deep_detox',
+  };
+
+  const nextAllowedPackages = [...preset.allowedPackages];
+  const nextFocusUntil =
+    preset.focusMinutes > 0
+      ? Math.max(state.focusBlockUntilMs ?? 0, nowMs + preset.focusMinutes * 60_000)
+      : state.focusBlockUntilMs ?? 0;
+
+  return {
+    ...state,
+    isDeviceOwner: true,
+    lockTaskActive: true,
+    activeProfile: profileId,
+    kioskMode: preset.kioskMode,
+    singleAppPackage: preset.singleAppPackage,
+    allowedPackages: nextAllowedPackages,
+    allowedApps: syncAllowedAppsMap(nextAllowedPackages, state.allowedApps),
+    allowedDomains: [...preset.allowedDomains],
+    blockerShields: nextShields,
+    downtimeSchedule: nextSchedule,
+    focusBlockUntilMs: nextFocusUntil,
+    pendingProtectionDisable: null,
+    events: appendEvent(
+      state.events,
+      `ProtectionProfile.apply("${profileId}")`,
+      `Applied ${preset.label} preset: ${preset.allowedPackages.length} allowed apps, ${preset.focusMinutes}m focus lock${preset.strictLockMinutes > 0 ? `, +${preset.strictLockMinutes}m Strict Lock` : ''}.`,
+      'enforced',
+      timestamp
+    ),
+  };
+}
+
+export function getPendingCoolOffRemainingSeconds(
+  state: KioskState,
+  nowMs = Date.now()
+): number {
+  const pending = state.pendingProtectionDisable;
+  if (!pending) return 0;
+  const diff = pending.readyAtMs - nowMs;
+  return diff > 0 ? Math.ceil(diff / 1000) : 0;
+}
+
+export function setCoolOffDelayMinutes(
+  state: KioskState,
+  minutes: CoolOffDelayMinutes,
+  timestamp = '08:41:00',
+  nowMs = Date.now()
+): { nextState: KioskState; ok: boolean; error?: string } {
+  const valid = COOL_OFF_DELAY_OPTIONS.includes(minutes) ? minutes : 5;
+  const current = state.coolOffDelayMinutes ?? 5;
+  const strictRemaining = getStrictShieldRemainingMinutes(state, nowMs);
+  if (valid < current && strictRemaining > 0) {
+    return {
+      ok: false,
+      error: `Strict Anti-Relapse Lock active: cool-off delay cannot be shortened for ${strictRemaining}m.`,
+      nextState: recordBypassAttempt(state, `Strict Lock bypass: coolOff=${valid}m`, 8, timestamp, nowMs),
+    };
+  }
+
+  return {
+    ok: true,
+    nextState: {
+      ...state,
+      coolOffDelayMinutes: valid,
+      events: appendEvent(
+        state.events,
+        `StrictCoolOff.setDelay(${valid}m)`,
+        valid === 0
+          ? 'Disabled cool-off delay before disabling protection.'
+          : `Set ${valid}-minute cool-off wait timer before weakening protection or Device Owner.`,
+        valid > 0 ? 'enforced' : 'info',
+        timestamp
+      ),
+    },
+  };
+}
+
+function queuePendingDisable(
+  state: KioskState,
+  pending: PendingProtectionDisable,
+  timestamp: string,
+  nowMs: number
+): KioskState {
+  const delayMins = Math.max(1, Math.ceil((pending.readyAtMs - nowMs) / 60_000));
+  const summary = `Cool-off delay (${delayMins}m) triggered for "${pending.label}".`;
+  return {
+    ...state,
+    pendingProtectionDisable: pending,
+    allyAlertLog: appendAllyAlert(
+      state.allyAlertLog,
+      'cool_off',
+      'medium',
+      summary,
+      timestamp,
+      nowMs
+    ),
+    events: appendEvent(
+      state.events,
+      `StrictCoolOff.queue("${pending.actionType}", ${delayMins}m)`,
+      summary,
+      'blocked',
+      timestamp
+    ),
+  };
+}
+
+export function requestDeviceOwnerToggle(
+  state: KioskState,
+  enabled: boolean,
+  timestamp = '08:42:00',
+  nowMs = Date.now()
+): { nextState: KioskState; ok: boolean; pending?: boolean; error?: string } {
+  if (enabled) {
+    return {
+      ok: true,
+      nextState: toggleDeviceOwnerMode(
+        { ...state, pendingProtectionDisable: null },
+        true,
+        timestamp
+      ),
+    };
+  }
+
+  const strictRemaining = getStrictShieldRemainingMinutes(state, nowMs);
+  if (strictRemaining > 0) {
+    return {
+      ok: false,
+      error: `Strict Anti-Relapse Lock active: Device Owner cannot be disabled for ${strictRemaining}m.`,
+      nextState: recordBypassAttempt(state, 'Strict Lock bypass: disable Device Owner', 10, timestamp, nowMs),
+    };
+  }
+
+  const delayMinutes = state.coolOffDelayMinutes ?? 0;
+  if (delayMinutes > 0) {
+    const pending: PendingProtectionDisable = {
+      id: `cooloff-${nowMs}`,
+      actionType: 'disable_device_owner',
+      label: 'Disable Device Owner protection',
+      requestedAtMs: nowMs,
+      readyAtMs: nowMs + delayMinutes * 60_000,
+    };
+    return {
+      ok: false,
+      pending: true,
+      error: `Cool-off active: wait ${delayMinutes}m before disabling Device Owner protection.`,
+      nextState: queuePendingDisable(state, pending, timestamp, nowMs),
+    };
+  }
+
+  return {
+    ok: true,
+    nextState: toggleDeviceOwnerMode(state, false, timestamp),
+  };
+}
+
+export function requestToggleBlockerShield(
+  state: KioskState,
+  key: BlockerShieldToggleKey,
+  enabled?: boolean,
+  timestamp = '08:42:05',
+  nowMs = Date.now()
+): { nextState: KioskState; ok: boolean; pending?: boolean; error?: string } {
+  const current = state.blockerShields ?? DEFAULT_BLOCKER_SHIELDS;
+  const nextValue = enabled !== undefined ? enabled : !current[key];
+  const strictRemaining = getStrictShieldRemainingMinutes(state, nowMs);
+
+  if (!nextValue && strictRemaining === 0 && (state.coolOffDelayMinutes ?? 0) > 0) {
+    const delayMinutes = state.coolOffDelayMinutes;
+    const pending: PendingProtectionDisable = {
+      id: `cooloff-${nowMs}`,
+      actionType: 'weaken_shield',
+      shieldKey: key,
+      label: `Disable ${key}`,
+      requestedAtMs: nowMs,
+      readyAtMs: nowMs + delayMinutes * 60_000,
+    };
+    return {
+      ok: false,
+      pending: true,
+      error: `Cool-off active: wait ${delayMinutes}m before disabling ${key}.`,
+      nextState: queuePendingDisable(state, pending, timestamp, nowMs),
+    };
+  }
+
+  return toggleBlockerShield(state, key, nextValue, timestamp, nowMs);
+}
+
+export function requestSetFamilyDnsMode(
+  state: KioskState,
+  mode: FamilyDnsMode,
+  timestamp = '08:42:10',
+  nowMs = Date.now()
+): { nextState: KioskState; ok: boolean; pending?: boolean; error?: string } {
+  const strictRemaining = getStrictShieldRemainingMinutes(state, nowMs);
+  if (mode === 'off' && strictRemaining === 0 && (state.coolOffDelayMinutes ?? 0) > 0) {
+    const delayMinutes = state.coolOffDelayMinutes;
+    const pending: PendingProtectionDisable = {
+      id: `cooloff-${nowMs}`,
+      actionType: 'disable_dns',
+      label: 'Disable Family Private DNS',
+      requestedAtMs: nowMs,
+      readyAtMs: nowMs + delayMinutes * 60_000,
+    };
+    return {
+      ok: false,
+      pending: true,
+      error: `Cool-off active: wait ${delayMinutes}m before turning Family Private DNS off.`,
+      nextState: queuePendingDisable(state, pending, timestamp, nowMs),
+    };
+  }
+
+  return setFamilyDnsMode(state, mode, timestamp, nowMs);
+}
+
+export function cancelPendingCoolOff(
+  state: KioskState,
+  timestamp = '08:42:20'
+): KioskState {
+  if (!state.pendingProtectionDisable) return state;
+  const label = state.pendingProtectionDisable.label;
+  return {
+    ...state,
+    pendingProtectionDisable: null,
+    events: appendEvent(
+      state.events,
+      'StrictCoolOff.cancel()',
+      `Cancelled pending cool-off request (${label}); full protection kept active.`,
+      'enforced',
+      timestamp
+    ),
+  };
+}
+
+export function completePendingCoolOffIfReady(
+  state: KioskState,
+  timestamp = '08:43:00',
+  nowMs = Date.now()
+): { nextState: KioskState; ok: boolean; error?: string } {
+  const pending = state.pendingProtectionDisable;
+  if (!pending) {
+    return { ok: false, error: 'No pending cool-off unlock request.', nextState: state };
+  }
+
+  const remainingSeconds = getPendingCoolOffRemainingSeconds(state, nowMs);
+  if (remainingSeconds > 0) {
+    const mins = Math.ceil(remainingSeconds / 60);
+    return {
+      ok: false,
+      error: `Cool-off still active: ${mins}m (${remainingSeconds}s) remaining.`,
+      nextState: state,
+    };
+  }
+
+  const clearedBase: KioskState = {
+    ...state,
+    pendingProtectionDisable: null,
+  };
+
+  if (pending.actionType === 'disable_device_owner') {
+    return {
+      ok: true,
+      nextState: toggleDeviceOwnerMode(clearedBase, false, timestamp),
+    };
+  }
+  if (pending.actionType === 'weaken_shield' && pending.shieldKey) {
+    return toggleBlockerShield(clearedBase, pending.shieldKey, false, timestamp, nowMs);
+  }
+  if (pending.actionType === 'disable_dns') {
+    return setFamilyDnsMode(clearedBase, 'off', timestamp, nowMs);
+  }
+  return { ok: true, nextState: clearedBase };
+}
+
+export function updateAllyConfig(
+  state: KioskState,
+  patch: Partial<AllyConfig>
+): KioskState {
+  const current = state.allyConfig ?? DEFAULT_ALLY_CONFIG;
+  return {
+    ...state,
+    allyConfig: {
+      name:
+        patch.name !== undefined
+          // eslint-disable-next-line no-control-regex
+          ? patch.name.replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 80)
+          : current.name,
+      contact:
+        patch.contact !== undefined
+          // eslint-disable-next-line no-control-regex
+          ? patch.contact.replace(/[\u0000-\u001F\u007F]/g, '').slice(0, 120)
+          : current.contact,
+      notifyOnTamper:
+        patch.notifyOnTamper !== undefined ? patch.notifyOnTamper : current.notifyOnTamper,
+      notifyOnCoolOff:
+        patch.notifyOnCoolOff !== undefined ? patch.notifyOnCoolOff : current.notifyOnCoolOff,
+    },
+  };
+}
+
+export function clearAllyAlertLog(
+  state: KioskState,
+  timestamp = '08:44:00'
+): KioskState {
+  return {
+    ...state,
+    allyAlertLog: [],
+    events: appendEvent(
+      state.events,
+      'AllyAccountability.clearLog()',
+      'Cleared accountability partner alert history.',
+      'info',
+      timestamp
+    ),
+  };
+}
+
+export function formatAllyDigestText(state: KioskState): string {
+  const ally = state.allyConfig ?? DEFAULT_ALLY_CONFIG;
+  const recipient = ally.name.trim()
+    ? `${ally.name.trim()}${ally.contact.trim() ? ` (${ally.contact.trim()})` : ''}`
+    : ally.contact.trim() || 'Accountability Partner';
+  const lines = [
+    `Ironclax OS Accountability Digest — To: ${recipient}`,
+    `Profile: ${state.activeProfile ? PROTECTION_PROFILES[state.activeProfile].label : 'Custom'} · Device Owner: ${state.isDeviceOwner ? 'Active' : 'Inactive'} · Cool-Off: ${state.coolOffDelayMinutes}m`,
+    `Blocked Attempts Today: ${state.blockedAttemptsToday} · Tamper Warnings: ${state.tamperWarningsCount} · Panic Count: ${state.panicCount}`,
+  ];
+  const entries = (state.allyAlertLog ?? []).slice(0, 10);
+  if (entries.length === 0) {
+    lines.push('Alerts: No tamper, uninstall, or cool-off events logged.');
+  } else {
+    lines.push('Recent Alerts:');
+    for (const entry of entries) {
+      lines.push(`- [${entry.timestamp}] (${entry.category.toUpperCase()}) ${entry.summary}`);
+    }
+  }
+  return lines.join('\n');
+}
+

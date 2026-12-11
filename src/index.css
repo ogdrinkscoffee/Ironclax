@@ -140,7 +140,7 @@
   }
 
   .eyebrow {
-    @apply font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400;
+    @apply font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-600 dark:text-slate-300;
   }
 
   .stat-value {
@@ -451,8 +451,66 @@ html[data-button-style="2d"] .btn-primary::after {
     scroll-behavior: auto !important;
   }
 
+  .gpu-orbit-cw,
+  .gpu-orbit-ccw,
+  .gpu-sweep {
+    animation: none !important;
+  }
+
+  .spatial-tilt {
+    transform: none !important;
+    will-change: auto !important;
+  }
+
   .btn-primary::after {
     display: none;
+  }
+}
+
+/* OS Reduce Transparency fallback: solid opaque surfaces and zero backdrop blur */
+@media (prefers-reduced-transparency: reduce) {
+  .surface {
+    background-image: none !important;
+    background-color: #ffffff !important;
+  }
+
+  html.dark .surface {
+    background-image: none !important;
+    background-color: #111926 !important;
+  }
+
+  .surface-muted {
+    background-color: #f1f5f9 !important;
+  }
+
+  html.dark .surface-muted {
+    background-color: #162030 !important;
+  }
+
+  header,
+  [role="presentation"],
+  [data-testid="mobile-dashboard-drawer"],
+  .backdrop-blur-xl,
+  .backdrop-blur-sm,
+  .backdrop-blur-xs {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  header {
+    background-color: #ffffff !important;
+  }
+
+  html.dark header {
+    background-color: #070b11 !important;
+  }
+
+  [data-testid="mobile-dashboard-drawer"] {
+    background-color: #ffffff !important;
+  }
+
+  html.dark [data-testid="mobile-dashboard-drawer"] {
+    background-color: #0a1019 !important;
   }
 }
 

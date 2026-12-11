@@ -1,13 +1,16 @@
 package com.kiosk.launcher.ui
 
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.kiosk.launcher.R
 import com.kiosk.launcher.data.AppEntry
@@ -32,7 +35,8 @@ sealed class HomeItem {
 class KioskAppAdapter(
     private val isProtected: (String) -> Boolean = { false },
     private val onAppClick: (AppEntry) -> Unit,
-    private val onFolderClick: (HomeItem.Folder) -> Unit = {}
+    private val onFolderClick: (HomeItem.Folder) -> Unit = {},
+    private val onMoveStep: ((Int, Int) -> Unit)? = null
 ) : RecyclerView.Adapter<KioskAppAdapter.AppViewHolder>() {
 
     private val items = mutableListOf<HomeItem>()
@@ -93,10 +97,20 @@ class KioskAppAdapter(
                 setColor(0x2E2DD4BF)
                 setStroke(ctx.dp(2), ContextCompat.getColor(ctx, R.color.accent))
             }
-            holder.iconFrame.animate().scaleX(1.14f).scaleY(1.14f).setDuration(100L).start()
+            if (ctx.isReducedMotionEnabled()) {
+                holder.iconFrame.scaleX = 1.14f
+                holder.iconFrame.scaleY = 1.14f
+            } else {
+                holder.iconFrame.animate().scaleX(1.14f).scaleY(1.14f).setDuration(100L).start()
+            }
         } else {
             holder.iconFrame.background = null
-            holder.iconFrame.animate().scaleX(1f).scaleY(1f).setDuration(100L).start()
+            if (ctx.isReducedMotionEnabled()) {
+                holder.iconFrame.scaleX = 1f
+                holder.iconFrame.scaleY = 1f
+            } else {
+                holder.iconFrame.animate().scaleX(1f).scaleY(1f).setDuration(100L).start()
+            }
         }
 
         when (val item = items[position]) {
@@ -115,6 +129,60 @@ class KioskAppAdapter(
                 holder.lockBadge.visibility = View.GONE
                 holder.itemView.setOnClickListener { onFolderClick(item) }
             }
+        }
+
+        val moveCallback = onMoveStep
+        if (moveCallback != null) {
+            ViewCompat.setAccessibilityDelegate(
+                holder.itemView,
+                object : AccessibilityDelegateCompat() {
+                    override fun onInitializeAccessibilityNodeInfo(
+                        host: View,
+                        info: AccessibilityNodeInfoCompat
+                    ) {
+                        super.onInitializeAccessibilityNodeInfo(host, info)
+                        val pos = holder.bindingAdapterPosition
+                        if (pos == RecyclerView.NO_POSITION) return
+                        if (pos > 0) {
+                            info.addAction(
+                                AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                                    R.id.action_move_tile_earlier,
+                                    ctx.getString(R.string.reorder_move_earlier)
+                                )
+                            )
+                        }
+                        if (pos < items.lastIndex) {
+                            info.addAction(
+                                AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                                    R.id.action_move_tile_later,
+                                    ctx.getString(R.string.reorder_move_later)
+                                )
+                            )
+                        }
+                    }
+
+                    override fun performAccessibilityAction(
+                        host: View,
+                        action: Int,
+                        args: Bundle?
+                    ): Boolean {
+                        val pos = holder.bindingAdapterPosition
+                        if (pos != RecyclerView.NO_POSITION) {
+                            if (action == R.id.action_move_tile_earlier && pos > 0) {
+                                moveCallback(pos, -1)
+                                return true
+                            }
+                            if (action == R.id.action_move_tile_later && pos < items.lastIndex) {
+                                moveCallback(pos, 1)
+                                return true
+                            }
+                        }
+                        return super.performAccessibilityAction(host, action, args)
+                    }
+                }
+            )
+        } else {
+            ViewCompat.setAccessibilityDelegate(holder.itemView, null)
         }
     }
 

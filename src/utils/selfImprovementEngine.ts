@@ -57,6 +57,14 @@ export interface DailyProgressPoint {
   totalHabits: number;
 }
 
+export interface WeeklyTrendPoint {
+  date: string;
+  label: string;
+  focusMinutes: number;
+  focusSessions: number;
+  blockedAttempts: number;
+}
+
 export interface FocusSessionLog {
   id: string;
   date: string;
@@ -686,4 +694,35 @@ export function getTodayFocusSummary(
     sessions: todays.length,
     minutes: todays.reduce((acc, s) => acc + s.minutes, 0),
   };
+}
+
+export function buildLast7DaysFocusAndBlockedTrend(
+  state: SelfImprovementState,
+  blockedAttemptsToday = 0,
+  anchorDate: Date = new Date()
+): WeeklyTrendPoint[] {
+  const dates = getRecentDates(7, anchorDate);
+  const todayStr = dates[dates.length - 1];
+  const focusByDate = new Map<string, { minutes: number; sessions: number }>();
+
+  for (const session of state.focusSessions) {
+    const prev = focusByDate.get(session.date) ?? { minutes: 0, sessions: 0 };
+    focusByDate.set(session.date, {
+      minutes: prev.minutes + Math.max(0, session.minutes),
+      sessions: prev.sessions + 1,
+    });
+  }
+
+  const safeBlockedToday = Math.max(0, Math.round(blockedAttemptsToday));
+
+  return dates.map((dateStr) => {
+    const focus = focusByDate.get(dateStr) ?? { minutes: 0, sessions: 0 };
+    return {
+      date: dateStr,
+      label: dateStr.slice(5),
+      focusMinutes: focus.minutes,
+      focusSessions: focus.sessions,
+      blockedAttempts: dateStr === todayStr ? safeBlockedToday : 0,
+    };
+  });
 }

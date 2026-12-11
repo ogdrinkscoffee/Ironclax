@@ -327,7 +327,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
 
             <motion.p
               variants={heroItemVariants}
-              className="mt-4 font-mono text-[11px] font-medium text-slate-500 rtl:font-sans rtl:tracking-normal dark:text-slate-400"
+              className="mt-4 font-mono text-[11px] font-medium text-slate-600 rtl:font-sans rtl:tracking-normal dark:text-slate-400"
             >
               {t('hero.meta', APK_META_VARS)} · {t('download.apkNotes', APK_META_VARS)}
             </motion.p>
@@ -538,7 +538,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               <div className="surface p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-2 pb-4">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">
                       {tr('Device Protection Matrix')}
                     </p>
                     <p className="font-display mt-1 text-base font-bold text-slate-900 dark:text-white">
@@ -590,7 +590,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                         <div className="font-semibold text-slate-900 dark:text-white">
                           {row.label}
                         </div>
-                        <div className="mt-0.5 truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="mt-0.5 truncate font-mono text-[11px] text-slate-600 dark:text-slate-400">
                           {row.meta}
                         </div>
                       </div>
@@ -622,7 +622,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               <div className="surface p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 pb-5 dark:border-white/10">
                   <div>
-                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">
                       {tr('Inside the Phone Launcher')}
                     </p>
                     <div className="mt-1 flex items-center gap-2">
@@ -646,7 +646,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                     <span className="font-display text-base font-bold tabular-nums text-slate-900 dark:text-white">
                       78%
                     </span>
-                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400">
                       {tr('30d score')}
                     </span>
                   </SvgProgressRing>

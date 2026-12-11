@@ -5,16 +5,30 @@
     android:height="108dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
+    <!-- Deep obsidian-slate field with subtle diagonal architectural rim -->
     <path android:pathData="M0,0h512v512h-512z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:type="linear"
-                android:startX="64"
+                android:endX="468"
+                android:endY="480"
+                android:startX="44"
                 android:startY="32"
-                android:endX="448"
-                android:endY="480">
-                <item android:color="#FF0F172A" android:offset="0.0" />
-                <item android:color="#FF020617" android:offset="1.0" />
+                android:type="linear">
+                <item android:color="#FF0F1B2E" android:offset="0.0" />
+                <item android:color="#FF070B14" android:offset="0.58" />
+                <item android:color="#FF020409" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M256,32a224,224 0 1,0 0,448a224,224 0 1,0 0,-448z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="256"
+                android:centerY="192"
+                android:gradientRadius="224"
+                android:type="radial">
+                <item android:color="#2E38BDF8" android:offset="0.0" />
+                <item android:color="#000F172A" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>

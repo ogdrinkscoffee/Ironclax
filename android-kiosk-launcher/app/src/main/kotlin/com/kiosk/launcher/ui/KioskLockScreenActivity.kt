@@ -199,6 +199,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
         swipeThresholdPx = dp(76).toFloat()
         swipeStartSlopPx = dp(20).toFloat()
 
+        applyResponsiveMaxWidth(lockContent, R.dimen.launcher_max_content_width)
+        applyResponsiveMaxWidth(lockPasswordCard, R.dimen.lock_card_max_width)
         setupLockPasswordOverlay()
 
         unlockButton.setOnClickListener {
@@ -318,13 +320,19 @@ class KioskLockScreenActivity : AppCompatActivity() {
                     val dy = ev.rawY - swipeDownY
                     swipeDragging = false
                     if (ev.actionMasked == MotionEvent.ACTION_UP && dy <= -swipeThresholdPx) {
+                        lockContent.hapticConfirm()
                         unlockToLauncher()
                     } else {
-                        lockContent.animate()
-                            .translationY(0f)
-                            .alpha(1f)
-                            .setDuration(180L)
-                            .start()
+                        if (isReducedMotionEnabled()) {
+                            lockContent.translationY = 0f
+                            lockContent.alpha = 1f
+                        } else {
+                            lockContent.animate()
+                                .translationY(0f)
+                                .alpha(1f)
+                                .setDuration(180L)
+                                .start()
+                        }
                     }
                     return true
                 }
@@ -492,8 +500,14 @@ class KioskLockScreenActivity : AppCompatActivity() {
             setStroke(dp(1), 0x3DFFFFFF)
         }
 
-        unlockButton.backgroundTintList = ColorStateList.valueOf(withAlpha(accent.colorArgb, 0x26))
+        val unlockBg = withAlpha(accent.colorArgb, 0x26)
+        val unlockInk = LockScreenConfig.contrastingInkFor(
+            LockScreenConfig.compositeOver(unlockBg, theme.endArgb)
+        )
+        unlockButton.backgroundTintList = ColorStateList.valueOf(unlockBg)
         unlockButton.strokeColor = ColorStateList.valueOf(withAlpha(accent.colorArgb, 0x70))
+        unlockButton.setTextColor(unlockInk)
+        unlockButton.iconTint = ColorStateList.valueOf(unlockInk)
 
         val unlockMode = LockUnlockPolicy.normalizeMode(prefs.lockUnlockMode)
         swipeUnlockHint.setText(
@@ -515,7 +529,10 @@ class KioskLockScreenActivity : AppCompatActivity() {
             setStroke(dp(1), 0x45FFFFFF)
         }
         lockUnlockShowToggle.setTextColor(accent.colorArgb)
+        val submitInk = LockScreenConfig.contrastingInkFor(accent.colorArgb)
         lockUnlockSubmit.backgroundTintList = ColorStateList.valueOf(accent.colorArgb)
+        lockUnlockSubmit.setTextColor(submitInk)
+        lockUnlockSubmit.iconTint = ColorStateList.valueOf(submitInk)
     }
 
     private fun renderClock() {
@@ -767,14 +784,16 @@ class KioskLockScreenActivity : AppCompatActivity() {
         }
 
         root.setOnClickListener { view ->
-            view.animate()
-                .scaleX(0.97f)
-                .scaleY(0.97f)
-                .setDuration(75L)
-                .withEndAction {
-                    view.animate().scaleX(1f).scaleY(1f).setDuration(110L).start()
-                }
-                .start()
+            if (!isReducedMotionEnabled()) {
+                view.animate()
+                    .scaleX(0.97f)
+                    .scaleY(0.97f)
+                    .setDuration(75L)
+                    .withEndAction {
+                        view.animate().scaleX(1f).scaleY(1f).setDuration(110L).start()
+                    }
+                    .start()
+            }
             if (isPreviewMode) {
                 openCustomizer()
             }
@@ -1307,6 +1326,17 @@ class KioskLockScreenActivity : AppCompatActivity() {
         }
         if (AppPasswordPolicy.requiresPassword(entry.packageName, prefs.passwordProtectedPackages())) {
             PinGate.promptAppPassword(this, entry.label) {
+                checkMindfulPauseAndLaunch(entry)
+            }
+            return
+        }
+        checkMindfulPauseAndLaunch(entry)
+    }
+
+    private fun checkMindfulPauseAndLaunch(entry: AppEntry) {
+        val pauseSeconds = prefs.mindfulPauseSeconds(entry.packageName)
+        if (pauseSeconds > 0) {
+            MindfulLaunchPauseDialog.prompt(this, entry, pauseSeconds) {
                 unlockAndLaunch(entry)
             }
             return
@@ -1469,6 +1499,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         }
 
         if (prefs.checkLockPasscode(secret)) {
+            lockPasswordInputRow.hapticConfirm()
             prefs.resetLockPasscodeFailures()
             hideLockPasswordOverlay()
             performUnlockToLauncher()
@@ -1487,6 +1518,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
     }
 
     private fun shakeUnlockRow() {
+        lockPasswordInputRow.hapticReject()
+        if (isReducedMotionEnabled()) return
         ObjectAnimator.ofFloat(
             lockPasswordInputRow,
             "translationX",
@@ -1520,8 +1553,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             )
         }
-        finish()
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        finishWithFadeTransition()
     }
 
     private fun unlockAndLaunch(entry: AppEntry) {
@@ -1537,8 +1569,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.cannot_open_app_fmt, entry.label), Toast.LENGTH_SHORT).show()
             return
         }
-        finish()
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+        finishWithFadeTransition()
     }
 
     private fun dismissSystemKeyguardIfPossible() {

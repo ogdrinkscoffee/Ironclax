@@ -1,9 +1,13 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Check,
   CheckCircle2,
+  Clock,
+  Copy,
   Eye,
   EyeOff,
+  Layers,
   Lock,
   RefreshCw,
   RotateCcw,
@@ -11,14 +15,20 @@ import {
   ShieldCheck,
   Smartphone,
   Timer,
+  Trash2,
   Unlock,
+  UserCheck,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EASE_SETTLE, SPRING_SNAPPY } from './MotionPrimitives';
 import {
+  AllyConfig,
   BLOCKED_DISTRACTION_DOMAINS,
   BlockerShieldToggleKey,
+  COOL_OFF_DELAY_OPTIONS,
+  CoolOffDelayMinutes,
   DEFAULT_ADMIN_RESTRICTIONS,
+  DEFAULT_ALLY_CONFIG,
   DEFAULT_BLOCKER_SHIELDS,
   DEFAULT_DOWNTIME_SCHEDULE,
   DEFAULT_HARDWARE_LOCKS,
@@ -30,14 +40,18 @@ import {
   KIOSK_BROWSER_PACKAGE,
   KioskOperationMode,
   KioskState,
+  PROTECTION_PROFILES,
+  ProtectionProfileId,
   RestrictionKey,
   UNSUPPORTED_BROWSER_PACKAGES,
+  formatAllyDigestText,
   getAllInstalledApps,
   getAppRemainingSeconds,
   getEnforcedRestrictions,
   getFocusBlockRemainingMinutes,
   getLockTaskWhitelist,
   getPanicLockRemainingMinutes,
+  getPendingCoolOffRemainingSeconds,
   getPinLockoutRemainingSeconds,
   getStrictShieldRemainingMinutes,
   getTamperWarningEvents,
@@ -48,14 +62,20 @@ import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
 
 interface PolicyInspectorPanelProps {
   state: KioskState;
-  onToggleDeviceOwner: () => void;
+  onToggleDeviceOwner: () => { ok: boolean; error?: string; pending?: boolean };
+  onApplyProtectionProfile: (profileId: ProtectionProfileId) => void;
+  onSetCoolOffDelay: (minutes: CoolOffDelayMinutes) => { ok: boolean; error?: string };
+  onCancelPendingCoolOff: () => void;
+  onCompletePendingCoolOff: () => { ok: boolean; error?: string };
+  onUpdateAllyConfig: (patch: Partial<AllyConfig>) => void;
+  onClearAllyAlerts: () => void;
   onSimulateReboot: () => void;
   onToggleOrientation: () => void;
   onToggleFontScale: () => void;
   onToggleAdminRestriction: (key: RestrictionKey) => void;
   onToggleHardwarePolicy: (key: HardwareLockPolicyKey) => void;
-  onToggleBlockerShield: (key: BlockerShieldToggleKey) => { ok: boolean; error?: string };
-  onSetFamilyDnsMode: (mode: FamilyDnsMode) => { ok: boolean; error?: string };
+  onToggleBlockerShield: (key: BlockerShieldToggleKey) => { ok: boolean; error?: string; pending?: boolean };
+  onSetFamilyDnsMode: (mode: FamilyDnsMode) => { ok: boolean; error?: string; pending?: boolean };
   onTestInAppBrowser: (packageName: string) => { allowed: boolean; reason: string };
   onSetAppTimeLimit: (packageName: string, minutes: number) => { ok: boolean; error?: string };
   onResetAppUsage: (packageName: string) => { ok: boolean; error?: string };
@@ -195,6 +215,12 @@ const POLICY_SECTIONS: { id: PolicySection; label: string; Icon: React.ElementTy
 export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
   state,
   onToggleDeviceOwner,
+  onApplyProtectionProfile,
+  onSetCoolOffDelay,
+  onCancelPendingCoolOff,
+  onCompletePendingCoolOff,
+  onUpdateAllyConfig,
+  onClearAllyAlerts,
   onSimulateReboot,
   onToggleOrientation,
   onToggleFontScale,
@@ -216,13 +242,18 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
   onResetAll,
 }) => {
   const { tr } = useI18n();
+  const [deviceAlert, setDeviceAlert] = useState<string | null>(null);
   const [blockerAlert, setBlockerAlert] = useState<string | null>(null);
   const [limitAlert, setLimitAlert] = useState<string | null>(null);
+  const [allyCopied, setAllyCopied] = useState(false);
   const [showHiddenScore, setShowHiddenScore] = useState(false);
+  const [coolOffTickMs, setCoolOffTickMs] = useState(() => Date.now());
   const restrictions = getEnforcedRestrictions(state);
   const hardwareLocks = state.hardwareLocks ?? DEFAULT_HARDWARE_LOCKS;
   const shields = state.blockerShields ?? DEFAULT_BLOCKER_SHIELDS;
   const downtime = state.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE;
+  const allyConfig = state.allyConfig ?? DEFAULT_ALLY_CONFIG;
+  const allyAlertLog = state.allyAlertLog ?? [];
   const lockTaskWhitelist = getLockTaskWhitelist(state);
   const strictLockRemaining = getStrictShieldRemainingMinutes(state);
   const focusBlockRemaining = getFocusBlockRemainingMinutes(state);
@@ -234,6 +265,15 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
   const pinLockoutSeconds = getPinLockoutRemainingSeconds(state);
   const escalationTier = state.tamperEscalationTier ?? 0;
   const hiddenScore = state.distrustScore ?? 0;
+
+  useEffect(() => {
+    if (!state.pendingProtectionDisable) return;
+    setCoolOffTickMs(Date.now());
+    const id = window.setInterval(() => setCoolOffTickMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [state.pendingProtectionDisable]);
+
+  const pendingCoolOffSeconds = getPendingCoolOffRemainingSeconds(state, coolOffTickMs);
 
   const activeHardwareCount = HARDWARE_POLICY_ROWS.filter((row) => {
     const enabled = row.invertDisplay ? !hardwareLocks[row.key] : hardwareLocks[row.key];
@@ -256,8 +296,62 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
     [state.events, eventsPage]
   );
 
+  const handleCopyAllyDigest = () => {
+    const digest = formatAllyDigestText(state);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(digest).catch(() => {});
+    }
+    setAllyCopied(true);
+    window.setTimeout(() => setAllyCopied(false), 2000);
+  };
+
   return (
     <div className="space-y-5">
+      {state.pendingProtectionDisable && (
+        <div
+          role="status"
+          data-testid="pending-cooloff-banner"
+          className="surface border-amber-300 dark:border-amber-700 bg-amber-50/90 dark:bg-amber-950/50 p-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Clock className="w-4 h-4 text-amber-700 dark:text-amber-300 mt-0.5 shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-amber-950 dark:text-amber-100">
+                {tr('Strict Cool-Off Pending: {label}', { label: state.pendingProtectionDisable.label })}
+              </div>
+              <div className="text-[11px] text-amber-900 dark:text-amber-200 mt-0.5 tabular-nums">
+                {pendingCoolOffSeconds > 0
+                  ? tr('Protection remains enforced for {m}m {s}s before this change can apply.', {
+                      m: Math.floor(pendingCoolOffSeconds / 60),
+                      s: pendingCoolOffSeconds % 60,
+                    })
+                  : tr('Cool-off wait finished. Confirm below to apply the requested change.')}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onCancelPendingCoolOff}
+              className="min-h-9 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-sky-600 text-white text-xs font-semibold hover:bg-slate-800 dark:hover:bg-sky-500"
+            >
+              {tr('Keep Protection')}
+            </button>
+            <button
+              type="button"
+              disabled={pendingCoolOffSeconds > 0}
+              onClick={() => {
+                const res = onCompletePendingCoolOff();
+                setDeviceAlert(res.ok ? null : res.error ?? null);
+              }}
+              className="min-h-9 px-3 py-1.5 rounded-lg border border-amber-400 dark:border-amber-700 bg-white dark:bg-slate-900 text-xs font-semibold text-amber-950 dark:text-amber-100 disabled:opacity-50"
+            >
+              {tr('Confirm Disable')}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
         role="tablist"
         aria-label={tr("Policy groups")}
@@ -278,7 +372,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
               className={`relative min-h-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
                 active
                   ? 'text-slate-900 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               {active && (
@@ -323,12 +417,31 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
           </button>
         </div>
 
+        {deviceAlert && (
+          <div
+            role="status"
+            className="mt-3 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2"
+          >
+            <span>{deviceAlert}</span>
+            <button
+              type="button"
+              onClick={() => setDeviceAlert(null)}
+              className="min-h-10 text-amber-900 dark:text-amber-300 font-semibold px-2.5 shrink-0"
+            >
+              {tr('Close')}
+            </button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
           <button
             type="button"
             role="switch"
             aria-checked={state.isDeviceOwner}
-            onClick={onToggleDeviceOwner}
+            onClick={() => {
+              const res = onToggleDeviceOwner();
+              setDeviceAlert(res.ok ? null : res.error ?? null);
+            }}
             className={`min-h-[44px] px-4 py-2.5 rounded-lg border text-start flex items-center justify-between transition-colors ${
               state.isDeviceOwner
                 ? 'border-sky-300 dark:border-sky-700 bg-sky-50/70 dark:bg-sky-950/50 text-slate-900 dark:text-slate-100'
@@ -343,7 +456,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
             </div>
             <span
               className={`text-xs font-semibold ${
-                state.isDeviceOwner ? 'text-sky-700 dark:text-sky-400' : 'text-slate-500 dark:text-slate-400'
+                state.isDeviceOwner ? 'text-sky-700 dark:text-sky-400' : 'text-slate-600 dark:text-slate-400'
               }`}
             >
               {state.isDeviceOwner ? tr("Active") : tr("Inactive")}
@@ -379,7 +492,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
             className="min-h-[42px] px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/60 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between text-xs"
           >
             <span className="font-medium text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5">
-              <Smartphone className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+              <Smartphone className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" aria-hidden="true" />
               <span>{tr("Config Orientation")}</span>
             </span>
             <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 capitalize">
@@ -427,6 +540,95 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 {tr(opt.label)}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* Quick Protection Profiles (Work, Study, Deep Detox) */}
+        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Layers className="w-3.5 h-3.5 text-sky-700 dark:text-sky-400" aria-hidden="true" />
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                {tr('Quick Protection Profiles')}
+              </span>
+            </div>
+            <span className="text-[11px] text-slate-600 dark:text-slate-400">
+              {state.activeProfile
+                ? tr('Active: {p}', { p: tr(PROTECTION_PROFILES[state.activeProfile].label) })
+                : tr('Custom policy')}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" data-testid="quick-protection-profiles">
+            {(['work', 'study', 'deep_detox'] as const).map((profileId) => {
+              const preset = PROTECTION_PROFILES[profileId];
+              const isSelected = state.activeProfile === profileId;
+              return (
+                <button
+                  key={profileId}
+                  type="button"
+                  data-testid={`profile-preset-${profileId}`}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    onApplyProtectionProfile(profileId);
+                    setDeviceAlert(
+                      tr('Applied {label} protection preset.', { label: tr(preset.label) })
+                    );
+                  }}
+                  className={`p-3 rounded-xl border text-start transition-colors flex flex-col justify-between gap-1.5 ${
+                    isSelected
+                      ? 'border-sky-500 bg-sky-50/90 dark:border-sky-500 dark:bg-sky-950/50'
+                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      {tr(preset.label)}
+                    </span>
+                    <span className="text-[11px] font-mono font-semibold text-sky-700 dark:text-sky-300">
+                      {preset.focusMinutes}m
+                    </span>
+                  </div>
+                  <p className="text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+                    {tr(preset.tagline)}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Strict Mode Cool-Off Delay */}
+        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              {tr('Strict Mode Cool-Off Delay')}
+            </div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-400">
+              {tr('Requires waiting before Device Owner, web shields, or Family DNS can be weakened.')}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5" data-testid="cooloff-delay-options">
+            {COOL_OFF_DELAY_OPTIONS.map((mins) => {
+              const active = (state.coolOffDelayMinutes ?? 5) === mins;
+              return (
+                <button
+                  key={mins}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    const res = onSetCoolOffDelay(mins);
+                    setDeviceAlert(res.ok ? null : res.error ?? null);
+                  }}
+                  className={`min-h-10 px-3 py-1.5 rounded-lg border text-xs font-mono font-semibold whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
+                      : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {mins === 0 ? tr('Off') : `${mins}m`}
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -1033,7 +1235,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
               {tr("Reset Diagnostics")}
             </button>
           </div>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          <span className="text-[11px] text-slate-600 dark:text-slate-400">
             {tr("Thresholds: ≥4 toggles / 15s → Warning · 40+ pts → +90s Lockout · 70+ pts → +300s & 30m Shield Lock")}
           </span>
         </div>
@@ -1061,16 +1263,148 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
         )}
       </section>
 
+      {/* Accountability Partner (Ally) & Tamper / Uninstall Alert Log */}
+      <section className="surface p-5" data-testid="ally-accountability-section">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <UserCheck className="w-4 h-4 text-sky-700 dark:text-sky-400 mt-0.5 shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {tr('Accountability Partner (Ally) & Alert Log')}
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                {tr('Designate a trusted partner and export tamper, uninstall, panic, and cool-off alerts.')}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              data-testid="copy-ally-digest-button"
+              onClick={handleCopyAllyDigest}
+              className="min-h-9 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
+            >
+              {allyCopied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              <span>{allyCopied ? tr('Digest Copied') : tr('Copy Ally Digest')}</span>
+            </button>
+            {allyAlertLog.length > 0 && (
+              <button
+                type="button"
+                onClick={onClearAllyAlerts}
+                className="min-h-9 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1"
+              >
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{tr('Clear Log')}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+          <div>
+            <label htmlFor="ally-name-input" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              {tr('Partner Name')}
+            </label>
+            <input
+              id="ally-name-input"
+              type="text"
+              maxLength={80}
+              value={allyConfig.name}
+              onChange={(e) => onUpdateAllyConfig({ name: e.target.value })}
+              placeholder={tr('e.g., Alex Morgan')}
+              className="w-full h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
+            />
+          </div>
+          <div>
+            <label htmlFor="ally-contact-input" className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              {tr('Partner Email or Contact')}
+            </label>
+            <input
+              id="ally-contact-input"
+              type="text"
+              maxLength={120}
+              value={allyConfig.contact}
+              onChange={(e) => onUpdateAllyConfig({ contact: e.target.value })}
+              placeholder={tr('partner@example.com')}
+              className="w-full h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-500"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 mt-3 text-xs text-slate-700 dark:text-slate-300">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allyConfig.notifyOnTamper}
+              onChange={(e) => onUpdateAllyConfig({ notifyOnTamper: e.target.checked })}
+              className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-600"
+            />
+            <span>{tr('Flag tamper & uninstall attempts')}</span>
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allyConfig.notifyOnCoolOff}
+              onChange={(e) => onUpdateAllyConfig({ notifyOnCoolOff: e.target.checked })}
+              className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-600"
+            />
+            <span>{tr('Flag cool-off unlock requests')}</span>
+          </label>
+        </div>
+
+        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+            <span>{tr('Accountability Alert History ({n})', { n: allyAlertLog.length })}</span>
+            {allyConfig.contact.trim() && (
+              <span className="text-sky-700 dark:text-sky-400">
+                {tr('Digest ready for {recipient}', { recipient: allyConfig.name.trim() || allyConfig.contact.trim() })}
+              </span>
+            )}
+          </div>
+          {allyAlertLog.length === 0 ? (
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-600 dark:text-slate-400">
+              {tr('No tamper, unauthorized uninstall, panic, or cool-off alerts recorded yet.')}
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-48 overflow-y-auto">
+              {allyAlertLog.slice(0, 12).map((entry) => (
+                <div key={entry.id} className="py-2 flex items-start justify-between gap-3 text-xs">
+                  <div className="min-w-0">
+                    <span
+                      className={`inline-block font-mono text-[10px] font-bold uppercase me-2 ${
+                        entry.severity === 'high'
+                          ? 'text-red-700 dark:text-red-400'
+                          : 'text-amber-800 dark:text-amber-300'
+                      }`}
+                    >
+                      {entry.category}
+                    </span>
+                    <span className="text-slate-800 dark:text-slate-200">{tr(entry.summary)}</span>
+                  </div>
+                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 shrink-0 tabular-nums">
+                    {entry.timestamp}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* Android Policy Event Log */}
       <section className="surface p-5">
         <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{tr("Kotlin Policy Execution Trace")}</h3>
-          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{state.events.length}{" "}{tr("events")}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">{state.events.length}{" "}{tr("events")}</span>
         </div>
 
         <div className="divide-y divide-slate-100 dark:divide-slate-800 mt-1 max-h-[260px] overflow-y-auto">
           {eventsPagination.totalItems === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="py-6 text-center text-xs text-slate-600 dark:text-slate-400">
               {tr("No policy execution events recorded yet. Toggle policies above to inspect live Android DPM traces.")}
             </div>
           ) : (
@@ -1098,7 +1432,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                     </div>
                   </div>
                   <div className="text-start sm:text-end shrink-0 flex sm:flex-col items-center sm:items-end justify-between gap-2">
-                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    <div className="font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
                       {event.timestamp}
                     </div>
                     <div
@@ -1130,7 +1464,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
             >
               {tr("Previous")}
             </button>
-            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
               {tr('Page {p} of {total}', { p: eventsPagination.page, total: eventsPagination.totalPages })}
             </span>
             <button

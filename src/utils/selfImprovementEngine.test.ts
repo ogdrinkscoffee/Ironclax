@@ -5,6 +5,7 @@ import {
   addHabit,
   addTask,
   buildLast30DaysProgress,
+  buildLast7DaysFocusAndBlockedTrend,
   createInitialSelfImprovementState,
   createNote,
   deleteTask,
@@ -138,4 +139,26 @@ test('Focus mode timer formats countdown and aggregates daily focus sessions', (
   const after = getTodayFocusSummary(state, '2026-11-19');
   assert.equal(after.sessions, 2);
   assert.equal(after.minutes, 40);
+});
+
+test('buildLast7DaysFocusAndBlockedTrend aggregates focus minutes and today blocked attempts across 7 days', () => {
+  const anchor = new Date(2026, 10, 19, 12, 0, 0);
+  let state = createInitialSelfImprovementState('2026-11-19');
+  state = recordFocusSession(state, 30, 'Study', '2026-11-19', '09:00');
+  state = recordFocusSession(state, 20, 'Review', '2026-11-19', '14:00');
+
+  const trend = buildLast7DaysFocusAndBlockedTrend(state, 6, anchor);
+  assert.equal(trend.length, 7);
+  const todayPoint = trend[trend.length - 1];
+  const yesterdayPoint = trend[trend.length - 2];
+
+  assert.equal(todayPoint.date, '2026-11-19');
+  assert.equal(todayPoint.focusMinutes, 50);
+  assert.equal(todayPoint.focusSessions, 2);
+  assert.equal(todayPoint.blockedAttempts, 6);
+
+  assert.equal(yesterdayPoint.date, '2026-11-18');
+  assert.equal(yesterdayPoint.focusMinutes, 45);
+  assert.equal(yesterdayPoint.focusSessions, 1);
+  assert.equal(yesterdayPoint.blockedAttempts, 0);
 });

@@ -20,6 +20,7 @@ import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.DocumentReference
@@ -362,7 +363,7 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                         val msg = if (e is GetCredentialCancellationException) {
                             appContext.getString(R.string.cloud_google_cancelled)
                         } else {
-                            e.message ?: appContext.getString(R.string.cloud_google_signin_failed)
+                            appContext.getString(R.string.cloud_google_signin_failed)
                         }
                         lastError = msg
                         notifyStateChanged()
@@ -370,9 +371,9 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                     }
                 }
             )
-        }.onFailure { err ->
+        }.onFailure { _ ->
             syncBusy = false
-            val msg = err.message ?: appContext.getString(R.string.cloud_google_signin_failed)
+            val msg = appContext.getString(R.string.cloud_google_signin_failed)
             lastError = msg
             notifyStateChanged()
             onComplete(false, msg)
@@ -388,6 +389,80 @@ class CloudSyncManager private constructor(private val appContext: Context) {
         lastError = null
         syncBusy = false
         notifyStateChanged()
+    }
+
+    /**
+     * Purges the signed-in user's cloud documents across Firestore (devices and growth subcollections
+     * plus parent user doc) and deletes their Firebase Authentication account.
+     */
+    fun deleteAccountAndData(onComplete: (Boolean, String?) -> Unit) {
+        val user = currentUser()
+        val db = firestore
+        if (user == null || db == null) {
+            onComplete(false, appContext.getString(R.string.cloud_not_signed_in))
+            return
+        }
+
+        syncBusy = true
+        lastError = null
+        notifyStateChanged()
+
+        val uid = user.uid
+        val userRef = db.collection("users").document(uid)
+
+        userRef.collection("devices").get()
+            .addOnSuccessListener { devSnap ->
+                val batch = db.batch()
+                devSnap.documents.forEach { doc -> batch.delete(doc.reference) }
+
+                userRef.collection("growth").get()
+                    .addOnSuccessListener { growthSnap ->
+                        growthSnap.documents.forEach { doc -> batch.delete(doc.reference) }
+                        batch.delete(userRef)
+
+                        batch.commit()
+                            .addOnSuccessListener {
+                                user.delete()
+                                    .addOnSuccessListener {
+                                        mainHandler.removeCallbacks(debouncedSyncRunnable)
+                                        stopListeners()
+                                        prefs.cloudLastSyncedAtMs = 0L
+                                        syncBusy = false
+                                        lastError = null
+                                        notifyStateChanged()
+                                        onComplete(true, null)
+                                    }
+                                    .addOnFailureListener { authErr ->
+                                        syncBusy = false
+                                        val msg = formatAuthError(authErr)
+                                        lastError = msg
+                                        notifyStateChanged()
+                                        onComplete(false, msg)
+                                    }
+                            }
+                            .addOnFailureListener { commitErr ->
+                                syncBusy = false
+                                val msg = formatAuthError(commitErr)
+                                lastError = msg
+                                notifyStateChanged()
+                                onComplete(false, msg)
+                            }
+                    }
+                    .addOnFailureListener { err ->
+                        syncBusy = false
+                        val msg = formatAuthError(err)
+                        lastError = msg
+                        notifyStateChanged()
+                        onComplete(false, msg)
+                    }
+            }
+            .addOnFailureListener { err ->
+                syncBusy = false
+                val msg = formatAuthError(err)
+                lastError = msg
+                notifyStateChanged()
+                onComplete(false, msg)
+            }
     }
 
     // ------------------------------------------------------------ Two-way Sync
@@ -991,9 +1066,12 @@ class CloudSyncManager private constructor(private val appContext: Context) {
         }
     }
 
-    private fun formatAuthError(err: Exception): String {
+    fun formatAuthError(err: Exception): String {
         if (err is FirebaseNetworkException) {
             return appContext.getString(R.string.cloud_network_error)
+        }
+        if (err is FirebaseAuthRecentLoginRequiredException) {
+            return appContext.getString(R.string.cloud_delete_account_recent_login)
         }
         if (err is FirebaseAuthException) {
             return when (err.errorCode) {
@@ -1004,10 +1082,11 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                 "ERROR_WEAK_PASSWORD" -> appContext.getString(R.string.cloud_error_weak_password)
                 "ERROR_TOO_MANY_REQUESTS" -> appContext.getString(R.string.cloud_error_too_many_requests)
                 "ERROR_OPERATION_NOT_ALLOWED" -> appContext.getString(R.string.cloud_error_email_disabled)
-                else -> err.localizedMessage ?: appContext.getString(R.string.cloud_auth_failed)
+                "ERROR_REQUIRES_RECENT_LOGIN" -> appContext.getString(R.string.cloud_delete_account_recent_login)
+                else -> appContext.getString(R.string.cloud_auth_failed)
             }
         }
-        return err.localizedMessage ?: appContext.getString(R.string.cloud_auth_failed)
+        return appContext.getString(R.string.cloud_auth_failed)
     }
 
     companion object {

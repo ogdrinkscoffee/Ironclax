@@ -256,6 +256,7 @@ object PinGate {
                 }
 
                 if (verifyPin(pin)) {
+                    inputRow.hapticConfirm()
                     onSuccessVerified()
                     dialog.dismiss()
                     onSuccess()
@@ -320,6 +321,8 @@ object PinGate {
     }
 
     private fun shake(target: View) {
+        target.hapticReject()
+        if (target.context.isReducedMotionEnabled()) return
         ObjectAnimator.ofFloat(
             target,
             "translationX",

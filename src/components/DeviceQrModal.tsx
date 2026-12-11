@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, QrCode, ShieldCheck, X } from 'lucide-react';
+import { Check, Copy, QrCode, X } from 'lucide-react';
 import { useI18n } from '../i18n/LocaleProvider';
-import { EASE_SETTLE, SPRING_MODAL } from './MotionPrimitives';
+import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
+import { SPRING_MODAL } from './MotionPrimitives';
 import { CloudDeviceSnapshot } from '../utils/cloudSyncEngine';
 
 interface DeviceQrModalProps {
@@ -20,6 +21,9 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
 }) => {
   const { tr } = useI18n();
   const [copied, setCopied] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(open, dialogRef, onClose);
 
   if (!open) return null;
 
@@ -101,6 +105,8 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
           className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs"
         />
         <motion.div
+          ref={dialogRef}
+          tabIndex={-1}
           initial={{ opacity: 0, y: 14, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 10, scale: 0.97 }}
@@ -119,7 +125,7 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
                 <h3 id="qr-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
                   {tr('Device Enrollment QR Code')}
                 </h3>
-                <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                <p className="font-mono text-xs text-slate-600 dark:text-slate-400">
                   {deviceLabel} ({deviceId})
                 </p>
               </div>
@@ -128,7 +134,7 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={tr('Close modal')}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/[0.06]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/[0.06]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -159,7 +165,7 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
               </svg>
             </div>
 
-            <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-4 text-center text-xs text-slate-600 dark:text-slate-400">
               {tr('Scan this QR code during Android setup to instantly provision policies, allowlists, and encryption keys.')}
             </p>
 

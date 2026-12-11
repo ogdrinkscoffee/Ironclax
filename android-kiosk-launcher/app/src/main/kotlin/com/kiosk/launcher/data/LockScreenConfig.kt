@@ -288,4 +288,69 @@ object LockScreenConfig {
         val first = enabled.first().size
         return if (enabled.all { it.size == first }) first else null
     }
+
+    /**
+     * Composites a foreground ARGB color (potentially semi-transparent) over an opaque background ARGB color.
+     */
+    fun compositeOver(foregroundArgb: Int, backgroundArgb: Int): Int {
+        val alpha = ((foregroundArgb ushr 24) and 0xFF) / 255.0
+        if (alpha >= 1.0) return foregroundArgb
+        if (alpha <= 0.0) return backgroundArgb
+        val fgR = (foregroundArgb ushr 16) and 0xFF
+        val fgG = (foregroundArgb ushr 8) and 0xFF
+        val fgB = foregroundArgb and 0xFF
+        val bgR = (backgroundArgb ushr 16) and 0xFF
+        val bgG = (backgroundArgb ushr 8) and 0xFF
+        val bgB = backgroundArgb and 0xFF
+        val r = (fgR * alpha + bgR * (1.0 - alpha)).toInt().coerceIn(0, 255)
+        val g = (fgG * alpha + bgG * (1.0 - alpha)).toInt().coerceIn(0, 255)
+        val b = (fgB * alpha + bgB * (1.0 - alpha)).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    /**
+     * Computes WCAG 2.1 relative luminance in [0.0, 1.0] for an sRGB color.
+     */
+    fun relativeLuminance(argb: Int): Double {
+        fun linearize(channel: Int): Double {
+            val srgb = channel / 255.0
+            return if (srgb <= 0.03928) srgb / 12.92 else Math.pow((srgb + 0.055) / 1.055, 2.4)
+        }
+        val r = linearize((argb ushr 16) and 0xFF)
+        val g = linearize((argb ushr 8) and 0xFF)
+        val b = linearize(argb and 0xFF)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    /**
+     * Computes WCAG 2.1 contrast ratio between two opaque colors (always >= 1.0).
+     */
+    fun contrastRatio(fgArgb: Int, bgArgb: Int): Double {
+        val l1 = relativeLuminance(fgArgb)
+        val l2 = relativeLuminance(bgArgb)
+        val lighter = maxOf(l1, l2)
+        val darker = minOf(l1, l2)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    /**
+     * Returns [lightInk] or [darkInk] depending on which achieves higher WCAG contrast
+     * against [backgroundArgb]. Prevents invisible white text on bright accents such as Snow or Amber.
+     */
+    fun contrastingInkFor(
+        backgroundArgb: Int,
+        lightInk: Int = 0xFFFFFFFF.toInt(),
+        darkInk: Int = 0xFF0F172A.toInt()
+    ): Int {
+        val opaqueBg = if (((backgroundArgb ushr 24) and 0xFF) < 255) {
+            compositeOver(backgroundArgb, 0xFF0F172A.toInt())
+        } else {
+            backgroundArgb
+        }
+        return if (contrastRatio(darkInk, opaqueBg) >= contrastRatio(lightInk, opaqueBg)) {
+            darkInk
+        } else {
+            lightInk
+        }
+    }
 }

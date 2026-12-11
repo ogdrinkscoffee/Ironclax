@@ -58,7 +58,8 @@ class KioskLauncherActivity : AppCompatActivity() {
     private val adapter = KioskAppAdapter(
         isProtected = { pkg -> prefs.isAppPasswordRequired(pkg) },
         onAppClick = { open(it) },
-        onFolderClick = { openFolder(it) }
+        onFolderClick = { openFolder(it) },
+        onMoveStep = { pos, delta -> moveHomeTileByStep(pos, delta) }
     )
 
     private lateinit var clock: TextView
@@ -78,6 +79,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var streakValue: TextView
     private lateinit var streakMeta: TextView
     private lateinit var appCount: TextView
+    private lateinit var reorderHomeButton: View
     private lateinit var openBrowserHomeButton: View
     private lateinit var appsHeaderRow: View
     private lateinit var holdRemoveBanner: View
@@ -127,6 +129,7 @@ class KioskLauncherActivity : AppCompatActivity() {
 
         setContentView(R.layout.activity_kiosk_launcher)
         hideSystemBars()
+        applyResponsiveMaxWidth(findViewById(R.id.launcherContent), R.dimen.launcher_max_content_width)
 
         clock = findViewById<TextView>(R.id.clock).apply { applyMonoTypography(bold = true) }
         dateLabel = findViewById(R.id.dateLabel)
@@ -152,6 +155,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         streakValue = findViewById<TextView>(R.id.streakValue).apply { applyDisplayTypography(condensed = true) }
         streakMeta = findViewById(R.id.streakMeta)
         appCount = findViewById<TextView>(R.id.appCount).apply { applyMonoTypography() }
+        reorderHomeButton = findViewById(R.id.reorderHomeButton)
         openBrowserHomeButton = findViewById(R.id.openBrowserHomeButton)
         appsHeaderRow = findViewById(R.id.appsHeaderRow)
         holdRemoveBanner = findViewById(R.id.holdRemoveBanner)
@@ -213,7 +217,9 @@ class KioskLauncherActivity : AppCompatActivity() {
             override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
                 super.onSelectedChanged(viewHolder, actionState)
                 if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
-                    viewHolder.itemView.animate().scaleX(1.08f).scaleY(1.08f).alpha(0.92f).setDuration(90L).start()
+                    if (!isReducedMotionEnabled()) {
+                        viewHolder.itemView.animate().scaleX(1.08f).scaleY(1.08f).alpha(0.92f).setDuration(90L).start()
+                    }
                     val pos = viewHolder.bindingAdapterPosition
                     val dragged = adapter.getItem(pos) as? HomeItem.App
                     val candidate = holdCandidate
@@ -318,7 +324,13 @@ class KioskLauncherActivity : AppCompatActivity() {
 
             override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
                 super.clearView(recyclerView, viewHolder)
-                viewHolder.itemView.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(90L).start()
+                if (isReducedMotionEnabled()) {
+                    viewHolder.itemView.scaleX = 1f
+                    viewHolder.itemView.scaleY = 1f
+                    viewHolder.itemView.alpha = 1f
+                } else {
+                    viewHolder.itemView.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(90L).start()
+                }
                 cancelHoldToRemove()
 
                 if (holdRemovedThisGesture) {
@@ -379,6 +391,11 @@ class KioskLauncherActivity : AppCompatActivity() {
         })
         touchHelper.attachToRecyclerView(grid)
 
+        reorderHomeButton.setOnClickListener {
+            HomeItemsReorderDialog.showFromLoadedApps(this, prefs, lastLoadedApps) {
+                renderAppGrid(lastLoadedApps)
+            }
+        }
         openBrowserHomeButton.setOnClickListener {
             startActivity(Intent(this, KioskBrowserActivity::class.java))
         }
@@ -730,45 +747,22 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     private fun renderAppGrid(all: List<AppEntry>) {
-        val visible = all.filter { prefs.isAllowed(it.packageName) }
-        val appMap = visible.associateBy { it.packageName }
-        val folders = prefs.homeFolders()
-        val folderItems = mutableListOf<HomeItem>()
-        val folderedPackages = mutableSetOf<String>()
-
-        for (folder in folders) {
-            val entries = folder.packageNames.mapNotNull { appMap[it] }
-            if (entries.isNotEmpty()) {
-                folderItems.add(HomeItem.Folder(folder, entries))
-                folderedPackages.addAll(folder.packageNames)
-            }
-        }
-
-        val standaloneApps = visible
-            .filter { it.packageName !in folderedPackages }
-            .map { HomeItem.App(it) }
-
-        val allItemsMap = (folderItems + standaloneApps).associateBy { it.id }
-        val order = prefs.homeItemsOrder
-        val orderedItems = mutableListOf<HomeItem>()
-
-        for (id in order) {
-            allItemsMap[id]?.let {
-                orderedItems.add(it)
-            }
-        }
-        for (item in (folderItems + standaloneApps)) {
-            if (item !in orderedItems) {
-                orderedItems.add(item)
+        val orderedItems = HomeItemsReorderDialog.buildOrderedItems(prefs, all)
+        val visibleCount = orderedItems.sumOf { item ->
+            when (item) {
+                is HomeItem.App -> 1
+                is HomeItem.Folder -> item.entries.size
             }
         }
 
         adapter.submitItems(orderedItems)
         appCount.text = if (prefs.allowAllApps) {
-            getString(R.string.apps_count_all_fmt, visible.size)
+            getString(R.string.apps_count_all_fmt, visibleCount)
         } else {
-            getString(R.string.apps_count_allowed_fmt, visible.size, all.size)
+            getString(R.string.apps_count_allowed_fmt, visibleCount, all.size)
         }
+        reorderHomeButton.visibility =
+            if (!prefs.isPanicLocked() && orderedItems.size > 1) View.VISIBLE else View.GONE
 
         val orderedApps = orderedItems.flatMap { item ->
             when (item) {
@@ -786,6 +780,15 @@ class KioskLauncherActivity : AppCompatActivity() {
                 if (all.isEmpty()) R.string.no_launchable_apps else R.string.no_allowlisted_apps
             )
         }
+    }
+
+    private fun moveHomeTileByStep(position: Int, delta: Int) {
+        val target = position + delta
+        if (position < 0 || target < 0 || position >= adapter.itemCount || target >= adapter.itemCount) {
+            return
+        }
+        adapter.moveItem(position, target)
+        prefs.homeItemsOrder = adapter.getCurrentItemIds()
     }
 
     private fun beginHoldToRemove(entry: AppEntry) {
@@ -881,7 +884,12 @@ class KioskLauncherActivity : AppCompatActivity() {
 
         val cancelFolderHold = {
             folderTick?.let { handler.removeCallbacks(it) }
-            folderHoldTargetView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(80L)?.start()
+            if (isReducedMotionEnabled()) {
+                folderHoldTargetView?.scaleX = 1f
+                folderHoldTargetView?.scaleY = 1f
+            } else {
+                folderHoldTargetView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(80L)?.start()
+            }
             folderHoldTarget = null
             folderHoldTargetView = null
             folderHoldIntercepted = false
@@ -917,7 +925,12 @@ class KioskLauncherActivity : AppCompatActivity() {
                 if (HoldToRemovePolicy.shouldRevealCountdown(prefs.holdToRemoveApps, elapsed)) {
                     if (!folderHoldIntercepted) {
                         folderHoldIntercepted = true
-                        folderHoldTargetView?.animate()?.scaleX(1.06f)?.scaleY(1.06f)?.setDuration(90L)?.start()
+                        if (isReducedMotionEnabled()) {
+                            folderHoldTargetView?.scaleX = 1.06f
+                            folderHoldTargetView?.scaleY = 1.06f
+                        } else {
+                            folderHoldTargetView?.animate()?.scaleX(1.06f)?.scaleY(1.06f)?.setDuration(90L)?.start()
+                        }
                     }
                     val remaining = HoldToRemovePolicy.remainingSeconds(elapsed)
                     val progress = HoldToRemovePolicy.progressPercent(elapsed)
@@ -1010,25 +1023,7 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------------- actions
     private fun open(entry: AppEntry) {
-        if (prefs.isPanicLocked()) {
-            toast(getString(R.string.panic_app_blocked))
-            return
-        }
-        if (!prefs.isAllowed(entry.packageName)) {
-            toast(getString(R.string.app_not_allowed_fmt, entry.label))
-            return
-        }
-        if (prefs.isAppPasswordRequired(entry.packageName)) {
-            PinGate.promptAppPassword(this, entry.label) { launchAllowedApp(entry) }
-            return
-        }
-        launchAllowedApp(entry)
-    }
-
-    private fun launchAllowedApp(entry: AppEntry) {
-        if (!apps.launch(entry.packageName)) {
-            toast(getString(R.string.cannot_open_app_fmt, entry.label))
-        }
+        AppLaunchGate.open(this, entry, apps)
     }
 
     private fun panic() {
@@ -1096,7 +1091,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     private fun gridColumns(): Int =
-        (resources.configuration.screenWidthDp / 104).coerceIn(3, 6)
+        (resources.configuration.screenWidthDp.coerceAtMost(960) / 104).coerceIn(3, 7)
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()

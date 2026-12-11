@@ -36,6 +36,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:checked="true"
+                android:minHeight="48dp"
                 android:text="@string/tab_overview" />
 
             <com.google.android.material.chip.Chip
@@ -43,6 +44,7 @@
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/tab_habits" />
 
             <com.google.android.material.chip.Chip
@@ -50,6 +52,7 @@
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/tab_tasks" />
 
             <com.google.android.material.chip.Chip
@@ -57,6 +60,7 @@
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/tab_goals" />
 
             <com.google.android.material.chip.Chip
@@ -64,6 +68,7 @@
                 style="@style/Widget.Material3.Chip.Filter"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minHeight="48dp"
                 android:text="@string/tab_notes" />
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
@@ -179,7 +184,7 @@
                                 android:id="@+id/siUrgePauseToggle"
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/urge_grounding_pause" />
 
@@ -187,7 +192,7 @@
                                 android:id="@+id/siResetStreak"
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
                                 android:text="@string/reset_streak" />
@@ -351,7 +356,7 @@
                                 android:id="@+id/preset15m"
                                 style="@style/Widget.IronclaxOS.Button.Text"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/preset_15m" />
 
@@ -359,7 +364,7 @@
                                 android:id="@+id/preset25m"
                                 style="@style/Widget.IronclaxOS.Button.Text"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/preset_25m" />
 
@@ -367,7 +372,7 @@
                                 android:id="@+id/preset45m"
                                 style="@style/Widget.IronclaxOS.Button.Text"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/preset_45m" />
 
@@ -375,7 +380,7 @@
                                 android:id="@+id/preset60m"
                                 style="@style/Widget.IronclaxOS.Button.Text"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/preset_60m" />
                         </LinearLayout>
@@ -400,7 +405,7 @@
                             android:hint="@string/focus_intention_hint"
                             android:inputType="textCapSentences"
                             android:maxLines="1"
-                            android:minHeight="44dp"
+                            android:minHeight="48dp"
                             android:textAlignment="viewStart"
                             android:textColor="@color/text_primary"
                             android:textColorHint="@color/text_secondary"
@@ -417,7 +422,7 @@
                                 android:id="@+id/timerStart"
                                 style="@style/Widget.IronclaxOS.Button"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/timer_start" />
 
@@ -425,7 +430,7 @@
                                 android:id="@+id/timerPause"
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
                                 android:text="@string/timer_pause" />
@@ -434,7 +439,7 @@
                                 android:id="@+id/timerReset"
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
                                 android:text="@string/timer_reset" />
@@ -451,7 +456,7 @@
                                 android:id="@+id/timerComplete"
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/timer_complete_log" />
 
@@ -459,7 +464,7 @@
                                 android:id="@+id/focusFullscreen"
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
                                 android:text="@string/focus_fullscreen" />
@@ -827,6 +832,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:checked="true"
+                            android:minHeight="48dp"
                             android:text="@string/filter_all" />
 
                         <com.google.android.material.chip.Chip
@@ -834,6 +840,7 @@
                             style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:minHeight="48dp"
                             android:text="@string/filter_active" />
 
                         <com.google.android.material.chip.Chip
@@ -841,6 +848,7 @@
                             style="@style/Widget.Material3.Chip.Filter"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:minHeight="48dp"
                             android:text="@string/filter_completed" />
                     </com.google.android.material.chip.ChipGroup>
 
@@ -970,4 +978,49 @@
             </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
+
+    <!-- Bottom Thumb-Zone Quick Bar -->
+    <LinearLayout
+        android:id="@+id/siBottomBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface_elevated"
+        android:elevation="8dp"
+        android:orientation="vertical">
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider_rim" />
+
+        <LinearLayout
+            android:id="@+id/siBottomInner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:baselineAligned="false"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/si_gutter"
+            android:paddingTop="8dp"
+            android:paddingEnd="@dimen/si_gutter"
+            android:paddingBottom="8dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/siThumbLogClean"
+                style="@style/Widget.IronclaxOS.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/log_day" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/siThumbFocusToggle"
+                style="@style/Widget.IronclaxOS.Button"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/timer_start" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

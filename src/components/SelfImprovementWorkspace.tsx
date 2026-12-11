@@ -28,6 +28,7 @@ import {
   YAxis,
 } from 'recharts';
 import { AnimatePresence, motion } from 'motion/react';
+import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
 import { EASE_SETTLE, SPRING_MODAL, SPRING_SNAPPY, SvgProgressRing } from './MotionPrimitives';
 import { RichNotesEditor } from './RichNotesEditor';
 import {
@@ -39,6 +40,7 @@ import {
   TaskFilter,
   TaskPriority,
   buildLast30DaysProgress,
+  buildLast7DaysFocusAndBlockedTrend,
   formatCountdown,
   formatIsoDate,
   getDailyHabitProgress,
@@ -61,6 +63,7 @@ import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
 interface SelfImprovementWorkspaceProps {
   state: SelfImprovementState;
   isDark?: boolean;
+  blockedAttemptsToday?: number;
   onLogCleanDay: () => void;
   onResetCleanStreak: () => void;
   onLogUrgeVictory: () => void;
@@ -95,6 +98,7 @@ type SubTab = 'overview' | 'habits' | 'tasks' | 'goals' | 'notes';
 export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> = ({
   state,
   isDark = false,
+  blockedAttemptsToday = 0,
   onLogCleanDay,
   onResetCleanStreak,
   onLogUrgeVictory,
@@ -165,6 +169,9 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   const [tasksPage, setTasksPage] = useState(1);
   const [goalsPage, setGoalsPage] = useState(1);
   const submitCooldownRef = useRef<Record<string, number>>({});
+  const focusDialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(focusFullscreen, focusDialogRef, () => setFocusFullscreen(false));
 
   const canRunSubmit = (key: string, cooldownMs = 350): boolean => {
     const now = Date.now();
@@ -181,17 +188,6 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
     }, 1000);
     return () => window.clearInterval(timer);
   }, [showUrgePause]);
-
-  useEffect(() => {
-    if (!focusFullscreen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setFocusFullscreen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [focusFullscreen]);
 
   useEffect(() => {
     if (!focusRunning) return;
@@ -233,6 +229,18 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
     Math.max(0, Math.round(((focusTotalSeconds - focusSecondsLeft) / focusTotalSeconds) * 100))
   );
   const progress30Days = useMemo(() => buildLast30DaysProgress(state), [state]);
+  const weeklyTrend = useMemo(
+    () => buildLast7DaysFocusAndBlockedTrend(state, blockedAttemptsToday),
+    [state, blockedAttemptsToday]
+  );
+  const weeklyFocusMinutes = useMemo(
+    () => weeklyTrend.reduce((acc, p) => acc + p.focusMinutes, 0),
+    [weeklyTrend]
+  );
+  const weeklyFocusSessions = useMemo(
+    () => weeklyTrend.reduce((acc, p) => acc + p.focusSessions, 0),
+    [weeklyTrend]
+  );
   const average30DayHabitRate = useMemo(() => {
     if (progress30Days.length === 0) return 0;
     const sum = progress30Days.reduce((acc, p) => acc + p.habitCompletionRate, 0);
@@ -630,11 +638,13 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
           className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md text-white flex flex-col items-center justify-center p-6"
         >
           <motion.div
+            ref={focusDialogRef}
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={SPRING_MODAL}
-            className="max-w-lg w-full text-center space-y-6 flex flex-col items-center"
+            className="max-w-lg w-full text-center space-y-6 flex flex-col items-center focus:outline-none"
           >
             <div className="text-xs font-semibold text-sky-400">{"\n              "}{tr("Focus Mode ·")}{" "}{focusIntention || tr("Deep Work")}
             </div>
@@ -698,7 +708,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{tr("Clean Streak Progress (Last 30 Days)")}</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                 {tr("Consecutive porn-free & social-media-free days logged")}
               </p>
             </div>
@@ -718,14 +728,14 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#e2e8f0'} vertical={false} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#64748b' }}
+                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
                   tickLine={false}
                   axisLine={{ stroke: isDark ? '#1e293b' : '#e2e8f0' }}
                   minTickGap={20}
                 />
                 <YAxis
                   allowDecimals={false}
-                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#64748b' }}
+                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
                   tickLine={false}
                   axisLine={false}
                   unit="d"
@@ -764,7 +774,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
             <div>
               <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{tr("Habit Completion Rate (Last 30 Days)")}</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                 {tr("Daily percentage of habits completed across all routines")}
               </p>
             </div>
@@ -778,14 +788,14 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#e2e8f0'} vertical={false} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#64748b' }}
+                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
                   tickLine={false}
                   axisLine={{ stroke: isDark ? '#1e293b' : '#e2e8f0' }}
                   minTickGap={20}
                 />
                 <YAxis
                   domain={[0, 100]}
-                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#64748b' }}
+                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
                   tickLine={false}
                   axisLine={false}
                   unit="%"
@@ -818,6 +828,83 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               </BarChart>
             </ResponsiveContainer>
           </div>
+        </div>
+      </section>
+
+      {/* 7-Day Focus Minutes & Blocked Attempts Trend */}
+      <section className="surface p-5 min-w-0" aria-label={tr('7-Day Focus & Blocked Attempts Trend')}>
+        <div className="flex flex-wrap items-baseline justify-between gap-3 mb-4">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              {tr('7-Day Focus & Blocked Attempts Trend')}
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              {tr('Completed deep-focus minutes compared against distraction blocks enforced today')}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-mono font-semibold tabular-nums">
+            <span className="text-sky-700 dark:text-sky-400">
+              {tr('7d Focus:')}{' '}
+              <span dir="ltr">
+                {weeklyFocusMinutes}m ({weeklyFocusSessions})
+              </span>
+            </span>
+            <span className="text-rose-700 dark:text-rose-400">
+              {tr('Blocked Today:')}{' '}
+              <span dir="ltr">{blockedAttemptsToday}</span>
+            </span>
+          </div>
+        </div>
+
+        <div dir="ltr" className="w-full h-[220px]" data-testid="focus-blocked-trend-chart">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={weeklyTrend} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#e2e8f0'} vertical={false} />
+              <XAxis
+                dataKey="label"
+                tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
+                tickLine={false}
+                axisLine={{ stroke: isDark ? '#1e293b' : '#e2e8f0' }}
+              />
+              <YAxis
+                allowDecimals={false}
+                tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
+                tickLine={false}
+                axisLine={false}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: isDark ? '#0f172a' : '#ffffff',
+                  borderColor: isDark ? '#334155' : '#cbd5e1',
+                  color: isDark ? '#f8fafc' : '#0f172a',
+                  borderRadius: '8px',
+                  fontSize: '12px',
+                }}
+                labelStyle={{ color: isDark ? '#cbd5e1' : '#334155' }}
+                formatter={(value, name) => [
+                  name === 'focusMinutes' ? `${String(value ?? 0)}m` : String(value ?? 0),
+                  name === 'focusMinutes' ? tr('Focus Minutes') : tr('Blocked Attempts'),
+                ]}
+                labelFormatter={(label) => `${tr('Date:')} ${String(label)}`}
+              />
+              <Bar
+                dataKey="focusMinutes"
+                name="focusMinutes"
+                fill={isDark ? '#38bdf8' : '#0284c7'}
+                radius={[3, 3, 0, 0]}
+                maxBarSize={24}
+                isAnimationActive={false}
+              />
+              <Bar
+                dataKey="blockedAttempts"
+                name="blockedAttempts"
+                fill={isDark ? '#fb7185' : '#e11d48'}
+                radius={[3, 3, 0, 0]}
+                maxBarSize={24}
+                isAnimationActive={false}
+              />
+            </BarChart>
+          </ResponsiveContainer>
         </div>
       </section>
 
@@ -899,7 +986,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
                 {tr("No daily habits yet")}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 {tr("Add your first daily routine above to start tracking streaks.")}
               </p>
             </div>
@@ -908,7 +995,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
             <table className="w-full text-start border-collapse">
               <caption className="sr-only">{tr("Daily habits and 7-day completion tracker")}</caption>
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                   <th className="py-2 pe-4 text-start min-w-[9rem]">{tr("Habit")}</th>
                   <th className="py-2 px-2 text-end">{tr("Streak")}</th>
                   {recentDates.map((d) => (
@@ -926,7 +1013,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                     <tr key={habit.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/50">
                       <td className="py-3 pe-4 min-w-[9rem]">
                         <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{tr(habit.title)}</div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr(habit.category)}</div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400">{tr(habit.category)}</div>
                       </td>
                       <td className="py-3 px-2 text-end font-mono text-xs font-semibold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
                         <span className="inline-flex items-center gap-1">
@@ -981,7 +1068,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               >
                 {tr("Previous")}
               </button>
-              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
                 {tr('Page {p} of {total}', { p: habitsPagination.page, total: habitsPagination.totalPages })}
               </span>
               <button
@@ -1104,14 +1191,14 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 </button>
               ))}
             </div>
-            <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            <span className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
               {state.tasks.filter((t) => t.completed).length}/{state.tasks.length} {tr("completed")}
             </span>
           </div>
 
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {tasksPagination.totalItems === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">
+              <p className="text-xs text-slate-600 dark:text-slate-400 py-6 text-center">
                 {tr("No tasks in this filter. Add a focused action above.")}
               </p>
             ) : (
@@ -1144,7 +1231,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                       >
                         {tr(task.title)}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                         {tr(task.priority)} {tr('priority')} · {tr(task.category)}
                         {task.dueTime ? ` · ${task.dueTime}` : ''}
                       </div>
@@ -1172,7 +1259,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               >
                 {tr("Previous")}
               </button>
-              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+              <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
                 {tr('Page {p} of {total}', { p: tasksPagination.page, total: tasksPagination.totalPages })}
               </span>
               <button
@@ -1318,7 +1405,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                   {tr("No goals added yet")}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   {tr("Define a measurable target and milestones on the left to start tracking progress.")}
                 </p>
               </div>
@@ -1330,7 +1417,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 <div key={goal.id} className="surface p-5 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
                         {tr(goal.category)} {tr("· Target")}{' '}
                         <span className="font-mono tabular-nums">{goal.targetDate}</span>
                       </div>
@@ -1462,7 +1549,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 >
                   {tr("Previous")}
                 </button>
-                <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
                   {tr('Page {p} of {total}', { p: goalsPagination.page, total: goalsPagination.totalPages })}
                 </span>
                 <button

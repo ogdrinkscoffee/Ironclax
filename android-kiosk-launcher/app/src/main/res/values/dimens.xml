@@ -6,7 +6,9 @@
     <dimen name="si_card_padding">18dp</dimen>
     <dimen name="si_chart_height">170dp</dimen>
     <dimen name="si_stat_value_size">18sp</dimen>
-    <dimen name="si_day_cell_height">40dp</dimen>
+    <dimen name="si_day_cell_height">48dp</dimen>
     <dimen name="si_day_cell_gap">3dp</dimen>
     <dimen name="si_day_cell_text">11sp</dimen>
+    <dimen name="launcher_max_content_width">640dp</dimen>
+    <dimen name="lock_card_max_width">480dp</dimen>
 </resources>

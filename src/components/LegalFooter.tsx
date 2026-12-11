@@ -1,8 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { useI18n } from '../i18n/LocaleProvider';
+import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
 import { EASE_SETTLE, SPRING_MODAL } from './MotionPrimitives';
+
+type LegalTab = 'terms' | 'privacy';
 
 const TERMS: { heading: string; body: string }[] = [
   {
@@ -27,38 +30,64 @@ const TERMS: { heading: string; body: string }[] = [
   },
 ];
 
-export function LegalFooter() {
-  const [showTerms, setShowTerms] = useState(false);
-  const { t, tr } = useI18n();
+const PRIVACY_SECTIONS: { heading: string; body: string }[] = [
+  {
+    heading: 'Local-first storage & offline guarantee',
+    body: 'On Android and in this web console, your kiosk rules, clean-day streaks, habits, tasks, goals, and notes work locally on your device without requiring an account. Signing in is optional and only used when you enable cloud sync.',
+  },
+  {
+    heading: 'Firebase Authentication & Cloud Firestore sync',
+    body: 'When you sign in and verify your email, Ironclax OS uses Google Firebase Authentication and Cloud Firestore to store your account identifier, paired device telemetry/policies (protected with salted SHA-256 PIN verifiers—never plaintext Admin PINs), and your Focus & Growth notebooks.',
+  },
+  {
+    heading: 'Bot protection (Cloudflare Turnstile)',
+    body: 'Anonymous AI Daily Prompt requests and authentication forms may be verified using Cloudflare Turnstile to prevent automated abuse. Turnstile evaluates browser integrity tokens without tracking your private journal notes.',
+  },
+  {
+    heading: 'AI Daily Prompt processing (Gemini)',
+    body: 'When you explicitly click Suggest Daily Prompt in Rich Notes, your clean-streak count, daily habit rate, active goal titles, and recent note titles are sent to our backend AI coach endpoint to generate one reflection question. Your full note contents are never sent or used for advertising.',
+  },
+  {
+    heading: 'Self-service data & account deletion',
+    body: 'You can permanently delete your cloud device records, Focus & Growth history, local browser cache, and Firebase Authentication account at any time from Account Settings inside the signed-in dashboard.',
+  },
+];
 
-  useEffect(() => {
-    if (!showTerms) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setShowTerms(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showTerms]);
+export function LegalFooter() {
+  const [activeTab, setActiveTab] = useState<LegalTab | null>(null);
+  const { t, tr } = useI18n();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeDialog = useCallback(() => setActiveTab(null), []);
+
+  useDialogFocusTrap(activeTab !== null, dialogRef, closeDialog);
+
+  const sections = activeTab === 'privacy' ? PRIVACY_SECTIONS : TERMS;
+  const headingText = activeTab === 'privacy' ? tr('Privacy Policy') : tr('Terms & conditions');
 
   return (
     <>
       <footer className="mt-auto border-t border-slate-200/80 dark:border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-slate-600 dark:text-slate-400 sm:flex-row sm:px-6">
           <p>{t('footer.copyright')}</p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
-              onClick={() => setShowTerms(true)}
-              className="min-h-[36px] font-medium text-slate-600 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
+              onClick={() => setActiveTab('privacy')}
+              className="min-h-[36px] font-medium text-slate-700 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
+            >
+              {tr('Privacy Policy')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('terms')}
+              className="min-h-[36px] font-medium text-slate-700 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
             >
               {t('footer.terms')}
             </button>
             <button
               type="button"
-              onClick={() => setShowTerms(true)}
-              className="min-h-[36px] font-medium text-slate-600 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
+              onClick={() => setActiveTab('terms')}
+              className="min-h-[36px] font-medium text-slate-700 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
             >
               {t('footer.licensing')}
             </button>
@@ -67,7 +96,7 @@ export function LegalFooter() {
       </footer>
 
       <AnimatePresence>
-        {showTerms && (
+        {activeTab !== null && (
           <motion.div
             key="legal-terms-backdrop"
             initial={{ opacity: 0 }}
@@ -75,10 +104,12 @@ export function LegalFooter() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16, ease: EASE_SETTLE }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-            onClick={() => setShowTerms(false)}
+            onClick={closeDialog}
             role="presentation"
           >
             <motion.div
+              ref={dialogRef}
+              tabIndex={-1}
               key="legal-terms-dialog"
               role="dialog"
               aria-modal="true"
@@ -90,32 +121,62 @@ export function LegalFooter() {
               className="surface max-h-[82vh] w-full max-w-xl overflow-y-auto p-6"
               onClick={(event) => event.stopPropagation()}
             >
-              <div className="mb-5 flex items-start justify-between gap-4">
+              <div className="mb-4 flex items-start justify-between gap-4">
                 <div>
-                  <h2 id="legal-terms-heading" className="font-display text-base font-bold text-slate-900 dark:text-white">
-                    {tr("Terms & conditions")}
+                  <h2
+                    id="legal-terms-heading"
+                    className="font-display text-base font-bold text-slate-900 dark:text-white"
+                  >
+                    {headingText}
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {tr("© 2026 Ironclax OS. All rights reserved.")}
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                    {tr('© 2026 Ironclax OS. All rights reserved.')}
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowTerms(false)}
-                  aria-label={tr("Close")}
-                  className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+                  onClick={closeDialog}
+                  aria-label={tr('Close')}
+                  className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg p-1.5 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
 
+              <div className="surface-muted mb-5 grid grid-cols-2 gap-1 p-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('privacy')}
+                  aria-pressed={activeTab === 'privacy'}
+                  className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    activeTab === 'privacy'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                      : 'text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  {tr('Privacy Policy')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('terms')}
+                  aria-pressed={activeTab === 'terms'}
+                  className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    activeTab === 'terms'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                      : 'text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  {tr('Terms & Licensing')}
+                </button>
+              </div>
+
               <div className="space-y-4">
-                {TERMS.map((section) => (
+                {sections.map((section) => (
                   <section key={section.heading}>
                     <h3 className="text-[13px] font-semibold text-slate-900 dark:text-white">
                       {tr(section.heading)}
                     </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                       {tr(section.body)}
                     </p>
                   </section>

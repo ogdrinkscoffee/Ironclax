@@ -25,6 +25,12 @@ import {
 } from './kioskEngine';
 import { createInitialSelfImprovementState, createNote, updateNote } from './selfImprovementEngine';
 import { buildGrowthSyncPayload, generatePinSalt } from './cloudSyncEngine';
+import { extractBearerToken } from './firebaseTokenAuth';
+import {
+  buildProblemDetails,
+  extractApiErrorMessage,
+  isProblemDetails,
+} from '../shared/api/problemDetails';
 
 test('sanitizeRichHtml strips script, img, svg, event handlers, styles, and javascript URIs while keeping safe formatting', () => {
   const malicious = [
@@ -207,4 +213,81 @@ test('parseStoredKioskPayload, parseSelfImprovementPayload, and buildGrowthSyncP
   });
   assert.match(cloudGrowth.ownerId, /^[a-zA-Z0-9_\-]+$/);
   assert.equal(cloudGrowth.notes[0].htmlContent, '<p>Clean</p>');
+});
+
+test('RFC 9457 Problem Details helpers build, detect, and extract clean API error messages', () => {
+  const problem = buildProblemDetails({
+    status: 429,
+    detail: 'Too many requests from this device.',
+    instance: '/api/notes/daily-prompt',
+    code: 'rate_limit_exceeded',
+  });
+
+  assert.equal(problem.status, 429);
+  assert.equal(problem.title, 'Too Many Requests');
+  assert.equal(problem.type, 'https://ironclax-os.freecode.page/problems/rate-limit-exceeded');
+  assert.equal(isProblemDetails(problem), true);
+  assert.equal(isProblemDetails({ error: 'legacy' }), false);
+
+  assert.equal(extractApiErrorMessage(problem, 'Fallback'), 'Too many requests from this device.');
+  assert.equal(extractApiErrorMessage({ error: 'Legacy error' }, 'Fallback'), 'Legacy error');
+  assert.equal(extractApiErrorMessage(null, 'Fallback'), 'Fallback');
+});
+
+test('extractBearerToken validates Bearer header syntax and token bounds', () => {
+  const validJwtLike = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.sig';
+  assert.equal(extractBearerToken(`Bearer ${validJwtLike}`), validJwtLike);
+  assert.equal(extractBearerToken(`bearer ${validJwtLike}`), validJwtLike);
+  assert.equal(extractBearerToken('Basic dXNlcjpwYXNz'), null);
+  assert.equal(extractBearerToken('Bearer short'), null);
+  assert.equal(extractBearerToken(undefined), null);
+});
+
+test('sanitizeRichHtml blocks nested obfuscated script tags, comments, math, and form tags', () => {
+  const obfuscated =
+    '<p>Start<!-- sneaky --><scri<script>evil()</script>pt>alert(1)</script><math><mi>x</mi></math><form action="/steal"><input type="text"></form></p>';
+  const clean = sanitizeRichHtml(obfuscated);
+  assert.equal(clean.includes('alert(1)'), false);
+  assert.equal(clean.includes('<script'), false);
+  assert.equal(clean.includes('<math'), false);
+  assert.equal(clean.includes('<form'), false);
+  assert.equal(clean.includes('sneaky'), false);
+  assert.ok(clean.includes('<p>Start'));
+});
+
+test('parseStoredKioskPayload sanitizes Quick Profile, Cool-Off delay, pending disable, and Ally alert fields', () => {
+  const fallback = createInitialKioskState();
+  const parsed = parseStoredKioskPayload(
+    {
+      activeProfile: 'root_mode',
+      coolOffDelayMinutes: 999,
+      allyConfig: {
+        name: 'Partner\u0007',
+        contact: 'ally@example.com',
+        notifyOnTamper: false,
+        notifyOnCoolOff: 'invalid',
+      },
+      allyAlertLog: [
+        {
+          id: 'a1',
+          timestamp: '09:00:00',
+          createdAtMs: 12345,
+          category: 'uninstall',
+          severity: 'high',
+          summary: 'Attempted\u0000 uninstall',
+        },
+        { bad: true },
+      ],
+    },
+    fallback
+  );
+
+  assert.equal(parsed.activeProfile, null);
+  assert.equal(parsed.coolOffDelayMinutes, fallback.coolOffDelayMinutes);
+  assert.equal(parsed.allyConfig.name, 'Partner');
+  assert.equal(parsed.allyConfig.contact, 'ally@example.com');
+  assert.equal(parsed.allyConfig.notifyOnTamper, false);
+  assert.equal(parsed.allyConfig.notifyOnCoolOff, true);
+  assert.equal(parsed.allyAlertLog.length, 1);
+  assert.equal(parsed.allyAlertLog[0].summary, 'Attempted uninstall');
 });

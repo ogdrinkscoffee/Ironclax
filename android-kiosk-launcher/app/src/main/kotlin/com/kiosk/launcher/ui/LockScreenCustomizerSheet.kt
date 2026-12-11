@@ -189,17 +189,21 @@ class LockScreenCustomizerSheet(
         fun renderClockStyleButtons() {
             val activeStyle = LockClockStyle.fromId(prefs.lockClockStyle)
             val accent = accentColor()
+            val activeBg = withAlpha(accent, 0x38)
+            val activeInk = LockScreenConfig.contrastingInkFor(
+                LockScreenConfig.compositeOver(activeBg, 0xFF0F172A.toInt())
+            )
             clockButtons.forEach { (style, btn) ->
                 val active = style == activeStyle
                 UiTypography.applyClockStyle(btn, style)
                 btn.backgroundTintList = ColorStateList.valueOf(
-                    if (active) withAlpha(accent, 0x38) else 0x14FFFFFF
+                    if (active) activeBg else 0x14FFFFFF
                 )
                 btn.strokeWidth = context.dp(1)
                 btn.strokeColor = ColorStateList.valueOf(
                     if (active) accent else 0x38FFFFFF
                 )
-                btn.setTextColor(if (active) Color.WHITE else 0xFFCBD5E1.toInt())
+                btn.setTextColor(if (active) activeInk else 0xFFCBD5E1.toInt())
             }
         }
 
@@ -645,6 +649,7 @@ class LockScreenCustomizerSheet(
             dialog.dismiss()
         }
 
+        AppearanceController.applyButtonStyle(root, prefs.buttonStyle)
         dialog.show()
     }
 
@@ -663,17 +668,21 @@ class LockScreenCustomizerSheet(
 
     private fun styleGroup(group: MaterialButtonToggleGroup, accentColor: Int) {
         val checkedId = group.checkedButtonId
+        val activeBg = withAlpha(accentColor, 0x38)
+        val activeInk = LockScreenConfig.contrastingInkFor(
+            LockScreenConfig.compositeOver(activeBg, 0xFF0F172A.toInt())
+        )
         for (i in 0 until group.childCount) {
             val btn = group.getChildAt(i) as? MaterialButton ?: continue
             val active = btn.id == checkedId
             btn.backgroundTintList = ColorStateList.valueOf(
-                if (active) withAlpha(accentColor, 0x38) else 0x12FFFFFF
+                if (active) activeBg else 0x12FFFFFF
             )
             btn.strokeWidth = btn.context.dp(1)
             btn.strokeColor = ColorStateList.valueOf(
                 if (active) accentColor else 0x38FFFFFF
             )
-            btn.setTextColor(if (active) Color.WHITE else 0xFFCBD5E1.toInt())
+            btn.setTextColor(if (active) activeInk else 0xFFCBD5E1.toInt())
         }
     }
 

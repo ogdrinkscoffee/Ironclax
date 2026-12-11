@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.kiosk.launcher.admin.AdminSectionPolicy
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
+import com.kiosk.launcher.admin.MindfulPausePolicy
 import com.kiosk.launcher.schedule.KioskSchedule
 import com.kiosk.launcher.schedule.KioskWindow
 import com.kiosk.launcher.schedule.ScheduleParse
@@ -982,6 +983,42 @@ class KioskPreferences(context: Context) {
         putRaw(KEY_LOCK_QUICK_APPS, array.toString())
     }
 
+    // ---------------------------------------------------- mindful launch pause
+    fun mindfulPauseSeconds(packageName: String): Int {
+        val map = allMindfulPauseSeconds()
+        return MindfulPausePolicy.clamp(map[packageName] ?: 0)
+    }
+
+    fun setMindfulPauseSeconds(packageName: String, seconds: Int) {
+        val clean = MindfulPausePolicy.clamp(seconds)
+        val current = allMindfulPauseSeconds().toMutableMap()
+        if (clean > 0) {
+            current[packageName] = clean
+        } else {
+            current.remove(packageName)
+        }
+        val obj = JSONObject()
+        current.forEach { (pkg, sec) -> obj.put(pkg, sec) }
+        putRaw(KEY_MINDFUL_PAUSE_SECONDS, obj.toString())
+    }
+
+    fun allMindfulPauseSeconds(): Map<String, Int> {
+        val raw = prefs.getString(KEY_MINDFUL_PAUSE_SECONDS, null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val result = mutableMapOf<String, Int>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val pkg = keys.next()
+                val sec = MindfulPausePolicy.clamp(obj.optInt(pkg, 0))
+                if (sec > 0) {
+                    result[pkg] = sec
+                }
+            }
+            result
+        }.getOrDefault(emptyMap())
+    }
+
     // --------------------------------------------------------- uninstall blocks
     /**
      * Packages this app currently holds an uninstall block on. Recording them is what
@@ -1221,16 +1258,32 @@ class KioskPreferences(context: Context) {
         prefs.edit().putStringSet(KEY_ADMIN_HIDDEN_SECTIONS, normalized.toSet()).apply()
     }
 
+    fun getSecure(key: String, default: String = ""): String {
+        val raw = prefs.getString(key, null) ?: return default
+        return SecurePrefCipher.decrypt(raw)
+    }
+
+    fun putSecure(key: String, value: String) {
+        val encrypted = SecurePrefCipher.encrypt(value)
+        prefs.edit().putString(key, encrypted).apply()
+    }
+
     var cloudDeviceId: String
         get() {
-            val existing = prefs.getString(KEY_CLOUD_DEVICE_ID, null)
-            if (!existing.isNullOrBlank()) return existing
+            val raw = prefs.getString(KEY_CLOUD_DEVICE_ID, null)
+            if (!raw.isNullOrBlank()) {
+                val decrypted = SecurePrefCipher.decrypt(raw)
+                if (!SecurePrefCipher.isEncrypted(raw)) {
+                    putSecure(KEY_CLOUD_DEVICE_ID, decrypted)
+                }
+                return decrypted
+            }
             val generated = "android-" + java.util.UUID.randomUUID().toString().replace("-", "").take(16)
-            prefs.edit().putString(KEY_CLOUD_DEVICE_ID, generated).apply()
+            putSecure(KEY_CLOUD_DEVICE_ID, generated)
             return generated
         }
         set(value) {
-            prefs.edit().putString(KEY_CLOUD_DEVICE_ID, value.trim()).apply()
+            putSecure(KEY_CLOUD_DEVICE_ID, value.trim())
         }
 
     var cloudLastSyncedAtMs: Long
@@ -1364,6 +1417,7 @@ class KioskPreferences(context: Context) {
         private const val KEY_BUTTON_STYLE = "button_style"
         private const val KEY_CLOUD_DEVICE_ID = "cloud_device_id"
         private const val KEY_CLOUD_LAST_SYNCED_AT = "cloud_last_synced_at_ms"
+        private const val KEY_MINDFUL_PAUSE_SECONDS = "mindful_pause_seconds_json"
 
         private val DEFAULT_DOMAINS = setOf("wikipedia.org", "khanacademy.org")
         private val DEFAULT_BLOCKED_KEYWORDS = setOf("porn", "xxx", "nsfw", "onlyfans", "hentai", "xvideos", "xnxx")

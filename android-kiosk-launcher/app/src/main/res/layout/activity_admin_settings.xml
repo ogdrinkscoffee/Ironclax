@@ -247,16 +247,16 @@
                             android:id="@+id/detoxMinusDayButton"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:minHeight="40dp"
+                            android:minHeight="48dp"
                             android:text="@string/detox_step_minus_1d" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/detoxMinusHourButton"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:minHeight="40dp"
@@ -266,7 +266,7 @@
                             android:id="@+id/detoxPlusHourButton"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:minHeight="40dp"
@@ -276,7 +276,7 @@
                             android:id="@+id/detoxPlusDayButton"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:minHeight="40dp"
@@ -294,16 +294,16 @@
                             android:id="@+id/detoxPreset1h"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:minHeight="36dp"
+                            android:minHeight="48dp"
                             android:text="@string/detox_preset_1h" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/detoxPreset6h"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="36dp"
@@ -313,7 +313,7 @@
                             android:id="@+id/detoxPreset1d"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="36dp"
@@ -323,7 +323,7 @@
                             android:id="@+id/detoxPreset7d"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="36dp"
@@ -333,7 +333,7 @@
                             android:id="@+id/detoxPreset30d"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="36dp"
@@ -343,7 +343,7 @@
                             android:id="@+id/detoxPreset90d"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="36dp"
@@ -747,7 +747,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:inputType="text"
-                            android:maxLines="1"
+                            android:maxLines="2"
                             android:textAlignment="viewStart"
                             android:textSize="13sp" />
                     </com.google.android.material.textfield.TextInputLayout>
@@ -907,7 +907,7 @@
                             android:id="@+id/manageFoldersButton"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/manage_folders_button" />
 
@@ -915,7 +915,7 @@
                             android:id="@+id/reorderHomeIconsButton"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
                             android:text="@string/reorder_icons_button" />
@@ -1083,9 +1083,9 @@
                             android:id="@+id/adminLockClockEditorial"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:minHeight="38dp"
+                            android:minHeight="48dp"
                             android:text="@string/lock_clock_editorial"
                             android:textSize="11sp" />
 
@@ -1093,7 +1093,7 @@
                             android:id="@+id/adminLockClockGeometric"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="38dp"
@@ -1104,7 +1104,7 @@
                             android:id="@+id/adminLockClockBold"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="38dp"
@@ -1115,7 +1115,7 @@
                             android:id="@+id/adminLockClockStacked"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="38dp"
@@ -1135,7 +1135,7 @@
                             android:id="@+id/adminLockClockRetro"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:minHeight="38dp"
                             android:text="@string/lock_clock_retro"
@@ -1145,7 +1145,7 @@
                             android:id="@+id/adminLockClockSerif"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="38dp"
@@ -1156,7 +1156,7 @@
                             android:id="@+id/adminLockClockTechMono"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="38dp"
@@ -1167,7 +1167,7 @@
                             android:id="@+id/adminLockClockCompact"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:minHeight="38dp"
@@ -1318,7 +1318,7 @@
                             android:id="@+id/lockNoteSave"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/lock_note_save" />
 
@@ -1326,7 +1326,7 @@
                             android:id="@+id/lockQuickAppsButton"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
                             android:text="@string/lock_quick_apps_button" />
@@ -1397,7 +1397,8 @@
                             android:id="@+id/timeout30s"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
-                            android:layout_height="40dp"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
                             android:layout_weight="1"
                             android:text="@string/timeout_30s" />
 
@@ -1708,7 +1709,7 @@
                             android:id="@+id/openBrowserButton"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/open_browser" />
 
@@ -1716,7 +1717,7 @@
                             android:id="@+id/domainsSave"
                             style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
                             android:text="@string/save_domains" />
@@ -1844,7 +1845,7 @@
                             android:id="@+id/copyCommandButton"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/copy_command" />
 
@@ -1852,7 +1853,7 @@
                             android:id="@+id/activateAdminButton"
                             style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
                             android:text="@string/activate_admin" />
@@ -1979,7 +1980,7 @@
                                 android:id="@+id/cloudSignInEmailButton"
                                 style="@style/Widget.IronclaxOS.Button"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/cloud_sign_in_email" />
 
@@ -1987,7 +1988,7 @@
                                 android:id="@+id/cloudCreateAccountButton"
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
                                 android:text="@string/cloud_create_account" />
@@ -2032,7 +2033,7 @@
                                 android:id="@+id/cloudResendVerifyButton"
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/cloud_resend_verify" />
 
@@ -2040,7 +2041,7 @@
                                 android:id="@+id/cloudRefreshVerifyButton"
                                 style="@style/Widget.IronclaxOS.Button"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
                                 android:text="@string/cloud_refresh_verify" />
@@ -2056,7 +2057,7 @@
                                 android:id="@+id/cloudSyncNowButton"
                                 style="@style/Widget.IronclaxOS.Button"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:text="@string/cloud_sync_now" />
 
@@ -2064,12 +2065,30 @@
                                 android:id="@+id/cloudSignOutButton"
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
                                 android:text="@string/cloud_sign_out" />
                         </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/cloudDeleteAccountButton"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/cloud_delete_account"
+                            android:textColor="@color/danger"
+                            app:strokeColor="@color/danger" />
                     </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/cloudPrivacyButton"
+                        style="@style/Widget.IronclaxOS.Button.Text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/privacy_terms_action" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -2113,7 +2132,7 @@
                             android:id="@+id/backupExportButton"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/backup_export_copy" />
 
@@ -2121,7 +2140,7 @@
                             android:id="@+id/backupImportButton"
                             style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
                             android:text="@string/backup_import_button" />
@@ -2387,10 +2406,10 @@
                             android:id="@+id/adminWindowMinusButton"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="48dp"
-                            android:layout_height="44dp"
+                            android:layout_height="wrap_content"
                             android:contentDescription="@string/admin_window_minus"
                             android:minWidth="48dp"
-                            android:minHeight="44dp"
+                            android:minHeight="48dp"
                             android:paddingStart="0dp"
                             android:paddingEnd="0dp"
                             android:text="−"
@@ -2411,10 +2430,10 @@
                             android:id="@+id/adminWindowPlusButton"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="48dp"
-                            android:layout_height="44dp"
+                            android:layout_height="wrap_content"
                             android:contentDescription="@string/admin_window_plus"
                             android:minWidth="48dp"
-                            android:minHeight="44dp"
+                            android:minHeight="48dp"
                             android:paddingStart="0dp"
                             android:paddingEnd="0dp"
                             android:text="+"
@@ -2507,7 +2526,7 @@
                             android:id="@+id/updateCheckButton"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/update_check" />
 
@@ -2515,7 +2534,7 @@
                             android:id="@+id/updateInstallButton"
                             style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
                             android:text="@string/update_action"
@@ -2596,12 +2615,17 @@
             android:background="@color/divider_rim" />
 
         <LinearLayout
+            android:id="@+id/adminBottomNavRow"
             android:layout_width="match_parent"
-            android:layout_height="62dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
             android:baselineAligned="false"
+            android:minHeight="62dp"
             android:orientation="horizontal"
             android:paddingStart="4dp"
-            android:paddingEnd="4dp">
+            android:paddingTop="6dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="6dp">
 
             <LinearLayout
                 android:id="@+id/navTabSecurity"

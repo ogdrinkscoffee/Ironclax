@@ -29,6 +29,7 @@
         android:id="@+id/lockContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_gravity="center_horizontal"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingStart="20dp"
@@ -80,11 +81,11 @@
 
             <ImageButton
                 android:id="@+id/lockCustomizeButton"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="@drawable/bg_glass_pill"
                 android:contentDescription="@string/lock_customize_action"
-                android:padding="9dp"
+                android:padding="13dp"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_tune"
                 app:tint="#E2E8F0" />
@@ -260,10 +261,10 @@
                 android:id="@+id/unlockButton"
                 style="@style/Widget.IronclaxOS.Button.Outlined"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:minWidth="176dp"
-                android:minHeight="44dp"
+                android:minHeight="48dp"
                 android:text="@string/lock_unlock_button"
                 android:textColor="#FFFFFF"
                 app:backgroundTint="#24FFFFFF"
@@ -361,7 +362,7 @@
                             android:inputType="textPassword"
                             android:maxLength="50"
                             android:maxLines="1"
-                            android:minHeight="44dp"
+                            android:minHeight="48dp"
                             android:scrollHorizontally="true"
                             android:singleLine="true"
                             android:textAlignment="viewStart"
@@ -411,7 +412,7 @@
                             android:id="@+id/lockUnlockCancel"
                             style="@style/Widget.IronclaxOS.Button.Text"
                             android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:text="@string/cancel"
                             android:textColor="#CBD5E1" />
 
@@ -419,7 +420,7 @@
                             android:id="@+id/lockUnlockSubmit"
                             style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="wrap_content"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="@string/unlock" />
                     </LinearLayout>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
@@ -15,6 +15,7 @@ import {
   Smartphone,
   Sun,
   Terminal,
+  Trash2,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -22,23 +23,27 @@ import { User } from '../firebase';
 import { APK_META_VARS } from '../generated/apkMeta';
 import { Locale } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
+import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
 import { AdbProvisioningView } from './AdbProvisioningView';
 import { DeviceQrModal } from './DeviceQrModal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LegalFooter } from './LegalFooter';
 import { QuickSettingsMenu } from './QuickSettingsMenu';
-import { EASE_SETTLE, MotionWorkspacePanel } from './MotionPrimitives';
+import { EASE_SETTLE, MotionWorkspacePanel, SPRING_MODAL } from './MotionPrimitives';
 import { PcRemoteWorkspace } from './PcRemoteWorkspace';
 import { PolicyInspectorPanel } from './PolicyInspectorPanel';
 import { SelfImprovementWorkspace } from './SelfImprovementWorkspace';
 import { CloudDeviceSnapshot } from '../utils/cloudSyncEngine';
 import {
+  AllyConfig,
   BlockerShieldToggleKey,
+  CoolOffDelayMinutes,
   DowntimeSchedule,
   FamilyDnsMode,
   HardwareLockPolicyKey,
   KioskOperationMode,
   KioskState,
+  ProtectionProfileId,
   RestrictionKey,
 } from '../utils/kioskEngine';
 import {
@@ -78,6 +83,7 @@ interface SignedInDashboardProps {
   onLoadMoreDevices: () => void;
   onRetrySync: () => void;
   onSignOut: () => Promise<void>;
+  onDeleteAccount: () => Promise<{ ok: boolean; error?: string }>;
   onResendVerification: () => Promise<boolean>;
   onRefreshVerification: () => Promise<boolean>;
   onSyncNow: () => Promise<void>;
@@ -85,14 +91,20 @@ interface SignedInDashboardProps {
     updater: (current: KioskState) => KioskState,
     options?: { clearPinLockout?: boolean; newPlainPin?: string }
   ) => Promise<{ ok: boolean; error?: string }>;
-  onToggleDeviceOwner: () => void;
+  onToggleDeviceOwner: () => { ok: boolean; error?: string; pending?: boolean };
+  onApplyProtectionProfile: (profileId: ProtectionProfileId) => void;
+  onSetCoolOffDelay: (minutes: CoolOffDelayMinutes) => { ok: boolean; error?: string };
+  onCancelPendingCoolOff: () => void;
+  onCompletePendingCoolOff: () => { ok: boolean; error?: string };
+  onUpdateAllyConfig: (patch: Partial<AllyConfig>) => void;
+  onClearAllyAlerts: () => void;
   onSimulateReboot: () => void;
   onToggleOrientation: () => void;
   onToggleFontScale: () => void;
   onToggleAdminRestriction: (key: RestrictionKey) => void;
   onToggleHardwarePolicy: (key: HardwareLockPolicyKey) => void;
-  onToggleBlockerShield: (key: BlockerShieldToggleKey) => { ok: boolean; error?: string };
-  onSetFamilyDnsMode: (mode: FamilyDnsMode) => { ok: boolean; error?: string };
+  onToggleBlockerShield: (key: BlockerShieldToggleKey) => { ok: boolean; error?: string; pending?: boolean };
+  onSetFamilyDnsMode: (mode: FamilyDnsMode) => { ok: boolean; error?: string; pending?: boolean };
   onTestInAppBrowser: (packageName: string) => { allowed: boolean; reason: string };
   onSetAppTimeLimit: (packageName: string, minutes: number) => { ok: boolean; error?: string };
   onResetAppUsage: (packageName: string) => { ok: boolean; error?: string };
@@ -165,6 +177,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
     onResendVerification,
     onRefreshVerification,
     onSyncNow,
+    onDeleteAccount,
     onRemoteUpdateSettings,
     onToggleHabitToday,
     onLogCleanDay,
@@ -176,10 +189,24 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileHeaderRef = useRef<HTMLElement | null>(null);
+  const deleteDialogRef = useRef<HTMLDivElement | null>(null);
   const [appIconError, setAppIconError] = useState(false);
   const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const closeDeleteModal = useCallback(() => {
+    if (deleteBusy) return;
+    setDeleteModalOpen(false);
+    setDeleteConfirmText('');
+    setDeleteError(null);
+  }, [deleteBusy]);
+
+  useDialogFocusTrap(deleteModalOpen, deleteDialogRef, closeDeleteModal);
 
   useEffect(() => {
     if (!langMenuOpen) return;
@@ -255,6 +282,25 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
       setVerifyFeedback(
         tr('Still waiting for email verification. Click the link in your inbox, then refresh again.')
       );
+    }
+  };
+
+  const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (deleteBusy) return;
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') {
+      setDeleteError(tr('Type DELETE in the confirmation box to proceed.'));
+      return;
+    }
+    setDeleteBusy(true);
+    setDeleteError(null);
+    const result = await onDeleteAccount();
+    setDeleteBusy(false);
+    if (result.ok) {
+      setDeleteModalOpen(false);
+      setDeleteConfirmText('');
+    } else {
+      setDeleteError(result.error ?? tr('Failed to delete account.'));
     }
   };
 
@@ -546,6 +592,19 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     <span>{tr('Get APK')}</span>
                   </a>
                 </div>
+
+                <button
+                  type="button"
+                  data-testid="mobile-delete-account-button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    setDeleteModalOpen(true);
+                  }}
+                  className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/70 px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100/80 dark:border-red-900/60 dark:bg-red-950/35 dark:text-red-300 dark:hover:bg-red-950/60"
+                >
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{tr('Delete Account & Cloud Data')}</span>
+                </button>
               </div>
             </motion.div>
           )}
@@ -583,7 +642,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               <div className="font-semibold text-slate-900 dark:text-white">
                 {user.displayName || tr('Signed-In Account')}
               </div>
-              <div className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="truncate font-mono text-[11px] text-slate-600 dark:text-slate-400">
                 {user.email}
               </div>
               <div className="border-t border-slate-200/80 pt-2.5 text-[11px] text-slate-600 tabular-nums dark:border-white/10 dark:text-slate-400">
@@ -594,10 +653,21 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                   : tr('No synced Android phone yet')}
               </div>
               {lastSyncedAt && (
-                <div className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                <div className="font-mono text-[11px] text-slate-600 tabular-nums dark:text-slate-400">
                   {tr('Last synced {t}', { t: lastSyncedAt })}
                 </div>
               )}
+              <div className="border-t border-slate-200/80 pt-2.5 dark:border-white/10">
+                <button
+                  type="button"
+                  data-testid="sidebar-delete-account-button"
+                  onClick={() => setDeleteModalOpen(true)}
+                  className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50/70 px-2.5 text-[11px] font-semibold text-red-700 transition-colors hover:bg-red-100/80 dark:border-red-900/60 dark:bg-red-950/35 dark:text-red-300 dark:hover:bg-red-950/60"
+                >
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{tr('Delete Account & Data')}</span>
+                </button>
+              </div>
             </div>
           </div>
         </aside>
@@ -703,6 +773,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                   <SelfImprovementWorkspace
                     state={selfImprovement}
                     isDark={isDark}
+                    blockedAttemptsToday={localKioskState.blockedAttemptsToday ?? 0}
                     onLogCleanDay={onLogCleanDay}
                     onResetCleanStreak={props.onResetCleanStreak}
                     onLogUrgeVictory={onLogUrgeVictory}
@@ -728,6 +799,12 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                   <PolicyInspectorPanel
                     state={localKioskState}
                     onToggleDeviceOwner={props.onToggleDeviceOwner}
+                    onApplyProtectionProfile={props.onApplyProtectionProfile}
+                    onSetCoolOffDelay={props.onSetCoolOffDelay}
+                    onCancelPendingCoolOff={props.onCancelPendingCoolOff}
+                    onCompletePendingCoolOff={props.onCompletePendingCoolOff}
+                    onUpdateAllyConfig={props.onUpdateAllyConfig}
+                    onClearAllyAlerts={props.onClearAllyAlerts}
                     onSimulateReboot={props.onSimulateReboot}
                     onToggleOrientation={props.onToggleOrientation}
                     onToggleFontScale={props.onToggleFontScale}
@@ -782,6 +859,122 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
         selectedDevice={remoteDevice || syncedDevices.find((d) => d.deviceId === selectedDeviceId) || null}
         userUid={user.uid}
       />
+
+      <AnimatePresence>
+        {deleteModalOpen && (
+          <motion.div
+            key="delete-account-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: EASE_SETTLE }}
+            onClick={closeDeleteModal}
+            role="presentation"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              ref={deleteDialogRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-account-heading"
+              data-testid="delete-account-modal"
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={SPRING_MODAL}
+              onClick={(e) => e.stopPropagation()}
+              className="surface w-full max-w-md p-6"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300">
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h2
+                      id="delete-account-heading"
+                      className="font-display text-base font-bold text-slate-900 dark:text-white"
+                    >
+                      {tr('Delete account & cloud data')}
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      {tr('This action permanently erases your synced data.')}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={deleteBusy}
+                  onClick={closeDeleteModal}
+                  aria-label={tr('Close dialog')}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/[0.08]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <p className="mt-4 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                {tr(
+                  'Your Firebase user profile, paired device snapshots, Focus & Growth history, and local browser state will be permanently deleted. Local Android kiosk rules on your phone remain offline until uninstalled.'
+                )}
+              </p>
+
+              <form onSubmit={(e) => void handleConfirmDeleteAccount(e)} className="mt-4 space-y-3">
+                <div>
+                  <label
+                    htmlFor="delete-confirm-input"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    {tr('Type DELETE to confirm')}
+                  </label>
+                  <input
+                    id="delete-confirm-input"
+                    type="text"
+                    autoComplete="off"
+                    value={deleteConfirmText}
+                    onChange={(e) => {
+                      setDeleteConfirmText(e.target.value);
+                      setDeleteError(null);
+                    }}
+                    placeholder="DELETE"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:outline-2 focus:outline-red-600 dark:border-white/15 dark:bg-slate-950 dark:text-white"
+                  />
+                </div>
+
+                {deleteError && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-200"
+                  >
+                    {deleteError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={deleteBusy}
+                    onClick={closeDeleteModal}
+                    className="btn-quiet min-h-10 px-4 text-xs"
+                  >
+                    {tr('Cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    data-testid="confirm-delete-account-button"
+                    disabled={deleteBusy || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
+                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{deleteBusy ? tr('Deleting...') : tr('Permanently Delete')}</span>
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

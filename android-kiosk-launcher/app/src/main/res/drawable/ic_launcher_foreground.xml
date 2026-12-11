@@ -5,43 +5,62 @@
     android:height="108dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
+    <!-- Centered strictly within the 66x66dp adaptive safe zone (scale 0.78 around 256,256). -->
     <group
         android:pivotX="256"
         android:pivotY="256"
-        android:scaleX="0.86"
-        android:scaleY="0.86">
-        <path
-            android:pathData="M256,96L128,148v98c0,85.5 54.6,160.9 128,186c73.4,-25.1 128,-100.5 128,-186v-98L256,96z">
+        android:scaleX="0.78"
+        android:scaleY="0.78">
+        <!-- Precision fortress shield outer shell -->
+        <path android:pathData="M256,94L126,146v102c0,88 56,165 130,190c74,-25 130,-102 130,-190v-102L256,94z">
             <aapt:attr name="android:fillColor">
                 <gradient
-                    android:type="linear"
-                    android:startX="152"
-                    android:startY="96"
-                    android:endX="360"
-                    android:endY="416">
-                    <item android:color="#FF38BDF8" android:offset="0.0" />
-                    <item android:color="#FF0284C7" android:offset="1.0" />
+                    android:endX="372"
+                    android:endY="428"
+                    android:startX="140"
+                    android:startY="94"
+                    android:type="linear">
+                    <item android:color="#FF7DD3FC" android:offset="0.0" />
+                    <item android:color="#FF0EA5E9" android:offset="0.52" />
+                    <item android:color="#FF0369A1" android:offset="1.0" />
                 </gradient>
             </aapt:attr>
         </path>
+
+        <!-- Chamfered dark core plate inside shield -->
         <path
-            android:fillColor="#0F172A"
-            android:fillAlpha="0.16"
-            android:pathData="M256,120L148,164v82c0,72.8 45.5,137.5 108,160.6c62.5,-23.1 108,-87.8 108,-160.6v-82L256,120z" />
+            android:fillColor="#0B1324"
+            android:pathData="M256,118L148,162v86c0,74 46.5,140 108,163c61.5,-23 108,-89 108,-163v-86L256,118z" />
+
+        <!-- Subtle upper sheen rim -->
         <path
-            android:strokeColor="#F8FAFC"
-            android:strokeWidth="24"
-            android:strokeLineCap="round"
             android:fillColor="#00000000"
-            android:pathData="M220,236v-28c0,-19.9 16.1,-36 36,-36s36,16.1 36,36v28" />
+            android:pathData="M256,118L148,162v86"
+            android:strokeAlpha="0.45"
+            android:strokeColor="#BAE6FD"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="6" />
+
+        <!-- Precision forged shackle -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M218,242v-28c0,-21 17,-38 38,-38s38,17 38,38v28"
+            android:strokeColor="#F8FAFC"
+            android:strokeLineCap="round"
+            android:strokeWidth="22" />
+
+        <!-- Lock body block -->
         <path
             android:fillColor="#F8FAFC"
-            android:pathData="M218,232h76a22,22 0 0 1 22,22v52a22,22 0 0 1 -22,22h-76a22,22 0 0 1 -22,-22v-52a22,22 0 0 1 22,-22z" />
+            android:pathData="M212,238h88a20,20 0 0 1 20,20v58a20,20 0 0 1 -20,20h-88a20,20 0 0 1 -20,-20v-58a20,20 0 0 1 20,-20z" />
+
+        <!-- Keyhole accent -->
         <path
-            android:fillColor="#0F172A"
-            android:pathData="M256,260a14,14 0 1 0 0,28a14,14 0 1 0 0,-28z" />
+            android:fillColor="#0EA5E9"
+            android:pathData="M256,266a15,15 0 1 0 0,30a15,15 0 1 0 0,-30z" />
         <path
-            android:fillColor="#0F172A"
-            android:pathData="M256,280a7,7 0 0 1 7,7v10a7,7 0 0 1 -14,0v-10a7,7 0 0 1 7,-7z" />
+            android:fillColor="#0EA5E9"
+            android:pathData="M256,288a7,7 0 0 1 7,7v15a7,7 0 0 1 -14,0v-15a7,7 0 0 1 7,-7z" />
     </group>
 </vector>

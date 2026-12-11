@@ -34,6 +34,23 @@ object AppLaunchGate {
         }
         if (prefs.isAppProtected(entry.packageName)) {
             AppAccessPinGate.prompt(activity, entry.label) {
+                checkMindfulPauseAndLaunch(activity, entry, apps, prefs, onLaunched)
+            }
+            return
+        }
+        checkMindfulPauseAndLaunch(activity, entry, apps, prefs, onLaunched)
+    }
+
+    private fun checkMindfulPauseAndLaunch(
+        activity: Activity,
+        entry: AppEntry,
+        apps: InstalledAppsRepository,
+        prefs: KioskPreferences,
+        onLaunched: () -> Unit
+    ) {
+        val pauseSeconds = prefs.mindfulPauseSeconds(entry.packageName)
+        if (pauseSeconds > 0) {
+            MindfulLaunchPauseDialog.prompt(activity, entry, pauseSeconds) {
                 launch(activity, entry, apps, onLaunched)
             }
             return

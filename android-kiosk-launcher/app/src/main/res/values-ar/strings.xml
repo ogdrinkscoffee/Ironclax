@@ -936,4 +936,37 @@
     <string name="cloud_error_too_many_requests">محاولات كتيرة. استنى دقيقة وجرب تاني.</string>
     <string name="cloud_error_email_disabled">تسجيل الدخول بالإيميل والباسورد مقفول في لوحة Firebase Authentication.</string>
     <string name="cloud_auth_failed">فشل التحقق من الحساب. حاول تاني.</string>
+
+    <!-- Single-tap home layout reordering (WCAG 2.5.7) -->
+    <string name="action_reorder">ترتيب</string>
+    <string name="reorder_dialog_title">ترتيب أيقونات الشاشة</string>
+    <string name="reorder_dialog_desc">استخدم أسهم فوق وتحت لترتيب التطبيقات والمجلدات بضغطة واحدة.</string>
+    <string name="reorder_move_earlier">تقديم لفوق</string>
+    <string name="reorder_move_later">تأخير لتحت</string>
+    <string name="reorder_empty">مفيش تطبيقات مسموحة أو مجلدات متاحة للترتيب دلوقتي.</string>
+    <string name="reorder_folder_count_fmt">مجلد · %1$d تطبيقات</string>
+    <string name="log_home_icons_reordered">تم تحديث ترتيب الشاشة الرئيسية</string>
+
+    <!-- Mindful Launch Pause -->
+    <string name="mindful_pause_chip_off">المهلة: مقفولة</string>
+    <string name="mindful_pause_chip_fmt">مهلة: %1$d ثواني</string>
+    <string name="mindful_pause_dialog_title">وقفة تأمل قبل الفتح</string>
+    <string name="mindful_pause_subtitle">مهلة للتركيز والوعي</string>
+    <string name="mindful_pause_why_heading">ليه بدأت الرحلة</string>
+    <string name="mindful_pause_why_default">خد نفس عميق وفكر: هل فتح التطبيق ده دلوقتي قرار واعي ومهم ليك؟</string>
+    <string name="mindful_pause_wait_fmt">انتظر %1$d ثواني</string>
+    <string name="mindful_pause_ready">جاهز</string>
+    <string name="mindful_pause_open_now">فتح التطبيق</string>
+
+    <!-- Privacy Policy &amp; Account Deletion -->
+    <string name="privacy_terms_action">الخصوصية والشروط</string>
+    <string name="privacy_policy_title">سياسة الخصوصية والأمان</string>
+    <string name="privacy_policy_body">يعمل نظام Ironclax OS بمبدأ الأولوية للتخزين المحلي وانعدام التتبع تمامًا:\n\n1. حماية وتخزين محلي: كلمات المرور وقواعد التطبيقات ومواعيد الاستراحة والمهام والملاحظات بتتحفظ كلها على جهازك مباشرةً. كل قيود الكشك بتشتغل أوفلاين بالكامل بدون إنترنت.\n\n2. تشفير عتادي محلي: المعرفات الحساسة مشفرة محليًا بتشفير AES-256-GCM عبر مخزن المفاتيح العتادي الآمن Android Keystore.\n\n3. المزامنة السحابية: ربط الحساب اختياري بالكامل. عند تسجيل الدخول، يتم مزامنة القواعد وسجلات التطوير بأمان مع خوادم Google Cloud Firestore لتمكينك من إدارة جهازك من لوحة الكمبيوتر الشخصي فقط.\n\n4. الذكاء الاصطناعي: اقتراحات تدوين المذكرات في لوحة الويب بتتعمل فوريًا بدون استخدام نصوصك في تدريب أي نماذج.\n\n5. الحذف الذاتي الكامل: من حقك حذف حسابك وبياناتك السحابية بالكامل فورًا في أي وقت عبر زر حذف الحساب بالأسفل.</string>
+    <string name="cloud_delete_account">حذف الحساب والبيانات السحابية</string>
+    <string name="cloud_delete_account_confirm_title">حذف الحساب والبيانات السحابية؟</string>
+    <string name="cloud_delete_account_confirm_msg">الإجراء ده هيمسح حسابك وكل الأجهزة المرتبطة وسجلات التطوير من الخوادم السحابية نهائيًا. قيود الكشك المحلية على هذا الجهاز هتفضل شغالة.</string>
+    <string name="cloud_delete_account_confirm_action">حذف كل شيء</string>
+    <string name="cloud_delete_account_success">تم حذف حسابك وبياناتك السحابية نهائيًا بنجاح.</string>
+    <string name="cloud_delete_account_failed">تعذر حذف الحساب. تأكد من اتصال الإنترنت وجرب تاني.</string>
+    <string name="cloud_delete_account_recent_login">لحمايتك، يُرجى تسجيل الخروج ثم الدخول مجددًا قبل حذف الحساب.</string>
 </resources>
