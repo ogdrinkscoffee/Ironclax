@@ -93,12 +93,14 @@ class KioskLockScreenActivity : AppCompatActivity() {
     private lateinit var lockStatusPill: TextView
     private lateinit var lockCustomizeButton: ImageButton
     private lateinit var lockClockSection: LinearLayout
+    private var lockClockRow: View? = null
     private lateinit var lockClock: TextView
     private lateinit var lockClockStacked: View
     private lateinit var lockClockHours: TextView
     private lateinit var lockClockMinutes: TextView
     private lateinit var lockDate: TextView
     private lateinit var lockSecondsTag: TextView
+    private var lockSecondsTagStacked: TextView? = null
     private lateinit var lockWidgetsScroll: ScrollView
     private lateinit var lockWidgetsContainer: LinearLayout
     private lateinit var quickDockSection: View
@@ -171,12 +173,14 @@ class KioskLockScreenActivity : AppCompatActivity() {
         lockStatusPill = findViewById(R.id.lockStatusPill)
         lockCustomizeButton = findViewById(R.id.lockCustomizeButton)
         lockClockSection = findViewById(R.id.lockClockSection)
+        lockClockRow = findViewById(R.id.lockClockRow)
         lockClock = findViewById(R.id.lockClock)
         lockClockStacked = findViewById(R.id.lockClockStacked)
         lockClockHours = findViewById(R.id.lockClockHours)
         lockClockMinutes = findViewById(R.id.lockClockMinutes)
         lockDate = findViewById(R.id.lockDate)
         lockSecondsTag = findViewById(R.id.lockSecondsTag)
+        lockSecondsTagStacked = findViewById(R.id.lockSecondsTagStacked)
         lockWidgetsScroll = findViewById(R.id.lockWidgetsScroll)
         lockWidgetsContainer = findViewById(R.id.lockWidgetsContainer)
         quickDockSection = findViewById(R.id.quickDockSection)
@@ -542,93 +546,84 @@ class KioskLockScreenActivity : AppCompatActivity() {
         val use24 = prefs.lockClock24Hour
         val showSeconds = prefs.lockShowSeconds
 
-        val timePattern = if (use24) "HH:mm" else "h:mm a"
-        when (style) {
-            LockClockStyle.STACKED -> {
-                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
-                lockClock.visibility = View.GONE
-                lockClockStacked.visibility = View.VISIBLE
-                UiTypography.applyClockStyle(lockClockHours, LockClockStyle.STACKED)
-                UiTypography.applyClockStyle(lockClockMinutes, LockClockStyle.STACKED)
-                lockClockHours.text = formatNow(if (use24) "HH" else "hh", now)
-                lockClockMinutes.text = formatNow("mm", now)
-                lockClockMinutes.setTextColor(accent.colorArgb)
+        val secText = formatNow(":ss", now)
+        if (style == LockClockStyle.STACKED) {
+            lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
+            lockClockRow?.visibility = View.GONE
+            lockClockStacked.visibility = View.VISIBLE
+            UiTypography.applyClockStyle(lockClockHours, LockClockStyle.STACKED)
+            UiTypography.applyClockStyle(lockClockMinutes, LockClockStyle.STACKED)
+            lockClockHours.text = formatNow(if (use24) "HH" else "hh", now)
+            lockClockMinutes.text = formatNow("mm", now)
+            lockClockMinutes.setTextColor(accent.colorArgb)
+            if (showSeconds) {
+                lockSecondsTag.visibility = View.GONE
+                lockSecondsTagStacked?.visibility = View.VISIBLE
+                lockSecondsTagStacked?.text = secText
+                lockSecondsTagStacked?.applyMonoTypography(bold = true)
+                lockSecondsTagStacked?.setTextColor(accent.colorArgb)
+            } else {
+                lockSecondsTagStacked?.visibility = View.GONE
             }
-            LockClockStyle.COMPACT -> {
+        } else {
+            lockClockStacked.visibility = View.GONE
+            lockClockRow?.visibility = View.VISIBLE
+            lockClock.visibility = View.VISIBLE
+            lockSecondsTagStacked?.visibility = View.GONE
+
+            if (style == LockClockStyle.COMPACT) {
                 lockClockSection.gravity = Gravity.START
-                lockClockStacked.visibility = View.GONE
-                lockClock.visibility = View.VISIBLE
+                (lockClockRow as? LinearLayout)?.gravity = Gravity.BOTTOM or Gravity.START
                 UiTypography.applyClockStyle(lockClock, style)
                 lockClock.textSize = 46f
                 lockClock.setTextColor(Color.WHITE)
                 lockClock.text = formatNow(timePattern, now)
-            }
-            LockClockStyle.RETRO -> {
+                if (showSeconds) {
+                    lockSecondsTag.textSize = 16f
+                }
+            } else {
                 lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
-                lockClockStacked.visibility = View.GONE
-                lockClock.visibility = View.VISIBLE
+                (lockClockRow as? LinearLayout)?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 UiTypography.applyClockStyle(lockClock, style)
-                lockClock.textSize = 56f
-                lockClock.setTextColor(accent.colorArgb)
-                lockClock.text = formatNow(timePattern, now)
+                when (style) {
+                    LockClockStyle.RETRO -> {
+                        lockClock.textSize = 56f
+                        lockClock.setTextColor(accent.colorArgb)
+                        lockClock.text = formatNow(timePattern, now)
+                    }
+                    LockClockStyle.TECH_MONO -> {
+                        lockClock.textSize = 54f
+                        lockClock.setTextColor(Color.WHITE)
+                        val baseTime = formatNow(timePattern, now)
+                        lockClock.text = "[$baseTime]"
+                    }
+                    LockClockStyle.SERIF, LockClockStyle.GEOMETRIC, LockClockStyle.BOLD -> {
+                        lockClock.textSize = 62f
+                        lockClock.setTextColor(Color.WHITE)
+                        lockClock.text = formatNow(timePattern, now)
+                    }
+                    else -> { // EDITORIAL
+                        lockClock.textSize = 66f
+                        lockClock.setTextColor(Color.WHITE)
+                        lockClock.text = formatNow(timePattern, now)
+                    }
+                }
+                if (showSeconds) {
+                    lockSecondsTag.textSize = 20f
+                }
             }
-            LockClockStyle.TECH_MONO -> {
-                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
-                lockClockStacked.visibility = View.GONE
-                lockClock.visibility = View.VISIBLE
-                UiTypography.applyClockStyle(lockClock, style)
-                lockClock.textSize = 54f
-                lockClock.setTextColor(Color.WHITE)
-                val baseTime = formatNow(timePattern, now)
-                lockClock.text = "[$baseTime]"
-            }
-            LockClockStyle.SERIF -> {
-                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
-                lockClockStacked.visibility = View.GONE
-                lockClock.visibility = View.VISIBLE
-                UiTypography.applyClockStyle(lockClock, style)
-                lockClock.textSize = 62f
-                lockClock.setTextColor(Color.WHITE)
-                lockClock.text = formatNow(timePattern, now)
-            }
-            LockClockStyle.GEOMETRIC -> {
-                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
-                lockClockStacked.visibility = View.GONE
-                lockClock.visibility = View.VISIBLE
-                UiTypography.applyClockStyle(lockClock, style)
-                lockClock.textSize = 62f
-                lockClock.setTextColor(Color.WHITE)
-                lockClock.text = formatNow(timePattern, now)
-            }
-            LockClockStyle.BOLD -> {
-                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
-                lockClockStacked.visibility = View.GONE
-                lockClock.visibility = View.VISIBLE
-                UiTypography.applyClockStyle(lockClock, style)
-                lockClock.textSize = 62f
-                lockClock.setTextColor(Color.WHITE)
-                lockClock.text = formatNow(timePattern, now)
-            }
-            LockClockStyle.EDITORIAL -> {
-                lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
-                lockClockStacked.visibility = View.GONE
-                lockClock.visibility = View.VISIBLE
-                UiTypography.applyClockStyle(lockClock, style)
-                lockClock.textSize = 66f
-                lockClock.setTextColor(Color.WHITE)
-                lockClock.text = formatNow(timePattern, now)
+
+            if (showSeconds) {
+                lockSecondsTag.visibility = View.VISIBLE
+                lockSecondsTag.text = secText
+                lockSecondsTag.applyMonoTypography(bold = true)
+                lockSecondsTag.setTextColor(accent.colorArgb)
+            } else {
+                lockSecondsTag.visibility = View.GONE
             }
         }
 
         lockDate.text = formatNow("EEEE, d MMMM", now)
-        if (showSeconds) {
-            lockSecondsTag.visibility = View.VISIBLE
-            lockSecondsTag.text = formatNow(":ss", now)
-            lockSecondsTag.applyMonoTypography(bold = true)
-            lockSecondsTag.setTextColor(accent.colorArgb)
-        } else {
-            lockSecondsTag.visibility = View.GONE
-        }
     }
 
     private fun renderWidgets() {

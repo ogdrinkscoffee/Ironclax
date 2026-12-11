@@ -355,7 +355,6 @@ object AppearanceController {
         root.findViewById<View>(R.id.diagnosticsBottomBar)?.setBackgroundColor(p.navBarBg)
         root.findViewById<View>(R.id.browserHeader)?.setBackgroundColor(p.windowBg)
 
-        root.findViewById<View>(R.id.ownerPill)?.background = buildThemePillDrawable(activity, p, 999)
         root.findViewById<View>(R.id.updateBanner)?.background = buildThemePillDrawable(activity, p, 14)
         root.findViewById<View>(R.id.modeBannerRow)?.background = buildThemePillDrawable(activity, p, 14)
 

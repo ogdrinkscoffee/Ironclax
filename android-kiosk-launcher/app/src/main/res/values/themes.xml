@@ -112,11 +112,13 @@
     </style>
 
     <style name="Widget.IronclaxOS.Button.CompactPill" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="cornerRadius">100dp</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="android:minWidth">48dp</item>
-        <item name="android:paddingStart">12dp</item>
-        <item name="android:paddingEnd">12dp</item>
+        <item name="cornerRadius">8dp</item>
+        <item name="android:minHeight">32dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:insetLeft">0dp</item>
@@ -128,8 +130,8 @@
         <item name="backgroundTint">@color/pill_bg</item>
         <item name="strokeColor">@color/divider</item>
         <item name="strokeWidth">1dp</item>
-        <item name="iconSize">14dp</item>
-        <item name="iconPadding">5dp</item>
+        <item name="iconSize">13dp</item>
+        <item name="iconPadding">4dp</item>
         <item name="iconTint">@color/text_primary</item>
         <item name="iconGravity">textStart</item>
     </style>

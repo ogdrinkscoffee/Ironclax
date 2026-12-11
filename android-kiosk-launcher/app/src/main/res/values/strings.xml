@@ -58,9 +58,9 @@
     <string name="eyebrow_device_owner">Device owner</string>
     <string name="status_checking">Checking…</string>
     <string name="owner_active_title">Active — this app owns the device</string>
-    <string name="owner_active_detail">Kiosk mode, the allowlist and every lock below are enforced by Android.</string>
+    <string name="owner_active_detail">All system protections active.</string>
     <string name="owner_preview_title">Preview mode</string>
-    <string name="owner_preview_detail_fmt">The launcher works, but Android only enforces kiosk locks for a device owner app. On a freshly reset device, enable Developer options → USB debugging and run:\n\n%1$s</string>
+    <string name="owner_preview_detail_fmt">Setup incomplete. Connect to PC to activate:\n\n%1$s</string>
     <string name="default_launcher_title">Default launcher</string>
     <string name="default_launcher_on">Active — Home and startup open Ironclax OS.</string>
     <string name="default_launcher_off">Off — the stock launcher handles Home.</string>
@@ -97,7 +97,7 @@
 
     <string name="eyebrow_security">Security &amp; recovery</string>
     <string name="admin_passcode_title">Admin passcode (4–50 chars)</string>
-    <string name="admin_passcode_desc">Supports digits, letters, and symbols. Required for admin settings and leaving the kiosk.</string>
+    <string name="admin_passcode_desc">Required for Admin changes.</string>
     <string name="change_passcode">Change passcode</string>
     <string name="change_passcode_title">Change admin passcode</string>
     <string name="new_passcode_hint">New passcode (4–50 chars)</string>
@@ -110,7 +110,7 @@
     <string name="admin_window_closed">Admin window ended — kiosk re-locked</string>
 
     <string name="eyebrow_admin_window">Temporary system access</string>
-    <string name="admin_window_desc">How long System Settings stays reachable when you open it. It closes on its own when the time runs out.</string>
+    <string name="admin_window_desc">System Settings access duration.</string>
     <string name="admin_window_value_fmt">%1$d min</string>
     <string name="admin_window_remaining_fmt">Open now — %1$d min left. Closes on its own.</string>
     <string name="admin_window_minus">Shorter window</string>
@@ -127,7 +127,7 @@
     <string name="mode_desc_browser">Opens the allowlisted Kiosk Browser as the primary kiosk surface.</string>
 
     <string name="eyebrow_strong_restrictions">Strong admin restrictions</string>
-    <string name="strong_restrictions_desc">All OS-level restrictions are toggleable when Device Owner is active.</string>
+    <string name="strong_restrictions_desc">System-level lock toggles.</string>
     <string name="restriction_safe_boot">Disable Safe Mode</string>
     <string name="restriction_safe_boot_desc">Blocks booting into Android Safe Mode</string>
     <string name="restriction_factory_reset">Disable Factory Reset</string>
@@ -138,7 +138,7 @@
     <string name="restriction_apps_control_desc">Blocks force-stopping, disabling, or uninstalling apps</string>
 
     <string name="eyebrow_device_locks">Device &amp; shield locks</string>
-    <string name="device_locks_desc">Applied when this app is the device owner.</string>
+    <string name="device_locks_desc">Hardware and shield controls.</string>
     <string name="lock_status_bar">Status bar</string>
     <string name="lock_status_bar_desc">Hide the notification shade</string>
     <string name="lock_keyguard">Lock screen</string>
@@ -183,15 +183,15 @@
 
     <!-- Guard Permissions & Services -->
     <string name="eyebrow_guard_permissions">App permissions &amp; system guards</string>
-    <string name="guard_permissions_desc">Blocker apps require system overlay, accessibility, and usage access to monitor and enforce lockdown reliably.</string>
+    <string name="guard_permissions_desc">Essential permissions for protection.</string>
     <string name="perm_overlay_title">Appear on top (Overlay)</string>
-    <string name="perm_overlay_desc">Allows lock screen and tamper shields to display over any active app.</string>
+    <string name="perm_overlay_desc">Displays shield over apps.</string>
     <string name="perm_accessibility_title">Accessibility guard service</string>
-    <string name="perm_accessibility_desc">Monitors window switches to block disallowed apps and browser URLs.</string>
+    <string name="perm_accessibility_desc">Blocks restricted apps.</string>
     <string name="perm_usage_title">Usage data access</string>
-    <string name="perm_usage_desc">Enforces daily app time limits and monitors active foreground packages.</string>
+    <string name="perm_usage_desc">Tracks active app time.</string>
     <string name="perm_battery_title">Battery optimization exemption</string>
-    <string name="perm_battery_desc">Ensures background guards and lock service run without being killed by Android.</string>
+    <string name="perm_battery_desc">Keeps protection running continuously.</string>
     <string name="perm_status_granted">Granted</string>
     <string name="perm_status_missing">Missing — Tap to grant</string>
     <string name="perm_grant_action">Grant</string>
@@ -1024,12 +1024,12 @@
     <string name="release_mode_cooldown">Cooldown</string>
     <string name="release_mode_ironclad">Ironclad</string>
     <string name="release_mode_partner">Partner</string>
-    <string name="release_mode_schedule_wifi">Schedule/Wi-Fi</string>
-    <string name="release_mode_desc_cooldown">Requires waiting out your chosen cooldown delay (default 24h) before loosening shields or removing Device Owner.</string>
-    <string name="release_mode_desc_ironclad">Blocks loosening shields or removing Device Owner while kiosk mode is active.</string>
-    <string name="release_mode_desc_partner">Requires entering a single-use code held by your accountability partner to unlock protection.</string>
-    <string name="release_mode_desc_schedule_wifi">Only allows protection changes outside kiosk hours or when connected to a trusted Wi-Fi network.</string>
-    <string name="cooloff_delay_label">Cooldown delay duration</string>
+    <string name="release_mode_schedule_wifi">Schedule</string>
+    <string name="release_mode_desc_cooldown">Wait timer before unlocking.</string>
+    <string name="release_mode_desc_ironclad">No changes while locked.</string>
+    <string name="release_mode_desc_partner">Requires partner unlock code.</string>
+    <string name="release_mode_desc_schedule_wifi">Unlocks on schedule or Wi-Fi.</string>
+    <string name="cooloff_delay_label">Cooldown duration</string>
     <string name="cooloff_0m">0m</string>
     <string name="cooloff_12h">12h</string>
     <string name="cooloff_24h">24h</string>
@@ -1054,14 +1054,14 @@
     <string name="cooldown_ready_toast">Cooldown elapsed — change permitted</string>
     <string name="setup_checklist_button">Open 6-Step Health Checklist</string>
 
-    <string name="vpn_dns_title">Always-On Local DNS VPN Shield</string>
-    <string name="vpn_dns_desc">Routes system DNS queries locally to block adult domains, DoH bypasses, and blocked keywords with zero latency.</string>
-    <string name="utility_exemptions_title">OAuth &amp; Essential Utility Safe Harbor</string>
-    <string name="utility_exemptions_desc">Keeps bank logins, Google/Microsoft OAuth flows, dialer, and camera utilities exempt from in-app browser blocks.</string>
-    <string name="monochrome_launcher_title">Monochrome (Grayscale) Launcher</string>
-    <string name="monochrome_launcher_desc">Desaturates all app icons on the home grid to reduce dopamine visual triggers.</string>
-    <string name="unknown_sources_title">Block Unknown APK Sideloading</string>
-    <string name="unknown_sources_desc">Prevents installing APKs from outside managed sources while locked.</string>
+    <string name="vpn_dns_title">Local Family DNS Shield</string>
+    <string name="vpn_dns_desc">Blocks adult domains locally.</string>
+    <string name="utility_exemptions_title">Essential Utility Safe Harbor</string>
+    <string name="utility_exemptions_desc">Protects banking and logins.</string>
+    <string name="monochrome_launcher_title">Monochrome App Icons</string>
+    <string name="monochrome_launcher_desc">Grayscale icons reduce dopamine.</string>
+    <string name="unknown_sources_title">Block Sideloading</string>
+    <string name="unknown_sources_desc">Prevents untrusted app installs.</string>
 
     <!-- 60s Urge Reset Overlay -->
     <string name="urge_reset_eyebrow">60-SECOND URGE RESET</string>
@@ -1082,29 +1082,29 @@
     <string name="checklist_title">Protection Readiness</string>
     <string name="checklist_eyebrow">6-STEP HEALTH CHECK</string>
     <string name="checklist_score_fmt">%1$d of %2$d protections active</string>
-    <string name="checklist_subtitle">Verify every Android enforcement layer so bypass attempts, OEM battery killers, and DNS leaks stay sealed.</string>
-    <string name="checklist_done_button">Apply Policy &amp; Finish</string>
-    <string name="checklist_applied_toast">All active protection policies applied</string>
+    <string name="checklist_subtitle">Essential protections status check.</string>
+    <string name="checklist_done_button">Apply &amp; Finish</string>
+    <string name="checklist_applied_toast">Protection policies applied</string>
     <string name="check_fix_button">Fix now</string>
-    <string name="check_enable_dns_button">Enable Family DNS + VPN</string>
+    <string name="check_enable_dns_button">Enable Family DNS</string>
     <string name="check_step_owner_title">Device Owner Authority</string>
-    <string name="check_step_owner_ok">Device Owner is bound to Ironclax OS.</string>
-    <string name="check_step_owner_missing">Preview mode only — provision via WebUSB ADB on desktop to seal uninstalls and settings.</string>
+    <string name="check_step_owner_ok">Device Owner active.</string>
+    <string name="check_step_owner_missing">Connect to PC to activate.</string>
     <string name="check_step_home_title">Default Home Launcher</string>
-    <string name="check_step_home_ok">Ironclax OS owns the Home screen.</string>
-    <string name="check_step_home_missing">Select Ironclax OS as your Home app so LockTask and Kiosk Grid enforce.</string>
-    <string name="check_step_access_title">Accessibility Urge &amp; Window Guard</string>
-    <string name="check_step_access_ok">Window Guard &amp; Reels/Shorts URL scanner are running.</string>
-    <string name="check_step_access_missing">Enable Ironclax Window Guard in Accessibility Settings to close Reels/Shorts and trigger Urge Reset.</string>
+    <string name="check_step_home_ok">Default Home launcher active.</string>
+    <string name="check_step_home_missing">Set as default launcher.</string>
+    <string name="check_step_access_title">Urge &amp; Window Guard</string>
+    <string name="check_step_access_ok">Window Guard is running.</string>
+    <string name="check_step_access_missing">Enable in Accessibility settings.</string>
     <string name="check_step_overlay_title">Display Over Other Apps</string>
-    <string name="check_step_overlay_ok">Overlay permission is granted.</string>
-    <string name="check_step_overlay_missing">Allow Display Over Other Apps so 60s Urge Reset can appear reliably over any feed.</string>
-    <string name="check_step_battery_title">Unrestricted Battery Survival</string>
-    <string name="check_step_battery_ok">Battery optimization exemption active.</string>
-    <string name="check_step_battery_missing">Disable battery optimization so Samsung/OEM doze never kills background recovery guards.</string>
-    <string name="check_step_dns_title">Adult Content &amp; DoH DNS Shield</string>
-    <string name="check_step_dns_ok">Private DNS / Local DNS VPN filter is enabled.</string>
-    <string name="check_step_dns_missing">Turn on CleanBrowsing Family DNS + Local DNS VPN to block adult domains &amp; DoH bypasses.</string>
+    <string name="check_step_overlay_ok">Overlay permission granted.</string>
+    <string name="check_step_overlay_missing">Allow overlay for urge resets.</string>
+    <string name="check_step_battery_title">Unrestricted Battery</string>
+    <string name="check_step_battery_ok">Battery exemption active.</string>
+    <string name="check_step_battery_missing">Disable battery optimization.</string>
+    <string name="check_step_dns_title">Adult Content DNS Shield</string>
+    <string name="check_step_dns_ok">Family DNS filter active.</string>
+    <string name="check_step_dns_missing">Enable family DNS shield.</string>
 
     <string name="panic_tile_label">Panic Lock</string>
     <string name="panic_tile_ready">15m Lockdown</string>

@@ -100,17 +100,38 @@
             android:gravity="center_horizontal"
             android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/lockClock"
+            <LinearLayout
+                android:id="@+id/lockClockRow"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-light"
-                android:includeFontPadding="false"
-                android:letterSpacing="-0.03"
-                android:text="@string/default_clock"
-                android:textColor="#FFFFFF"
-                android:textDirection="ltr"
-                android:textSize="64sp" />
+                android:baselineAligned="true"
+                android:gravity="bottom|center_vertical"
+                android:orientation="horizontal"
+                android:textDirection="ltr">
+
+                <TextView
+                    android:id="@+id/lockClock"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-light"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="-0.03"
+                    android:text="@string/default_clock"
+                    android:textColor="#FFFFFF"
+                    android:textDirection="ltr"
+                    android:textSize="64sp" />
+
+                <TextView
+                    android:id="@+id/lockSecondsTag"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:includeFontPadding="false"
+                    android:textColor="#2DD4BF"
+                    android:textDirection="ltr"
+                    android:textSize="20sp"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/lockClockStacked"
@@ -133,19 +154,39 @@
                     android:textSize="58sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/lockClockMinutes"
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="-14dp"
-                    android:fontFamily="sans-serif-black"
-                    android:includeFontPadding="false"
-                    android:letterSpacing="-0.04"
-                    android:text="41"
-                    android:textColor="#2DD4BF"
-                    android:textDirection="ltr"
-                    android:textSize="58sp"
-                    android:textStyle="bold" />
+                    android:baselineAligned="true"
+                    android:gravity="bottom|center_vertical"
+                    android:orientation="horizontal"
+                    android:textDirection="ltr">
+
+                    <TextView
+                        android:id="@+id/lockClockMinutes"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-black"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="-0.04"
+                        android:text="41"
+                        android:textColor="#2DD4BF"
+                        android:textDirection="ltr"
+                        android:textSize="58sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/lockSecondsTagStacked"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:includeFontPadding="false"
+                        android:textColor="#2DD4BF"
+                        android:textDirection="ltr"
+                        android:textSize="18sp"
+                        android:visibility="gone" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout
@@ -162,17 +203,6 @@
                     android:layout_height="wrap_content"
                     android:textColor="#CBD5E1"
                     android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/lockSecondsTag"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:textColor="#2DD4BF"
-                    android:textDirection="ltr"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
 

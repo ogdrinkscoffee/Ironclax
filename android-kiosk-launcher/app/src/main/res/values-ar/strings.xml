@@ -58,9 +58,9 @@
     <string name="eyebrow_device_owner">مالك الجهاز</string>
     <string name="status_checking">بنتأكد…</string>
     <string name="owner_active_title">شغال — التطبيق ده مالك الجهاز</string>
-    <string name="owner_active_detail">وضع الكشك والقائمة المسموحة وكل الأقفال اللي تحت مفعّلة على مستوى أندرويد.</string>
+    <string name="owner_active_detail">كل الحمايات مفعّلة على النظام.</string>
     <string name="owner_preview_title">وضع المعاينة</string>
-    <string name="owner_preview_detail_fmt">المشغّل شغال، بس أندرويد بيفرض أقفال الكشك بالكامل لما مالك الجهاز يتفعّل. على جهاز متصفّر من المصنع، شغّل خيارات المطور ← تصحيح USB ونفّذ:\n\n%1$s</string>
+    <string name="owner_preview_detail_fmt">الإعداد مش كامل. وصّل بالكمبيوتر للتفعيل:\n\n%1$s</string>
     <string name="default_launcher_title">المشغّل الافتراضي</string>
     <string name="default_launcher_on">مفعّل — زرار Home وبدء التشغيل بيفتحوا Ironclax OS.</string>
     <string name="default_launcher_off">مقفول — مشغّل الجهاز الأصلي هو اللي بياخد زرار Home.</string>
@@ -97,7 +97,7 @@
 
     <string name="eyebrow_security">الأمان والرجوع</string>
     <string name="admin_passcode_title">رمز مرور الإدارة (4–50 حرف)</string>
-    <string name="admin_passcode_desc">بيقبل أرقام وحروف ورموز. مطلوب لإعدادات الإدارة وللخروج من الكشك.</string>
+    <string name="admin_passcode_desc">مطلوب لتغيير إعدادات الإدارة.</string>
     <string name="change_passcode">غيّر الرمز</string>
     <string name="change_passcode_title">غيّر رمز مرور الإدارة</string>
     <string name="new_passcode_hint">رمز جديد (4–50 حرف)</string>
@@ -110,7 +110,7 @@
     <string name="admin_window_closed">انتهت مدة وصول الإدارة — الكشك اتقفل تاني</string>
 
     <string name="eyebrow_admin_window">وصول مؤقت للنظام</string>
-    <string name="admin_window_desc">المدة اللي إعدادات النظام تفضل متاحة فيها لما تفتحها. بتتقفل لوحدها لما الوقت يخلص.</string>
+    <string name="admin_window_desc">مدة إتاحة إعدادات النظام.</string>
     <string name="admin_window_value_fmt">%1$d دقيقة</string>
     <string name="admin_window_remaining_fmt">مفتوح دلوقتي — باقي %1$d دقيقة. هيقفل لوحده.</string>
     <string name="admin_window_minus">مدة أقصر</string>
@@ -127,7 +127,7 @@
     <string name="mode_desc_browser">بيفتح متصفح الكشك المسموح كواجهة رئيسية للكشك.</string>
 
     <string name="eyebrow_strong_restrictions">قيود الإدارة القوية</string>
-    <string name="strong_restrictions_desc">كل قيود النظام دي بتتقفل وتتفتح من هنا لما مالك الجهاز يتفعّل.</string>
+    <string name="strong_restrictions_desc">أقفال الحماية على مستوى النظام.</string>
     <string name="restriction_safe_boot">اقفل الوضع الآمن</string>
     <string name="restriction_safe_boot_desc">بيمنع الإقلاع على الوضع الآمن</string>
     <string name="restriction_factory_reset">اقفل إعادة ضبط المصنع</string>
@@ -138,7 +138,7 @@
     <string name="restriction_apps_control_desc">بيمنع الإيقاف الإجباري أو تعطيل أو إزالة التطبيقات</string>
 
     <string name="eyebrow_device_locks">أقفال الجهاز والدروع</string>
-    <string name="device_locks_desc">بتتطبق لما التطبيق يتفعّل كمالك الجهاز.</string>
+    <string name="device_locks_desc">التحكم في أقفال وعناصر الجهاز.</string>
     <string name="lock_status_bar">شريط الحالة</string>
     <string name="lock_status_bar_desc">بيخفي شريط الإشعارات والاختصارات</string>
     <string name="lock_keyguard">شاشة القفل</string>
@@ -183,15 +183,15 @@
 
     <!-- Guard Permissions & Services -->
     <string name="eyebrow_guard_permissions">أذونات التطبيق وحراس النظام</string>
-    <string name="guard_permissions_desc">تطبيقات الحظر بتحتاج إذن الظهور فوق التطبيقات وإمكانية الوصول وسجل الاستخدام لحظر المشتتات بكفاءة.</string>
+    <string name="guard_permissions_desc">الأذونات الأساسية لتشغيل الحماية.</string>
     <string name="perm_overlay_title">الظهور فوق التطبيقات الأخرى (Overlay)</string>
-    <string name="perm_overlay_desc">بيسمح لشاشة القفل وتنبيهات الحظر بالظهور فوراً فوق أي تطبيق شغال.</string>
+    <string name="perm_overlay_desc">عرض درع الحظر فوق التطبيقات.</string>
     <string name="perm_accessibility_title">خدمة حارس إمكانية الوصول</string>
-    <string name="perm_accessibility_desc">بيراقب فتح التطبيقات وعناوين المتصفح لحظر الممنوع فوراً.</string>
+    <string name="perm_accessibility_desc">حظر التطبيقات المقيدة فوراً.</string>
     <string name="perm_usage_title">الوصول لبيانات الاستخدام</string>
-    <string name="perm_usage_desc">بيراقب حدود وقت التطبيقات اليومية لمعرفة التطبيق المفتوح حالياً.</string>
+    <string name="perm_usage_desc">متابعة وقت استخدام التطبيقات.</string>
     <string name="perm_battery_title">استثناء تحسين البطارية</string>
-    <string name="perm_battery_desc">بيضمن إن حراس وخدمات الكشك متتقفلش من خلفية النظام في أندرويد.</string>
+    <string name="perm_battery_desc">استمرار الحماية في الخلفية دائماً.</string>
     <string name="perm_status_granted">مُفعّل</string>
     <string name="perm_status_missing">ناقص — اضغط للتفعيل</string>
     <string name="perm_grant_action">تفعيل</string>
@@ -1018,4 +1018,116 @@
     <string name="icon_cat_security">الأمان</string>
     <string name="icon_cat_focus">التركيز</string>
     <string name="icon_cat_symbols">الرموز</string>
+
+    <!-- Release Friction Modes, Local DNS VPN & v2 Hardening -->
+    <string name="release_mode_label">نمط قيود الفك</string>
+    <string name="release_mode_cooldown">مهلة زمنية</string>
+    <string name="release_mode_ironclad">حديدي</string>
+    <string name="release_mode_partner">الشريك</string>
+    <string name="release_mode_schedule_wifi">جدول</string>
+    <string name="release_mode_desc_cooldown">مهلة انتظار قبل فك الحماية.</string>
+    <string name="release_mode_desc_ironclad">ممنوع التعديل أثناء القفل.</string>
+    <string name="release_mode_desc_partner">يتطلب كود من شريك التعافي.</string>
+    <string name="release_mode_desc_schedule_wifi">فك الحماية بجدول أو واي فاي.</string>
+    <string name="cooloff_delay_label">مدة المهلة</string>
+    <string name="cooloff_0m">0 د</string>
+    <string name="cooloff_12h">12 س</string>
+    <string name="cooloff_24h">24 س</string>
+    <string name="cooloff_3d">3 أيام</string>
+    <string name="cooloff_7d">7 أيام</string>
+    <string name="cooloff_30d">30 يوم</string>
+    <string name="partner_cosign_button_set">تعيين كود شريك التعافي</string>
+    <string name="partner_cosign_button_active">كود الشريك مفعل (تغيير)</string>
+    <string name="partner_cosign_dialog_title">كود شريك التعافي</string>
+    <string name="partner_cosign_dialog_hint">اطلب من الشريك إدخال كود سري…</string>
+    <string name="partner_cosign_verify_title">كود الشريك مطلوب</string>
+    <string name="partner_cosign_verify_hint">أدخل كود الشريك للمتابعة…</string>
+    <string name="partner_cosign_saved">تم حفظ كود الشريك</string>
+    <string name="partner_cosign_invalid">كود الشريك غير صحيح</string>
+    <string name="trusted_wifi_hint">شبكات واي فاي الموثوقة (مفصولة بفاصلة)</string>
+    <string name="trusted_wifi_save">حفظ شبكات واي فاي</string>
+    <string name="trusted_wifi_saved_fmt">تم حفظ %1$d شبكة واي فاي</string>
+    <string name="pending_cooldown_banner_fmt">مهلة الفك جارية لـ "%1$s" · باقي %2$s</string>
+    <string name="pending_cooldown_cancel">إلغاء طلب الفك (البقاء محمياً)</string>
+    <string name="pending_cooldown_cancelled_toast">تم إلغاء طلب الفك — الحماية مستمرة</string>
+    <string name="cooldown_started_toast_fmt">بدأت المهلة (%1$s). ارجع هنا بعد انتهاء الوقت لتطبيق التغيير.</string>
+    <string name="cooldown_ready_toast">انتهت المهلة — التغيير مسموح الآن</string>
+    <string name="setup_checklist_button">فتح فحص الجاهزية (6 خطوات)</string>
+
+    <string name="vpn_dns_title">درع DNS العائلي المحلي</string>
+    <string name="vpn_dns_desc">حظر المواقع الإباحية محلياً.</string>
+    <string name="utility_exemptions_title">استثناء التطبيقات الخدمية الضرورية</string>
+    <string name="utility_exemptions_desc">حماية المعاملات البنكية وتسجيل الدخول.</string>
+    <string name="monochrome_launcher_title">أيقونات شاشة بلون موحد</string>
+    <string name="monochrome_launcher_desc">تقليل ألوان الأيقونات لخفض الدوبامين.</string>
+    <string name="unknown_sources_title">حظر تثبيت التطبيقات الخارجية</string>
+    <string name="unknown_sources_desc">منع تثبيت التطبيقات غير الموثوقة.</string>
+
+    <!-- 60s Urge Reset Overlay -->
+    <string name="urge_reset_eyebrow">إعادة ضبط الرغبة الملحة (60 ثانية)</string>
+    <string name="urge_reset_overlay_title">وقفة لاستعادة التركيز</string>
+    <string name="urge_reset_default_reason">درع التشتت</string>
+    <string name="urge_reset_reason_fmt">تم اعتراض: %1$s</string>
+    <string name="urge_reset_seconds_fmt">%1$d ث</string>
+    <string name="urge_reset_breathe_in">شهيق ببطء (4 ثوانٍ)</string>
+    <string name="urge_reset_breathe_hold">احبس النفس (4 ثوانٍ)</string>
+    <string name="urge_reset_breathe_out">زفير كامل (6 ثوانٍ)</string>
+    <string name="urge_reset_breathe_complete">مرت موجة الرغبة — اختر خطوتك القادمة</string>
+    <string name="urge_reset_streak_fmt">سلسلة نظيفة %1$d يوم · قاومت %2$d رغبة</string>
+    <string name="urge_reset_choose_recovery">اختر التعافي (سجّل انتصاراً)</string>
+    <string name="urge_reset_return_home">العودة للرئيسية</string>
+    <string name="urge_reset_victory_toast_fmt">تم تسجيل الانتصار (مقاومة %1$d رغبة إجمالاً)</string>
+
+    <!-- 6-Step Setup Checklist, Panic Tile & Streak Widget -->
+    <string name="checklist_title">جاهزية الحماية</string>
+    <string name="checklist_eyebrow">فحص الجاهزية (6 خطوات)</string>
+    <string name="checklist_score_fmt">%1$d من %2$d حمايات مفعّلة</string>
+    <string name="checklist_subtitle">فحص حالة الحمايات الأساسية.</string>
+    <string name="checklist_done_button">تطبيق وإنهاء</string>
+    <string name="checklist_applied_toast">تم تطبيق سياسات الحماية</string>
+    <string name="check_fix_button">إصلاح الآن</string>
+    <string name="check_enable_dns_button">تفعيل DNS العائلي</string>
+    <string name="check_step_owner_title">صلاحية مالك الجهاز</string>
+    <string name="check_step_owner_ok">مالك الجهاز مفعّل.</string>
+    <string name="check_step_owner_missing">وصّل بالكمبيوتر للتفعيل.</string>
+    <string name="check_step_home_title">المشغّل الافتراضي</string>
+    <string name="check_step_home_ok">المشغّل الافتراضي مفعّل.</string>
+    <string name="check_step_home_missing">عيّن كشاشة رئيسية افتراضية.</string>
+    <string name="check_step_access_title">درع النوافذ وإمكانية الوصول</string>
+    <string name="check_step_access_ok">حارس النوافذ قيد التشغيل.</string>
+    <string name="check_step_access_missing">فعّل الإذن في إمكانية الوصول.</string>
+    <string name="check_step_overlay_title">الظهور فوق التطبيقات</string>
+    <string name="check_step_overlay_ok">إذن الظهور مفعّل.</string>
+    <string name="check_step_overlay_missing">اسمح بالظهور فوق التطبيقات.</string>
+    <string name="check_step_battery_title">استثناء توفير البطارية</string>
+    <string name="check_step_battery_ok">استثناء البطارية مفعّل.</string>
+    <string name="check_step_battery_missing">عطل تحسين استهلاك البطارية.</string>
+    <string name="check_step_dns_title">درع DNS لحجب المحتوى</string>
+    <string name="check_step_dns_ok">درع DNS العائلي مفعّل.</string>
+    <string name="check_step_dns_missing">فعّل درع حجب المحتوى.</string>
+
+    <string name="panic_tile_label">قفل الطوارئ</string>
+    <string name="panic_tile_ready">إغلاق 15 د</string>
+    <string name="panic_tile_active">مقفول (15 د)</string>
+    <string name="widget_streak_eyebrow">تعافي IRONCLAX</string>
+    <string name="widget_streak_days_fmt">%1$d يوم نظيف</string>
+    <string name="widget_streak_detail_fmt">الأفضل %1$d يوم · قاومت %2$d رغبة</string>
+
+    <!-- Launcher Search & Recovery Studio Milestones / Slip Reflection -->
+    <string name="home_search_hint">ابحث في التطبيقات المسموحة…</string>
+    <string name="home_search_clear_desc">مسح البحث</string>
+    <string name="home_search_empty_fmt">لا توجد تطبيقات مسموحة تطابق "%1$s"</string>
+    <string name="action_checklist_short">فحص الحماية</string>
+    <string name="milestones_heading">محطات التعافي</string>
+    <string name="milestone_badge_unlocked_fmt">%1$d يوم ✓</string>
+    <string name="milestone_badge_locked_fmt">%1$d يوم</string>
+    <string name="insight_7d_fmt">اليوم: %1$d دقيقة تركيز · قاومت %2$d رغبة · سُجلت %3$d انتكاسة</string>
+    <string name="slip_reflect_action">تسجيل زلة وتأمل</string>
+    <string name="slip_dialog_title">تسجيل زلة وإعادة تعيين العداد</string>
+    <string name="slip_dialog_subtitle">أفضل سلسلة لك (%1$d يوم) ومقاومة الرغبات (%2$d) محفوظة. سجّل السبب لمنعه مستقبلاً.</string>
+    <string name="slip_trigger_hint">سبب الزلة (مثل: ملل، سهر، توتر)</string>
+    <string name="slip_reflection_hint">خطة المنع القادمة (مثل: شحن الهاتف خارج الغرفة)</string>
+    <string name="slip_logged_toast">تم حفظ التأمل — الحماية مستمرة لليوم الأول</string>
+    <string name="slip_history_heading">سجل التأملات السابقة</string>
+    <string name="slip_history_entry_fmt">%1$s (كانت %2$d يوم) · %3$s</string>
 </resources>

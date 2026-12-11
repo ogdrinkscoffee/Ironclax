@@ -72,7 +72,6 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var themeToggleButton: MaterialButton
     private lateinit var localeToggleButton: MaterialButton
     private lateinit var batteryLabel: TextView
-    private lateinit var ownerPill: TextView
     private lateinit var panicBanner: TextView
     private lateinit var modeBannerRow: View
     private lateinit var modeBannerText: TextView
@@ -145,7 +144,6 @@ class KioskLauncherActivity : AppCompatActivity() {
         themeToggleButton = findViewById(R.id.themeToggleButton)
         localeToggleButton = findViewById(R.id.localeToggleButton)
         batteryLabel = findViewById<TextView>(R.id.batteryLabel).apply { applyMonoTypography() }
-        ownerPill = findViewById<TextView>(R.id.ownerPill).apply { applyMonoTypography(bold = true) }
         panicBanner = findViewById(R.id.panicBanner)
         modeBannerRow = findViewById(R.id.modeBannerRow)
         modeBannerText = findViewById(R.id.modeBannerText)
@@ -435,9 +433,6 @@ class KioskLauncherActivity : AppCompatActivity() {
         homeAppSearchClear.setOnClickListener {
             homeAppSearchInput.setText("")
         }
-        findViewById<View>(R.id.checklistQuickButton).setOnClickListener {
-            startActivity(Intent(this, OnboardingChecklistActivity::class.java))
-        }
         reorderHomeButton.setOnClickListener {
             HomeItemsReorderDialog.showFromLoadedApps(this, prefs, lastLoadedApps) {
                 renderAppGrid(lastLoadedApps)
@@ -533,7 +528,6 @@ class KioskLauncherActivity : AppCompatActivity() {
             if (!prefs.isAdminTemporarilyUnlocked()) {
                 prefs.endTemporaryAdminWindow()
                 policy.applyPolicy()
-                renderOwnerPill()
                 renderModeBanner(lastLoadedApps.filter { prefs.isAllowed(it.packageName) })
                 toast(getString(R.string.admin_window_closed))
                 return
@@ -574,7 +568,6 @@ class KioskLauncherActivity : AppCompatActivity() {
         AppIconRenderer.clearCache()
         renderClock()
         renderAppearanceToggles()
-        renderOwnerPill()
         renderPanicBanner()
         renderDetoxBanner()
         renderStreak()
@@ -707,11 +700,6 @@ class KioskLauncherActivity : AppCompatActivity() {
         )
         hasAutoLaunchedMode = true
         AppearanceController.applyLocale(next)
-    }
-
-    private fun renderOwnerPill() {
-        val isOwner = policy.isDeviceOwner
-        ownerPill.setText(if (isOwner) R.string.pill_device_owner else R.string.pill_preview)
     }
 
     private fun renderPanicBanner() {
