@@ -2808,6 +2808,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             row.findViewById<ImageView>(R.id.toggleIcon).setImageDrawable(entry.icon)
             row.findViewById<TextView>(R.id.toggleLabel).text = entry.label
 
+            val allowedForRow = isRowAllowed(entry.packageName)
             val passwordCheck = row.findViewById<MaterialCheckBox>(R.id.requirePasswordCheck)
             val mindfulPauseButton = row.findViewById<MaterialButton>(R.id.mindfulPauseButton)
 
