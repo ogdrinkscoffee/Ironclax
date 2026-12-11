@@ -49,6 +49,7 @@ import com.kiosk.launcher.admin.AppPasswordPolicy
 import com.kiosk.launcher.admin.AppearancePolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
+import com.kiosk.launcher.admin.KioskAppDataResetter
 import com.kiosk.launcher.admin.KioskConfigBackup
 import com.kiosk.launcher.admin.KioskDeviceAdminReceiver
 import com.kiosk.launcher.admin.KioskNetworkPolicy
@@ -104,6 +105,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private lateinit var cardOwner: View
     private lateinit var cardCloudSync: View
     private lateinit var cardBackupRestore: View
+    private lateinit var cardResetData: View
     private lateinit var cardDigitalDetox: View
     private lateinit var cardSecurity: View
     private lateinit var cardAdminWindow: View
@@ -221,6 +223,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private lateinit var releaseOwnerButton: View
     private lateinit var backupExportButton: MaterialButton
     private lateinit var backupImportButton: MaterialButton
+    private lateinit var resetAppDataButton: MaterialButton
 
     // Cloud Account & PC Sync
     private lateinit var cloudSyncStatus: TextView
@@ -341,6 +344,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         cardOwner = findViewById(R.id.cardOwner)
         cardCloudSync = findViewById(R.id.cardCloudSync)
         cardBackupRestore = findViewById(R.id.cardBackupRestore)
+        cardResetData = findViewById(R.id.cardResetData)
         cardDigitalDetox = findViewById(R.id.cardDigitalDetox)
         cardSecurity = findViewById(R.id.cardSecurity)
         cardAdminWindow = findViewById(R.id.cardAdminWindow)
@@ -391,7 +395,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 icon = findViewById(R.id.navIconSystem),
                 label = findViewById(R.id.navLabelSystem),
                 section = sectionSystem,
-                entranceCards = listOf(cardOwner, cardCloudSync, cardBackupRestore, cardGuardPermissions, cardAdminWindow, cardUpdate)
+                entranceCards = listOf(cardOwner, cardCloudSync, cardBackupRestore, cardResetData, cardGuardPermissions, cardAdminWindow, cardUpdate)
             )
         )
         activeSectionIndex = (savedInstanceState?.getInt(STATE_ACTIVE_SECTION, INDEX_SECURITY) ?: INDEX_SECURITY)
@@ -501,7 +505,9 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
 
         backupExportButton = findViewById(R.id.backupExportButton)
         backupImportButton = findViewById(R.id.backupImportButton)
+        resetAppDataButton = findViewById(R.id.resetAppDataButton)
         setupBackupRestoreUi()
+        resetAppDataButton.setOnClickListener { confirmResetAllData() }
 
         cloudSyncStatus = findViewById(R.id.cloudSyncStatus)
         cloudSyncDetail = findViewById(R.id.cloudSyncDetail)
@@ -1070,6 +1076,27 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             toast(getString(R.string.backup_copied_toast))
         }
         backupImportButton.setOnClickListener { showImportConfigDialog() }
+    }
+
+    private fun confirmResetAllData() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.reset_app_data_confirm_title)
+            .setMessage(R.string.reset_app_data_confirm_body)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.reset_app_data_confirm_action) { _, _ ->
+                KioskAppDataResetter.resetAllPreservingDeviceOwner(
+                    context = this,
+                    prefs = prefs,
+                    policy = policy
+                )
+                toast(getString(R.string.reset_app_data_done))
+                val restart = Intent(this, KioskLauncherActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                }
+                startActivity(restart)
+                finish()
+            }
+            .show()
     }
 
     private fun showImportConfigDialog() {
@@ -1816,6 +1843,9 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val appsEmpty = dialogView.findViewById<TextView>(R.id.folderAppsEmpty)
         val appsScroll = dialogView.findViewById<View>(R.id.folderAppsScroll)
         val appsContainer = dialogView.findViewById<LinearLayout>(R.id.folderAppsContainer)
+        appsScroll.layoutParams = appsScroll.layoutParams.apply {
+            height = minOf(dp(260), (resources.displayMetrics.heightPixels * 0.36f).toInt())
+        }
 
         nameInput.setText(folder?.name.orEmpty())
         nameInput.addTextChangedListener(object : TextWatcher {
@@ -2467,7 +2497,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val primaryText = colorOf(R.color.text_primary)
         inlineClockButtons.forEach { (style, btn) ->
             val selected = style == activeStyle
-            UiTypography.applyClockStyle(btn, style)
+            UiTypography.applyClockStyleForChip(btn, style)
             btn.strokeWidth = 0
             btn.backgroundTintList = ColorStateList.valueOf(
                 if (selected) darkBg else inactiveBg

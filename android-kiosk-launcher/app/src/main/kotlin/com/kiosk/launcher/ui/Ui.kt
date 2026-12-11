@@ -153,6 +153,18 @@ internal object UiTypography {
             }
         }
     }
+
+    /**
+     * Variant of [applyClockStyle] tuned for compact chip/segmented buttons: swaps hairline
+     * `sans-serif-thin` for `sans-serif-light` so `Editorial` remains crisp at 11sp.
+     */
+    fun applyClockStyleForChip(view: TextView, style: LockClockStyle) {
+        applyClockStyle(view, style)
+        if (style == LockClockStyle.EDITORIAL) {
+            view.typeface = LIGHT
+            view.letterSpacing = -0.02f
+        }
+    }
 }
 
 internal fun TextView.applyDisplayTypography(condensed: Boolean = false) {
@@ -312,20 +324,33 @@ internal fun AppCompatActivity.applyEdgeToEdge(topView: View, bottomView: View) 
 }
 
 /**
- * Caps a container's width at [maxWidthDimen] while fitting narrower/split-screen windows cleanly.
+ * Caps a container's width at [maxWidthDimen] while fitting narrower/split-screen windows cleanly
+ * and reacting dynamically to visibility changes, rotation, and window resizes.
  */
 internal fun AppCompatActivity.applyResponsiveMaxWidth(view: View, maxWidthDimen: Int) {
-    view.post {
-        val parent = view.parent as? View ?: return@post
-        val available = parent.width - parent.paddingStart - parent.paddingEnd
-        val fallback = resources.displayMetrics.widthPixels
-        val effectiveAvailable = if (available > 0) available else fallback
-        val maxPx = resources.getDimensionPixelSize(maxWidthDimen)
-        val target = minOf(maxPx, effectiveAvailable)
-        val params = view.layoutParams ?: return@post
-        if (params.width != target) {
-            params.width = target
-            view.layoutParams = params
+    val maxPx = resources.getDimensionPixelSize(maxWidthDimen)
+    val updateWidth = {
+        val parent = view.parent as? View
+        if (parent != null) {
+            val available = parent.width - parent.paddingLeft - parent.paddingRight
+            if (available > 0) {
+                val target = minOf(maxPx, available)
+                val params = view.layoutParams
+                if (params != null && params.width != target) {
+                    params.width = target
+                    view.layoutParams = params
+                }
+            }
+        }
+    }
+
+    view.post(updateWidth)
+    val parent = view.parent as? View ?: return
+    parent.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+        val newWidth = right - left
+        val oldWidth = oldRight - oldLeft
+        if (newWidth > 0 && newWidth != oldWidth) {
+            parent.post(updateWidth)
         }
     }
 }

@@ -969,4 +969,13 @@
     <string name="cloud_delete_account_success">Your cloud account and all synced data have been permanently deleted.</string>
     <string name="cloud_delete_account_failed">Could not delete account. Please check your connection and try again.</string>
     <string name="cloud_delete_account_recent_login">For your security, please sign out and sign back in before deleting your account.</string>
+
+    <!-- Reset All App Data -->
+    <string name="eyebrow_reset_data">Reset App Data</string>
+    <string name="reset_app_data_desc">Clear all PINs, allowed apps, folders, schedules, browser storage, custom lock screen settings, habits, and local sync state, and release kiosk restrictions and the Home launcher pin. Device Owner stays active so you can set everything up again without adb.</string>
+    <string name="reset_app_data_button">Reset All App Data</string>
+    <string name="reset_app_data_confirm_title">Reset All App Data?</string>
+    <string name="reset_app_data_confirm_body">This erases every local setting, PIN, allowlist, schedule, folder, browser site data, and self-improvement log on this device, and signs you out locally.\n\nActive kiosk restrictions and the Home launcher pin will be released, while Device Owner remains saved.</string>
+    <string name="reset_app_data_confirm_action">Reset All Data</string>
+    <string name="reset_app_data_done">All app data has been reset. Device Owner is preserved.</string>
 </resources>

@@ -969,4 +969,13 @@
     <string name="cloud_delete_account_success">تم حذف حسابك وبياناتك السحابية نهائيًا بنجاح.</string>
     <string name="cloud_delete_account_failed">تعذر حذف الحساب. تأكد من اتصال الإنترنت وجرب تاني.</string>
     <string name="cloud_delete_account_recent_login">لحمايتك، يُرجى تسجيل الخروج ثم الدخول مجددًا قبل حذف الحساب.</string>
+
+    <!-- Reset All App Data -->
+    <string name="eyebrow_reset_data">إعادة ضبط بيانات التطبيق</string>
+    <string name="reset_app_data_desc">مسح كل أرقام PIN والتطبيقات المسموحة والمجلدات والجداول وبيانات المتصفح وتخصيص شاشة القفل والعادات وحالة المزامنة المحلية، مع إزالة قيود الكشك وتثبيت الشاشة الرئيسية. يظل مالك الجهاز محفوظًا لتعيد الإعداد بسهولة بدون adb.</string>
+    <string name="reset_app_data_button">إعادة ضبط كل بيانات التطبيق</string>
+    <string name="reset_app_data_confirm_title">إعادة ضبط كل بيانات التطبيق؟</string>
+    <string name="reset_app_data_confirm_body">سيؤدي هذا إلى مسح كل الإعدادات المحلية وأرقام PIN والقوائم المسموحة والجداول والمجلدات وبيانات المتصفح وسجلات التطوير الذاتي على هذا الجهاز، وتسجيل الخروج محليًا.\n\nسيتم رفع قيود الكشك وتثبيت الشاشة الرئيسية، مع بقاء مالك الجهاز محفوظًا.</string>
+    <string name="reset_app_data_confirm_action">إعادة ضبط الكل</string>
+    <string name="reset_app_data_done">تمت إعادة ضبط كل بيانات التطبيق مع الحفاظ على مالك الجهاز.</string>
 </resources>

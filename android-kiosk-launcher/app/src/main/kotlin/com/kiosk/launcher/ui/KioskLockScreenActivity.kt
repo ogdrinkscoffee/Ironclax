@@ -421,7 +421,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         val baseTop = content.paddingTop
         val baseRight = content.paddingRight
         val baseBottom = content.paddingBottom
-        val overlayPad = dp(24)
+        val overlayPad = dp(20)
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val status = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())
@@ -1450,6 +1450,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
         }
 
         lockPasswordOverlay.visibility = View.VISIBLE
+        AppearanceController.applyButtonStyle(lockPasswordCard, prefs.buttonStyle)
+        lockPasswordCard.requestLayout()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             lockContent.setRenderEffect(
                 RenderEffect.createBlurEffect(22f, 22f, Shader.TileMode.CLAMP)

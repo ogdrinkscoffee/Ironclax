@@ -37,6 +37,10 @@ class KioskPreferences(context: Context) {
         prefs.edit().putString(key, value).apply()
     }
 
+    fun wipeAllData() {
+        prefs.edit().clear().commit()
+    }
+
     // --------------------------------------------------------- passcode (4..50)
     fun setPin(pin: String) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }

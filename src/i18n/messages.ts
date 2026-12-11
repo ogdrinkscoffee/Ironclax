@@ -46,7 +46,7 @@ const en = {
   'hero.lead':
     'Ironclax OS locks down your Android device at the system level—permanently blocking porn, social media, and unwanted apps. Not even a factory reset can undo it (toggleable).',
   'hero.cta': 'Download Ironclax OS APK',
-  'hero.meta': 'v{version} · {size} MB · Android',
+  'hero.meta': 'Version {version} · {size} MB',
   'hero.bullet.reset': 'Survives factory resets',
   'hero.bullet.block': 'Porn & social media blocked',
   'hero.bullet.allowlist': 'Strict app allowlist',
@@ -122,7 +122,7 @@ const ar: Record<MessageKey, string> = {
   'hero.lead':
     'Ironclax OS بيقفل موبايلك على مستوى النظام، وبيمنع الإباحية والسوشيال ميديا والتطبيقات اللي مش عايزها بشكل دايم. حتى ضبط المصنع مش هيرجّع القفل (وتقدر تقفله).',
   'hero.cta': 'نزّل Ironclax OS APK',
-  'hero.meta': 'إصدار {version} · {size} ميجا · أندرويد',
+  'hero.meta': 'إصدار {version} · {size} ميجا',
   'hero.bullet.reset': 'بيفضل بعد ضبط المصنع',
   'hero.bullet.block': 'الإباحية والسوشيال ميديا مقفولين',
   'hero.bullet.allowlist': 'قائمة تطبيقات صارمة',

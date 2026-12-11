@@ -300,20 +300,28 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
 
             <motion.div
               variants={heroItemVariants}
-              className="mt-7 flex flex-wrap items-center gap-3"
+              className="mt-7 flex flex-wrap items-start gap-3"
             >
-              <a
-                href="/downloads/IronclaxOS.apk"
-                download="Ironclax-OS.apk"
-                title={t('download.apkTitle', APK_META_VARS)}
-                className="group btn-primary min-h-11 w-full px-5 text-sm sm:w-auto"
-              >
-                <Download
-                  className="h-4 w-4 transition-transform duration-150 group-hover:translate-y-0.5"
-                  aria-hidden="true"
-                />
-                <span>{t('hero.cta')}</span>
-              </a>
+              <div className="flex w-full flex-col items-center sm:w-auto sm:items-start">
+                <a
+                  href="/downloads/IronclaxOS.apk"
+                  download="Ironclax-OS.apk"
+                  title={t('download.apkTitle', APK_META_VARS)}
+                  className="group btn-primary min-h-11 w-full px-5 text-sm sm:w-auto"
+                >
+                  <Download
+                    className="h-4 w-4 transition-transform duration-150 group-hover:translate-y-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>{t('hero.cta')}</span>
+                </a>
+                <motion.p
+                  variants={heroItemVariants}
+                  className="mx-0 mt-[15px] pl-[1px] text-center font-mono text-[11px] font-medium whitespace-nowrap text-slate-600 sm:text-start rtl:font-sans rtl:tracking-normal dark:text-slate-400"
+                >
+                  {t('hero.meta', APK_META_VARS)}
+                </motion.p>
+              </div>
               <button
                 type="button"
                 data-testid="hero-signin-button"
@@ -325,16 +333,9 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               </button>
             </motion.div>
 
-            <motion.p
-              variants={heroItemVariants}
-              className="mt-4 font-mono text-[11px] font-medium text-slate-600 rtl:font-sans rtl:tracking-normal dark:text-slate-400"
-            >
-              {t('hero.meta', APK_META_VARS)} · {t('download.apkNotes', APK_META_VARS)}
-            </motion.p>
-
             <motion.ul
               variants={listContainerVariants}
-              className="mt-7 grid grid-cols-1 gap-x-6 gap-y-2.5 text-xs font-medium text-slate-700 sm:grid-cols-2 dark:text-slate-300"
+              className="mt-6 grid grid-cols-1 gap-x-6 gap-y-2.5 text-xs font-medium text-slate-700 sm:grid-cols-2 dark:text-slate-300"
             >
               {(
                 [

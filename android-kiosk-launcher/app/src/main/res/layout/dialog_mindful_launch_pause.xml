@@ -33,6 +33,7 @@
                 android:id="@+id/mindfulAppLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:textAlignment="viewStart"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
@@ -43,6 +44,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="@string/mindful_pause_subtitle"
+                android:textAlignment="viewStart"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -61,6 +63,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/mindful_pause_why_heading"
+            android:textAlignment="viewStart"
             android:textColor="@color/accent"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -70,6 +73,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:textAlignment="viewStart"
             android:textColor="@color/text_primary"
             android:textSize="13sp" />
     </LinearLayout>

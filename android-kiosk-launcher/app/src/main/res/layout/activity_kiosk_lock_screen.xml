@@ -301,11 +301,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:clickable="true"
-                android:focusable="true"
-                android:paddingStart="24dp"
-                android:paddingTop="24dp"
-                android:paddingEnd="24dp"
-                android:paddingBottom="24dp">
+                android:focusable="true">
 
                 <LinearLayout
                     android:id="@+id/lockPasswordCard"
@@ -376,6 +372,8 @@
                             style="@style/Widget.IronclaxOS.Button.Text"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:minWidth="48dp"
+                            android:minHeight="48dp"
                             android:text="@string/show"
                             android:textColor="#2DD4BF" />
                     </LinearLayout>

@@ -57,5 +57,9 @@ class AdminSectionPolicyTest {
             AdminSectionPolicy.AdminCategory.NETWORK_SYSTEM,
             AdminSectionPolicy.categoryForSection(AdminSectionPolicy.SECTION_NETWORK_SYSTEM)
         )
+        assertEquals(
+            AdminSectionPolicy.AdminCategory.OWNER_MAINTENANCE,
+            AdminSectionPolicy.categoryForSection(AdminSectionPolicy.SECTION_RESET_DATA)
+        )
     }
 }

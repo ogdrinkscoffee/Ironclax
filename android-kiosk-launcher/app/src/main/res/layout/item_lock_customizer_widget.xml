@@ -26,7 +26,8 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingEnd="8dp">
 
             <TextView
                 android:id="@+id/custWidgetTitle"
@@ -79,7 +80,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:minHeight="34dp"
+                android:minWidth="0dp"
+                android:minHeight="40dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
                 android:text="@string/lock_size_small_short"
                 android:textColor="#E2E8F0"
                 android:textSize="11sp"
@@ -91,7 +95,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:minHeight="34dp"
+                android:minWidth="0dp"
+                android:minHeight="40dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
                 android:text="@string/lock_size_medium_short"
                 android:textColor="#E2E8F0"
                 android:textSize="11sp"
@@ -103,7 +110,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:minHeight="34dp"
+                android:minWidth="0dp"
+                android:minHeight="40dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
                 android:text="@string/lock_size_large_short"
                 android:textColor="#E2E8F0"
                 android:textSize="11sp"
@@ -112,23 +122,23 @@
 
         <ImageButton
             android:id="@+id/custWidgetMoveUp"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:layout_marginStart="8dp"
             android:background="@drawable/bg_glass_pill"
             android:contentDescription="@string/lock_widget_move_up"
-            android:padding="7dp"
+            android:padding="10dp"
             android:src="@drawable/ic_chevron_up"
             app:tint="#E2E8F0" />
 
         <ImageButton
             android:id="@+id/custWidgetMoveDown"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:layout_marginStart="6dp"
             android:background="@drawable/bg_glass_pill"
             android:contentDescription="@string/lock_widget_move_down"
-            android:padding="7dp"
+            android:padding="10dp"
             android:src="@drawable/ic_chevron_down"
             app:tint="#E2E8F0" />
     </LinearLayout>

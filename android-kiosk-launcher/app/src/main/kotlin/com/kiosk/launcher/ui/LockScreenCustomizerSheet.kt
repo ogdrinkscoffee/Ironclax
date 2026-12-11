@@ -8,11 +8,16 @@ import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
@@ -52,10 +57,54 @@ class LockScreenCustomizerSheet(
         val root = LayoutInflater.from(context).inflate(R.layout.dialog_lock_screen_customizer, null)
         dialog.setContentView(root)
 
+        val scrollContent = root.findViewById<View>(R.id.custScrollContent)
+        val baseScrollBottom = scrollContent.paddingBottom
+
         dialog.setOnShowListener {
+            dialog.window?.let { win ->
+                WindowCompat.setDecorFitsSystemWindows(win, false)
+                WindowInsetsControllerCompat(win, win.decorView).apply {
+                    isAppearanceLightStatusBars = false
+                    isAppearanceLightNavigationBars = false
+                }
+            }
             val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
             if (sheet != null) {
                 sheet.setBackgroundColor(Color.TRANSPARENT)
+                val maxSheetWidth = context.resources.getDimensionPixelSize(R.dimen.launcher_max_content_width)
+                val screenWidth = context.resources.displayMetrics.widthPixels
+                val lp = sheet.layoutParams as? ViewGroup.MarginLayoutParams
+                if (lp != null) {
+                    val targetWidth = if (screenWidth > maxSheetWidth) maxSheetWidth else ViewGroup.LayoutParams.MATCH_PARENT
+                    if (lp.width != targetWidth) {
+                        lp.width = targetWidth
+                    }
+                    sheet.layoutParams = lp
+                }
+
+                ViewCompat.setOnApplyWindowInsetsListener(sheet) { v, insets ->
+                    val statusCutout = insets.getInsetsIgnoringVisibility(
+                        WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+                    )
+                    val bottomBars = insets.getInsets(
+                        WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.ime()
+                    )
+                    val mlp = v.layoutParams as? ViewGroup.MarginLayoutParams
+                    val desiredTop = statusCutout.top + context.dp(8)
+                    if (mlp != null && mlp.topMargin != desiredTop) {
+                        mlp.topMargin = desiredTop
+                        v.layoutParams = mlp
+                    }
+                    scrollContent.setPaddingRelative(
+                        scrollContent.paddingStart,
+                        scrollContent.paddingTop,
+                        scrollContent.paddingEnd,
+                        baseScrollBottom + bottomBars.bottom
+                    )
+                    insets
+                }
+                ViewCompat.requestApplyInsets(sheet)
+
                 BottomSheetBehavior.from(sheet).apply {
                     state = BottomSheetBehavior.STATE_EXPANDED
                     skipCollapsed = true
@@ -189,17 +238,17 @@ class LockScreenCustomizerSheet(
         fun renderClockStyleButtons() {
             val activeStyle = LockClockStyle.fromId(prefs.lockClockStyle)
             val accent = accentColor()
-            val activeBg = withAlpha(accent, 0x38)
+            val activeBg = withAlpha(accent, 0x52)
             val activeInk = LockScreenConfig.contrastingInkFor(
                 LockScreenConfig.compositeOver(activeBg, 0xFF0F172A.toInt())
             )
             clockButtons.forEach { (style, btn) ->
                 val active = style == activeStyle
-                UiTypography.applyClockStyle(btn, style)
+                UiTypography.applyClockStyleForChip(btn, style)
                 btn.backgroundTintList = ColorStateList.valueOf(
-                    if (active) activeBg else 0x14FFFFFF
+                    if (active) activeBg else 0x16FFFFFF
                 )
-                btn.strokeWidth = context.dp(1)
+                btn.strokeWidth = context.dp(if (active) 2 else 1)
                 btn.strokeColor = ColorStateList.valueOf(
                     if (active) accent else 0x38FFFFFF
                 )
@@ -547,6 +596,9 @@ class LockScreenCustomizerSheet(
             }
         }
 
+        root.findViewById<View>(R.id.custClock24hRow).setOnClickListener {
+            clock24hSwitch.toggle()
+        }
         clock24hSwitch.setOnCheckedChangeListener { _, checked ->
             if (syncing) return@setOnCheckedChangeListener
             prefs.lockClock24Hour = checked
@@ -554,6 +606,9 @@ class LockScreenCustomizerSheet(
             onChanged()
         }
 
+        root.findViewById<View>(R.id.custClockSecondsRow).setOnClickListener {
+            clockSecondsSwitch.toggle()
+        }
         clockSecondsSwitch.setOnCheckedChangeListener { _, checked ->
             if (syncing) return@setOnCheckedChangeListener
             prefs.lockShowSeconds = checked
@@ -625,6 +680,9 @@ class LockScreenCustomizerSheet(
             }
         }
 
+        root.findViewById<View>(R.id.custShowCustomizeRow).setOnClickListener {
+            showCustomizeSwitch.toggle()
+        }
         showCustomizeSwitch.setOnCheckedChangeListener { _, checked ->
             if (syncing) return@setOnCheckedChangeListener
             prefs.lockShowCustomizeButton = checked
@@ -668,7 +726,7 @@ class LockScreenCustomizerSheet(
 
     private fun styleGroup(group: MaterialButtonToggleGroup, accentColor: Int) {
         val checkedId = group.checkedButtonId
-        val activeBg = withAlpha(accentColor, 0x38)
+        val activeBg = withAlpha(accentColor, 0x52)
         val activeInk = LockScreenConfig.contrastingInkFor(
             LockScreenConfig.compositeOver(activeBg, 0xFF0F172A.toInt())
         )
@@ -676,9 +734,9 @@ class LockScreenCustomizerSheet(
             val btn = group.getChildAt(i) as? MaterialButton ?: continue
             val active = btn.id == checkedId
             btn.backgroundTintList = ColorStateList.valueOf(
-                if (active) activeBg else 0x12FFFFFF
+                if (active) activeBg else 0x16FFFFFF
             )
-            btn.strokeWidth = btn.context.dp(1)
+            btn.strokeWidth = btn.context.dp(if (active) 2 else 1)
             btn.strokeColor = ColorStateList.valueOf(
                 if (active) accentColor else 0x38FFFFFF
             )
