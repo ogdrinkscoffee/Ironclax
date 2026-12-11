@@ -241,6 +241,38 @@ class KioskPreferences(context: Context) {
             ).apply()
         }
 
+    /**
+     * Automatic minimalist icon & folder adjuster. Independent from per-app [appIconOverrides].
+     */
+    var minimalistIconsEnabled: Boolean
+        get() = bool(KEY_MINIMALIST_ICONS, false)
+        set(value) = setBool(KEY_MINIMALIST_ICONS, value)
+
+    fun appIconOverrides(): Map<String, AppIconPresets.AppIconOverride> =
+        AppIconPresets.decodeOverrides(prefs.getString(KEY_APP_ICON_OVERRIDES, null))
+
+    fun appIconOverride(packageName: String): AppIconPresets.AppIconOverride? =
+        appIconOverrides()[packageName]
+
+    fun setAppIconOverride(packageName: String, override: AppIconPresets.AppIconOverride?) {
+        if (packageName.isBlank()) return
+        val next = appIconOverrides().toMutableMap()
+        if (override == null) {
+            next.remove(packageName)
+        } else {
+            next[packageName] = override.normalized()
+        }
+        putRaw(KEY_APP_ICON_OVERRIDES, AppIconPresets.encodeOverrides(next))
+    }
+
+    fun setAppIconOverrides(overrides: Map<String, AppIconPresets.AppIconOverride>) {
+        putRaw(KEY_APP_ICON_OVERRIDES, AppIconPresets.encodeOverrides(overrides))
+    }
+
+    fun clearAllAppIconOverrides() {
+        prefs.edit().remove(KEY_APP_ICON_OVERRIDES).apply()
+    }
+
     // Toggleable strong UserManager restrictions (Device Owner)
     var disallowSafeBoot: Boolean
         get() = bool(KEY_DISALLOW_SAFE_BOOT, true)
@@ -1422,6 +1454,8 @@ class KioskPreferences(context: Context) {
         private const val KEY_CLOUD_DEVICE_ID = "cloud_device_id"
         private const val KEY_CLOUD_LAST_SYNCED_AT = "cloud_last_synced_at_ms"
         private const val KEY_MINDFUL_PAUSE_SECONDS = "mindful_pause_seconds_json"
+        private const val KEY_MINIMALIST_ICONS = "minimalist_icons_enabled"
+        private const val KEY_APP_ICON_OVERRIDES = "app_icon_overrides_json"
 
         private val DEFAULT_DOMAINS = setOf("wikipedia.org", "khanacademy.org")
         private val DEFAULT_BLOCKED_KEYWORDS = setOf("porn", "xxx", "nsfw", "onlyfans", "hentai", "xvideos", "xnxx")

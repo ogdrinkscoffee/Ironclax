@@ -13,7 +13,8 @@ import com.kiosk.launcher.data.AppEntry
 class LockQuickAppAdapter(
     private val isProtected: (String) -> Boolean,
     private val cardBackgroundProvider: () -> Drawable,
-    private val onClick: (AppEntry) -> Unit
+    private val onClick: (AppEntry) -> Unit,
+    private val iconProvider: (AppEntry) -> Drawable = { it.icon }
 ) : RecyclerView.Adapter<LockQuickAppAdapter.QuickHolder>() {
 
     private val items = mutableListOf<AppEntry>()
@@ -35,7 +36,7 @@ class LockQuickAppAdapter(
     override fun onBindViewHolder(holder: QuickHolder, position: Int) {
         val entry = items[position]
         holder.itemView.background = cardBackgroundProvider()
-        holder.icon.setImageDrawable(entry.icon)
+        holder.icon.setImageDrawable(iconProvider(entry))
         holder.label.text = entry.label
         holder.lockBadge.visibility = if (isProtected(entry.packageName)) View.VISIBLE else View.GONE
         holder.itemView.setOnClickListener { onClick(entry) }

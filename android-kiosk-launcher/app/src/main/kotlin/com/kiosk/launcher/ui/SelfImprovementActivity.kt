@@ -187,6 +187,7 @@ class SelfImprovementActivity : AppCompatActivity() {
         sectionChips.check(restoredSection)
         showSection(restoredSection)
         renderAll()
+        AppearanceController.applyGlobalTheme(this, prefs)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -201,7 +202,7 @@ class SelfImprovementActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
+        AppearanceController.applyGlobalTheme(this, prefs)
     }
 
     override fun onDestroy() {
@@ -724,12 +725,15 @@ class SelfImprovementActivity : AppCompatActivity() {
 
     private fun openFocusDialog() {
         val dialog = Dialog(this, android.R.style.Theme_NoTitleBar_Fullscreen)
-        dialog.setContentView(R.layout.dialog_focus)
+        val focusRoot = layoutInflater.inflate(R.layout.dialog_focus, null)
+        dialog.setContentView(focusRoot)
         dialog.window?.setLayout(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
-        dialog.window?.setBackgroundDrawableResource(R.color.brand)
+        val palette = AppearanceController.palette(this, prefs)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.focusStartArgb))
+        AppearanceController.applyFocusDialogTheme(focusRoot, prefs)
         dialog.findViewById<MaterialButton>(R.id.focusDialogToggle)?.setOnClickListener {
             if (secondsLeft <= 0) secondsLeft = totalSeconds
             running = !running

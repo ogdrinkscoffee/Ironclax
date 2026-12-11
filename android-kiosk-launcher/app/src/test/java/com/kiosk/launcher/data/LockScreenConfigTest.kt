@@ -97,7 +97,13 @@ class LockScreenConfigTest {
     @Test
     fun `style enum lookups fall back safely on unknown ids`() {
         assertEquals(LockTheme.MIDNIGHT, LockTheme.fromId("unknown"))
+        assertEquals(LockTheme.CRIMSON, LockTheme.fromId("crimson"))
+        assertEquals(7, LockTheme.entries.size)
+
         assertEquals(LockAccent.TEAL, LockAccent.fromId(null))
+        assertEquals(LockAccent.CORAL, LockAccent.fromId("coral"))
+        assertEquals(8, LockAccent.entries.size)
+
         assertEquals(LockClockStyle.EDITORIAL, LockClockStyle.fromId("bad"))
         assertEquals(8, LockClockStyle.entries.size)
         LockClockStyle.entries.forEach { style ->

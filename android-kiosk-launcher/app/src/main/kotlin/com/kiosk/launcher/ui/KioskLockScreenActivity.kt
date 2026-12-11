@@ -1295,7 +1295,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         val label = tile.findViewById<TextView>(R.id.quickAppLabel)
 
         tile.background = buildCardDrawable()
-        icon.setImageDrawable(entry.icon)
+        icon.setImageDrawable(AppIconRenderer.renderAppIcon(this, prefs, entry, dp(34)))
         label.text = entry.label
         val needsPassword = AppPasswordPolicy.requiresPassword(entry.packageName, protectedSet)
         lockBadge.visibility = if (needsPassword) View.VISIBLE else View.GONE

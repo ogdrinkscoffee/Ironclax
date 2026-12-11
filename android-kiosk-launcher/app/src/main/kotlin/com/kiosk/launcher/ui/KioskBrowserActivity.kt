@@ -146,13 +146,13 @@ class KioskBrowserActivity : AppCompatActivity() {
 
         renderAllowedDomains()
         syncNavButtons()
-        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
+        AppearanceController.applyGlobalTheme(this, prefs)
     }
 
     override fun onResume() {
         super.onResume()
         renderAllowedDomains()
-        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
+        AppearanceController.applyGlobalTheme(this, prefs)
     }
 
     private fun renderAllowedDomains() {

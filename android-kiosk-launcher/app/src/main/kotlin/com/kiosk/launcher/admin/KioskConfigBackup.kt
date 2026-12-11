@@ -1,5 +1,6 @@
 package com.kiosk.launcher.admin
 
+import com.kiosk.launcher.data.AppIconPresets
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig
 import org.json.JSONArray
@@ -47,6 +48,8 @@ object KioskConfigBackup {
             put("themeMode", prefs.themeMode)
             put("appLocale", prefs.appLocale)
             put("buttonStyle", prefs.buttonStyle)
+            put("minimalistIconsEnabled", prefs.minimalistIconsEnabled)
+            put("appIconOverrides", JSONObject(AppIconPresets.encodeOverrides(prefs.appIconOverrides())))
             put("customLockScreenEnabled", prefs.customLockScreenEnabled)
             put("lockTheme", prefs.lockTheme)
             put("lockAccent", prefs.lockAccent)
@@ -153,6 +156,11 @@ object KioskConfigBackup {
         }
         if (obj.has("buttonStyle")) {
             prefs.buttonStyle = AppearancePolicy.normalizeButtonStyle(obj.optString("buttonStyle"))
+            count++
+        }
+        applyBool("minimalistIconsEnabled") { prefs.minimalistIconsEnabled = it }
+        obj.optJSONObject("appIconOverrides")?.let { mapObj ->
+            prefs.setAppIconOverrides(AppIconPresets.decodeOverrides(mapObj.toString()))
             count++
         }
         if (obj.has("lockTheme")) {

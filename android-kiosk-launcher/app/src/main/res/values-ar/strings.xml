@@ -978,4 +978,44 @@
     <string name="reset_app_data_confirm_body">سيؤدي هذا إلى مسح كل الإعدادات المحلية وأرقام PIN والقوائم المسموحة والجداول والمجلدات وبيانات المتصفح وسجلات التطوير الذاتي على هذا الجهاز، وتسجيل الخروج محليًا.\n\nسيتم رفع قيود الكشك وتثبيت الشاشة الرئيسية، مع بقاء مالك الجهاز محفوظًا.</string>
     <string name="reset_app_data_confirm_action">إعادة ضبط الكل</string>
     <string name="reset_app_data_done">تمت إعادة ضبط كل بيانات التطبيق مع الحفاظ على مالك الجهاز.</string>
+
+    <!-- Crimson Theme & Coral Accent -->
+    <string name="lock_theme_crimson">قرمزي</string>
+    <string name="lock_accent_coral">مرجاني</string>
+
+    <!-- Global Theme & Minimalist App Icons -->
+    <string name="display_global_theme_label">ثيم التطبيق وشاشة القفل</string>
+    <string name="display_global_accent_label">اللون المميز العام</string>
+    <string name="display_minimalist_icons_title">أيقونات تطبيقات بسيطة</string>
+    <string name="display_minimalist_icons_desc">تحويل أيقونات التطبيقات والمجلدات لبطاقات بسيطة بألوان الأبيض والأسود ولون الثيم</string>
+
+    <!-- 50-Preset App Icon Picker -->
+    <string name="icon_picker_title_fmt">تخصيص الأيقونة · %1$s</string>
+    <string name="icon_picker_row_btn">تغيير الأيقونة</string>
+    <string name="icon_picker_edit_action">تغيير الأيقونة (50 نموذج)</string>
+    <string name="icon_picker_open_action">فتح التطبيق</string>
+    <string name="icon_picker_search_hint">ابحث في 50 أيقونة جاهزة…</string>
+    <string name="icon_picker_style_label">نمط الخلفية</string>
+    <string name="icon_picker_shape_label">شكل الأيقونة</string>
+    <string name="icon_picker_accent_label">لون التمييز</string>
+    <string name="icon_picker_accent_global">الثيم</string>
+    <string name="icon_picker_reset">استعادة</string>
+    <string name="icon_picker_apply">تطبيق الأيقونة</string>
+    <string name="icon_picker_saved_toast">تم تطبيق الأيقونة المخصصة</string>
+    <string name="icon_picker_reset_toast">تمت استعادة الأيقونة الافتراضية</string>
+    <string name="icon_style_auto">تلقائي</string>
+    <string name="icon_style_mono">أحادي</string>
+    <string name="icon_style_solid">ممتلئ</string>
+    <string name="icon_style_inverted">معكوس</string>
+    <string name="icon_shape_squircle">منحني</string>
+    <string name="icon_shape_rounded">مربع ناعم</string>
+    <string name="icon_shape_circle">دائري</string>
+    <string name="icon_cat_all">الكل (50)</string>
+    <string name="icon_cat_comm">التواصل</string>
+    <string name="icon_cat_prod">الإنتاجية</string>
+    <string name="icon_cat_media">الوسائط</string>
+    <string name="icon_cat_web">الويب</string>
+    <string name="icon_cat_security">الأمان</string>
+    <string name="icon_cat_focus">التركيز</string>
+    <string name="icon_cat_symbols">الرموز</string>
 </resources>

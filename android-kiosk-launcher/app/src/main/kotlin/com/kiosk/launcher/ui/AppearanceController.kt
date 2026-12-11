@@ -1,17 +1,43 @@
 package com.kiosk.launcher.ui
 
+import android.app.Activity
 import android.content.Context
+import android.content.DialogInterface
+import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
 import androidx.core.os.ConfigurationCompat
 import androidx.core.os.LocaleListCompat
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.chip.Chip
+import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.switchmaterial.SwitchMaterial
+import com.google.android.material.textfield.TextInputLayout
+import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.AppearancePolicy
+import com.kiosk.launcher.data.AppThemePalette
 import com.kiosk.launcher.data.KioskPreferences
+import com.kiosk.launcher.data.LockScreenConfig
 import java.util.Locale
 
 /**
- * Applies persisted Day/Night theme and English / Egyptian Arabic locale choices via
- * AppCompatDelegate so configuration changes survive cold starts and app updates.
+ * Applies persisted Day/Night theme, English / Egyptian Arabic locale, global lock-screen
+ * [LockTheme] surface tinting and [LockAccent] colors across all screens and dialogs.
  */
 object AppearanceController {
 
@@ -64,28 +90,327 @@ object AppearanceController {
     fun currentLocale(context: Context): Locale =
         ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: Locale.getDefault()
 
-    private val baseMinHeights = java.util.WeakHashMap<android.widget.Button, Int>()
+    fun palette(context: Context, prefs: KioskPreferences): AppThemePalette.ResolvedPalette =
+        AppThemePalette.resolve(
+            themeId = prefs.lockTheme,
+            accentId = prefs.lockAccent,
+            isDark = isEffectiveDark(context, prefs)
+        )
 
-    fun applyButtonStyle(rootView: android.view.View?, buttonStyle: String = AppearancePolicy.BUTTON_STYLE_2D) {
+    /**
+     * Applies the active [LockTheme] dark-surface tinting and [LockAccent] accent colors
+     * globally across the entire Activity tree, system bars, and custom buttons.
+     */
+    fun applyGlobalTheme(
+        activity: Activity,
+        prefs: KioskPreferences,
+        rootView: View? = activity.findViewById(android.R.id.content)
+    ) {
+        val p = palette(activity, prefs)
+        activity.window?.let { win ->
+            win.setBackgroundDrawable(ColorDrawable(p.windowBg))
+            win.statusBarColor = p.windowBg
+            win.navigationBarColor = if (activity is AdminSettingsActivity) p.navBarBg else p.windowBg
+        }
+
+        val target = rootView ?: return
+        applyGlobalRecursively(target, p)
+        applySpecialActivityViews(activity, target, p)
+        applyButtonStyle(target, prefs.buttonStyle)
+    }
+
+    fun applyToDialog(dialog: AlertDialog, prefs: KioskPreferences) {
+        val ctx = dialog.context
+        val p = palette(ctx, prefs)
+        dialog.window?.decorView?.let { decor ->
+            applyGlobalRecursively(decor, p)
+            applyButtonStyle(decor, prefs.buttonStyle)
+        }
+        val surfaceBg = GradientDrawable().apply {
+            cornerRadius = ctx.dp(22).toFloat()
+            setColor(p.cardBg)
+            setStroke(ctx.dp(1), p.cardStroke)
+        }
+        dialog.window?.setBackgroundDrawable(surfaceBg)
+
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.apply {
+            setTextColor(p.uiAccent)
+        }
+        dialog.getButton(DialogInterface.BUTTON_NEGATIVE)?.apply {
+            setTextColor(p.secondaryText)
+        }
+        dialog.getButton(DialogInterface.BUTTON_NEUTRAL)?.apply {
+            setTextColor(p.secondaryText)
+        }
+    }
+
+    fun applySwitchPalette(
+        sw: SwitchMaterial,
+        palette: AppThemePalette.ResolvedPalette,
+        forceDarkSurface: Boolean = false
+    ) {
+        val checkedThumb = if (forceDarkSurface) palette.rawAccent else palette.switchCheckedThumb
+        val checkedTrack = if (forceDarkSurface) {
+            AppThemePalette.withAlpha(palette.rawAccent, 0x73)
+        } else {
+            AppThemePalette.withAlpha(palette.switchCheckedTrack, 0x80)
+        }
+        val uncheckedThumb = if (forceDarkSurface) 0xFFF1F5F9.toInt() else palette.switchUncheckedThumb
+        val uncheckedTrack = if (forceDarkSurface) 0xFF475569.toInt() else palette.switchUncheckedTrack
+
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf(-android.R.attr.state_checked)
+        )
+        sw.thumbTintList = ColorStateList(states, intArrayOf(checkedThumb, uncheckedThumb))
+        sw.trackTintList = ColorStateList(states, intArrayOf(checkedTrack, uncheckedTrack))
+    }
+
+    fun buildThemeCardDrawable(
+        context: Context,
+        palette: AppThemePalette.ResolvedPalette,
+        cornerDp: Int = 18
+    ): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = context.dp(cornerDp).toFloat()
+        setColor(palette.cardBg)
+        setStroke(context.dp(1), palette.cardStroke)
+    }
+
+    fun buildThemePillDrawable(
+        context: Context,
+        palette: AppThemePalette.ResolvedPalette,
+        cornerDp: Int = 12
+    ): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = context.dp(cornerDp).toFloat()
+        setColor(palette.pillBg)
+        setStroke(context.dp(1), palette.pillStroke)
+    }
+
+    fun styleSegmentedGroup(
+        group: MaterialButtonToggleGroup,
+        palette: AppThemePalette.ResolvedPalette
+    ) {
+        val checkedId = group.checkedButtonId
+        val states = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf(-android.R.attr.state_checked)
+        )
+        val bgColors = ColorStateList(
+            states,
+            intArrayOf(palette.uiAccent, palette.surfaceAlt)
+        )
+        val fgColors = ColorStateList(
+            states,
+            intArrayOf(palette.onAccent, palette.primaryText)
+        )
+        val strokeColors = ColorStateList(
+            states,
+            intArrayOf(palette.uiAccent, palette.cardStroke)
+        )
+        for (i in 0 until group.childCount) {
+            val btn = group.getChildAt(i) as? MaterialButton ?: continue
+            val isChecked = btn.id == checkedId || btn.isChecked
+            btn.backgroundTintList = bgColors
+            btn.setTextColor(fgColors)
+            btn.iconTint = fgColors
+            btn.strokeWidth = btn.context.dp(1)
+            btn.strokeColor = strokeColors
+            btn.isChecked = isChecked
+        }
+    }
+
+    private fun applyGlobalRecursively(view: View, p: AppThemePalette.ResolvedPalette) {
+        when (view) {
+            is MaterialToolbar -> {
+                view.setBackgroundColor(p.windowBg)
+                view.setTitleTextColor(p.primaryText)
+                view.setNavigationIconTint(p.primaryText)
+            }
+            is MaterialCardView -> {
+                if (view.id == R.id.detoxBanner) {
+                    view.setCardBackgroundColor(p.accentSoft)
+                    view.strokeColor = p.uiAccent
+                    view.strokeWidth = view.context.dp(1)
+                } else {
+                    view.setCardBackgroundColor(p.cardBg)
+                    view.strokeColor = p.cardStroke
+                    view.strokeWidth = view.context.dp(1)
+                }
+            }
+            is MaterialButtonToggleGroup -> {
+                styleSegmentedGroup(view, p)
+            }
+            is SwitchMaterial -> {
+                applySwitchPalette(view, p, forceDarkSurface = false)
+            }
+            is MaterialCheckBox -> {
+                val states = arrayOf(
+                    intArrayOf(android.R.attr.state_checked),
+                    intArrayOf(-android.R.attr.state_checked)
+                )
+                view.buttonTintList = ColorStateList(
+                    states,
+                    intArrayOf(p.uiAccent, p.secondaryText)
+                )
+            }
+            is LinearProgressIndicator -> {
+                if (view.id !in DANGER_PROGRESS_IDS) {
+                    view.setIndicatorColor(p.uiAccent)
+                    view.trackColor = p.divider
+                }
+            }
+            is Chip -> {
+                val states = arrayOf(
+                    intArrayOf(android.R.attr.state_checked),
+                    intArrayOf(-android.R.attr.state_checked)
+                )
+                view.chipBackgroundColor = ColorStateList(
+                    states,
+                    intArrayOf(p.uiAccent, p.surfaceAlt)
+                )
+                view.setTextColor(
+                    ColorStateList(states, intArrayOf(p.onAccent, p.primaryText))
+                )
+                view.chipStrokeWidth = view.context.dp(1).toFloat()
+                view.chipStrokeColor = ColorStateList(
+                    states,
+                    intArrayOf(p.uiAccent, p.cardStroke)
+                )
+            }
+            is TextInputLayout -> {
+                view.boxStrokeColor = p.uiAccent
+                view.hintTextColor = ColorStateList.valueOf(p.uiAccent)
+            }
+            is GrowthChartView -> {
+                view.setAccentColor(p.uiAccent)
+            }
+            is MaterialButton -> {
+                if (view.parent !is MaterialButtonToggleGroup && view.id !in CUSTOM_STYLED_BUTTON_IDS) {
+                    styleStandardButton(view, p)
+                }
+            }
+        }
+
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                applyGlobalRecursively(view.getChildAt(i), p)
+            }
+        }
+    }
+
+    private fun styleStandardButton(btn: MaterialButton, p: AppThemePalette.ResolvedPalette) {
+        if (btn.id in DANGER_BUTTON_IDS) {
+            val danger = ContextCompat.getColor(btn.context, R.color.danger)
+            if (btn.id == R.id.panicButton || btn.id == R.id.browserPanicButton) {
+                btn.backgroundTintList = ColorStateList.valueOf(danger)
+                btn.setTextColor(Color.WHITE)
+                btn.iconTint = ColorStateList.valueOf(Color.WHITE)
+            } else {
+                btn.setTextColor(danger)
+                btn.strokeColor = ColorStateList.valueOf(danger)
+            }
+            return
+        }
+
+        when {
+            btn.id in COMPACT_PILL_BUTTON_IDS -> {
+                btn.backgroundTintList = ColorStateList.valueOf(p.pillBg)
+                btn.strokeColor = ColorStateList.valueOf(p.pillStroke)
+                btn.setTextColor(p.primaryText)
+                btn.iconTint = ColorStateList.valueOf(p.uiAccent)
+            }
+            btn.id in TEXT_BUTTON_IDS -> {
+                btn.setTextColor(p.uiAccent)
+                btn.iconTint = ColorStateList.valueOf(p.uiAccent)
+            }
+            btn.id in PRIMARY_BUTTON_IDS -> {
+                btn.backgroundTintList = ColorStateList.valueOf(p.primaryButtonBg)
+                btn.setTextColor(p.primaryButtonFg)
+                btn.iconTint = ColorStateList.valueOf(p.primaryButtonFg)
+            }
+            btn.id in OUTLINED_BUTTON_IDS -> {
+                btn.backgroundTintList = ColorStateList.valueOf(p.secondaryButtonBg)
+                btn.setTextColor(p.secondaryButtonFg)
+                btn.iconTint = ColorStateList.valueOf(p.uiAccent)
+                btn.strokeWidth = btn.context.dp(1)
+                btn.strokeColor = ColorStateList.valueOf(p.cardStroke)
+            }
+        }
+    }
+
+    private fun applySpecialActivityViews(
+        activity: Activity,
+        root: View,
+        p: AppThemePalette.ResolvedPalette
+    ) {
+        root.findViewById<View>(R.id.root)?.setBackgroundColor(p.windowBg)
+        root.findViewById<View>(R.id.adminRoot)?.setBackgroundColor(p.windowBg)
+        root.findViewById<View>(R.id.siRoot)?.setBackgroundColor(p.windowBg)
+        root.findViewById<View>(R.id.diagnosticsRoot)?.setBackgroundColor(p.windowBg)
+        root.findViewById<View>(R.id.browserRoot)?.setBackgroundColor(p.windowBg)
+
+        root.findViewById<View>(R.id.adminBottomNav)?.setBackgroundColor(p.navBarBg)
+        root.findViewById<View>(R.id.adminNavDivider)?.setBackgroundColor(p.divider)
+        root.findViewById<View>(R.id.siBottomBar)?.setBackgroundColor(p.navBarBg)
+        root.findViewById<View>(R.id.diagnosticsBottomBar)?.setBackgroundColor(p.navBarBg)
+        root.findViewById<View>(R.id.browserHeader)?.setBackgroundColor(p.windowBg)
+
+        root.findViewById<View>(R.id.ownerPill)?.background = buildThemePillDrawable(activity, p, 999)
+        root.findViewById<View>(R.id.updateBanner)?.background = buildThemePillDrawable(activity, p, 14)
+        root.findViewById<View>(R.id.modeBannerRow)?.background = buildThemePillDrawable(activity, p, 14)
+
+        root.findViewById<TextView>(R.id.streakValue)?.setTextColor(p.uiAccent)
+    }
+
+    /**
+     * Styles the fullscreen focus dialog using the active [LockTheme] gradient & [LockAccent].
+     */
+    fun applyFocusDialogTheme(dialogRoot: View, prefs: KioskPreferences) {
+        val theme = LockScreenConfig.LockTheme.fromId(prefs.lockTheme)
+        val accent = LockScreenConfig.LockAccent.fromId(prefs.lockAccent)
+        dialogRoot.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+        )
+        dialogRoot.findViewById<TextView>(R.id.focusDialogIntention)?.setTextColor(accent.colorArgb)
+        dialogRoot.findViewById<TextView>(R.id.focusDialogTimer)?.setTextColor(Color.WHITE)
+
+        dialogRoot.findViewById<MaterialButton>(R.id.focusDialogToggle)?.apply {
+            backgroundTintList = ColorStateList.valueOf(accent.colorArgb)
+            val ink = LockScreenConfig.contrastingInkFor(accent.colorArgb)
+            setTextColor(ink)
+            iconTint = ColorStateList.valueOf(ink)
+        }
+        dialogRoot.findViewById<MaterialButton>(R.id.focusDialogComplete)?.apply {
+            backgroundTintList = ColorStateList.valueOf(0x20FFFFFF)
+            strokeWidth = context.dp(1)
+            strokeColor = ColorStateList.valueOf(0x48FFFFFF)
+            setTextColor(Color.WHITE)
+        }
+        dialogRoot.findViewById<MaterialButton>(R.id.focusDialogExit)?.setTextColor(0xFFCBD5E1.toInt())
+        applyButtonStyle(dialogRoot, prefs.buttonStyle)
+    }
+
+    private val baseMinHeights = java.util.WeakHashMap<Button, Int>()
+
+    fun applyButtonStyle(rootView: View?, buttonStyle: String = AppearancePolicy.BUTTON_STYLE_2D) {
         if (rootView == null) return
         applyFlatRecursively(rootView)
         equalizeHorizontalButtonRows(rootView)
     }
 
-    private fun applyFlatRecursively(view: android.view.View) {
-        if (view is com.google.android.material.button.MaterialButton) {
-            applyFlatToButton(view)
-        } else if (view is android.widget.Button) {
+    private fun applyFlatRecursively(view: View) {
+        if (view is Button) {
             applyFlatToButton(view)
         }
-        if (view is android.view.ViewGroup) {
+        if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
                 applyFlatRecursively(view.getChildAt(i))
             }
         }
     }
 
-    private fun applyFlatToButton(view: android.widget.Button) {
+    private fun applyFlatToButton(view: Button) {
         view.stateListAnimator = null
         view.elevation = 0f
         view.translationZ = 0f
@@ -98,15 +423,15 @@ object AppearanceController {
      * Ensures side-by-side buttons in horizontal LinearLayouts grow cleanly to wrap multi-line
      * labels without clipping and always share the tallest sibling's height.
      */
-    fun equalizeHorizontalButtonRows(rootView: android.view.View?) {
-        if (rootView !is android.view.ViewGroup) return
-        if (rootView is android.widget.LinearLayout &&
-            rootView.orientation == android.widget.LinearLayout.HORIZONTAL
+    fun equalizeHorizontalButtonRows(rootView: View?) {
+        if (rootView !is ViewGroup) return
+        if (rootView is LinearLayout &&
+            rootView.orientation == LinearLayout.HORIZONTAL
         ) {
-            val buttons = mutableListOf<android.widget.Button>()
+            val buttons = mutableListOf<Button>()
             for (i in 0 until rootView.childCount) {
                 val child = rootView.getChildAt(i)
-                if (child is android.widget.Button) {
+                if (child is Button) {
                     buttons += child
                 }
             }
@@ -120,7 +445,7 @@ object AppearanceController {
                 if (rootView.getTag(TAG_EQUALIZER_ATTACHED) != true) {
                     rootView.setTag(TAG_EQUALIZER_ATTACHED, true)
                     rootView.addOnLayoutChangeListener { v, left, _, right, _, oldLeft, _, oldRight, _ ->
-                        if ((right - left) != (oldRight - oldLeft) && v is android.widget.LinearLayout) {
+                        if ((right - left) != (oldRight - oldLeft) && v is LinearLayout) {
                             v.post { syncRowButtonHeights(v) }
                         }
                     }
@@ -132,12 +457,12 @@ object AppearanceController {
         }
     }
 
-    private fun syncRowButtonHeights(row: android.widget.LinearLayout) {
-        val visibleButtons = mutableListOf<android.widget.Button>()
+    private fun syncRowButtonHeights(row: LinearLayout) {
+        val visibleButtons = mutableListOf<Button>()
         for (i in 0 until row.childCount) {
             val child = row.getChildAt(i)
-            if (child is android.widget.Button &&
-                child.visibility == android.view.View.VISIBLE &&
+            if (child is Button &&
+                child.visibility == View.VISIBLE &&
                 child.width > 0
             ) {
                 visibleButtons += child
@@ -150,13 +475,13 @@ object AppearanceController {
             val baseMin = baseMinHeights[btn] ?: maxOf(btn.minHeight, btn.minimumHeight)
             btn.minHeight = baseMin
             btn.minimumHeight = baseMin
-            val widthSpec = android.view.View.MeasureSpec.makeMeasureSpec(
+            val widthSpec = View.MeasureSpec.makeMeasureSpec(
                 btn.width,
-                android.view.View.MeasureSpec.EXACTLY
+                View.MeasureSpec.EXACTLY
             )
-            val heightSpec = android.view.View.MeasureSpec.makeMeasureSpec(
+            val heightSpec = View.MeasureSpec.makeMeasureSpec(
                 0,
-                android.view.View.MeasureSpec.UNSPECIFIED
+                View.MeasureSpec.UNSPECIFIED
             )
             btn.measure(widthSpec, heightSpec)
             if (btn.measuredHeight > targetHeight) {
@@ -177,6 +502,99 @@ object AppearanceController {
             row.requestLayout()
         }
     }
+
+    private val DANGER_PROGRESS_IDS = setOf(
+        R.id.holdRemoveProgress,
+        R.id.folderHoldRemoveProgress
+    )
+
+    private val DANGER_BUTTON_IDS = setOf(
+        R.id.panicButton,
+        R.id.browserPanicButton,
+        R.id.releaseOwnerButton,
+        R.id.cloudDeleteAccountButton,
+        R.id.resetAppDataButton,
+        R.id.siResetStreak,
+        R.id.timerReset
+    )
+
+    private val CUSTOM_STYLED_BUTTON_IDS = setOf(
+        R.id.detoxPreset1h,
+        R.id.detoxPreset6h,
+        R.id.detoxPreset1d,
+        R.id.detoxPreset7d,
+        R.id.detoxPreset30d,
+        R.id.detoxPreset90d
+    )
+
+    private val COMPACT_PILL_BUTTON_IDS = setOf(
+        R.id.themeToggleButton,
+        R.id.localeToggleButton
+    )
+
+    private val TEXT_BUTTON_IDS = setOf(
+        R.id.updateButton,
+        R.id.modeActionButton,
+        R.id.detoxPreviewDismiss,
+        R.id.mindfulPauseButton,
+        R.id.editAppIconButton,
+        R.id.updateCustomSourceToggle,
+        R.id.cloudForgotPasswordButton,
+        R.id.cloudPrivacyButton
+    )
+
+    private val PRIMARY_BUTTON_IDS = setOf(
+        R.id.markCleanDay,
+        R.id.activateAdminButton,
+        R.id.domainsSave,
+        R.id.scheduleSave,
+        R.id.lockCustomizeSheetButton,
+        R.id.siMarkClean,
+        R.id.siThumbLogClean,
+        R.id.timerStart,
+        R.id.siThumbFocusToggle,
+        R.id.siLogVictory,
+        R.id.siWhySave,
+        R.id.dnsApplyButton,
+        R.id.cloudSignInEmailButton,
+        R.id.cloudSyncNowButton,
+        R.id.diagnosticsCopy,
+        R.id.browserGoButton,
+        R.id.updateInstallButton
+    )
+
+    private val OUTLINED_BUTTON_IDS = setOf(
+        R.id.focusButton,
+        R.id.adminButton,
+        R.id.reorderHomeButton,
+        R.id.openBrowserHomeButton,
+        R.id.copyCommandButton,
+        R.id.diagnosticsButton,
+        R.id.openBrowserButton,
+        R.id.openDisplaySettingsButton,
+        R.id.lockPreviewButton,
+        R.id.lockQuickAppsButton,
+        R.id.adminLockPassButton,
+        R.id.manageFoldersButton,
+        R.id.reorderHomeIconsButton,
+        R.id.changePinButton,
+        R.id.appPinButton,
+        R.id.backupExportButton,
+        R.id.backupImportButton,
+        R.id.updateCheckButton,
+        R.id.openSystemSettingsButton,
+        R.id.relockSystemAccessButton,
+        R.id.cloudCreateAccountButton,
+        R.id.cloudGoogleSignInButton,
+        R.id.cloudSignOutButton,
+        R.id.cloudResendVerifyButton,
+        R.id.cloudRefreshVerifyButton,
+        R.id.diagnosticsRefresh,
+        R.id.diagnosticsExport,
+        R.id.browserBackButton,
+        R.id.browserForwardButton,
+        R.id.browserReloadButton
+    )
 
     private const val TAG_EQUALIZER_ATTACHED = 0x49434F53
 }

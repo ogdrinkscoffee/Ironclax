@@ -53,7 +53,7 @@ class GrowthChartView @JvmOverloads constructor(
             invalidate()
         }
 
-    private val lineColor = ContextCompat.getColor(context, R.color.accent)
+    private var lineColor = ContextCompat.getColor(context, R.color.accent)
     private val gridColor = ContextCompat.getColor(context, R.color.divider)
     private val labelColor = ContextCompat.getColor(context, R.color.text_secondary)
 
@@ -82,6 +82,14 @@ class GrowthChartView @JvmOverloads constructor(
             10f,
             resources.displayMetrics
         )
+    }
+
+    fun setAccentColor(color: Int) {
+        if (lineColor == color) return
+        lineColor = color
+        linePaint.color = color
+        barPaint.color = color
+        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {

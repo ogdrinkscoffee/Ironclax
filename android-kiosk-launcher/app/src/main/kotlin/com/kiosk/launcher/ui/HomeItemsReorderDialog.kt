@@ -100,7 +100,7 @@ object HomeItemsReorderDialog {
             emptyText.visibility = View.GONE
             list.visibility = View.VISIBLE
             list.layoutManager = LinearLayoutManager(context)
-            val reorderAdapter = ReorderAdapter(items) {
+            val reorderAdapter = ReorderAdapter(prefs, items) {
                 prefs.homeItemsOrder = items.map { it.id }
                 onChanged()
             }
@@ -113,14 +113,13 @@ object HomeItemsReorderDialog {
             .create()
 
         dialog.setOnShowListener {
-            dialog.window?.decorView?.let { decor ->
-                AppearanceController.applyButtonStyle(decor, prefs.buttonStyle)
-            }
+            AppearanceController.applyToDialog(dialog, prefs)
         }
         dialog.show()
     }
 
     private class ReorderAdapter(
+        private val prefs: KioskPreferences,
         private val items: MutableList<HomeItem>,
         private val onOrderUpdated: () -> Unit
     ) : RecyclerView.Adapter<ReorderAdapter.RowViewHolder>() {
@@ -139,12 +138,14 @@ object HomeItemsReorderDialog {
 
             when (item) {
                 is HomeItem.App -> {
-                    holder.icon.setImageDrawable(item.entry.icon)
+                    holder.icon.setImageDrawable(AppIconRenderer.renderAppIcon(ctx, prefs, item.entry, ctx.dp(36)))
                     holder.title.text = item.entry.label
                     holder.subtitle.visibility = View.GONE
                 }
                 is HomeItem.Folder -> {
-                    holder.icon.setImageDrawable(ContextCompat.getDrawable(ctx, R.drawable.ic_folder))
+                    holder.icon.setImageDrawable(
+                        AppIconRenderer.renderFolderIcon(ctx, prefs, item.entries.size, ctx.dp(36))
+                    )
                     holder.title.text = item.folder.name
                     holder.subtitle.text = ctx.getString(R.string.reorder_folder_count_fmt, item.entries.size)
                     holder.subtitle.visibility = View.VISIBLE

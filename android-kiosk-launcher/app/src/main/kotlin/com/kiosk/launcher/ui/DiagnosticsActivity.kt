@@ -63,12 +63,12 @@ class DiagnosticsActivity : AppCompatActivity() {
         }
 
         render()
-        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
+        AppearanceController.applyGlobalTheme(this, prefs)
     }
 
     override fun onResume() {
         super.onResume()
-        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
+        AppearanceController.applyGlobalTheme(this, prefs)
     }
 
     private fun render() {

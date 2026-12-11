@@ -1,0 +1,119 @@
+package com.kiosk.launcher.data
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.kiosk.launcher.admin.KioskConfigBackup
+import com.kiosk.launcher.data.AppIconPresets.AppIconOverride
+import com.kiosk.launcher.data.AppIconPresets.IconShape
+import com.kiosk.launcher.data.AppIconPresets.IconStyleMode
+import com.kiosk.launcher.data.LockScreenConfig.LockAccent
+import com.kiosk.launcher.data.LockScreenConfig.LockTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AppIconPresetsTest {
+
+    @Test
+    fun `catalog contains 50 unique numbered presets across all categories`() {
+        assertEquals(50, AppIconPresets.PRESETS.size)
+        assertEquals((1..50).toList(), AppIconPresets.PRESETS.map { it.id })
+        assertEquals(50, AppIconPresets.PRESETS.map { it.key }.toSet().size)
+        AppIconPresets.PresetCategory.entries.forEach { category ->
+            assertTrue(AppIconPresets.PRESETS.any { it.category == category })
+        }
+    }
+
+    @Test
+    fun `overrides encode and decode cleanly while ignoring invalid entries`() {
+        val original = mapOf(
+            "com.example.chat" to AppIconOverride(
+                presetId = 4,
+                styleMode = IconStyleMode.ACCENT_SOLID,
+                shape = IconShape.CIRCLE,
+                customAccentId = LockAccent.CORAL.id
+            ),
+            "com.example.focus" to AppIconOverride(
+                presetId = 37,
+                styleMode = IconStyleMode.INVERTED,
+                shape = IconShape.ROUNDED,
+                customAccentId = null
+            )
+        )
+        val json = AppIconPresets.encodeOverrides(original)
+        val decoded = AppIconPresets.decodeOverrides(json)
+        assertEquals(2, decoded.size)
+        assertEquals(original["com.example.chat"], decoded["com.example.chat"])
+        assertEquals(original["com.example.focus"], decoded["com.example.focus"])
+
+        val filtered = AppIconPresets.decodeOverrides("""{"bad":{"presetId":99},"":{"presetId":1}}""")
+        assertTrue(filtered.isEmpty())
+    }
+
+    @Test
+    fun `minimalist auto adjuster toggle stays completely separate from custom presets`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = KioskPreferences(context)
+        val override = AppIconOverride(
+            presetId = 50,
+            styleMode = IconStyleMode.MONOCHROME,
+            shape = IconShape.SQUIRCLE,
+            customAccentId = LockAccent.CORAL.id
+        )
+
+        prefs.setAppIconOverride("com.example.work", override)
+        prefs.minimalistIconsEnabled = true
+        assertEquals(override, prefs.appIconOverride("com.example.work"))
+
+        // Toggling automatic minimalist mode off leaves custom preset untouched
+        prefs.minimalistIconsEnabled = false
+        assertFalse(prefs.minimalistIconsEnabled)
+        assertEquals(override, prefs.appIconOverride("com.example.work"))
+
+        // Clearing one app override leaves auto toggle untouched
+        prefs.minimalistIconsEnabled = true
+        prefs.setAppIconOverride("com.example.work", null)
+        assertTrue(prefs.minimalistIconsEnabled)
+        assertNull(prefs.appIconOverride("com.example.work"))
+    }
+
+    @Test
+    fun `config backup round-trips lock theme crimson-coral minimalist toggle and custom presets`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = KioskPreferences(context)
+        prefs.lockTheme = LockTheme.CRIMSON.id
+        prefs.lockAccent = LockAccent.CORAL.id
+        prefs.minimalistIconsEnabled = true
+        val custom = AppIconOverride(
+            presetId = 18,
+            styleMode = IconStyleMode.ACCENT_SOLID,
+            shape = IconShape.CIRCLE,
+            customAccentId = LockAccent.TEAL.id
+        )
+        prefs.setAppIconOverride("com.example.music", custom)
+
+        val backup = KioskConfigBackup.exportJson(prefs)
+
+        prefs.lockTheme = LockTheme.MIDNIGHT.id
+        prefs.lockAccent = LockAccent.TEAL.id
+        prefs.minimalistIconsEnabled = false
+        prefs.clearAllAppIconOverrides()
+
+        val result = KioskConfigBackup.importJson(backup, prefs)
+        assertTrue(result is KioskConfigBackup.ImportResult.Success)
+        assertEquals(LockTheme.CRIMSON.id, prefs.lockTheme)
+        assertEquals(LockAccent.CORAL.id, prefs.lockAccent)
+        assertTrue(prefs.minimalistIconsEnabled)
+        val restored = prefs.appIconOverride("com.example.music")
+        assertNotNull(restored)
+        assertEquals(custom, restored)
+    }
+}

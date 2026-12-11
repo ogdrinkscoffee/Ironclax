@@ -164,6 +164,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private lateinit var strongRestrictionsContainer: LinearLayout
     private lateinit var locksContainer: LinearLayout
     private lateinit var displayTogglesContainer: LinearLayout
+    private lateinit var globalThemeContainer: LinearLayout
+    private lateinit var globalAccentContainer: LinearLayout
     private lateinit var timeoutGroup: MaterialButtonToggleGroup
     private lateinit var openDisplaySettingsButton: MaterialButton
     private lateinit var networkSystemTogglesContainer: LinearLayout
@@ -440,6 +442,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         strongRestrictionsContainer = findViewById(R.id.strongRestrictionsContainer)
         locksContainer = findViewById(R.id.locksContainer)
         displayTogglesContainer = findViewById(R.id.displayTogglesContainer)
+        globalThemeContainer = findViewById(R.id.globalThemeContainer)
+        globalAccentContainer = findViewById(R.id.globalAccentContainer)
         timeoutGroup = findViewById(R.id.timeoutGroup)
         openDisplaySettingsButton = findViewById(R.id.openDisplaySettingsButton)
 
@@ -571,11 +575,16 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         lockQuickAppsButton.setOnClickListener { editQuickLaunchApps() }
         lockCustomizeSheetButton.setOnClickListener {
             LockScreenCustomizerSheet(this, prefs) {
+                AppIconRenderer.clearCache()
+                AppearanceController.applyGlobalTheme(this, prefs)
+                selectSection(activeSectionIndex, animate = false)
+                renderGlobalThemeAndAccentSelectors()
                 renderCustomLockScreenSummary()
                 renderInlineClockSelector()
                 renderLockSecurityState()
                 renderDigitalDetox()
                 renderPolicyLog()
+                if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
             }.show()
         }
         findViewById<View>(R.id.lockPreviewButton).setOnClickListener {
@@ -696,7 +705,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         renderSchedule()
         renderAllowList()
         renderPolicyLog()
-        AppearanceController.applyButtonStyle(findViewById(android.R.id.content), prefs.buttonStyle)
+        AppearanceController.applyGlobalTheme(this, prefs)
     }
 
     override fun onResume() {
@@ -704,6 +713,9 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         cloudSync.addListener(this)
         cloudSync.startIfSignedIn()
         syncSystemBarAppearance(prefs)
+        AppearanceController.applyGlobalTheme(this, prefs)
+        selectSection(activeSectionIndex, animate = false)
+        renderGlobalThemeAndAccentSelectors()
         if (prefs.isDigitalDetoxActive()) {
             val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs())
             toast(getString(R.string.detox_admin_locked_toast_fmt, remaining))
@@ -785,8 +797,9 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private fun selectSection(index: Int, animate: Boolean) {
         val targetIndex = index.coerceIn(0, navTabs.lastIndex)
         activeSectionIndex = targetIndex
-        val activeColor = colorOf(R.color.nav_active)
-        val inactiveColor = colorOf(R.color.text_secondary)
+        val palette = AppearanceController.palette(this, prefs)
+        val activeColor = palette.uiAccent
+        val inactiveColor = palette.secondaryText
 
         navTabs.forEachIndexed { i, navTab ->
             val selected = i == targetIndex
@@ -880,6 +893,17 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         }
         addToggle(
             displayTogglesContainer,
+            getString(R.string.display_minimalist_icons_title),
+            getString(R.string.display_minimalist_icons_desc),
+            prefs.minimalistIconsEnabled
+        ) { enabled ->
+            prefs.minimalistIconsEnabled = enabled
+            AppIconRenderer.clearCache()
+            if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
+            CloudSyncManager.scheduleSyncIfSignedIn(this)
+        }
+        addToggle(
+            displayTogglesContainer,
             getString(R.string.lock_stay_awake),
             getString(R.string.lock_stay_awake_desc),
             prefs.stayAwake
@@ -887,7 +911,158 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             prefs.stayAwake = it
             applyLocks()
         }
+        renderGlobalThemeAndAccentSelectors()
         renderDisplayTimeoutState()
+    }
+
+    private fun renderGlobalThemeAndAccentSelectors() {
+        val palette = AppearanceController.palette(this, prefs)
+        val selectedThemeId = prefs.lockTheme
+        val selectedAccentId = prefs.lockAccent
+
+        globalThemeContainer.removeAllViews()
+        LockTheme.entries.chunked(3).forEachIndexed { rowIdx, rowThemes ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (rowIdx > 0) topMargin = dp(8)
+                }
+            }
+            for (colIdx in 0 until 3) {
+                val theme = rowThemes.getOrNull(colIdx)
+                if (theme == null) {
+                    row.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, 1, 1f).apply {
+                            if (colIdx < 2) marginEnd = dp(8)
+                        }
+                    })
+                    continue
+                }
+                val isSelected = theme.id == selectedThemeId
+                val wrapper = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(4), dp(2), dp(4), dp(2))
+                    layoutParams = LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
+                    ).apply {
+                        if (colIdx < 2) marginEnd = dp(8)
+                    }
+                    isClickable = true
+                    isFocusable = true
+                }
+                val swatch = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(36)
+                    )
+                    background = GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+                    ).apply {
+                        cornerRadius = dp(10).toFloat()
+                        setStroke(
+                            dp(if (isSelected) 2 else 1),
+                            if (isSelected) palette.uiAccent else palette.cardStroke
+                        )
+                    }
+                }
+                val label = TextView(this).apply {
+                    text = getString(LockScreenCustomizerSheet.themeLabelRes(theme))
+                    textSize = 10.5f
+                    setTextColor(if (isSelected) palette.uiAccent else palette.secondaryText)
+                    setPadding(0, dp(4), 0, 0)
+                }
+                wrapper.addView(swatch)
+                wrapper.addView(label)
+                wrapper.setOnClickListener {
+                    prefs.lockTheme = theme.id
+                    AppIconRenderer.clearCache()
+                    AppearanceController.applyGlobalTheme(this, prefs)
+                    renderGlobalThemeAndAccentSelectors()
+                    selectSection(activeSectionIndex, animate = false)
+                    renderInlineClockSelector()
+                    renderCustomLockScreenSummary()
+                    if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
+                    CloudSyncManager.scheduleSyncIfSignedIn(this)
+                }
+                row.addView(wrapper)
+            }
+            globalThemeContainer.addView(row)
+        }
+
+        globalAccentContainer.removeAllViews()
+        LockAccent.entries.chunked(4).forEachIndexed { rowIdx, rowAccents ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    if (rowIdx > 0) topMargin = dp(8)
+                }
+            }
+            for (colIdx in 0 until 4) {
+                val accent = rowAccents.getOrNull(colIdx)
+                if (accent == null) {
+                    row.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+                    })
+                    continue
+                }
+                val isSelected = accent.id == selectedAccentId
+                val wrapper = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(4), dp(2), dp(4), dp(2))
+                    layoutParams = LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f
+                    )
+                    isClickable = true
+                    isFocusable = true
+                }
+                val dot = View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(30), dp(30))
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(accent.colorArgb)
+                        setStroke(
+                            dp(if (isSelected) 3 else 1),
+                            if (isSelected) palette.primaryText else palette.cardStroke
+                        )
+                    }
+                }
+                val label = TextView(this).apply {
+                    text = getString(LockScreenCustomizerSheet.accentLabelRes(accent))
+                    textSize = 10f
+                    setTextColor(if (isSelected) palette.primaryText else palette.secondaryText)
+                    setPadding(0, dp(4), 0, 0)
+                }
+                wrapper.addView(dot)
+                wrapper.addView(label)
+                wrapper.setOnClickListener {
+                    prefs.lockAccent = accent.id
+                    AppIconRenderer.clearCache()
+                    AppearanceController.applyGlobalTheme(this, prefs)
+                    renderGlobalThemeAndAccentSelectors()
+                    selectSection(activeSectionIndex, animate = false)
+                    renderInlineClockSelector()
+                    renderCustomLockScreenSummary()
+                    renderCustomLockScreenStatus()
+                    if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
+                    CloudSyncManager.scheduleSyncIfSignedIn(this)
+                }
+                row.addView(wrapper)
+            }
+            globalAccentContainer.addView(row)
+        }
     }
 
     private fun renderDisplayTimeoutState() {
@@ -1878,7 +2053,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                     val label = row.findViewById<TextView>(R.id.folderAppLabel)
                     val check = row.findViewById<MaterialCheckBox>(R.id.folderAppCheck)
 
-                    icon.setImageDrawable(entry.icon)
+                    icon.setImageDrawable(AppIconRenderer.renderAppIcon(this, prefs, entry, dp(32)))
                     label.text = entry.label
                     check.setOnCheckedChangeListener(null)
                     check.isChecked = selectedPackages.contains(entry.packageName)
@@ -1906,6 +2081,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             }
             val dialog = builder.create()
             dialog.setOnShowListener {
+                AppearanceController.applyToDialog(dialog, prefs)
                 dialog.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                     val name = nameInput.text?.toString().orEmpty().trim()
                     if (name.isEmpty()) {
@@ -2360,6 +2536,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
 
         val switch = SwitchMaterial(this).apply {
             isChecked = initial
+            AppearanceController.applySwitchPalette(this, AppearanceController.palette(this@AdminSettingsActivity, prefs))
             setOnCheckedChangeListener { _, checked -> onChange(checked) }
         }
 
@@ -2491,18 +2668,18 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         }
         adminLockClockPreviewDate.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)
 
-        val darkBg = colorOf(R.color.btn_dark_bg)
-        val darkFg = colorOf(R.color.btn_dark_fg)
-        val inactiveBg = colorOf(R.color.segmented_unchecked_bg)
-        val primaryText = colorOf(R.color.text_primary)
+        val palette = AppearanceController.palette(this, prefs)
         inlineClockButtons.forEach { (style, btn) ->
             val selected = style == activeStyle
             UiTypography.applyClockStyleForChip(btn, style)
-            btn.strokeWidth = 0
-            btn.backgroundTintList = ColorStateList.valueOf(
-                if (selected) darkBg else inactiveBg
+            btn.strokeWidth = dp(1)
+            btn.strokeColor = ColorStateList.valueOf(
+                if (selected) palette.uiAccent else palette.cardStroke
             )
-            btn.setTextColor(if (selected) darkFg else primaryText)
+            btn.backgroundTintList = ColorStateList.valueOf(
+                if (selected) palette.uiAccent else palette.surfaceAlt
+            )
+            btn.setTextColor(if (selected) palette.onAccent else palette.primaryText)
         }
     }
 
@@ -2613,11 +2790,10 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             else -> R.string.custom_lock_status_needs_kiosk
         }
         customLockStatus.setText(statusRes)
+        val palette = AppearanceController.palette(this, prefs)
         customLockStatus.setTextColor(
-            colorOf(
-                if (statusRes == R.string.custom_lock_status_armed) R.color.accent
-                else R.color.text_secondary
-            )
+            if (statusRes == R.string.custom_lock_status_armed) palette.uiAccent
+            else palette.secondaryText
         )
     }
 
@@ -2833,14 +3009,41 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             return
         }
 
+        val palette = AppearanceController.palette(this, prefs)
+        val checkStates = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf(-android.R.attr.state_checked)
+        )
+        val checkTint = ColorStateList(checkStates, intArrayOf(palette.uiAccent, palette.secondaryText))
+
         filtered.forEach { entry ->
             val row = layoutInflater.inflate(R.layout.item_admin_app_toggle, appsContainer, false)
-            row.findViewById<ImageView>(R.id.toggleIcon).setImageDrawable(entry.icon)
+            val toggleIcon = row.findViewById<ImageView>(R.id.toggleIcon)
+            toggleIcon.setImageDrawable(AppIconRenderer.renderAppIcon(this, prefs, entry, dp(36)))
             row.findViewById<TextView>(R.id.toggleLabel).text = entry.label
 
             val allowedForRow = isRowAllowed(entry.packageName)
             val passwordCheck = row.findViewById<MaterialCheckBox>(R.id.requirePasswordCheck)
+            val editIconButton = row.findViewById<MaterialButton>(R.id.editAppIconButton)
             val mindfulPauseButton = row.findViewById<MaterialButton>(R.id.mindfulPauseButton)
+
+            val openIconPicker = {
+                AppIconPickerDialog.show(this, prefs, entry) {
+                    renderAllowListRows(loadedApps)
+                    updateAppsSummaryHint(loadedApps)
+                    CloudSyncManager.scheduleSyncIfSignedIn(this)
+                }
+            }
+            toggleIcon.setOnClickListener {
+                it.hapticTick()
+                openIconPicker()
+            }
+            editIconButton.setTextColor(palette.uiAccent)
+            editIconButton.iconTint = ColorStateList.valueOf(palette.uiAccent)
+            editIconButton.setOnClickListener {
+                it.hapticTick()
+                openIconPicker()
+            }
 
             fun updateMindfulPauseText() {
                 val secs = prefs.mindfulPauseSeconds(entry.packageName)
@@ -2851,6 +3054,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 }
             }
             updateMindfulPauseText()
+            mindfulPauseButton.setTextColor(palette.uiAccent)
+            mindfulPauseButton.iconTint = ColorStateList.valueOf(palette.uiAccent)
             val pauseVisible = prefs.allowAllApps || allowedForRow
             mindfulPauseButton.visibility = if (pauseVisible) View.VISIBLE else View.GONE
             mindfulPauseButton.setOnClickListener {
@@ -2862,6 +3067,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 CloudSyncManager.scheduleSyncIfSignedIn(this)
             }
 
+            passwordCheck.buttonTintList = checkTint
             passwordCheck.setOnCheckedChangeListener(null)
             passwordCheck.isChecked = prefs.isAppPasswordRequired(entry.packageName)
             val passwordEnabled = prefs.allowAllApps || prefs.isAllowlistedAnywhere(entry.packageName)
@@ -2873,6 +3079,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             }
 
             val switch = row.findViewById<SwitchMaterial>(R.id.toggleSwitch)
+            AppearanceController.applySwitchPalette(switch, palette)
             switch.setOnCheckedChangeListener(null)
             switch.isChecked = allowedForRow
             switch.isEnabled = !prefs.allowAllApps

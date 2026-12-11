@@ -23,7 +23,7 @@
         android:orientation="horizontal"
         android:paddingStart="20dp"
         android:paddingTop="12dp"
-        android:paddingEnd="14dp"
+        android:paddingEnd="16dp"
         android:paddingBottom="8dp">
 
         <LinearLayout
@@ -450,6 +450,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:paddingStart="2dp"
                     android:paddingEnd="12dp"
                     android:text="@string/lock_clock_24h"
                     android:textAlignment="viewStart"
@@ -479,6 +480,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:paddingStart="2dp"
                     android:paddingEnd="12dp"
                     android:text="@string/lock_clock_seconds"
                     android:textAlignment="viewStart"
@@ -857,6 +859,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:orientation="vertical"
+                    android:paddingStart="2dp"
                     android:paddingEnd="12dp">
 
                     <TextView

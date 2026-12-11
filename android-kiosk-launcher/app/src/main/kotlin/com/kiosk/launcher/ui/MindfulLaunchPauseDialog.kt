@@ -13,6 +13,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.MindfulPausePolicy
 import com.kiosk.launcher.data.AppEntry
+import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 
 /**
@@ -40,7 +41,8 @@ object MindfulLaunchPauseDialog {
         val countdownView = view.findViewById<TextView>(R.id.mindfulCountdownText)
         val progressBar = view.findViewById<LinearProgressIndicator>(R.id.mindfulCountdownProgress)
 
-        iconView.setImageDrawable(entry.icon)
+        val prefs = KioskPreferences(activity)
+        iconView.setImageDrawable(AppIconRenderer.renderAppIcon(activity, prefs, entry, activity.dp(44)))
         labelView.text = entry.label
         countdownView.applyMonoTypography(bold = true)
 
@@ -74,6 +76,7 @@ object MindfulLaunchPauseDialog {
         }
 
         dialog.setOnShowListener {
+            AppearanceController.applyToDialog(dialog, prefs)
             val positiveButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
             positiveButton.isEnabled = false
 

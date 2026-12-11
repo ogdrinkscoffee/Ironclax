@@ -36,7 +36,9 @@ class KioskAppAdapter(
     private val isProtected: (String) -> Boolean = { false },
     private val onAppClick: (AppEntry) -> Unit,
     private val onFolderClick: (HomeItem.Folder) -> Unit = {},
-    private val onMoveStep: ((Int, Int) -> Unit)? = null
+    private val onMoveStep: ((Int, Int) -> Unit)? = null,
+    private val appIconProvider: (AppEntry) -> android.graphics.drawable.Drawable = { it.icon },
+    private val folderIconProvider: ((HomeItem.Folder) -> android.graphics.drawable.Drawable)? = null
 ) : RecyclerView.Adapter<KioskAppAdapter.AppViewHolder>() {
 
     private val items = mutableListOf<HomeItem>()
@@ -91,11 +93,12 @@ class KioskAppAdapter(
         val isMergeTarget = position == mergeTargetPosition
         val ctx = holder.itemView.context
         if (isMergeTarget) {
+            val p = AppearanceController.palette(ctx, com.kiosk.launcher.data.KioskPreferences(ctx))
             holder.iconFrame.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = ctx.dp(18).toFloat()
-                setColor(0x2E2DD4BF)
-                setStroke(ctx.dp(2), ContextCompat.getColor(ctx, R.color.accent))
+                setColor(p.accentSoft)
+                setStroke(ctx.dp(2), p.uiAccent)
             }
             if (ctx.isReducedMotionEnabled()) {
                 holder.iconFrame.scaleX = 1.14f
@@ -116,7 +119,7 @@ class KioskAppAdapter(
         when (val item = items[position]) {
             is HomeItem.App -> {
                 holder.label.text = item.entry.label
-                holder.icon.setImageDrawable(item.entry.icon)
+                holder.icon.setImageDrawable(appIconProvider(item.entry))
                 holder.lockBadge.visibility =
                     if (isProtected(item.entry.packageName)) View.VISIBLE else View.GONE
                 holder.itemView.setOnClickListener { onAppClick(item.entry) }
@@ -124,7 +127,8 @@ class KioskAppAdapter(
             is HomeItem.Folder -> {
                 holder.label.text = item.folder.name
                 holder.icon.setImageDrawable(
-                    ContextCompat.getDrawable(ctx, R.drawable.ic_folder)
+                    folderIconProvider?.invoke(item)
+                        ?: ContextCompat.getDrawable(ctx, R.drawable.ic_folder)
                 )
                 holder.lockBadge.visibility = View.GONE
                 holder.itemView.setOnClickListener { onFolderClick(item) }

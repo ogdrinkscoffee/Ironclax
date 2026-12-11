@@ -350,24 +350,25 @@
             android:orientation="horizontal">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
                 android:fontFamily="sans-serif-condensed"
+                android:maxLines="1"
+                android:paddingEnd="8dp"
                 android:text="@string/allowed_apps_title"
+                android:textAlignment="viewStart"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
-
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
 
             <TextView
                 android:id="@+id/appCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="monospace"
+                android:maxLines="1"
                 android:text=""
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
@@ -377,13 +378,14 @@
                 style="@style/Widget.IronclaxOS.Button.Outlined"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:contentDescription="@string/reorder_icons_button"
+                android:maxLines="1"
                 android:minWidth="48dp"
-                android:minHeight="48dp"
-                android:paddingStart="12dp"
+                android:minHeight="44dp"
+                android:paddingStart="10dp"
                 android:paddingTop="6dp"
-                android:paddingEnd="12dp"
+                android:paddingEnd="10dp"
                 android:paddingBottom="6dp"
                 android:text="@string/action_reorder"
                 android:textSize="11sp"
@@ -394,12 +396,13 @@
                 style="@style/Widget.IronclaxOS.Button.Outlined"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
+                android:maxLines="1"
                 android:minWidth="48dp"
-                android:minHeight="48dp"
-                android:paddingStart="12dp"
+                android:minHeight="44dp"
+                android:paddingStart="10dp"
                 android:paddingTop="6dp"
-                android:paddingEnd="12dp"
+                android:paddingEnd="10dp"
                 android:paddingBottom="6dp"
                 android:text="@string/action_browser"
                 android:textSize="11sp"

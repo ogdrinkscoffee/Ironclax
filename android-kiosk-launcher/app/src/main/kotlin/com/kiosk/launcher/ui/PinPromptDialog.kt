@@ -140,6 +140,7 @@ object PinGate {
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
 
         dialog.setOnShowListener {
+            AppearanceController.applyToDialog(dialog, KioskPreferences(context))
             val confirm = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
             confirm.setOnClickListener {
                 val secret = input.text?.toString().orEmpty()
@@ -234,6 +235,7 @@ object PinGate {
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
 
         dialog.setOnShowListener {
+            AppearanceController.applyToDialog(dialog, KioskPreferences(activity))
             val confirm = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
             confirm.setOnClickListener {
                 val lockSecs = lockoutSeconds()

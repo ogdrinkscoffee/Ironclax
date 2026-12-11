@@ -978,4 +978,44 @@
     <string name="reset_app_data_confirm_body">This erases every local setting, PIN, allowlist, schedule, folder, browser site data, and self-improvement log on this device, and signs you out locally.\n\nActive kiosk restrictions and the Home launcher pin will be released, while Device Owner remains saved.</string>
     <string name="reset_app_data_confirm_action">Reset All Data</string>
     <string name="reset_app_data_done">All app data has been reset. Device Owner is preserved.</string>
+
+    <!-- Crimson Theme & Coral Accent -->
+    <string name="lock_theme_crimson">Crimson</string>
+    <string name="lock_accent_coral">Coral</string>
+
+    <!-- Global Theme & Minimalist App Icons -->
+    <string name="display_global_theme_label">App &amp; lock screen theme</string>
+    <string name="display_global_accent_label">Global accent color</string>
+    <string name="display_minimalist_icons_title">Minimalist app icons</string>
+    <string name="display_minimalist_icons_desc">Style app and folder icons into clean minimalist tiles using white, black, and your theme accent color</string>
+
+    <!-- 50-Preset App Icon Picker -->
+    <string name="icon_picker_title_fmt">Customize icon · %1$s</string>
+    <string name="icon_picker_row_btn">Edit icon</string>
+    <string name="icon_picker_edit_action">Change icon (50 presets)</string>
+    <string name="icon_picker_open_action">Open app</string>
+    <string name="icon_picker_search_hint">Search 50 icon presets…</string>
+    <string name="icon_picker_style_label">Tile style</string>
+    <string name="icon_picker_shape_label">Tile shape</string>
+    <string name="icon_picker_accent_label">Accent tint</string>
+    <string name="icon_picker_accent_global">Theme</string>
+    <string name="icon_picker_reset">Reset</string>
+    <string name="icon_picker_apply">Apply icon</string>
+    <string name="icon_picker_saved_toast">Custom app icon applied</string>
+    <string name="icon_picker_reset_toast">App icon restored to default</string>
+    <string name="icon_style_auto">Auto</string>
+    <string name="icon_style_mono">Mono</string>
+    <string name="icon_style_solid">Solid</string>
+    <string name="icon_style_inverted">Invert</string>
+    <string name="icon_shape_squircle">Squircle</string>
+    <string name="icon_shape_rounded">Rounded</string>
+    <string name="icon_shape_circle">Circle</string>
+    <string name="icon_cat_all">All (50)</string>
+    <string name="icon_cat_comm">Comms</string>
+    <string name="icon_cat_prod">Work</string>
+    <string name="icon_cat_media">Media</string>
+    <string name="icon_cat_web">Web</string>
+    <string name="icon_cat_security">Security</string>
+    <string name="icon_cat_focus">Focus</string>
+    <string name="icon_cat_symbols">Symbols</string>
 </resources>

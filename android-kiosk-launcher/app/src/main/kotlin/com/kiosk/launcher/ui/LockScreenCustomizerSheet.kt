@@ -146,8 +146,17 @@ class LockScreenCustomizerSheet(
         val unlockModeGroup = root.findViewById<MaterialButtonToggleGroup>(R.id.custUnlockModeGroup)
         val setUnlockPassButton = root.findViewById<MaterialButton>(R.id.custSetUnlockPassButton)
         val showCustomizeSwitch = root.findViewById<SwitchMaterial>(R.id.custShowCustomizeSwitch)
+        val doneButton = root.findViewById<MaterialButton>(R.id.custDoneButton)
 
         fun accentColor(): Int = LockAccent.fromId(prefs.lockAccent).colorArgb
+
+        fun applyDarkSheetSwitchTints() {
+            val palette = AppearanceController.palette(context, prefs)
+            AppearanceController.applySwitchPalette(clock24hSwitch, palette, forceDarkSurface = true)
+            AppearanceController.applySwitchPalette(clockSecondsSwitch, palette, forceDarkSurface = true)
+            AppearanceController.applySwitchPalette(showCustomizeSwitch, palette, forceDarkSurface = true)
+            doneButton.setTextColor(palette.rawAccent)
+        }
 
         fun renderLivePreview() {
             val theme = LockTheme.fromId(prefs.lockTheme)
@@ -260,7 +269,7 @@ class LockScreenCustomizerSheet(
             themeContainer.removeAllViews()
             val selectedId = prefs.lockTheme
             val accent = accentColor()
-            // Wrap 6 themes across clean 3-column rows with zero horizontal scrolling.
+            // Wrap themes cleanly across 3-column rows with spacers for partial rows.
             LockTheme.entries.chunked(3).forEachIndexed { rowIdx, rowThemes ->
                 val row = LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -271,7 +280,16 @@ class LockScreenCustomizerSheet(
                         if (rowIdx > 0) topMargin = context.dp(8)
                     }
                 }
-                rowThemes.forEachIndexed { colIdx, theme ->
+                for (colIdx in 0 until 3) {
+                    val theme = rowThemes.getOrNull(colIdx)
+                    if (theme == null) {
+                        row.addView(View(context).apply {
+                            layoutParams = LinearLayout.LayoutParams(0, 1, 1f).apply {
+                                if (colIdx < 2) marginEnd = context.dp(8)
+                            }
+                        })
+                        continue
+                    }
                     val wrapper = LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER_HORIZONTAL
@@ -384,6 +402,8 @@ class LockScreenCustomizerSheet(
                         renderThemeSwatches()
                         renderAccentDots()
                         renderClockStyleButtons()
+                        applyDarkSheetSwitchTints()
+                        renderWidgetsList()
                         refreshAllSegmentedStyles(
                             cardStyleGroup, cornerGroup, globalSizeGroup, unlockModeGroup, accent.colorArgb
                         )
@@ -449,6 +469,11 @@ class LockScreenCustomizerSheet(
                 desc.setText(widgetDescRes(slot.type))
 
                 toggle.isChecked = slot.enabled
+                AppearanceController.applySwitchPalette(
+                    toggle,
+                    AppearanceController.palette(context, prefs),
+                    forceDarkSurface = true
+                )
                 controlsRow.alpha = if (slot.enabled) 1f else 0.45f
 
                 toggle.setOnCheckedChangeListener { _, checked ->
@@ -536,6 +561,7 @@ class LockScreenCustomizerSheet(
             setUnlockPassButton.visibility =
                 if (LockUnlockPolicy.requiresCredential(unlockMode)) View.VISIBLE else View.GONE
             showCustomizeSwitch.isChecked = prefs.lockShowCustomizeButton
+            applyDarkSheetSwitchTints()
             refreshAllSegmentedStyles(
                 cardStyleGroup, cornerGroup, globalSizeGroup, unlockModeGroup, accentColor()
             )
@@ -803,6 +829,7 @@ class LockScreenCustomizerSheet(
             LockTheme.AURORA -> R.string.lock_theme_aurora
             LockTheme.OBSIDIAN -> R.string.lock_theme_obsidian
             LockTheme.AMETHYST -> R.string.lock_theme_amethyst
+            LockTheme.CRIMSON -> R.string.lock_theme_crimson
             LockTheme.SOLAR -> R.string.lock_theme_solar
             LockTheme.AMOLED -> R.string.lock_theme_amoled
         }
@@ -814,6 +841,7 @@ class LockScreenCustomizerSheet(
             LockAccent.EMERALD -> R.string.lock_accent_emerald
             LockAccent.AMBER -> R.string.lock_accent_amber
             LockAccent.ROSE -> R.string.lock_accent_rose
+            LockAccent.CORAL -> R.string.lock_accent_coral
             LockAccent.SNOW -> R.string.lock_accent_snow
         }
     }

@@ -64,6 +64,14 @@ object LockScreenConfig {
             endArgb = 0xFF000000.toInt(),
             glowTopArgb = 0x1E2DD4BF,
             glowBottomArgb = 0x141E293B
+        ),
+        CRIMSON(
+            id = "crimson",
+            startArgb = 0xFF1A060B.toInt(),
+            centerArgb = 0xFF340B15.toInt(),
+            endArgb = 0xFF561020.toInt(),
+            glowTopArgb = 0x3DFF5A5F,
+            glowBottomArgb = 0x26E11D48
         );
 
         companion object {
@@ -83,6 +91,7 @@ object LockScreenConfig {
         EMERALD("emerald", 0xFF34D399.toInt(), 0x2E34D399),
         AMBER("amber", 0xFFFBBF24.toInt(), 0x2EFBBF24),
         ROSE("rose", 0xFFFB7185.toInt(), 0x2EFB7185),
+        CORAL("coral", 0xFFFF5A5F.toInt(), 0x2EFF5A5F),
         SNOW("snow", 0xFFF8FAFC.toInt(), 0x2AF8FAFC);
 
         companion object {
