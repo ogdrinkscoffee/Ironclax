@@ -19,7 +19,7 @@ object KioskAppDataResetter {
     fun resetAllPreservingDeviceOwner(
         context: Context,
         prefs: KioskPreferences = KioskPreferences(context),
-        policy: DevicePolicyHelper = DevicePolicyHelper(context, prefs),
+        policy: DevicePolicyHelper = DevicePolicyHelper(context),
         versionCode: Int = KioskUpdateResetter.installedVersionCode(context)
     ) {
         if (context is Activity && policy.isInLockTaskMode()) {
