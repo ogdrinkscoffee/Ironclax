@@ -265,6 +265,115 @@ class LockScreenCustomizerSheet(
             }
         }
 
+        fun renderWidgetsList() {
+            widgetsContainer.removeAllViews()
+            val slots = prefs.lockWidgetSlots()
+            val accent = accentColor()
+            slots.forEachIndexed { index, slot ->
+                val row = LayoutInflater.from(context)
+                    .inflate(R.layout.item_lock_customizer_widget, widgetsContainer, false)
+                val icon = row.findViewById<ImageView>(R.id.custWidgetIcon)
+                val title = row.findViewById<TextView>(R.id.custWidgetTitle)
+                val desc = row.findViewById<TextView>(R.id.custWidgetDesc)
+                val toggle = row.findViewById<SwitchMaterial>(R.id.custWidgetSwitch)
+                val controlsRow = row.findViewById<View>(R.id.custWidgetControlsRow)
+                val sizeGroup = row.findViewById<MaterialButtonToggleGroup>(R.id.custWidgetSizeGroup)
+                val upBtn = row.findViewById<ImageButton>(R.id.custWidgetMoveUp)
+                val downBtn = row.findViewById<ImageButton>(R.id.custWidgetMoveDown)
+
+                icon.setImageResource(widgetIconRes(slot.type))
+                icon.imageTintList = ColorStateList.valueOf(accent)
+                title.setText(widgetTitleRes(slot.type))
+                desc.setText(widgetDescRes(slot.type))
+
+                toggle.isChecked = slot.enabled
+                AppearanceController.applySwitchPalette(
+                    toggle,
+                    AppearanceController.palette(context, prefs),
+                    forceDarkSurface = true
+                )
+                controlsRow.alpha = if (slot.enabled) 1f else 0.45f
+
+                toggle.setOnCheckedChangeListener { _, checked ->
+                    val next = LockScreenConfig.setSlotEnabled(prefs.lockWidgetSlots(), slot.type, checked)
+                    prefs.setLockWidgetSlots(next)
+                    controlsRow.alpha = if (checked) 1f else 0.45f
+                    syncGlobalSizeBar()
+                    onChanged()
+                }
+
+                sizeGroup.check(
+                    when (slot.size) {
+                        LockWidgetSize.SMALL -> R.id.custSizeSmall
+                        LockWidgetSize.MEDIUM -> R.id.custSizeMedium
+                        LockWidgetSize.LARGE -> R.id.custSizeLarge
+                    }
+                )
+                styleGroup(sizeGroup, accent)
+                sizeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                    if (!isChecked) return@addOnButtonCheckedListener
+                    val nextSize = when (checkedId) {
+                        R.id.custSizeMedium -> LockWidgetSize.MEDIUM
+                        R.id.custSizeLarge -> LockWidgetSize.LARGE
+                        else -> LockWidgetSize.SMALL
+                    }
+                    val next = LockScreenConfig.setSlotSize(prefs.lockWidgetSlots(), slot.type, nextSize)
+                    prefs.setLockWidgetSlots(next)
+                    styleGroup(sizeGroup, accentColor())
+                    syncGlobalSizeBar()
+                    onChanged()
+                }
+
+                upBtn.isEnabled = index > 0
+                upBtn.alpha = if (index > 0) 1f else 0.3f
+                upBtn.setOnClickListener {
+                    val next = LockScreenConfig.moveSlot(prefs.lockWidgetSlots(), slot.type, -1)
+                    prefs.setLockWidgetSlots(next)
+                    renderWidgetsList()
+                    onChanged()
+                }
+
+                downBtn.isEnabled = index < slots.lastIndex
+                downBtn.alpha = if (index < slots.lastIndex) 1f else 0.3f
+                downBtn.setOnClickListener {
+                    val next = LockScreenConfig.moveSlot(prefs.lockWidgetSlots(), slot.type, 1)
+                    prefs.setLockWidgetSlots(next)
+                    renderWidgetsList()
+                    onChanged()
+                }
+
+                widgetsContainer.addView(row)
+            }
+        }
+
+        fun syncGlobalSizeBar() {
+            val prevSyncing = syncing
+            syncing = true
+            val slots = prefs.lockWidgetSlots()
+            val uniform = LockScreenConfig.uniformSizeOrNull(slots)
+            when (uniform) {
+                LockWidgetSize.SMALL -> {
+                    globalSizeGroup.check(R.id.custAllSmall)
+                    globalSizeMode.setText(R.string.lock_size_mode_small)
+                }
+                LockWidgetSize.MEDIUM -> {
+                    globalSizeGroup.check(R.id.custAllMedium)
+                    globalSizeMode.setText(R.string.lock_size_mode_medium)
+                }
+                LockWidgetSize.LARGE -> {
+                    globalSizeGroup.check(R.id.custAllLarge)
+                    globalSizeMode.setText(R.string.lock_size_mode_large)
+                }
+                null -> {
+                    globalSizeGroup.clearChecked()
+                    globalSizeMode.setText(R.string.lock_size_mode_mixed)
+                }
+            }
+            globalSizeMode.setTextColor(accentColor())
+            styleGroup(globalSizeGroup, accentColor())
+            syncing = prevSyncing
+        }
+
         fun renderThemeSwatches() {
             themeContainer.removeAllViews()
             val selectedId = prefs.lockTheme
@@ -414,115 +523,6 @@ class LockScreenCustomizerSheet(
                     row.addView(wrapper)
                 }
                 accentContainer.addView(row)
-            }
-        }
-
-        fun syncGlobalSizeBar() {
-            val prevSyncing = syncing
-            syncing = true
-            val slots = prefs.lockWidgetSlots()
-            val uniform = LockScreenConfig.uniformSizeOrNull(slots)
-            when (uniform) {
-                LockWidgetSize.SMALL -> {
-                    globalSizeGroup.check(R.id.custAllSmall)
-                    globalSizeMode.setText(R.string.lock_size_mode_small)
-                }
-                LockWidgetSize.MEDIUM -> {
-                    globalSizeGroup.check(R.id.custAllMedium)
-                    globalSizeMode.setText(R.string.lock_size_mode_medium)
-                }
-                LockWidgetSize.LARGE -> {
-                    globalSizeGroup.check(R.id.custAllLarge)
-                    globalSizeMode.setText(R.string.lock_size_mode_large)
-                }
-                null -> {
-                    globalSizeGroup.clearChecked()
-                    globalSizeMode.setText(R.string.lock_size_mode_mixed)
-                }
-            }
-            globalSizeMode.setTextColor(accentColor())
-            styleGroup(globalSizeGroup, accentColor())
-            syncing = prevSyncing
-        }
-
-        fun renderWidgetsList() {
-            widgetsContainer.removeAllViews()
-            val slots = prefs.lockWidgetSlots()
-            val accent = accentColor()
-            slots.forEachIndexed { index, slot ->
-                val row = LayoutInflater.from(context)
-                    .inflate(R.layout.item_lock_customizer_widget, widgetsContainer, false)
-                val icon = row.findViewById<ImageView>(R.id.custWidgetIcon)
-                val title = row.findViewById<TextView>(R.id.custWidgetTitle)
-                val desc = row.findViewById<TextView>(R.id.custWidgetDesc)
-                val toggle = row.findViewById<SwitchMaterial>(R.id.custWidgetSwitch)
-                val controlsRow = row.findViewById<View>(R.id.custWidgetControlsRow)
-                val sizeGroup = row.findViewById<MaterialButtonToggleGroup>(R.id.custWidgetSizeGroup)
-                val upBtn = row.findViewById<ImageButton>(R.id.custWidgetMoveUp)
-                val downBtn = row.findViewById<ImageButton>(R.id.custWidgetMoveDown)
-
-                icon.setImageResource(widgetIconRes(slot.type))
-                icon.imageTintList = ColorStateList.valueOf(accent)
-                title.setText(widgetTitleRes(slot.type))
-                desc.setText(widgetDescRes(slot.type))
-
-                toggle.isChecked = slot.enabled
-                AppearanceController.applySwitchPalette(
-                    toggle,
-                    AppearanceController.palette(context, prefs),
-                    forceDarkSurface = true
-                )
-                controlsRow.alpha = if (slot.enabled) 1f else 0.45f
-
-                toggle.setOnCheckedChangeListener { _, checked ->
-                    val next = LockScreenConfig.setSlotEnabled(prefs.lockWidgetSlots(), slot.type, checked)
-                    prefs.setLockWidgetSlots(next)
-                    controlsRow.alpha = if (checked) 1f else 0.45f
-                    syncGlobalSizeBar()
-                    onChanged()
-                }
-
-                sizeGroup.check(
-                    when (slot.size) {
-                        LockWidgetSize.SMALL -> R.id.custSizeSmall
-                        LockWidgetSize.MEDIUM -> R.id.custSizeMedium
-                        LockWidgetSize.LARGE -> R.id.custSizeLarge
-                    }
-                )
-                styleGroup(sizeGroup, accent)
-                sizeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
-                    if (!isChecked) return@addOnButtonCheckedListener
-                    val nextSize = when (checkedId) {
-                        R.id.custSizeMedium -> LockWidgetSize.MEDIUM
-                        R.id.custSizeLarge -> LockWidgetSize.LARGE
-                        else -> LockWidgetSize.SMALL
-                    }
-                    val next = LockScreenConfig.setSlotSize(prefs.lockWidgetSlots(), slot.type, nextSize)
-                    prefs.setLockWidgetSlots(next)
-                    styleGroup(sizeGroup, accentColor())
-                    syncGlobalSizeBar()
-                    onChanged()
-                }
-
-                upBtn.isEnabled = index > 0
-                upBtn.alpha = if (index > 0) 1f else 0.3f
-                upBtn.setOnClickListener {
-                    val next = LockScreenConfig.moveSlot(prefs.lockWidgetSlots(), slot.type, -1)
-                    prefs.setLockWidgetSlots(next)
-                    renderWidgetsList()
-                    onChanged()
-                }
-
-                downBtn.isEnabled = index < slots.lastIndex
-                downBtn.alpha = if (index < slots.lastIndex) 1f else 0.3f
-                downBtn.setOnClickListener {
-                    val next = LockScreenConfig.moveSlot(prefs.lockWidgetSlots(), slot.type, 1)
-                    prefs.setLockWidgetSlots(next)
-                    renderWidgetsList()
-                    onChanged()
-                }
-
-                widgetsContainer.addView(row)
             }
         }
 
