@@ -1784,7 +1784,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 isStillAlive = { !isFinishing && !isDestroyed },
                 onChanged = {
                     prefs.logPolicy(getString(R.string.log_home_icons_reordered))
-                    renderLogs()
+                    renderPolicyLog()
                 }
             )
         }
