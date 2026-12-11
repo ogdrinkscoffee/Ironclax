@@ -25,6 +25,7 @@
     <color name="btn_dark_fg">#FFFFFF</color>
     <color name="segmented_unchecked_bg">#E2E8F0</color>
     <color name="nav_active">#0F172A</color>
+    <color name="surface_card">#1E293B</color>
 
     <!-- Custom lock screen: intentionally dark in both day and night themes. -->
     <color name="lock_bg_top">#0B1220</color>
