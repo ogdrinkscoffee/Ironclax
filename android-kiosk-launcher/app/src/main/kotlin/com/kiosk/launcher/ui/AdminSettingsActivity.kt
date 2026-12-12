@@ -793,7 +793,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             intent?.removeExtra(EXTRA_UPDATE_VERSION)
             selectSection(INDEX_SYSTEM, animate = false)
             adminScroll.post {
-                val offsetTop = (cardUpdate.top - dp(6)).coerceAtLeast(0)
+                val offsetTop = (cardUpdate.top - dp(10)).coerceAtLeast(0)
                 adminScroll.smoothScrollTo(0, offsetTop)
             }
             if (availableUpdate == null) checkForUpdates(manual = true)
@@ -983,7 +983,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    if (rowIdx > 0) topMargin = dp(6)
+                    if (rowIdx > 0) topMargin = dp(10)
                 }
             }
             for (colIdx in 0 until 3) {
@@ -1059,7 +1059,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    if (rowIdx > 0) topMargin = dp(6)
+                    if (rowIdx > 0) topMargin = dp(10)
                 }
             }
             for (colIdx in 0 until 4) {
@@ -2946,7 +2946,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(6), 0, dp(6))
+            setPadding(0, dp(10), 0, dp(10))
             if (outValue.resourceId != 0) {
                 setBackgroundResource(outValue.resourceId)
             }
@@ -3422,7 +3422,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setTextColor(colorOf(R.color.text_secondary))
                 textSize = 13f
-                setPadding(0, dp(6), 0, dp(6))
+                setPadding(0, dp(10), 0, dp(10))
             })
             return
         }
@@ -3443,7 +3443,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setTextColor(colorOf(R.color.text_secondary))
                 textSize = 13f
-                setPadding(0, dp(6), 0, dp(6))
+                setPadding(0, dp(10), 0, dp(10))
             })
             return
         }
