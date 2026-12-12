@@ -238,7 +238,6 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private lateinit var trustedWifiSaveButton: MaterialButton
     private lateinit var openSetupChecklistButton: MaterialButton
     private lateinit var defaultLauncherSwitch: SwitchMaterial
-    private lateinit var kioskStateDetail: TextView
     private lateinit var activateAdminButton: MaterialButton
     private lateinit var releaseOwnerButton: View
     private lateinit var backupExportButton: MaterialButton
@@ -545,7 +544,6 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         openSetupChecklistButton = findViewById(R.id.openSetupChecklistButton)
         modeHint = findViewById(R.id.modeHint)
         defaultLauncherSwitch = findViewById(R.id.defaultLauncherSwitch)
-        kioskStateDetail = findViewById(R.id.kioskStateDetail)
         activateAdminButton = findViewById(R.id.activateAdminButton)
         releaseOwnerButton = findViewById(R.id.releaseOwnerButton)
         releaseOwnerButton.setOnClickListener { confirmReleaseOwner() }
@@ -1712,16 +1710,6 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
 
     // ---------------------------------------------------------------- provisioning
     private fun renderOwner() {
-        val status = findViewById<TextView>(R.id.ownerStatus)
-        val detail = findViewById<TextView>(R.id.ownerDetail)
-
-        if (policy.isDeviceOwner) {
-            status.setText(R.string.owner_active_title)
-            detail.setText(R.string.owner_active_detail)
-        } else {
-            status.setText(R.string.owner_preview_title)
-            detail.text = getString(R.string.owner_preview_detail_fmt, DevicePolicyHelper.PROVISION_COMMAND)
-        }
         val adminActive = policy.isAdminActive
         activateAdminButton.setText(
             if (adminActive) R.string.admin_active_badge else R.string.activate_admin
@@ -1789,18 +1777,6 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         syncingLauncherSwitch = true
         defaultLauncherSwitch.isChecked = active
         syncingLauncherSwitch = false
-        renderKioskState()
-    }
-
-    private fun renderKioskState() {
-        val enabled = prefs.kioskEnabled == true
-        kioskStateDetail.setText(
-            when {
-                !enabled -> R.string.kiosk_state_off
-                policy.isDefaultLauncher -> R.string.kiosk_state_on
-                else -> R.string.kiosk_state_pending
-            }
-        )
     }
 
     private fun requestDefaultLauncher() {

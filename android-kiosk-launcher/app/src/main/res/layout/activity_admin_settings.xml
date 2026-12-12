@@ -2124,35 +2124,11 @@
                         android:text="@string/eyebrow_device_owner"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                    <TextView
-                        android:id="@+id/ownerStatus"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="@string/status_checking"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/ownerDetail"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:lineSpacingExtra="3dp"
-                        android:text=""
-                        android:textAlignment="viewStart"
-                        android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
-                        android:textColor="@color/text_secondary"
-                        android:textIsSelectable="true"
-                        android:textSize="11sp" />
-
                     <LinearLayout
                         android:id="@+id/defaultLauncherRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="4dp"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
@@ -2178,20 +2154,10 @@
                             android:layout_height="wrap_content" />
                     </LinearLayout>
 
-                    <TextView
-                        android:id="@+id/kioskStateDetail"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="@string/kiosk_state_off"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="10dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
