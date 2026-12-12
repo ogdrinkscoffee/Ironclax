@@ -4,7 +4,7 @@
     <dimen name="si_gutter">32dp</dimen>
     <dimen name="si_max_content_width">920dp</dimen>
     <dimen name="si_card_padding">22dp</dimen>
-    <dimen name="admin_gutter">14dp</dimen>
+    <dimen name="admin_gutter">20dp</dimen>
     <dimen name="admin_card_padding">12dp</dimen>
     <dimen name="si_chart_height">230dp</dimen>
     <dimen name="si_stat_value_size">22sp</dimen>
