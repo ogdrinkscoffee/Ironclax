@@ -793,7 +793,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             intent?.removeExtra(EXTRA_UPDATE_VERSION)
             selectSection(INDEX_SYSTEM, animate = false)
             adminScroll.post {
-                val offsetTop = (cardUpdate.top - dp(8)).coerceAtLeast(0)
+                val offsetTop = (cardUpdate.top - dp(6)).coerceAtLeast(0)
                 adminScroll.smoothScrollTo(0, offsetTop)
             }
             if (availableUpdate == null) checkForUpdates(manual = true)
@@ -983,7 +983,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    if (rowIdx > 0) topMargin = dp(8)
+                    if (rowIdx > 0) topMargin = dp(6)
                 }
             }
             for (colIdx in 0 until 3) {
@@ -991,7 +991,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 if (theme == null) {
                     row.addView(View(this).apply {
                         layoutParams = LinearLayout.LayoutParams(0, 1, 1f).apply {
-                            if (colIdx < 2) marginEnd = dp(8)
+                            if (colIdx < 2) marginEnd = dp(6)
                         }
                     })
                     continue
@@ -1006,7 +1006,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         1f
                     ).apply {
-                        if (colIdx < 2) marginEnd = dp(8)
+                        if (colIdx < 2) marginEnd = dp(6)
                     }
                     isClickable = true
                     isFocusable = true
@@ -1059,7 +1059,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    if (rowIdx > 0) topMargin = dp(8)
+                    if (rowIdx > 0) topMargin = dp(6)
                 }
             }
             for (colIdx in 0 until 4) {
@@ -2946,7 +2946,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, dp(10))
+            setPadding(0, dp(6), 0, dp(6))
             if (outValue.resourceId != 0) {
                 setBackgroundResource(outValue.resourceId)
             }
@@ -2957,7 +2957,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            setPaddingRelative(0, 0, dp(12), 0)
+            setPaddingRelative(0, 0, dp(10), 0)
         }
         column.addView(TextView(this).apply {
             text = title
@@ -3422,7 +3422,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setTextColor(colorOf(R.color.text_secondary))
                 textSize = 13f
-                setPadding(0, dp(8), 0, dp(8))
+                setPadding(0, dp(6), 0, dp(6))
             })
             return
         }
@@ -3443,7 +3443,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 setTextColor(colorOf(R.color.text_secondary))
                 textSize = 13f
-                setPadding(0, dp(8), 0, dp(8))
+                setPadding(0, dp(6), 0, dp(6))
             })
             return
         }

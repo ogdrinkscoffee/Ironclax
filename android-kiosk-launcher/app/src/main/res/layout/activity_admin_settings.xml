@@ -30,10 +30,10 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingStart="@dimen/si_gutter"
-            android:paddingTop="10dp"
-            android:paddingEnd="@dimen/si_gutter"
-            android:paddingBottom="24dp">
+            android:paddingStart="@dimen/admin_gutter"
+            android:paddingTop="6dp"
+            android:paddingEnd="@dimen/admin_gutter"
+            android:paddingBottom="12dp">
 
             <!-- ========================================================= -->
             <!-- SECTION 1: SECURITY                                       -->
@@ -55,7 +55,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -66,27 +66,18 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="4dp"
                         android:text="@string/admin_passcode_title"
                         android:textAlignment="viewStart"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Title"
                         android:textSize="14sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/admin_passcode_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/changePinButton"
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/change_passcode" />
 
                     <com.google.android.material.button.MaterialButton
@@ -94,7 +85,7 @@
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/clear_panic_lock"
                         android:visibility="gone" />
 
@@ -102,7 +93,7 @@
                         android:id="@+id/pendingCooldownBanner"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:orientation="vertical"
                         android:padding="10dp"
                         android:visibility="gone">
@@ -120,14 +111,14 @@
                             style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="6dp"
                             android:text="@string/pending_cooldown_cancel" />
                     </LinearLayout>
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/release_mode_label"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
@@ -196,7 +187,7 @@
                         android:id="@+id/coolOffDelayLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/cooloff_delay_label"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
@@ -268,14 +259,14 @@
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/partner_cosign_button_set" />
 
                     <LinearLayout
                         android:id="@+id/trustedWifiLayout"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:orientation="vertical"
                         android:visibility="gone">
 
@@ -308,7 +299,7 @@
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/setup_checklist_button" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -319,13 +310,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -333,20 +324,11 @@
                         android:text="@string/eyebrow_strong_restrictions"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/strong_restrictions_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
                     <LinearLayout
                         android:id="@+id/strongRestrictionsContainer"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="2dp"
                         android:orientation="vertical" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -357,13 +339,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -371,20 +353,11 @@
                         android:text="@string/eyebrow_device_locks"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/device_locks_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
                     <LinearLayout
                         android:id="@+id/locksContainer"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="2dp"
                         android:orientation="vertical" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -395,13 +368,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -413,7 +386,7 @@
                         android:id="@+id/detoxStatusText"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="4dp"
                         android:text="@string/detox_status_off"
                         android:textAlignment="viewStart"
                         android:textColor="@color/text_primary"
@@ -421,20 +394,10 @@
                         android:textStyle="bold" />
 
                     <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:lineSpacingExtra="3dp"
-                        android:text="@string/detox_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
-                    <TextView
                         android:id="@+id/detoxDurationValue"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:gravity="center"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
                         android:textColor="@color/text_primary"
@@ -453,7 +416,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
@@ -520,7 +483,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
@@ -625,38 +588,24 @@
                         android:id="@+id/detoxShowHomeRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
-                        <LinearLayout
+                        <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:paddingEnd="12dp">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/detox_show_home_title"
-                                android:textAlignment="viewStart"
-                                android:textColor="@color/text_primary"
-                                android:textSize="14sp" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/detox_show_home_desc"
-                                android:textAlignment="viewStart"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="11sp" />
-                        </LinearLayout>
+                            android:paddingEnd="12dp"
+                            android:text="@string/detox_show_home_title"
+                            android:textAlignment="viewStart"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/detoxShowHomeSwitch"
@@ -673,32 +622,18 @@
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
-                        <LinearLayout
+                        <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:paddingEnd="12dp">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/detox_widget_title"
-                                android:textAlignment="viewStart"
-                                android:textColor="@color/text_primary"
-                                android:textSize="14sp" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/detox_widget_desc"
-                                android:textAlignment="viewStart"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="11sp" />
-                        </LinearLayout>
+                            android:paddingEnd="12dp"
+                            android:text="@string/detox_widget_title"
+                            android:textAlignment="viewStart"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/detoxWidgetSwitch"
@@ -711,46 +646,32 @@
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/detox_preview_home" />
 
                     <LinearLayout
                         android:id="@+id/detoxEnableRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="4dp"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
-                        <LinearLayout
+                        <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:paddingEnd="12dp">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/detox_enable_title"
-                                android:textAlignment="viewStart"
-                                android:textColor="@color/danger"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/detox_enable_desc"
-                                android:textAlignment="viewStart"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="11sp" />
-                        </LinearLayout>
+                            android:paddingEnd="12dp"
+                            android:text="@string/detox_enable_title"
+                            android:textAlignment="viewStart"
+                            android:textColor="@color/danger"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/detoxEnableSwitch"
@@ -783,7 +704,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -795,7 +716,7 @@
                         android:id="@+id/modeGroup"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         app:selectionRequired="true"
                         app:singleSelection="true">
 
@@ -828,7 +749,7 @@
                         android:id="@+id/modeHint"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text=""
                         android:textAlignment="viewStart"
                         android:textColor="@color/text_secondary"
@@ -842,13 +763,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -866,8 +787,8 @@
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
                         <TextView
                             android:layout_width="0dp"
@@ -888,39 +809,24 @@
                         android:id="@+id/holdToRemoveRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="2dp"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
-                        <LinearLayout
+                        <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:paddingEnd="8dp">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/hold_to_remove_title"
-                                android:textAlignment="viewStart"
-                                android:textColor="@color/text_primary"
-                                android:textSize="14sp" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="@string/hold_to_remove_desc"
-                                android:textAlignment="viewStart"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="11sp" />
-                        </LinearLayout>
+                            android:paddingEnd="8dp"
+                            android:text="@string/hold_to_remove_title"
+                            android:textAlignment="viewStart"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/holdToRemoveSwitch"
@@ -932,7 +838,7 @@
                         android:id="@+id/allowListDayGroup"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:visibility="gone"
                         app:selectionRequired="true"
                         app:singleSelection="true">
@@ -968,10 +874,10 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingBottom="8dp">
+                        android:paddingBottom="4dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -1002,7 +908,7 @@
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:text="@string/app_pin_set_button" />
                     </LinearLayout>
 
@@ -1027,7 +933,7 @@
                         android:id="@+id/appsSummaryHint"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text=""
                         android:textAlignment="viewStart"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
@@ -1049,13 +955,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1063,27 +969,18 @@
                         android:text="@string/eyebrow_schedule"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/schedule_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
                     <LinearLayout
                         android:id="@+id/scheduleSwitchRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="4dp"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
                         <TextView
                             android:layout_width="0dp"
@@ -1104,7 +1001,7 @@
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:hint="@string/schedule_windows_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
@@ -1132,7 +1029,7 @@
                         style="@style/Widget.IronclaxOS.Button"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/schedule_save" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -1143,13 +1040,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1157,20 +1054,10 @@
                         android:text="@string/eyebrow_home_layout"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:lineSpacingExtra="3dp"
-                        android:text="@string/home_layout_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
@@ -1187,7 +1074,7 @@
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:text="@string/reorder_icons_button" />
                     </LinearLayout>
@@ -1217,7 +1104,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1250,9 +1137,9 @@
                         android:layout_marginTop="6dp"
                         android:background="@drawable/bg_pill"
                         android:paddingStart="12dp"
-                        android:paddingTop="8dp"
+                        android:paddingTop="4dp"
                         android:paddingEnd="12dp"
-                        android:paddingBottom="8dp"
+                        android:paddingBottom="4dp"
                         android:text=""
                         android:textAlignment="viewStart"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
@@ -1263,7 +1150,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/lock_clock_inline_label"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
@@ -1271,14 +1158,14 @@
                         android:id="@+id/adminLockClockPreviewCard"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:background="@drawable/bg_lockscreen_backdrop"
                         android:gravity="center_horizontal"
                         android:orientation="vertical"
                         android:paddingStart="16dp"
-                        android:paddingTop="14dp"
+                        android:paddingTop="10dp"
                         android:paddingEnd="16dp"
-                        android:paddingBottom="14dp">
+                        android:paddingBottom="10dp">
 
                         <TextView
                             android:id="@+id/adminLockClockPreviewBadge"
@@ -1346,7 +1233,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
@@ -1489,7 +1376,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/lock_security_eyebrow"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
@@ -1529,7 +1416,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -1548,14 +1435,14 @@
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:text="@string/lock_security_set_button" />
                     </LinearLayout>
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/lock_cust_global_size_label"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
@@ -1597,14 +1484,14 @@
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/lock_open_customizer_button" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:hint="@string/lock_note_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
@@ -1621,7 +1508,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
@@ -1638,7 +1525,7 @@
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:text="@string/lock_quick_apps_button" />
                     </LinearLayout>
@@ -1648,7 +1535,7 @@
                         style="@style/Widget.IronclaxOS.Button"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/lock_preview_button" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -1659,13 +1546,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1673,26 +1560,17 @@
                         android:text="@string/eyebrow_display_brightness"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/display_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
                     <LinearLayout
                         android:id="@+id/displayTogglesContainer"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="2dp"
                         android:orientation="vertical" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/display_global_theme_label"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
@@ -1706,7 +1584,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/display_global_accent_label"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
@@ -1720,7 +1598,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/display_timeout_label"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
@@ -1808,7 +1686,7 @@
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/open_display_settings" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -1836,7 +1714,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -1844,26 +1722,17 @@
                         android:text="@string/eyebrow_network_system"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/network_system_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
                     <LinearLayout
                         android:id="@+id/networkSystemTogglesContainer"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="2dp"
                         android:orientation="vertical" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/network_private_dns_label"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
@@ -1871,39 +1740,24 @@
                         android:id="@+id/dnsToggleRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="4dp"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
-                        <LinearLayout
+                        <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:orientation="vertical"
-                            android:paddingEnd="8dp">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/dns_toggle_title"
-                                android:textAlignment="viewStart"
-                                android:textColor="@color/text_primary"
-                                android:textSize="14sp" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="@string/dns_toggle_desc"
-                                android:textAlignment="viewStart"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="11sp" />
-                        </LinearLayout>
+                            android:paddingEnd="8dp"
+                            android:text="@string/dns_toggle_title"
+                            android:textAlignment="viewStart"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/dnsFilterSwitch"
@@ -1948,7 +1802,7 @@
                         android:id="@+id/dnsStatusText"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/dns_status_auto"
                         android:textAlignment="viewStart"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
@@ -1960,7 +1814,7 @@
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:hint="@string/dns_host_hint"
                         android:visibility="gone">
 
@@ -1979,7 +1833,7 @@
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/dns_apply_button"
                         android:visibility="gone" />
                 </LinearLayout>
@@ -1991,13 +1845,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -2015,7 +1869,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/kiosk_browser_domains_desc"
                         android:textAlignment="viewStart"
                         android:textColor="@color/text_secondary"
@@ -2025,7 +1879,7 @@
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:hint="@string/allowed_domains_hint">
 
                         <com.google.android.material.textfield.TextInputEditText
@@ -2042,7 +1896,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/kiosk_browser_keywords_desc"
                         android:textAlignment="viewStart"
                         android:textColor="@color/text_secondary"
@@ -2069,7 +1923,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
@@ -2086,7 +1940,7 @@
                             style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:text="@string/save_domains" />
                     </LinearLayout>
@@ -2116,7 +1970,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -2125,39 +1979,9 @@
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <LinearLayout
-                        android:id="@+id/defaultLauncherRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:minHeight="48dp"
-                        android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:paddingEnd="12dp"
-                            android:text="@string/default_launcher_title"
-                            android:textAlignment="viewStart"
-                            android:textColor="@color/text_primary"
-                            android:textSize="14sp" />
-
-                        <com.google.android.material.switchmaterial.SwitchMaterial
-                            android:id="@+id/defaultLauncherSwitch"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
@@ -2174,7 +1998,7 @@
                             style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:text="@string/activate_admin" />
                     </LinearLayout>
@@ -2184,7 +2008,7 @@
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/release_owner_button"
                         android:visibility="gone" />
 
@@ -2193,8 +2017,38 @@
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/diagnostics_title" />
+
+                    <LinearLayout
+                        android:id="@+id/defaultLauncherRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp"
+                        android:orientation="horizontal"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:paddingEnd="12dp"
+                            android:text="@string/default_launcher_title"
+                            android:textAlignment="viewStart"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp" />
+
+                        <com.google.android.material.switchmaterial.SwitchMaterial
+                            android:id="@+id/defaultLauncherSwitch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -2204,13 +2058,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -2254,7 +2108,7 @@
                         android:id="@+id/cloudAuthForm"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:orientation="vertical">
 
                         <com.google.android.material.textfield.TextInputLayout
@@ -2276,7 +2130,7 @@
                             style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="6dp"
                             android:hint="@string/cloud_password_hint"
                             app:endIconMode="password_toggle">
 
@@ -2292,7 +2146,7 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
+                            android:layout_marginTop="6dp"
                             android:baselineAligned="false"
                             android:orientation="horizontal">
 
@@ -2309,7 +2163,7 @@
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
+                                android:layout_marginStart="6dp"
                                 android:layout_weight="1"
                                 android:text="@string/cloud_create_account" />
                         </LinearLayout>
@@ -2362,7 +2216,7 @@
                         android:id="@+id/cloudSignedInActions"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:orientation="vertical"
                         android:visibility="gone">
 
@@ -2388,7 +2242,7 @@
                                 style="@style/Widget.IronclaxOS.Button"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
+                                android:layout_marginStart="6dp"
                                 android:layout_weight="1"
                                 android:text="@string/cloud_refresh_verify" />
                         </LinearLayout>
@@ -2412,7 +2266,7 @@
                                 style="@style/Widget.IronclaxOS.Button.Outlined"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
+                                android:layout_marginStart="6dp"
                                 android:layout_weight="1"
                                 android:text="@string/cloud_sign_out" />
                         </LinearLayout>
@@ -2422,7 +2276,7 @@
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="6dp"
                             android:text="@string/cloud_delete_account"
                             android:textColor="@color/danger"
                             app:strokeColor="@color/danger" />
@@ -2436,13 +2290,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -2453,7 +2307,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
@@ -2470,7 +2324,7 @@
                             style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:text="@string/backup_import_button" />
                     </LinearLayout>
@@ -2483,13 +2337,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -2497,22 +2351,12 @@
                         android:text="@string/eyebrow_reset_data"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:lineSpacingExtra="3dp"
-                        android:text="@string/reset_app_data_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/resetAppDataButton"
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/reset_app_data_button"
                         android:textColor="@color/danger"
                         app:strokeColor="@color/danger" />
@@ -2525,13 +2369,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -2539,29 +2383,19 @@
                         android:text="@string/eyebrow_guard_permissions"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:lineSpacingExtra="3dp"
-                        android:text="@string/guard_permissions_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
                     <LinearLayout
                         android:id="@+id/permOverlayRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="4dp"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:minHeight="48dp"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -2600,15 +2434,15 @@
                         android:id="@+id/permAccessibilityRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:minHeight="48dp"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -2647,15 +2481,15 @@
                         android:id="@+id/permUsageRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:minHeight="48dp"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -2694,15 +2528,15 @@
                         android:id="@+id/permBatteryRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:minHeight="48dp"
                         android:orientation="horizontal"
-                        android:paddingTop="6dp"
-                        android:paddingBottom="6dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -2745,13 +2579,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -2760,20 +2594,10 @@
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:lineSpacingExtra="3dp"
-                        android:text="@string/admin_window_desc"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-
-                    <TextView
                         android:id="@+id/adminWindowStatus"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:textAlignment="viewStart"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
                         android:textColor="@color/accent"
@@ -2784,7 +2608,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:baselineAligned="false"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
@@ -2832,7 +2656,7 @@
                         style="@style/Widget.IronclaxOS.Button"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/open_system_settings"
                         app:icon="@drawable/ic_settings"
                         app:iconGravity="textStart"
@@ -2845,7 +2669,7 @@
                         style="@style/Widget.IronclaxOS.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/admin_window_relock_now"
                         android:visibility="gone" />
                 </LinearLayout>
@@ -2857,13 +2681,13 @@
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp">
+                android:layout_marginTop="6dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="@dimen/si_card_padding">
+                    android:padding="@dimen/admin_card_padding">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -2897,7 +2721,7 @@
                         android:id="@+id/updateProgress"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:visibility="gone"
                         app:indicatorColor="@color/brand"
                         app:trackColor="@color/surface_alt" />
@@ -2905,7 +2729,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
@@ -2922,7 +2746,7 @@
                             style="@style/Widget.IronclaxOS.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:text="@string/update_action"
                             android:visibility="gone" />
@@ -2932,7 +2756,7 @@
                         android:id="@+id/updateCustomSourceToggle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:paddingTop="4dp"
                         android:paddingBottom="4dp"
                         android:text="@string/update_custom_source"
@@ -2976,7 +2800,7 @@
                             style="@style/Widget.IronclaxOS.Button.Outlined"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="6dp"
                             android:text="@string/update_feed_save" />
                     </LinearLayout>
                 </LinearLayout>
@@ -3008,12 +2832,12 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:baselineAligned="false"
-            android:minHeight="62dp"
+            android:minHeight="54dp"
             android:orientation="horizontal"
             android:paddingStart="4dp"
-            android:paddingTop="6dp"
+            android:paddingTop="4dp"
             android:paddingEnd="4dp"
-            android:paddingBottom="6dp">
+            android:paddingBottom="4dp">
 
             <LinearLayout
                 android:id="@+id/navTabSecurity"
