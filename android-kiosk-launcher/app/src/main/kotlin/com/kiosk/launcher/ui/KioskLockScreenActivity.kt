@@ -545,6 +545,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         val style = LockClockStyle.fromId(prefs.lockClockStyle)
         val use24 = prefs.lockClock24Hour
         val showSeconds = prefs.lockShowSeconds
+        val timePattern = if (use24) "HH:mm" else "hh:mm"
 
         val secText = formatNow(":ss", now)
         if (style == LockClockStyle.STACKED) {
