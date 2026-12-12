@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Check,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Locale } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
+import { computeMobilePopoverPosition, MobilePopoverPosition } from '../utils/popoverPosition';
 import { EASE_SETTLE } from './MotionPrimitives';
 
 interface QuickSettingsMenuProps {
@@ -19,6 +21,8 @@ interface QuickSettingsMenuProps {
   triggerClassName?: string;
 }
 
+const MOBILE_BREAKPOINT_PX = 640;
+
 export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
   isDark,
   onToggleTheme,
@@ -27,12 +31,45 @@ export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
 }) => {
   const { locale, setLocale, tr, t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
+  const [mobilePos, setMobilePos] = useState<MobilePopoverPosition | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  const syncMobilePosition = useCallback(() => {
+    if (typeof window === 'undefined' || window.innerWidth >= MOBILE_BREAKPOINT_PX) {
+      setMobilePos(null);
+      return;
+    }
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    setMobilePos(
+      computeMobilePopoverPosition({
+        triggerRect: trigger.getBoundingClientRect(),
+        viewportWidth: window.innerWidth,
+      })
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    syncMobilePosition();
+    window.addEventListener('resize', syncMobilePosition);
+    window.addEventListener('scroll', syncMobilePosition, true);
+    return () => {
+      window.removeEventListener('resize', syncMobilePosition);
+      window.removeEventListener('scroll', syncMobilePosition, true);
+    };
+  }, [isOpen, syncMobilePosition]);
 
   useEffect(() => {
     if (!isOpen) return;
     const handlePointerDown = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        !containerRef.current?.contains(target) &&
+        !popoverRef.current?.contains(target)
+      ) {
         setIsOpen(false);
       }
     };
@@ -47,37 +84,41 @@ export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
     };
   }, [isOpen]);
 
-  return (
-    <div className={`relative ${className}`} ref={containerRef}>
-      <button
-        type="button"
-        data-testid="quick-settings-trigger"
-        aria-label={tr('Quick Settings (Language, Theme)')}
-        title={tr('Quick Settings')}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen((prev) => !prev)}
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors sm:h-10 sm:w-10 ${
-          isOpen
-            ? 'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300'
-            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]'
-        } ${triggerClassName}`.trim()}
-      >
-        <Settings2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-      </button>
+  const handleToggle = () => {
+    if (isOpen) {
+      setIsOpen(false);
+      return;
+    }
+    syncMobilePosition();
+    setIsOpen(true);
+  };
 
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            role="dialog"
-            aria-label={tr('Quick Settings')}
-            data-testid="quick-settings-popover"
-            initial={{ opacity: 0, y: -6, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.95 }}
-            transition={{ duration: 0.16, ease: EASE_SETTLE }}
-            className="absolute end-0 top-full z-50 mt-2 w-72 origin-top-right overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-2xl backdrop-blur-xl rtl:origin-top-left dark:border-white/10 dark:bg-[#0d131b]/95"
-          >
+  const popoverCard = (
+    <motion.div
+      ref={popoverRef}
+      role="dialog"
+      aria-label={tr('Quick Settings')}
+      data-testid="quick-settings-popover"
+      initial={{ opacity: 0, y: -6, scale: 0.95 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -6, scale: 0.95 }}
+      transition={{ duration: 0.16, ease: EASE_SETTLE }}
+      style={
+        mobilePos
+          ? {
+              position: 'fixed',
+              top: mobilePos.top,
+              left: mobilePos.left,
+              width: mobilePos.width,
+            }
+          : undefined
+      }
+      className={
+        mobilePos
+          ? 'z-[60] origin-top overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-[#0d131b]/95'
+          : 'absolute end-0 top-full z-50 mt-2 w-72 origin-top-right overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-2xl backdrop-blur-xl rtl:origin-top-left dark:border-white/10 dark:bg-[#0d131b]/95'
+      }
+    >
             {/* Header */}
             <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-white/[0.08]">
               <div className="flex items-center gap-2">
@@ -169,8 +210,38 @@ export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
               </div>
             </div>
           </motion.div>
-        )}
-      </AnimatePresence>
+  );
+
+  const isMobilePortal = mobilePos !== null && typeof document !== 'undefined';
+
+  return (
+    <div className={`relative ${className}`} ref={containerRef}>
+      <button
+        ref={triggerRef}
+        type="button"
+        data-testid="quick-settings-trigger"
+        aria-label={tr('Quick Settings')}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        title={tr('Quick Settings')}
+        onClick={handleToggle}
+        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${
+          isOpen
+            ? 'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300'
+            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]'
+        } ${triggerClassName}`}
+      >
+        <Settings2 className="h-4 w-4" aria-hidden="true" />
+      </button>
+
+      {isMobilePortal ? (
+        createPortal(
+          <AnimatePresence>{isOpen && popoverCard}</AnimatePresence>,
+          document.body
+        )
+      ) : (
+        <AnimatePresence>{isOpen && popoverCard}</AnimatePresence>
+      )}
     </div>
   );
 };
