@@ -71,9 +71,9 @@
     <string name="default_launcher_manual_off">اختار تطبيق شاشة رئيسية تاني من الإعدادات ← التطبيقات ← التطبيقات الافتراضية ← الشاشة الرئيسية.</string>
     <string name="log_default_launcher_on">Ironclax OS اتعيّن مشغّل افتراضي</string>
     <string name="log_default_launcher_off">المشغّل الافتراضي اتقفل</string>
-    <string name="kiosk_state_on">حالة الكشك: مفعّلة — الجهاز ده متظبّط ككشك.</string>
-    <string name="kiosk_state_pending">حالة الكشك: مفعّلة — مستنيين Ironclax OS يبقى تطبيق الشاشة الرئيسية.</string>
-    <string name="kiosk_state_off">حالة الكشك: مقفولة — الجهاز ده مش شغال ككشك.</string>
+    <string name="kiosk_state_on">الكشك: مفعّل</string>
+    <string name="kiosk_state_pending">الكشك: بانتظار الشاشة الرئيسية</string>
+    <string name="kiosk_state_off">الكشك: متوقف</string>
     <string name="copy_command">انسخ الأمر</string>
     <string name="clipboard_label_provision">تجهيز الكشك</string>
     <string name="provision_copied">أمر التجهيز اتنسخ</string>

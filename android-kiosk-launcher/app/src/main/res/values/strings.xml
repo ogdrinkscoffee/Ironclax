@@ -71,9 +71,9 @@
     <string name="default_launcher_manual_off">Pick another Home app under Settings → Apps → Default apps → Home.</string>
     <string name="log_default_launcher_on">Default launcher set to Ironclax OS</string>
     <string name="log_default_launcher_off">Default launcher turned off</string>
-    <string name="kiosk_state_on">Kiosk state: On — this device is set up as a kiosk.</string>
-    <string name="kiosk_state_pending">Kiosk state: On — waiting for Ironclax OS to become the Home app.</string>
-    <string name="kiosk_state_off">Kiosk state: Off — this device is not running as a kiosk.</string>
+    <string name="kiosk_state_on">Kiosk: Active</string>
+    <string name="kiosk_state_pending">Kiosk: Pending Home</string>
+    <string name="kiosk_state_off">Kiosk: Off</string>
     <string name="copy_command">Copy command</string>
     <string name="clipboard_label_provision">Kiosk provisioning</string>
     <string name="provision_copied">Provisioning command copied</string>

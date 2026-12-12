@@ -238,7 +238,6 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private lateinit var trustedWifiSaveButton: MaterialButton
     private lateinit var openSetupChecklistButton: MaterialButton
     private lateinit var defaultLauncherSwitch: SwitchMaterial
-    private lateinit var defaultLauncherDetail: TextView
     private lateinit var kioskStateDetail: TextView
     private lateinit var activateAdminButton: MaterialButton
     private lateinit var releaseOwnerButton: View
@@ -546,7 +545,6 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         openSetupChecklistButton = findViewById(R.id.openSetupChecklistButton)
         modeHint = findViewById(R.id.modeHint)
         defaultLauncherSwitch = findViewById(R.id.defaultLauncherSwitch)
-        defaultLauncherDetail = findViewById(R.id.defaultLauncherDetail)
         kioskStateDetail = findViewById(R.id.kioskStateDetail)
         activateAdminButton = findViewById(R.id.activateAdminButton)
         releaseOwnerButton = findViewById(R.id.releaseOwnerButton)
@@ -1563,7 +1561,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         if (user == null) {
             cloudSyncStatus.setText(R.string.cloud_status_signed_out)
             cloudSyncStatus.setTextColor(colorOf(R.color.text_primary))
-            cloudSyncDetail.setText(R.string.cloud_detail_signed_out)
+            cloudSyncDetail.text = ""
+            cloudSyncDetail.visibility = View.GONE
             cloudAuthForm.visibility = View.VISIBLE
             cloudSignedInActions.visibility = View.GONE
             return
@@ -1571,6 +1570,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
 
         cloudAuthForm.visibility = View.GONE
         cloudSignedInActions.visibility = View.VISIBLE
+        cloudSyncDetail.visibility = View.VISIBLE
 
         val emailLabel = user.email?.takeIf { it.isNotBlank() } ?: user.uid.take(12)
         if (!user.isEmailVerified) {
@@ -1789,9 +1789,6 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         syncingLauncherSwitch = true
         defaultLauncherSwitch.isChecked = active
         syncingLauncherSwitch = false
-        defaultLauncherDetail.text = getString(
-            if (active) R.string.default_launcher_on else R.string.default_launcher_off
-        )
         renderKioskState()
     }
 
