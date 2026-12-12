@@ -7,8 +7,8 @@ export const APK_META = {
   version: '2.0.2',
   versionCode: 20,
   sizeMb: '9.8',
-  sizeBytes: 10287696,
-  sha256: '39c25a69cbf919d76ba16c6198bd26035bad6b1dac4d9bf8a1ae9687cc48aad2',
+  sizeBytes: 10287152,
+  sha256: '1fdb3b0e26bb53c354ed91980d9fc9c4224c7c1d412c45172541d0076ebdbcbf',
 } as const;
 
 /** Interpolation values for the `download.apk*` strings. */
