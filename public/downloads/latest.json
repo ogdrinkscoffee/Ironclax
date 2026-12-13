@@ -1,8 +1,8 @@
 {
-  "version": "2.0.2",
-  "versionCode": 20,
+  "version": "2.0.4",
+  "versionCode": 24,
   "apkUrl": "https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app/downloads/IronclaxOS.apk",
   "sha256": "392e1edbe9963d97ea424af406e9364494aa37d77868b86569b8f4a032a4c3bf",
   "sizeBytes": 10286608,
-  "generatedAt": "2026-12-12T22:25:20.029Z"
+  "generatedAt": "2026-12-13T14:47:11.588Z"
 }

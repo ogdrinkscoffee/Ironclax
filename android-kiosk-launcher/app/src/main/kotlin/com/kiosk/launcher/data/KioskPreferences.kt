@@ -808,6 +808,10 @@ class KioskPreferences(context: Context) {
         get() = prefs.getInt(KEY_LAST_APPLIED_VERSION_CODE, 0)
         set(value) { prefs.edit().putInt(KEY_LAST_APPLIED_VERSION_CODE, value).apply() }
 
+    var v204EmergencyResetCompleted: Boolean
+        get() = prefs.getBoolean(KEY_V204_RESET_COMPLETED, false)
+        set(value) { prefs.edit().putBoolean(KEY_V204_RESET_COMPLETED, value).apply() }
+
     /**
      * True if any setting, allowlist, passcode, or log key other than [KEY_LAST_APPLIED_VERSION_CODE]
      * exists yet — used to distinguish an upgrade from an older version without a version marker
@@ -1582,6 +1586,7 @@ class KioskPreferences(context: Context) {
         private const val KEY_AUDIT_EVENTS = "audit_events_json"
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_PREVIEW_BANNER_DISMISSED = "preview_banner_dismissed"
+        private const val KEY_V204_RESET_COMPLETED = "v204_emergency_reset_completed"
 
         const val RELEASE_MODE_COOLDOWN = "cooldown"
         const val RELEASE_MODE_IRONCLAD = "ironclad"

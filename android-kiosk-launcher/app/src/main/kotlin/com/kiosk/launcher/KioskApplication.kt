@@ -52,6 +52,10 @@ class KioskApplication : Application() {
         val policy = DevicePolicyHelper(this)
         val currentVersionCode = KioskUpdateResetter.installedVersionCode(this)
 
+        if (com.kiosk.launcher.admin.KioskEmergencyResetter.shouldPerformEmergencyReset(this, prefs)) {
+            com.kiosk.launcher.admin.KioskEmergencyResetter.performReset(this, prefs)
+        }
+
         when (
             KioskUpdateResetPolicy.decide(
                 installedVersionCode = currentVersionCode,

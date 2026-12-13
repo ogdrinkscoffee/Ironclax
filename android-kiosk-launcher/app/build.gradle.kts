@@ -24,8 +24,8 @@ android {
         applicationId = "com.kiosk.launcher"
         minSdk = 24
         targetSdk = 36
-        versionCode = 20
-        versionName = "2.0.2"
+        versionCode = 24
+        versionName = "2.0.4"
     }
 
     packaging {
