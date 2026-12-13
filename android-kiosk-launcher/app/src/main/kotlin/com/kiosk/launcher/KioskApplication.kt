@@ -87,9 +87,11 @@ class KioskApplication : Application() {
         // and a release pass whenever the kiosk is off or another launcher owns Home.
         policy.applyPolicy()
         com.kiosk.launcher.data.DirectBootPolicyMirror.syncFromPrefs(this, prefs)
-        com.kiosk.launcher.recovery.KioskHealthWorker.schedule(this)
+        if (!prefs.v205EmergencyResetCompleted) {
+            com.kiosk.launcher.recovery.KioskHealthWorker.schedule(this)
+            runCatching { com.kiosk.launcher.sync.CloudSyncManager.getInstance(this).startIfSignedIn() }
+        }
         ScreenLockService.sync(this)
-        runCatching { com.kiosk.launcher.sync.CloudSyncManager.getInstance(this).startIfSignedIn() }
         registerPackageUpdates()
         registerWatchdogSignals()
         installCrashHandler()

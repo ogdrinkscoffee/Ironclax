@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -56,7 +56,6 @@ const CORE_LOCKS = [
 
 const heroContainerVariants = createStaggerContainerVariants(0.055, 0.02);
 const heroItemVariants = createSlideUpItemVariants(16, 0.38);
-const sectionContainerVariants = createStaggerContainerVariants(0.09, 0.03);
 const gridContainerVariants = createStaggerContainerVariants(0.065, 0.06);
 const listContainerVariants = createStaggerContainerVariants(0.06, 0.08);
 const slideUpBlockVariants = createSlideUpItemVariants(22, 0.44);
@@ -80,13 +79,6 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
   const [copiedSetupCmd, setCopiedSetupCmd] = useState<'shell' | 'pc' | null>(null);
   const [setupCopyError, setSetupCopyError] = useState<string | null>(null);
   const setupCopyTimerRef = useRef<number | null>(null);
-
-  const { scrollYProgress } = useScroll();
-  const progressScaleX = useSpring(scrollYProgress, {
-    stiffness: 220,
-    damping: 32,
-    restDelta: 0.001,
-  });
 
   const { scrollYProgress: heroScrollProgress } = useScroll({
     target: heroRef,
@@ -160,8 +152,8 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
       </a>
 
       {/* Clean Single-Line Top Bar (Zero workspace section tabs) */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#070b11]/88 relative">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#070b11]/88">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
           <a
             href="#welcome-top"
             className="font-display group inline-flex shrink items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-slate-900 sm:gap-2.5 sm:text-base dark:text-white min-w-0 rounded-xl px-2 py-1 -ms-2 transition-colors hover:bg-slate-100/80 dark:hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070b11] active:scale-[0.98]"
@@ -294,28 +286,19 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
             </a>
           </div>
         </div>
-
-        {/* GPU Scroll Progress Indicator */}
-        {!shouldReduceMotion && (
-          <motion.div
-            aria-hidden="true"
-            style={{ scaleX: progressScaleX }}
-            className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-600 rtl:origin-right pointer-events-none"
-          />
-        )}
       </header>
 
       <main id="welcome-top" className="flex-1">
         {/* Opening Hero */}
         <section
           ref={heroRef}
-          className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-12 md:grid-cols-[minmax(0,1fr)_250px] lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:pb-20 lg:pt-14"
+          className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-8 px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-12 md:grid-cols-[minmax(0,1fr)_250px] lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:pb-20 lg:pt-14"
         >
           <motion.div
             initial={initialVariant}
             animate="visible"
             variants={heroContainerVariants}
-            className="max-w-2xl"
+            className="min-w-0 max-w-2xl"
           >
             <motion.p
               variants={heroItemVariants}
@@ -466,16 +449,18 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
         </section>
 
         {/* Chapter 01: Core System Lockdown */}
-        <motion.section
-          initial={initialVariant}
-          whileInView="visible"
-          viewport={SCROLL_VIEWPORT}
-          variants={sectionContainerVariants}
+        <section
           aria-labelledby="chapter-locks-heading"
           className="border-t border-slate-200/80 py-16 sm:py-22 dark:border-white/10"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <motion.div variants={slideUpBlockVariants} className="max-w-2xl">
+            <motion.div
+              initial={initialVariant}
+              whileInView="visible"
+              viewport={SCROLL_VIEWPORT}
+              variants={slideUpBlockVariants}
+              className="max-w-2xl"
+            >
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
                 {t('features.eyebrow')}
               </p>
@@ -491,11 +476,14 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
             </motion.div>
 
             <motion.div
+              initial={initialVariant}
+              whileInView="visible"
+              viewport={SCROLL_VIEWPORT}
               variants={gridContainerVariants}
-              className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+              className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
             >
               {CORE_LOCKS.map(({ titleKey, bodyKey, Icon }, index) => (
-                <motion.div key={titleKey} variants={slideUpCardVariants}>
+                <motion.div key={titleKey} variants={slideUpCardVariants} className="min-w-0">
                   <SpatialTiltCard
                     index={index}
                     maxTiltDeg={5}
@@ -521,19 +509,21 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               ))}
             </motion.div>
           </div>
-        </motion.section>
+        </section>
 
         {/* Chapter 02: Content Shields, Family DNS & Time Caps */}
-        <motion.section
-          initial={initialVariant}
-          whileInView="visible"
-          viewport={SCROLL_VIEWPORT}
-          variants={sectionContainerVariants}
+        <section
           aria-labelledby="chapter-shields-heading"
           className="border-t border-slate-200/80 py-16 sm:py-22 dark:border-white/10"
         >
-          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
-            <motion.div variants={slideUpBlockVariants} className="lg:col-span-6">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
+            <motion.div
+              initial={initialVariant}
+              whileInView="visible"
+              viewport={SCROLL_VIEWPORT}
+              variants={slideUpBlockVariants}
+              className="min-w-0 lg:col-span-6"
+            >
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
                 {tr('Shields, DNS & Daily Limits')}
               </p>
@@ -573,10 +563,16 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               </motion.ul>
             </motion.div>
 
-            <motion.div variants={slideUpCardVariants} className="lg:col-span-6">
-              <div className="surface p-5 sm:p-6">
+            <motion.div
+              initial={initialVariant}
+              whileInView="visible"
+              viewport={SCROLL_VIEWPORT}
+              variants={slideUpCardVariants}
+              className="min-w-0 lg:col-span-6"
+            >
+              <div className="surface w-full min-w-0 p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-2 pb-4">
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">
                       {tr('Device Protection Matrix')}
                     </p>
@@ -584,7 +580,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                       {tr('Enforced On-Device Rules')}
                     </p>
                   </div>
-                  <span className="font-mono text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                  <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
                     {tr('5 / 5 Shields')}
                   </span>
                 </div>
@@ -623,17 +619,17 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                     <motion.div
                       key={row.label}
                       variants={slideUpRowVariants}
-                      className="flex items-center justify-between gap-3 py-3"
+                      className="flex items-start justify-between gap-3 py-3"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <div className="font-semibold text-slate-900 dark:text-white">
                           {row.label}
                         </div>
-                        <div className="mt-0.5 truncate font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                        <div className="mt-0.5 break-words font-mono text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
                           {row.meta}
                         </div>
                       </div>
-                      <span className="shrink-0 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                      <span className="shrink-0 pt-0.5 font-mono text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                         {row.value}
                       </span>
                     </motion.div>
@@ -642,25 +638,24 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               </div>
             </motion.div>
           </div>
-        </motion.section>
+        </section>
 
         {/* Chapter 03: Built-in Recovery, Habits & Private Notes */}
-        <motion.section
-          initial={initialVariant}
-          whileInView="visible"
-          viewport={SCROLL_VIEWPORT}
-          variants={sectionContainerVariants}
+        <section
           aria-labelledby="chapter-growth-heading"
           className="border-t border-slate-200/80 py-16 sm:py-22 dark:border-white/10"
         >
-          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-4 sm:px-6 lg:grid-cols-12">
             <motion.div
+              initial={initialVariant}
+              whileInView="visible"
+              viewport={SCROLL_VIEWPORT}
               variants={slideUpCardVariants}
-              className="order-2 lg:order-1 lg:col-span-6"
+              className="order-2 min-w-0 lg:order-1 lg:col-span-6"
             >
-              <div className="surface p-5 sm:p-6">
+              <div className="surface w-full min-w-0 p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 pb-5 dark:border-white/10">
-                  <div>
+                  <div className="min-w-0">
                     <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">
                       {tr('Inside the Phone Launcher')}
                     </p>
@@ -705,7 +700,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                       variants={slideUpRowVariants}
                       className="flex items-center justify-between gap-3 py-3"
                     >
-                      <span className="font-medium text-slate-800 dark:text-slate-200">
+                      <span className="min-w-0 font-medium text-slate-800 dark:text-slate-200">
                         {habit.title}
                       </span>
                       <span className="shrink-0 font-mono text-[11px] font-semibold text-sky-700 dark:text-sky-400">
@@ -718,8 +713,11 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
             </motion.div>
 
             <motion.div
+              initial={initialVariant}
+              whileInView="visible"
+              viewport={SCROLL_VIEWPORT}
               variants={slideUpBlockVariants}
-              className="order-1 lg:order-2 lg:col-span-6"
+              className="order-1 min-w-0 lg:order-2 lg:col-span-6"
             >
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
                 {tr('Recovery & Focus Studio')}
@@ -737,19 +735,21 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               </p>
             </motion.div>
           </div>
-        </motion.section>
+        </section>
 
         {/* Sleek Tactile 3D Post-APK Setup Console */}
-        <motion.section
-          initial={initialVariant}
-          whileInView="visible"
-          viewport={SCROLL_VIEWPORT}
-          variants={sectionContainerVariants}
+        <section
           aria-labelledby="post-apk-admin-setup-heading"
           className="border-t border-slate-200/80 py-12 sm:py-16 lg:py-20 dark:border-white/10"
         >
           <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-5">
-            <motion.div variants={slideUpBlockVariants} className="max-w-2xl">
+            <motion.div
+              initial={initialVariant}
+              whileInView="visible"
+              viewport={SCROLL_VIEWPORT}
+              variants={slideUpBlockVariants}
+              className="max-w-2xl"
+            >
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
                 {tr('Post-APK Setup')}
               </p>
@@ -757,7 +757,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 id="post-apk-admin-setup-heading"
                 className="font-display mt-2 text-[24px] font-bold tracking-tight text-slate-900 dark:text-white sm:text-[32px]"
               >
-                {tr('Activate Device Owner or Device Admin')}
+                {tr('Activate Device Owner')}
               </h2>
             </motion.div>
 
@@ -886,19 +886,21 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               )}
             </div>
           </div>
-        </motion.section>
+        </section>
 
         {/* Competitive Completeness Matrix */}
-        <motion.section
-          initial={initialVariant}
-          whileInView="visible"
-          viewport={SCROLL_VIEWPORT}
-          variants={sectionContainerVariants}
+        <section
           aria-labelledby="comparison-matrix-heading"
           className="border-t border-slate-200/80 py-12 sm:py-16 lg:py-20 dark:border-white/10"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
-            <motion.div variants={slideUpBlockVariants} className="max-w-2xl">
+            <motion.div
+              initial={initialVariant}
+              whileInView="visible"
+              viewport={SCROLL_VIEWPORT}
+              variants={slideUpBlockVariants}
+              className="max-w-2xl"
+            >
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
                 {tr('Competitive Completeness')}
               </p>
@@ -1020,14 +1022,10 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               </table>
             </div>
           </div>
-        </motion.section>
+        </section>
 
         {/* Architecture Guarantees & FAQ */}
-        <motion.section
-          initial={initialVariant}
-          whileInView="visible"
-          viewport={SCROLL_VIEWPORT}
-          variants={sectionContainerVariants}
+        <section
           aria-labelledby="faq-guarantees-heading"
           className="border-t border-slate-200/80 py-12 sm:py-16 lg:py-20 dark:border-white/10"
         >
@@ -1038,7 +1036,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
             >
               {tr('Architecture guarantees & everyday safety')}
             </h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 {
                   title: tr('Offline-First Lock Enforcement'),
@@ -1059,7 +1057,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                   ),
                 },
               ].map((card) => (
-                <div key={card.title} className="surface p-5 space-y-2">
+                <div key={card.title} className="surface min-w-0 p-5 space-y-2">
                   <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                     {card.title}
                   </h3>
@@ -1070,21 +1068,23 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               ))}
             </div>
           </div>
-        </motion.section>
+        </section>
 
         {/* Chapter 04: PC-to-Phone Sync via Email or Google */}
-        <motion.section
-          initial={initialVariant}
-          whileInView="visible"
-          viewport={SCROLL_VIEWPORT}
-          variants={sectionContainerVariants}
+        <section
           aria-labelledby="chapter-sync-heading"
           className="border-t border-slate-200/80 py-12 sm:py-16 lg:py-20 dark:border-white/10"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <motion.div variants={slideUpCardVariants} className="surface p-5 sm:p-8 lg:p-10">
-              <div className="grid items-center gap-8 lg:grid-cols-12">
-                <motion.div variants={slideUpBlockVariants} className="lg:col-span-7">
+            <motion.div
+              initial={initialVariant}
+              whileInView="visible"
+              viewport={SCROLL_VIEWPORT}
+              variants={slideUpCardVariants}
+              className="surface w-full min-w-0 p-5 sm:p-8 lg:p-10"
+            >
+              <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+                <motion.div variants={slideUpBlockVariants} className="min-w-0 lg:col-span-7">
                   <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
                     04 · {tr('Email & Google Cloud Sync')}
                   </p>
@@ -1124,7 +1124,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
 
                 <motion.div
                   variants={gridContainerVariants}
-                  className="grid gap-3 sm:grid-cols-2 lg:col-span-5"
+                  className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-5"
                 >
                   {[
                     {
@@ -1151,7 +1151,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                     <motion.div
                       key={title}
                       variants={slideUpCardVariants}
-                      className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]"
+                      className="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]"
                     >
                       <Icon className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                       <h3 className="font-display mt-2.5 text-sm font-bold text-slate-900 dark:text-white">
@@ -1166,17 +1166,17 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               </div>
             </motion.div>
           </div>
-        </motion.section>
+        </section>
 
         {/* Permanent Lockdown Warning */}
-        <motion.section
-          initial={initialVariant}
-          whileInView="visible"
-          viewport={SCROLL_VIEWPORT}
-          variants={slideUpCardVariants}
-          className="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-6"
-        >
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-4 dark:border-amber-500/25 dark:bg-amber-500/[0.07]">
+        <section className="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-6">
+          <motion.div
+            initial={initialVariant}
+            whileInView="visible"
+            viewport={SCROLL_VIEWPORT}
+            variants={slideUpCardVariants}
+            className="flex items-start gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-4 dark:border-amber-500/25 dark:bg-amber-500/[0.07]"
+          >
             <AlertTriangle
               className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400"
               aria-hidden="true"
@@ -1189,8 +1189,8 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 {t('notice.body')}
               </p>
             </div>
-          </div>
-        </motion.section>
+          </motion.div>
+        </section>
       </main>
 
       <LegalFooter />

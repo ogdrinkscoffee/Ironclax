@@ -1201,12 +1201,8 @@ export const panelAr: Record<string, string> = {
   'Write a reflection before saving.': 'اكتب تأمل قبل ما تحفظ.',
   'Enter a domain or URL.': 'اكتب نطاق أو رابط.',
 
-  // Post-APK Device Admin & Device Owner Setup Guide (WelcomeScrollPage & AdbProvisioningView)
+  // Post-APK Device Owner Setup Guide (WelcomeScrollPage & AdbProvisioningView)
   'Post-APK Setup Guide': 'دليل الإعداد بعد تثبيت التطبيق',
-  'How to set up Device Admin or Device Owner after installing the APK':
-    'إزاي تفعّل مسؤول الجهاز أو مالك الجهاز بعد تثبيت ملف APK',
-  'Use only your phone with Wireless Debugging (LADB or Shizuku) or connect a PC over USB. Basic Device Admin takes one tap inside the app, while full Device Owner enables complete tamper immunity.':
-    'استخدم موبايلك لوحده عبر تصحيح الأخطاء اللاسلكي (LADB أو Shizuku) أو وصّل الكمبيوتر بكابل USB. مسؤول الجهاز الأساسي بيتفعّل بضغطة واحدة جوه التطبيق، ومالك الجهاز الكامل بيديك حماية شاملة ضد التلاعب.',
   'Phone-Only: Split-Screen LADB': 'الموبايل فقط: تقسيم الشاشة LADB',
   'Phone-Only: Shizuku': 'الموبايل فقط: Shizuku',
   'PC: USB ADB / WebUSB': 'الكمبيوتر: USB ADB / WebUSB',
@@ -1246,16 +1242,6 @@ export const panelAr: Record<string, string> = {
   'Approve the RSA debugging prompt on your phone screen and run the Device Owner command below:':
     'وافق على نافذة السماح بتصحيح USB (RSA) على شاشة الموبايل وبعدين نفّذ أمر مالك الجهاز اللي تحت:',
   'Copy PC ADB Device Owner command': 'نسخ أمر الكمبيوتر لتفعيل مالك الجهاز',
-  'Basic Device Admin vs. Full Device Owner': 'مسؤول الجهاز الأساسي مقابل مالك الجهاز الكامل',
-  'Basic Device Admin (1 Tap):': 'مسؤول الجهاز الأساسي (ضغطة واحدة):',
-  'Activate straight inside the app under Admin Settings -> Security or System without ADB or removing accounts. Protects against accidental uninstall.':
-    'بيتفعّل مباشرة من جوه التطبيق في إعدادات الإدارة ← الأمان أو النظام من غير ADB ومن غير مسح الحسابات، وبيمنع المسح السهل للتطبيق.',
-  'Full Device Owner (LADB / Shizuku / PC):': 'مالك الجهاز الكامل (LADB / Shizuku / الكمبيوتر):',
-  'Unlocks Safe Mode blocking, Force-Stop immunity, Hardware & USB locks, Family DNS enforcement, and full Kiosk Lock Task.':
-    'بيفتح حظر الوضع الآمن، ومنع الإيقاف الإجباري، وقفول العتاد والـ USB، وفرض Family DNS، وقفل الكشك الكامل.',
-  'Unlock or Remove Anytime': 'افتح أو شيل الصلاحية في أي وقت',
-  'Need to hand back control or uninstall cleanly? Open Admin Settings -> Security or System -> Remove Device Ownership (or Remove Basic Admin). Release Friction cooldowns are optional and can be set down to Instant (0m).':
-    'محتاج ترجع التحكم أو تمسح التطبيق بنظافة؟ افتح إعدادات الإدارة ← الأمان أو النظام ← إزالة ملكية الجهاز (أو إزالة مسؤول الجهاز الأساسي). مهلة الانتظار اختيارية وتقدر تخليها فوري (0 دقيقة).',
   'Opening the Android app for the first time also launches an interactive Welcome & 6-Step Setup Checklist that guides you directly through every step.':
     'أول مرة تفتح فيها تطبيق أندرويد هيظهرلك ترحيب تفاعلي وقائمة إعداد من 6 خطوات توجهك لكل خطوة مباشرة.',
   'Provision using only your phone (Wireless Debugging + LADB / Shizuku), 1-click browser WebUSB ADB, or the manual PC CLI steps below for':
@@ -1268,7 +1254,7 @@ export const panelAr: Record<string, string> = {
 
   // Concise 3D Post-APK Setup Console
   'Post-APK Setup': 'الإعداد بعد التثبيت',
-  'Activate Device Owner or Device Admin': 'تفعيل مالك الجهاز أو مسؤول الجهاز',
+  'Activate Device Owner': 'تفعيل مالك الجهاز',
   'PC USB Method': 'طريقة كابل USB من الكمبيوتر',
   'Phone-Only (No PC)': 'بالموبايل فقط (بدون كمبيوتر)',
   'Setup method': 'طريقة الإعداد',

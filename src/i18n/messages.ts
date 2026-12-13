@@ -71,7 +71,7 @@ const en = {
     'Restricts the device strictly to the essential apps and tools you approve, turning your smartphone into a pure utility device.',
   'features.tamper.title': 'Tamper & Bypass Proof',
   'features.tamper.body':
-    'Prevents uninstalling the APK, disabling device admin/owner permissions, sideloading blocked apps, or escaping via Safe Mode.',
+    'Prevents uninstalling the APK, disabling Device Owner permissions, sideloading blocked apps, or escaping via Safe Mode.',
   'features.willpower.title': 'No Willpower Needed',
   'features.willpower.body':
     'Set your rules once and lock them in. Once active, there is no “off” switch or moment-of-weakness override.',
@@ -147,7 +147,7 @@ const ar: Record<MessageKey, string> = {
     'بيحصر الموبايل في التطبيقات والأدوات اللي توافق عليها بس، فيبقى الموبايل أداة نافعة على الآخر.',
   'features.tamper.title': 'صعب تتجاوزه أو تعبث فيه',
   'features.tamper.body':
-    'بيمنع شيل التطبيق، أو تعطيل صلاحيات مدير/مالك الجهاز، أو تسطيب تطبيقات مقفولة، أو الهروب من الوضع الآمن.',
+    'بيمنع شيل التطبيق، أو تعطيل صلاحيات مالك الجهاز، أو تسطيب تطبيقات مقفولة، أو الهروب من الوضع الآمن.',
   'features.willpower.title': 'مش محتاج إرادة',
   'features.willpower.body':
     'ظبط قواعدك مرة واحدة واقفلها. بعد ما يشتغل مفيش زرار إيقاف ولا لحظة ضعف تعدي منها.',

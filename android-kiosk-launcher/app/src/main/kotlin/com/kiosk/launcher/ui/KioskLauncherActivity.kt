@@ -505,6 +505,12 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (com.kiosk.launcher.admin.KioskEmergencyResetter.shouldPerformEmergencyReset(this, prefs)) {
+            com.kiosk.launcher.admin.KioskEmergencyResetter.performReset(this, prefs)
+        }
+        if (com.kiosk.launcher.admin.KioskEmergencyResetter.consumeAndLaunchUninstallIfPending(this, prefs)) {
+            return
+        }
         // Returning to Kiosk Home always ends any temporary System Settings admin unlock window.
         if (prefs.isAdminTemporarilyUnlocked()) {
             prefs.endTemporaryAdminWindow()

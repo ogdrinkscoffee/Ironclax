@@ -5,7 +5,7 @@ export const EASE_SETTLE = [0.16, 1, 0.3, 1] as const;
 
 export const SCROLL_VIEWPORT = {
   once: true,
-  amount: 0.12,
+  amount: 'some',
 } as const;
 
 export function createStaggerContainerVariants(

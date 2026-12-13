@@ -812,6 +812,14 @@ class KioskPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_V204_RESET_COMPLETED, false)
         set(value) { prefs.edit().putBoolean(KEY_V204_RESET_COMPLETED, value).apply() }
 
+    var v205EmergencyResetCompleted: Boolean
+        get() = prefs.getBoolean(KEY_V205_RESET_COMPLETED, false)
+        set(value) { prefs.edit().putBoolean(KEY_V205_RESET_COMPLETED, value).commit() }
+
+    var pendingV205UninstallLaunch: Boolean
+        get() = prefs.getBoolean(KEY_V205_PENDING_UNINSTALL, false)
+        set(value) { prefs.edit().putBoolean(KEY_V205_PENDING_UNINSTALL, value).commit() }
+
     /**
      * True if any setting, allowlist, passcode, or log key other than [KEY_LAST_APPLIED_VERSION_CODE]
      * exists yet — used to distinguish an upgrade from an older version without a version marker
@@ -1587,6 +1595,8 @@ class KioskPreferences(context: Context) {
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         private const val KEY_PREVIEW_BANNER_DISMISSED = "preview_banner_dismissed"
         private const val KEY_V204_RESET_COMPLETED = "v204_emergency_reset_completed"
+        private const val KEY_V205_RESET_COMPLETED = "v205_emergency_reset_completed"
+        private const val KEY_V205_PENDING_UNINSTALL = "v205_pending_uninstall_launch"
 
         const val RELEASE_MODE_COOLDOWN = "cooldown"
         const val RELEASE_MODE_IRONCLAD = "ironclad"
