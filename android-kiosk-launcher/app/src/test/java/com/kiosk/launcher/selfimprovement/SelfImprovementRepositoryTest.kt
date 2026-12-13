@@ -11,6 +11,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * JVM coverage for the persistence and analytics in [SelfImprovementRepository].
@@ -21,6 +22,7 @@ import org.robolectric.RobolectricTestRunner
  * and 30-day assertions exact instead of depending on when the suite happens to run.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class SelfImprovementRepositoryTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()

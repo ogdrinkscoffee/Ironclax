@@ -207,6 +207,14 @@ class KioskPreferences(context: Context) {
         get() = bool(KEY_HOLD_TO_REMOVE_APPS, true)
         set(value) = setBool(KEY_HOLD_TO_REMOVE_APPS, value)
 
+    var hasCompletedOnboarding: Boolean
+        get() = bool(KEY_ONBOARDING_COMPLETED, false)
+        set(value) = setBool(KEY_ONBOARDING_COMPLETED, value)
+
+    var previewSetupBannerDismissed: Boolean
+        get() = bool(KEY_PREVIEW_BANNER_DISMISSED, false)
+        set(value) = setBool(KEY_PREVIEW_BANNER_DISMISSED, value)
+
     var themeMode: String
         get() = com.kiosk.launcher.admin.AppearancePolicy.normalizeThemeMode(
             prefs.getString(KEY_THEME_MODE, com.kiosk.launcher.admin.AppearancePolicy.DEFAULT_THEME_MODE)
@@ -1572,6 +1580,8 @@ class KioskPreferences(context: Context) {
         private const val KEY_ANCHOR_WALL_MS = "monotonic_anchor_wall_ms"
         private const val KEY_ANCHOR_ELAPSED_MS = "monotonic_anchor_elapsed_ms"
         private const val KEY_AUDIT_EVENTS = "audit_events_json"
+        private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+        private const val KEY_PREVIEW_BANNER_DISMISSED = "preview_banner_dismissed"
 
         const val RELEASE_MODE_COOLDOWN = "cooldown"
         const val RELEASE_MODE_IRONCLAD = "ironclad"

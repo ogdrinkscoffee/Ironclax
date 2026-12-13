@@ -1133,8 +1133,8 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
             }}
             className="space-y-2 pb-4 border-b border-slate-200 dark:border-slate-800"
           >
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="flex-1 min-w-0 sm:min-w-[200px]">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-2.5">
+              <div className="sm:flex-1 min-w-0 sm:min-w-[200px]">
                 <label htmlFor="new-habit-title" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {tr("New Daily Habit")}
                 </label>
@@ -1151,7 +1151,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
                 />
               </div>
-              <div>
+              <div className="w-full sm:w-auto">
                 <label htmlFor="new-habit-cat" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   {tr("Category")}
                 </label>
@@ -1159,7 +1159,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                   id="new-habit-cat"
                   value={newHabitCat}
                   onChange={(e) => setNewHabitCat(e.target.value as HabitItem['category'])}
-                  className="h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="w-full sm:w-auto h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
                 >
                   <option value="Recovery">{tr("Recovery")}</option>
                   <option value="Discipline">{tr("Discipline")}</option>
@@ -1170,7 +1170,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               <button
                 type="submit"
                 disabled={!newHabitTitle.trim()}
-                className="h-10 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
+                className="min-h-10 w-full sm:w-auto px-4 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{tr("Add Habit")}</span>
@@ -1193,7 +1193,72 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               </p>
             </div>
           ) : (
-          <div className="overflow-x-auto">
+          <>
+          {/* Mobile Stacked Habit Cards */}
+          <div className="space-y-3 sm:hidden">
+            {habitsPagination.items.map((habit) => {
+              const streak = getHabitStreak(habit);
+              return (
+                <div
+                  key={habit.id}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3.5 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
+                        {tr(habit.title)}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+                        <span>{tr(habit.category)}</span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-1 font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                          <Flame className="w-3 h-3 text-amber-500" aria-hidden="true" />
+                          {streak} {pluralDays(streak)}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={tr('Delete habit {title}', { title: habit.title })}
+                      onClick={() => onDeleteHabit(habit.id)}
+                      className="min-h-10 min-w-10 shrink-0 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1">
+                    {recentDates.map((dateStr) => {
+                      const done = habit.completedDates.includes(dateStr);
+                      return (
+                        <div key={dateStr} className="flex flex-col items-center gap-1">
+                          <span className="font-mono text-[9px] tabular-nums text-slate-500 dark:text-slate-400">
+                            {dateStr.slice(5)}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={tr('Mark {title} for {date}', { title: habit.title, date: dateStr })}
+                            aria-pressed={done}
+                            onClick={() => onToggleHabitDate(habit.id, dateStr)}
+                            className={`min-h-10 w-full rounded-lg border inline-flex items-center justify-center transition-colors ${
+                              done
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-transparent hover:border-sky-500'
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Tablet & Desktop Table */}
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-start border-collapse">
               <caption className="sr-only">{tr("Daily habits and 7-day completion tracker")}</caption>
               <thead>
@@ -1259,6 +1324,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               </tbody>
             </table>
           </div>
+          </>
           )}
           {habitsPagination.totalPages > 1 && (
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">

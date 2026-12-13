@@ -1076,7 +1076,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3">
                 <div>
                   <div className="text-xs font-medium text-slate-600 dark:text-slate-400">{tr("Clean Recovery Streak")}</div>
@@ -1107,7 +1107,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 md:col-span-2 space-y-2.5">
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 lg:col-span-2 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">{"\n                    "}{tr("Today's Habits (")}{selfImprovement.habits.filter((h) => h.completedDates.includes(today)).length}/
                     {selfImprovement.habits.length})
@@ -1684,11 +1684,11 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
 
                 {/* BlockP Shields & Family DNS */}
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
                     <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       {tr("Porn, In-App Browser & Family DNS Shields")}
                     </span>
-                    <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:flex-wrap items-center gap-2 w-full lg:w-auto">
                       {(
                         [
                           { id: 'cloudflare', label: '1.1.1.3 Family' },
@@ -1735,7 +1735,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     {SHIELD_TOGGLES.map((shield) => {
                       const active = effectiveKioskForReadout.blockerShields[shield.key];
                       return (
@@ -1803,7 +1803,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     {tr("Strong Admin Restrictions (UserManager)")}
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     {ADMIN_RESTRICTION_TOGGLES.map((item) => {
                       const active =
                         (effectiveKioskForReadout.adminRestrictions ?? DEFAULT_ADMIN_RESTRICTIONS)[item.key];
@@ -1858,7 +1858,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     {tr("Hardware & Anti-Tamper Lockdown")}
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     {HARDWARE_LOCK_TOGGLES.map((item) => {
                       const rawValue =
                         (effectiveKioskForReadout.hardwareLocks ?? DEFAULT_HARDWARE_LOCKS)[item.key];

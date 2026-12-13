@@ -55,8 +55,6 @@ class KioskDnsVpnService : VpnService() {
             .addRoute(LOCAL_DNS_SERVER, 32)
             .setMtu(1500)
 
-        runCatching { builder.addDisallowedApplication(packageName) }
-
         val pfd = runCatching { builder.establish() }.getOrNull()
         if (pfd == null) {
             running.set(false)

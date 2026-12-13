@@ -6,6 +6,7 @@ import {
   Ban,
   Check,
   Cloud,
+  Copy,
   Download,
   Fingerprint,
   Flame,
@@ -19,6 +20,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sun,
+  Terminal,
   ZapOff,
 } from 'lucide-react';
 import { APK_META_VARS } from '../generated/apkMeta';
@@ -74,12 +76,10 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
   const [appIconError, setAppIconError] = useState(false);
   const [heroImageError, setHeroImageError] = useState(false);
   const [heroPointer, setHeroPointer] = useState({ x: 0.5, y: 0.5 });
-  const [previewTab, setPreviewTab] = useState<'urge' | 'friction'>('urge');
-  const [selectedFrictionPreview, setSelectedFrictionPreview] = useState<
-    'cooldown' | 'ironclad' | 'partner_cosign' | 'schedule_wifi'
-  >('cooldown');
-  const [urgeTimerRunning, setUrgeTimerRunning] = useState(false);
-  const [urgeSecondsLeft, setUrgeSecondsLeft] = useState(60);
+  const [adminSetupMethod, setAdminSetupMethod] = useState<'ladb' | 'shizuku' | 'pc'>('ladb');
+  const [copiedSetupCmd, setCopiedSetupCmd] = useState<'shell' | 'pc' | null>(null);
+  const [setupCopyError, setSetupCopyError] = useState<string | null>(null);
+  const setupCopyTimerRef = useRef<number | null>(null);
 
   const { scrollYProgress } = useScroll();
   const progressScaleX = useSpring(scrollYProgress, {
@@ -117,16 +117,36 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
   }, [langMenuOpen]);
 
   useEffect(() => {
-    if (!urgeTimerRunning) return;
-    if (urgeSecondsLeft <= 0) {
-      setUrgeTimerRunning(false);
+    return () => {
+      if (setupCopyTimerRef.current !== null) {
+        window.clearTimeout(setupCopyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const shellOwnerCommand = 'dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver';
+  const pcOwnerCommand = 'adb shell dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver';
+
+  const handleCopySetupCommand = async (kind: 'shell' | 'pc', command: string) => {
+    setSetupCopyError(null);
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
+      setSetupCopyError(tr('Clipboard access is unavailable in this browser. Copy the command manually.'));
       return;
     }
-    const id = window.setInterval(() => {
-      setUrgeSecondsLeft((s) => (s > 0 ? s - 1 : 0));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [urgeTimerRunning, urgeSecondsLeft]);
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopiedSetupCmd(kind);
+      if (setupCopyTimerRef.current !== null) {
+        window.clearTimeout(setupCopyTimerRef.current);
+      }
+      setupCopyTimerRef.current = window.setTimeout(
+        () => setCopiedSetupCmd((prev) => (prev === kind ? null : prev)),
+        1800
+      );
+    } catch {
+      setSetupCopyError(tr('Clipboard permission denied. Select and copy the command manually.'));
+    }
+  };
 
   const initialVariant = shouldReduceMotion ? false : 'hidden';
 
@@ -140,11 +160,11 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
       </a>
 
       {/* Clean Single-Line Top Bar (Zero workspace section tabs) */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#070b11]/88">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-[#070b11]/88 relative">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
           <a
             href="#welcome-top"
-            className="font-display group inline-flex shrink items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-slate-900 sm:gap-2.5 sm:text-base dark:text-white min-w-0"
+            className="font-display group inline-flex shrink items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-slate-900 sm:gap-2.5 sm:text-base dark:text-white min-w-0 rounded-xl px-2 py-1 -ms-2 transition-colors hover:bg-slate-100/80 dark:hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#070b11] active:scale-[0.98]"
           >
             {!appIconError ? (
               <img
@@ -280,7 +300,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           <motion.div
             aria-hidden="true"
             style={{ scaleX: progressScaleX }}
-            className="h-[2px] w-full origin-left bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-600 rtl:origin-right"
+            className="absolute inset-x-0 bottom-0 h-[2px] origin-left bg-gradient-to-r from-sky-500 via-cyan-400 to-sky-600 rtl:origin-right pointer-events-none"
           />
         )}
       </header>
@@ -289,7 +309,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
         {/* Opening Hero */}
         <section
           ref={heroRef}
-          className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-14 pt-10 sm:px-6 sm:pb-20 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_340px]"
+          className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-12 pt-8 sm:px-6 sm:pb-16 sm:pt-12 md:grid-cols-[minmax(0,1fr)_250px] lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-10 lg:pb-20 lg:pt-14"
         >
           <motion.div
             initial={initialVariant}
@@ -335,7 +355,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 </a>
                 <motion.p
                   variants={heroItemVariants}
-                  className="mx-0 mt-[15px] pl-[1px] text-center font-mono text-[11px] font-medium whitespace-nowrap text-slate-600 sm:text-start rtl:font-sans rtl:tracking-normal dark:text-slate-400"
+                  className="mx-0 mt-3 max-w-full text-center font-mono text-[11px] font-medium leading-relaxed text-slate-600 sm:text-start rtl:font-sans rtl:tracking-normal dark:text-slate-400"
                 >
                   {t('hero.meta', APK_META_VARS)}
                 </motion.p>
@@ -393,7 +413,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               }
             }}
             onPointerLeave={() => setHeroPointer({ x: 0.5, y: 0.5 })}
-            className="mx-auto w-full max-w-[340px]"
+            className="mx-auto w-full max-w-[240px] sm:max-w-[270px] md:max-w-full"
           >
             <div
               style={
@@ -719,192 +739,150 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           </div>
         </motion.section>
 
-        {/* Interactive Architecture & Friction Preview */}
+        {/* Sleek Tactile 3D Post-APK Setup Console */}
         <motion.section
           initial={initialVariant}
           whileInView="visible"
           viewport={SCROLL_VIEWPORT}
           variants={sectionContainerVariants}
-          aria-labelledby="interactive-preview-heading"
-          className="border-t border-slate-200/80 py-16 sm:py-20 dark:border-white/10"
+          aria-labelledby="post-apk-admin-setup-heading"
+          className="border-t border-slate-200/80 py-12 sm:py-16 lg:py-20 dark:border-white/10"
         >
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
-            <motion.div variants={slideUpBlockVariants} className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
-              <div className="max-w-2xl">
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
-                  {tr('Interactive Mechanics Preview')}
-                </p>
-                <h2
-                  id="interactive-preview-heading"
-                  className="font-display mt-2 text-[26px] font-bold tracking-tight text-slate-900 dark:text-white sm:text-[32px]"
-                >
-                  {tr('Test the urge-reset coach and release friction rules')}
-                </h2>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  aria-pressed={previewTab === 'urge'}
-                  onClick={() => setPreviewTab('urge')}
-                  className={`min-h-10 px-4 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap ${
-                    previewTab === 'urge'
-                      ? 'bg-sky-600 border-sky-600 text-white'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  {tr('60s Urge-Reset Coach')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={previewTab === 'friction'}
-                  onClick={() => setPreviewTab('friction')}
-                  className={`min-h-10 px-4 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap ${
-                    previewTab === 'friction'
-                      ? 'bg-sky-600 border-sky-600 text-white'
-                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
-                  }`}
-                >
-                  {tr('4 Release Friction Modes')}
-                </button>
-              </div>
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 space-y-5">
+            <motion.div variants={slideUpBlockVariants} className="max-w-2xl">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
+                {tr('Post-APK Setup')}
+              </p>
+              <h2
+                id="post-apk-admin-setup-heading"
+                className="font-display mt-2 text-[24px] font-bold tracking-tight text-slate-900 dark:text-white sm:text-[32px]"
+              >
+                {tr('Activate Device Owner or Device Admin')}
+              </h2>
             </motion.div>
 
-            <div className="surface p-6 sm:p-8">
-              {previewTab === 'urge' ? (
-                <div className="grid gap-6 md:grid-cols-12 items-center">
-                  <div className="md:col-span-5 flex flex-col items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-50/80 p-6 dark:border-white/10 dark:bg-white/[0.03]">
-                    <div className="font-mono text-4xl font-bold tabular-nums text-slate-900 dark:text-white">
-                      {String(urgeSecondsLeft).padStart(2, '0')}s
-                    </div>
-                    <p className="mt-2 text-xs font-medium text-sky-700 dark:text-sky-400">
-                      {urgeSecondsLeft === 0
-                        ? tr('Reset Complete — Return Clean')
-                        : urgeSecondsLeft % 16 < 4
-                        ? tr('Inhale Slowly (4s)')
-                        : urgeSecondsLeft % 16 < 8
-                        ? tr('Hold Steady (4s)')
-                        : urgeSecondsLeft % 16 < 12
-                        ? tr('Exhale Long (4s)')
-                        : tr('Observe & Wait (4s)')}
-                    </p>
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (urgeSecondsLeft === 0) setUrgeSecondsLeft(60);
-                          setUrgeTimerRunning((r) => !r);
-                        }}
-                        className="btn-primary min-h-10 px-4 text-xs whitespace-nowrap"
-                      >
-                        {urgeTimerRunning
-                          ? tr('Pause Coach')
-                          : urgeSecondsLeft === 0
-                          ? tr('Restart 60s')
-                          : tr('Start 60s Reset')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUrgeTimerRunning(false);
-                          setUrgeSecondsLeft(60);
-                        }}
-                        className="btn-quiet min-h-10 px-3.5 text-xs whitespace-nowrap"
-                      >
-                        {tr('Reset')}
-                      </button>
-                    </div>
-                  </div>
-                  <div className="md:col-span-7 space-y-3">
-                    <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-                      {tr('Intercept impulses before another app or browser opens')}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                      {tr(
-                        'Whenever Ironclax OS blocks a short-form feed, WebView, or distraction domain on Android, it launches a full-screen Urge Reset overlay with box breathing, your saved Why I Started anchor, and a one-tap Return to Focus button.'
-                      )}
-                    </p>
-                    <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                      {tr('Android target: UrgeResetOverlayActivity · 4-4-4-4 breathing cadence')}
-                    </p>
-                  </div>
+            {/* 3D Interactive Device Console */}
+            <div className="console-3d-chassis p-4 sm:p-6 lg:p-7 space-y-5">
+              {/* Beveled Console Top Rail & 3-Way Tab Switcher */}
+              <div className="flex flex-col gap-3 border-b border-slate-200/80 pb-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <Smartphone className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                  <span>
+                    {adminSetupMethod === 'pc' ? tr('PC USB Method') : tr('Phone-Only (No PC)')}
+                  </span>
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap gap-2">
-                    {(
-                      [
-                        { id: 'cooldown', label: 'Cooldown (24h Default)' },
-                        { id: 'ironclad', label: 'Ironclad Lock' },
-                        { id: 'partner_cosign', label: 'Partner Co-Sign' },
-                        { id: 'schedule_wifi', label: 'Schedule / Trusted Wi-Fi' },
-                      ] as const
-                    ).map((opt) => (
+
+                <div
+                  role="tablist"
+                  aria-label={tr('Setup method')}
+                  className="grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200/90 bg-slate-200/70 p-1 shadow-inner sm:inline-grid sm:w-auto dark:border-white/10 dark:bg-black/45"
+                >
+                  {(
+                    [
+                      { id: 'ladb', label: 'LADB' },
+                      { id: 'shizuku', label: 'Shizuku' },
+                      { id: 'pc', label: 'PC USB' },
+                    ] as const
+                  ).map((tab) => {
+                    const active = adminSetupMethod === tab.id;
+                    return (
                       <button
-                        key={opt.id}
+                        key={tab.id}
                         type="button"
-                        aria-pressed={selectedFrictionPreview === opt.id}
-                        onClick={() => setSelectedFrictionPreview(opt.id)}
-                        className={`min-h-10 px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap ${
-                          selectedFrictionPreview === opt.id
-                            ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
-                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setAdminSetupMethod(tab.id)}
+                        className={`min-h-10 rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition-all sm:px-4 ${
+                          active
+                            ? 'border border-sky-500/40 bg-gradient-to-b from-sky-500 to-sky-700 text-white shadow-[0_1px_0_rgba(255,255,255,0.35)_inset,0_2px_0_#0369a1]'
+                            : 'border border-transparent text-slate-700 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-white/[0.06]'
                         }`}
                       >
-                        {tr(opt.label)}
+                        <span className="block truncate">{tr(tab.label)}</span>
                       </button>
-                    ))}
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-5 dark:border-white/10 dark:bg-white/[0.03] space-y-2">
-                    {selectedFrictionPreview === 'cooldown' && (
-                      <>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
-                          {tr('Time-Delayed Cooldown (24h Default · 5m to 30d)')}
-                        </div>
-                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                          {tr(
-                            'Weakening DNS, shields, or Device Owner starts a server-signed cooldown anchored to monotonic uptime on Android. You can cancel anytime to stay clean.'
-                          )}
-                        </p>
-                      </>
-                    )}
-                    {selectedFrictionPreview === 'ironclad' && (
-                      <>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
-                          {tr('Ironclad Mode (Zero Bypass Until Window Ends)')}
-                        </div>
-                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                          {tr(
-                            'Completely refuses shield weakening or Device Owner exit while active. Ideal for deep recovery blocks and exam sprints.'
-                          )}
-                        </p>
-                      </>
-                    )}
-                    {selectedFrictionPreview === 'partner_cosign' && (
-                      <>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
-                          {tr('Accountability Partner Co-Sign')}
-                        </div>
-                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                          {tr(
-                            'Requires a trusted partner code hash generated offline or on PC before any blocking shield can be relaxed.'
-                          )}
-                        </p>
-                      </>
-                    )}
-                    {selectedFrictionPreview === 'schedule_wifi' && (
-                      <>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
-                          {tr('Schedule Window + Trusted Wi-Fi SSID Gate')}
-                        </div>
-                        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                          {tr(
-                            'Blocks administrative changes during Quiet Hours and outside your configured home or office Wi-Fi SSIDs.'
-                          )}
-                        </p>
-                      </>
-                    )}
-                  </div>
+                    );
+                  })}
                 </div>
+              </div>
+
+              {/* Single-line Prerequisite */}
+              <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
+                {tr('Prerequisite: Temporarily remove Google/OEM accounts in Settings -> Accounts (re-add right after).')}
+              </p>
+
+              {/* 3 Ultra-Concise Scannable Step Tiles */}
+              <ol className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                {(adminSetupMethod === 'ladb'
+                  ? [
+                      tr('Enable Developer options & Wireless debugging.'),
+                      tr('Open Settings beside LADB in Split Screen.'),
+                      tr('Enter port + pairing code, then run below:'),
+                    ]
+                  : adminSetupMethod === 'shizuku'
+                  ? [
+                      tr('Enable Developer options & Wireless debugging.'),
+                      tr('Pair and start the Shizuku service.'),
+                      tr('Open a Shizuku shell and run below:'),
+                    ]
+                  : [
+                      tr('Enable USB debugging & connect to PC.'),
+                      tr('Use WebUSB after sign-in or platform-tools.'),
+                      tr('Approve RSA prompt and run below:'),
+                    ]
+                ).map((stepText, idx) => (
+                  <li
+                    key={stepText}
+                    className="flex items-start gap-3 rounded-xl border border-slate-200/85 bg-white/85 p-3.5 shadow-xs dark:border-white/[0.09] dark:bg-white/[0.04]"
+                  >
+                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-sky-200 bg-sky-50 font-mono text-[11px] font-bold tabular-nums text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
+                      {idx + 1}
+                    </span>
+                    <span className="text-xs font-medium leading-relaxed text-slate-800 dark:text-slate-200">
+                      {stepText}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+
+              {/* Recessed 3D Command Dock */}
+              <div className="console-3d-dock flex items-center gap-2 px-3.5 py-2.5">
+                <Terminal className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-xs text-slate-100">
+                  {adminSetupMethod === 'pc' ? pcOwnerCommand : shellOwnerCommand}
+                </code>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopySetupCommand(
+                      adminSetupMethod === 'pc' ? 'pc' : 'shell',
+                      adminSetupMethod === 'pc' ? pcOwnerCommand : shellOwnerCommand
+                    )
+                  }
+                  aria-label={
+                    adminSetupMethod === 'pc'
+                      ? tr('Copy PC ADB Device Owner command')
+                      : tr('Copy Device Owner shell command')
+                  }
+                  className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+                >
+                  {copiedSetupCmd === (adminSetupMethod === 'pc' ? 'pc' : 'shell') ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                      <span>{tr('Copied')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{tr('Copy')}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {setupCopyError && (
+                <p role="alert" className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                  {setupCopyError}
+                </p>
               )}
             </div>
           </div>
@@ -917,7 +895,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           viewport={SCROLL_VIEWPORT}
           variants={sectionContainerVariants}
           aria-labelledby="comparison-matrix-heading"
-          className="border-t border-slate-200/80 py-16 sm:py-20 dark:border-white/10"
+          className="border-t border-slate-200/80 py-12 sm:py-16 lg:py-20 dark:border-white/10"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
             <motion.div variants={slideUpBlockVariants} className="max-w-2xl">
@@ -926,22 +904,64 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               </p>
               <h2
                 id="comparison-matrix-heading"
-                className="font-display mt-2 text-[26px] font-bold tracking-tight text-slate-900 dark:text-white sm:text-[32px]"
+                className="font-display mt-2 text-[24px] font-bold tracking-tight text-slate-900 dark:text-white sm:text-[32px]"
               >
                 {tr('How Ironclax OS compares end-to-end')}
               </h2>
             </motion.div>
 
-            <div className="surface overflow-x-auto">
-              <table className="w-full min-w-[680px] text-start text-xs">
+            {/* Mobile Stacked Cards (Zero horizontal table overflow on phones) */}
+            <div className="space-y-3 sm:hidden">
+              {[
+                {
+                  cap: tr('Device Owner OS Lock + One UI Guard'),
+                  iron: tr('Full DPM + Clear Data/Safe Boot Lock'),
+                  others: `${tr('Cold Turkey / BlockerX')}: ${tr('Accessibility Only')} · ${tr('Opal / Jomo')}: ${tr('Screen Time API')}`,
+                },
+                {
+                  cap: tr('Release Friction & Monotonic Timer'),
+                  iron: tr('24h Cooldown + 4 Friction Modes'),
+                  others: `${tr('Brick')}: ${tr('Physical Tap Only')} · ${tr('OwnDroid / Test DPC')}: ${tr('Immediate Toggle')}`,
+                },
+                {
+                  cap: tr('Always-On Loopback DNS + In-App Guard'),
+                  iron: tr('VpnService + Aho-Corasick Accessibility'),
+                  others: `${tr('Cold Turkey / BlockerX')}: ${tr('Browser / Accessibility')} · ${tr('Brick')}: ${tr('App Limits Only')}`,
+                },
+                {
+                  cap: tr('Safe Browser Setup (WebUSB ADB)'),
+                  iron: tr('Built-In Step Wizard + Clean Exit'),
+                  others: `${tr('Opal / Jomo')}: ${tr('App Store Only')} · ${tr('OwnDroid / Test DPC')}: ${tr('Manual CLI adb')}`,
+                },
+                {
+                  cap: tr('Minimalist Launcher + Recovery Studio'),
+                  iron: tr('Monochrome Home + Streaks + Urge Reset'),
+                  others: `${tr('Cold Turkey / BlockerX')}: ${tr('Blocker Only')} · ${tr('Brick')}: ${tr('Minimalist Mode')}`,
+                },
+              ].map((item) => (
+                <div key={item.cap} className="surface p-4 space-y-2 text-xs">
+                  <div className="font-bold text-slate-900 dark:text-white">{item.cap}</div>
+                  <div className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    Ironclax OS: {item.iron}
+                  </div>
+                  <div className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                    {item.others}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Tablet & Desktop Table */}
+            <div className="surface hidden sm:block overflow-x-auto">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-400">
-                    <th className="p-3.5 font-semibold text-start">{tr('Capability')}</th>
-                    <th className="p-3.5 font-bold text-sky-700 dark:text-sky-300 text-start">Ironclax OS</th>
-                    <th className="p-3.5 font-semibold text-start">{tr('Cold Turkey / BlockerX')}</th>
-                    <th className="p-3.5 font-semibold text-start">{tr('Opal / Jomo')}</th>
-                    <th className="p-3.5 font-semibold text-start">{tr('Brick')}</th>
-                    <th className="p-3.5 font-semibold text-start">{tr('OwnDroid / Test DPC')}</th>
+                    <th className="p-3 lg:p-3.5 font-semibold text-start">{tr('Capability')}</th>
+                    <th className="p-3 lg:p-3.5 font-bold text-sky-700 dark:text-sky-300 text-start">Ironclax OS</th>
+                    <th className="p-3 lg:p-3.5 font-semibold text-start">{tr('Cold Turkey / BlockerX')}</th>
+                    <th className="p-3 lg:p-3.5 font-semibold text-start">{tr('Opal / Jomo')}</th>
+                    <th className="p-3 lg:p-3.5 font-semibold text-start">{tr('Brick')}</th>
+                    <th className="p-3 lg:p-3.5 font-semibold text-start">{tr('OwnDroid / Test DPC')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
@@ -988,12 +1008,12 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                     ],
                   ].map((row) => (
                     <tr key={row[0]} className="text-slate-700 dark:text-slate-300">
-                      <td className="p-3.5 font-semibold text-slate-900 dark:text-white">{row[0]}</td>
-                      <td className="p-3.5 font-semibold text-emerald-700 dark:text-emerald-400">{row[1]}</td>
-                      <td className="p-3.5">{row[2]}</td>
-                      <td className="p-3.5">{row[3]}</td>
-                      <td className="p-3.5">{row[4]}</td>
-                      <td className="p-3.5">{row[5]}</td>
+                      <td className="p-3 lg:p-3.5 font-semibold text-slate-900 dark:text-white">{row[0]}</td>
+                      <td className="p-3 lg:p-3.5 font-semibold text-emerald-700 dark:text-emerald-400">{row[1]}</td>
+                      <td className="p-3 lg:p-3.5">{row[2]}</td>
+                      <td className="p-3 lg:p-3.5">{row[3]}</td>
+                      <td className="p-3 lg:p-3.5">{row[4]}</td>
+                      <td className="p-3 lg:p-3.5">{row[5]}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1009,16 +1029,16 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           viewport={SCROLL_VIEWPORT}
           variants={sectionContainerVariants}
           aria-labelledby="faq-guarantees-heading"
-          className="border-t border-slate-200/80 py-16 sm:py-20 dark:border-white/10"
+          className="border-t border-slate-200/80 py-12 sm:py-16 lg:py-20 dark:border-white/10"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
             <h2
               id="faq-guarantees-heading"
-              className="font-display text-[24px] font-bold tracking-tight text-slate-900 dark:text-white"
+              className="font-display text-[22px] sm:text-[24px] font-bold tracking-tight text-slate-900 dark:text-white"
             >
               {tr('Architecture guarantees & everyday safety')}
             </h2>
-            <div className="grid gap-5 md:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 {
                   title: tr('Offline-First Lock Enforcement'),
@@ -1059,10 +1079,10 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           viewport={SCROLL_VIEWPORT}
           variants={sectionContainerVariants}
           aria-labelledby="chapter-sync-heading"
-          className="border-t border-slate-200/80 py-16 sm:py-22 dark:border-white/10"
+          className="border-t border-slate-200/80 py-12 sm:py-16 lg:py-20 dark:border-white/10"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <motion.div variants={slideUpCardVariants} className="surface p-6 sm:p-10">
+            <motion.div variants={slideUpCardVariants} className="surface p-5 sm:p-8 lg:p-10">
               <div className="grid items-center gap-8 lg:grid-cols-12">
                 <motion.div variants={slideUpBlockVariants} className="lg:col-span-7">
                   <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import com.kiosk.launcher.data.DirectBootPolicyMirror
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.service.ScreenLockService
 import com.kiosk.launcher.sync.CloudSyncManager
@@ -49,6 +50,7 @@ object KioskAppDataResetter {
         if (versionCode > 0) {
             prefs.setLastAppliedVersionCodeNow(versionCode)
         }
+        DirectBootPolicyMirror.syncFromPrefs(context, prefs)
 
         runCatching { ScreenLockService.sync(context) }
         runCatching { AppearanceController.applyAll(prefs) }

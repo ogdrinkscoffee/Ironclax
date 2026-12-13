@@ -15,6 +15,13 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  *,
+  *::before,
+  *::after {
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -131,6 +138,32 @@
     box-shadow:
       0 1px 3px 0 rgb(0 0 0 / 0.45) inset,
       0 1px 0 0 rgb(255 255 255 / 0.04);
+  }
+
+  /* Tactile 3D hardware-inspired device setup console */
+  .console-3d-chassis {
+    @apply relative overflow-hidden rounded-2xl border border-slate-300/85 bg-gradient-to-b from-white via-slate-50/90 to-slate-100/90 dark:border-white/[0.14] dark:from-[#162030] dark:via-[#101824] dark:to-[#0a1019];
+    transform: perspective(1200px);
+    box-shadow:
+      0 1px 0 0 rgb(255 255 255 / 0.95) inset,
+      0 -2px 0 0 rgb(203 213 225 / 0.65) inset,
+      0 18px 36px -14px rgb(15 23 42 / 0.16),
+      0 4px 10px -2px rgb(15 23 42 / 0.08);
+  }
+
+  html.dark .console-3d-chassis {
+    box-shadow:
+      0 1px 0 0 rgb(255 255 255 / 0.14) inset,
+      0 -2px 0 0 rgb(2 6 23 / 0.85) inset,
+      0 22px 44px -14px rgb(0 0 0 / 0.78),
+      0 6px 14px -3px rgb(2 132 199 / 0.14);
+  }
+
+  .console-3d-dock {
+    @apply rounded-xl border border-slate-800/90 bg-gradient-to-b from-[#0b1220] to-[#060a12] text-slate-100 dark:border-white/[0.14] dark:from-[#070b12] dark:to-[#04070c];
+    box-shadow:
+      0 2px 6px 0 rgb(0 0 0 / 0.55) inset,
+      0 1px 0 0 rgb(255 255 255 / 0.08);
   }
 
   .spatial-tilt {

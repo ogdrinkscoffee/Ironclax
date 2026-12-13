@@ -11,7 +11,6 @@ import {
   Lock,
   RefreshCw,
   RotateCcw,
-  ShieldAlert,
   ShieldCheck,
   Smartphone,
   Timer,
@@ -373,7 +372,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
       <div
         role="tablist"
         aria-label={tr("Policy groups")}
-        className="relative flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-white/10 dark:bg-white/[0.04]"
+        className="relative grid grid-cols-2 sm:flex sm:max-w-full sm:flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-white/10 dark:bg-white/[0.04]"
       >
         {POLICY_SECTIONS.map((tab) => {
           const active = policySection === tab.id;
@@ -387,7 +386,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
               whileTap={{ scale: 0.96 }}
               transition={{ duration: 0.12, ease: EASE_SETTLE }}
               onClick={() => setPolicySection(tab.id)}
-              className={`relative min-h-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${
+              className={`relative min-h-10 inline-flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-2 text-xs sm:text-[13px] font-medium transition-colors ${
                 active
                   ? 'text-slate-900 dark:text-white'
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -402,7 +401,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 />
               )}
               <Icon className="relative z-10 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="relative z-10">{tr(tab.label)}</span>
+              <span className="relative z-10 truncate">{tr(tab.label)}</span>
             </motion.button>
           );
         })}
@@ -576,7 +575,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 : tr('Custom policy')}
             </span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5" data-testid="quick-protection-profiles">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" data-testid="quick-protection-profiles">
             {(['work', 'study', 'deep_detox'] as const).map((profileId) => {
               const preset = PROTECTION_PROFILES[profileId];
               const isSelected = state.activeProfile === profileId;
@@ -695,7 +694,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
           </div>
 
           {(onToggleVpnDns || onToggleEssentialUtilityExemptions || onToggleMonochromeLauncher) && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2">
               {onToggleVpnDns && (
                 <button
                   type="button"
@@ -1234,7 +1233,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
             {state.tamperWarningsCount ?? tamperEvents.length}{" "}{tr("Tamper Warnings")}{"\n          "}</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
           <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80">
             <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("Escalation Status")}</div>
             <div

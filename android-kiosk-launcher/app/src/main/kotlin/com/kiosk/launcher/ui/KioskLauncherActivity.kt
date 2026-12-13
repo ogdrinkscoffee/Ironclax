@@ -80,6 +80,9 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var detoxBannerTitle: TextView
     private lateinit var detoxBannerCountdown: TextView
     private lateinit var detoxPreviewDismiss: Button
+    private lateinit var previewSetupBanner: View
+    private lateinit var previewSetupActionButton: MaterialButton
+    private lateinit var previewSetupDismissButton: MaterialButton
     private lateinit var streakValue: TextView
     private lateinit var streakMeta: TextView
     private lateinit var appCount: TextView
@@ -100,6 +103,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     private var lastLoadedApps: List<AppEntry> = emptyList()
     private var filterQuery: String = ""
     private var hasAutoLaunchedMode = false
+    private var hasCheckedFirstRunOnboarding = false
     private var previewDetoxMode = false
 
     // 10-second steady hold-to-remove tracking for the main kiosk grid
@@ -129,6 +133,8 @@ class KioskLauncherActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hasAutoLaunchedMode = savedInstanceState?.getBoolean(STATE_AUTO_LAUNCHED_MODE, false) ?: false
+        hasCheckedFirstRunOnboarding =
+            savedInstanceState?.getBoolean(STATE_CHECKED_FIRST_RUN, false) ?: false
         prefs = KioskPreferences(this)
         policy = DevicePolicyHelper(this)
         apps = InstalledAppsRepository(this)
@@ -152,6 +158,16 @@ class KioskLauncherActivity : AppCompatActivity() {
         detoxBannerTitle = findViewById(R.id.detoxBannerTitle)
         detoxBannerCountdown = findViewById(R.id.detoxBannerCountdown)
         detoxPreviewDismiss = findViewById(R.id.detoxPreviewDismiss)
+        previewSetupBanner = findViewById(R.id.previewSetupBanner)
+        previewSetupActionButton = findViewById(R.id.previewSetupActionButton)
+        previewSetupDismissButton = findViewById(R.id.previewSetupDismissButton)
+        previewSetupActionButton.setOnClickListener {
+            startActivity(Intent(this, OnboardingChecklistActivity::class.java))
+        }
+        previewSetupDismissButton.setOnClickListener {
+            prefs.previewSetupBannerDismissed = true
+            renderPreviewSetupBanner()
+        }
         previewDetoxMode = intent?.getBooleanExtra(EXTRA_PREVIEW_DETOX, false) == true
         detoxPreviewDismiss.setOnClickListener {
             previewDetoxMode = false
@@ -476,6 +492,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_AUTO_LAUNCHED_MODE, hasAutoLaunchedMode)
+        outState.putBoolean(STATE_CHECKED_FIRST_RUN, hasCheckedFirstRunOnboarding)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -497,6 +514,19 @@ class KioskLauncherActivity : AppCompatActivity() {
         ScreenLockService.sync(this)
         renderAll()
         LockScreenController.onKioskVisible(this)
+        // Auto-launch Welcome + 6-Step Checklist once for first-time Preview Mode users.
+        if (!hasCheckedFirstRunOnboarding &&
+            !prefs.hasCompletedOnboarding &&
+            !policy.isDeviceOwner &&
+            !prefs.isPanicLocked() &&
+            !prefs.isDigitalDetoxActive()
+        ) {
+            hasCheckedFirstRunOnboarding = true
+            prefs.hasCompletedOnboarding = true
+            startActivity(Intent(this, OnboardingChecklistActivity::class.java))
+            return
+        }
+        hasCheckedFirstRunOnboarding = true
         // Idempotent: only enters when this is a device owner kiosk with no admin
         // unlock window open, and does nothing while lock task is already held.
         policy.enterLockTask(this)
@@ -570,10 +600,19 @@ class KioskLauncherActivity : AppCompatActivity() {
         renderAppearanceToggles()
         renderPanicBanner()
         renderDetoxBanner()
+        renderPreviewSetupBanner()
         renderStreak()
         renderApps()
         renderUpdateBanner()
         AppearanceController.applyGlobalTheme(this, prefs, findViewById(R.id.root))
+    }
+
+    private fun renderPreviewSetupBanner() {
+        val visible = !policy.isDeviceOwner &&
+            !prefs.previewSetupBannerDismissed &&
+            !prefs.isPanicLocked() &&
+            !prefs.isDigitalDetoxActive()
+        previewSetupBanner.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
     private fun renderDetoxBanner() {
@@ -1235,6 +1274,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PREVIEW_DETOX = "preview_detox"
         private const val STATE_AUTO_LAUNCHED_MODE = "auto_launched_mode"
+        private const val STATE_CHECKED_FIRST_RUN = "checked_first_run_onboarding"
 
         /** Launcher-side update check is quiet and rate-limited; Admin can force one. */
         private const val UPDATE_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L

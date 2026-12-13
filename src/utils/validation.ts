@@ -18,7 +18,6 @@ import type {
   CoolOffDelayMinutes,
   KioskState,
   PendingProtectionDisable,
-  ReleaseFrictionMode,
 } from './kioskEngine';
 import {
   RECOVERY_MILESTONES,

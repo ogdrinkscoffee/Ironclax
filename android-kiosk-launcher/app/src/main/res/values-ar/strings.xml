@@ -1029,8 +1029,8 @@
     <string name="release_mode_desc_ironclad">ممنوع التعديل أثناء القفل.</string>
     <string name="release_mode_desc_partner">يتطلب كود من شريك التعافي.</string>
     <string name="release_mode_desc_schedule_wifi">فك الحماية بجدول أو واي فاي.</string>
-    <string name="cooloff_delay_label">مدة المهلة</string>
-    <string name="cooloff_0m">0 د</string>
+    <string name="cooloff_delay_label">مهلة انتظار اختيارية</string>
+    <string name="cooloff_0m">فوري (0 د)</string>
     <string name="cooloff_12h">12 س</string>
     <string name="cooloff_24h">24 س</string>
     <string name="cooloff_3d">3 أيام</string>
@@ -1089,7 +1089,7 @@
     <string name="check_enable_dns_button">تفعيل DNS العائلي</string>
     <string name="check_step_owner_title">صلاحية مالك الجهاز</string>
     <string name="check_step_owner_ok">مالك الجهاز مفعّل.</string>
-    <string name="check_step_owner_missing">وصّل بالكمبيوتر للتفعيل.</string>
+    <string name="check_step_owner_missing">مش مفعّل لسه. استخدم دليل الهاتف فقط (تقسيم الشاشة + LADB/Shizuku) أو كمبيوتر ADB.</string>
     <string name="check_step_home_title">المشغّل الافتراضي</string>
     <string name="check_step_home_ok">المشغّل الافتراضي مفعّل.</string>
     <string name="check_step_home_missing">عيّن كشاشة رئيسية افتراضية.</string>
@@ -1130,4 +1130,58 @@
     <string name="slip_logged_toast">تم حفظ التأمل — الحماية مستمرة لليوم الأول</string>
     <string name="slip_history_heading">سجل التأملات السابقة</string>
     <string name="slip_history_entry_fmt">%1$s (كانت %2$d يوم) · %3$s</string>
+
+    <!-- Phone-Only & PC Device Owner Setup Guide + Unlock Controls -->
+    <string name="do_setup_open_guide_btn">دليل الإعداد (هاتف / كمبيوتر)</string>
+    <string name="do_setup_sheet_title">إعداد مالك الجهاز والمدير</string>
+    <string name="do_setup_sheet_subtitle">اختر الإعداد من الهاتف فقط (بدون كمبيوتر) أو عبر USB ADB لتفعيل أقصى حماية.</string>
+    <string name="do_setup_method_eyebrow">طريقة التفعيل</string>
+    <string name="do_setup_tab_ladb">هاتف (LADB)</string>
+    <string name="do_setup_tab_shizuku">هاتف (Shizuku)</string>
+    <string name="do_setup_tab_pc">كمبيوتر (ADB)</string>
+    <string name="do_setup_prereq_title">خطوة مطلوبة أولاً: إزالة الحسابات مؤقتاً</string>
+    <string name="do_setup_prereq_body">أندرويد يشترط عدم وجود حسابات Google أو سامسونج أو شاومي مسجلة أثناء تفعيل مالك الجهاز. امسحها مؤقتاً من الزر بالأسفل (ويمكنك تسجيل الدخول فور الانتهاء).</string>
+    <string name="do_setup_open_accounts">فتح الحسابات</string>
+    <string name="do_setup_open_dev">خيارات المطور</string>
+    <string name="do_setup_open_accounts_fallback">افتح الإعدادات ← الحسابات وكلمات المرور لإزالة الحسابات مؤقتاً.</string>
+    <string name="do_setup_dev_options_hint">فعّل خيارات المطور بالضغط 7 مرات على رقم الإصدار داخل حول الهاتف.</string>
+
+    <string name="do_setup_ladb_title">الهاتف فقط: تقسيم الشاشة + Wireless Debugging + LADB</string>
+    <string name="do_setup_ladb_steps">1. أزل حسابات Google مؤقتاً من الحسابات بالأعلى، ثم افتح خيارات المطور وشغّل تصحيح الأخطاء اللاسلكي (Wireless Debugging).\n2. افتح الإعدادات (إقران الجهاز برمز) وتطبيق LADB جنباً إلى جنب في وضع تقسيم الشاشة (تبديل التطبيقات بملء الشاشة يغير رقم المنفذ).\n3. انسخ رقم المنفذ (Port) ورمز الإقران (Pairing code) في LADB، وبعد اتصال الصدفة الصق وشغّل هذا الأمر:</string>
+    <string name="do_setup_shizuku_title">الهاتف فقط: Shizuku + طرفية محلية</string>
+    <string name="do_setup_shizuku_steps">1. أزل الحسابات مؤقتاً، افتح خيارات المطور، شغّل تصحيح الأخطاء اللاسلكي، وابدأ Shizuku بالإقران اللاسلكي.\n2. افتح تطبيق طرفية يدعم Shizuku (مثل aShell أو Termux مع rish).\n3. امنح الإذن لـ Shizuku عند الطلب، ثم نفّذ هذا الأمر:</string>
+    <string name="do_setup_pc_title">طريقة الكمبيوتر: USB ADB أو WebUSB</string>
+    <string name="do_setup_pc_steps">1. أزل حسابات Google مؤقتاً، فعّل تصحيح أخطاء USB من خيارات المطور، ووصّل كابل USB بالكمبيوتر.\n2. اقبل نافذة السماح بتصحيح USB على هاتفك، أو استخدم أداة WebUSB بضغطة واحدة في لوحة الويب.\n3. أو شغّل هذا الأمر من طرفية الكمبيوتر:</string>
+    <string name="do_setup_copy_shell_cmd">نسخ أمر الهاتف</string>
+    <string name="do_setup_copy_pc_cmd">نسخ أمر الكمبيوتر (ADB)</string>
+    <string name="do_setup_shell_copied">تم نسخ أمر الهاتف بنجاح</string>
+    <string name="do_setup_basic_admin_title">الفرق بين مدير الجهاز العادي ومالك الجهاز</string>
+    <string name="do_setup_basic_admin_body">زر "فعّل الإدارة" يمنح مدير جهاز عادي فقط (منع حذف سريع). القفل الكامل وفرض DNS وحماية الإيقاف الإجباري تحتاج مالك الجهاز عبر LADB أو Shizuku أو ADB.</string>
+    <string name="do_setup_manage_basic_admin">فتح إعدادات مدير الجهاز</string>
+
+    <string name="do_status_owner_active_title">مالك الجهاز مفعّل — الحماية الكاملة شغالة</string>
+    <string name="do_status_owner_active_desc">تقدر تفتح إعدادات النظام أو تشيل ملكية الجهاز من هنا مباشرة (مع احترام مهلة الانتظار الاختيارية — خليها فوري 0 د لو مش عايز انتظار).</string>
+    <string name="do_status_admin_only_title">مدير جهاز عادي فقط (مش مالك الجهاز)</string>
+    <string name="do_status_admin_only_desc">المدير العادي شغال. استخدم دليل الإعداد فوق لتفعيل مالك الجهاز من الهاتف فقط أو الكمبيوتر، أو شيله بضغطة واحدة تحت.</string>
+    <string name="do_status_preview_title">وضع المعاينة — مالك الجهاز غير مفعّل</string>
+    <string name="do_status_preview_desc">تقدر تستخدم الشاشة الرئيسية ومؤقت التركيز والثيمات والأيقونات دلوقتي. افتح دليل الإعداد فوق لتفعيل مالك الجهاز، وهتظهر أزرار الفك هنا.</string>
+    <string name="do_admin_remove_button">شيل مدير الجهاز العادي</string>
+    <string name="do_admin_remove_confirm_title">تشيل مدير الجهاز العادي؟</string>
+    <string name="do_admin_remove_confirm_body">ده هيعطّل صلاحية مدير الجهاز لـ Ironclax OS عشان تقدر تحذف التطبيق بشكل طبيعي بدون الدخول لإعدادات النظام.</string>
+    <string name="do_admin_remove_done">تمت إزالة مدير الجهاز العادي</string>
+    <string name="do_admin_remove_manual">عطّل Ironclax OS من الإعدادات ← الأمان ← تطبيقات إدارة الجهاز.</string>
+
+    <string name="cooldown_started_dialog_title">بدأت مهلة انتظار الفك</string>
+    <string name="cooldown_started_dialog_body_fmt">شغالة دلوقتي مهلة انتظار لـ "%1$s" (باقي %2$s).\n\nهتلاقي العداد ظاهر في الأمان وفي النظام، واضغط الزر تاني أول ما الوقت يخلص.\n\nلو عايز فك فوري بدون انتظار بعد كده، غيّر المهلة الاختيارية إلى "فوري (0 د)" من الأمان قبل القفل.</string>
+
+    <!-- First-Launch Welcome Guide & Home Preview Setup Banner -->
+    <string name="checklist_welcome_eyebrow">أهلاً بيك في IRONCLAX OS</string>
+    <string name="checklist_welcome_title">إزاي تبدأ خطوة بخطوة</string>
+    <string name="checklist_welcome_body">1. وضع المعاينة شغال: تقدر تستكشف الشاشة الرئيسية ومؤقت التركيز وإعدادات الإدارة دلوقتي (الرمز الافتراضي: 1234).\n\n2. تفعيل من الهاتف فقط أو الكمبيوتر: اضغط الخطوة الأولى تحت عشان دليل التفعيل بـ LADB (تقسيم الشاشة) أو Shizuku أو كمبيوتر.\n\n3. فك القفل متاح دايماً: تقدر تشيل ملكية الجهاز أو المدير من الإدارة ← الأمان أو النظام (وممكن تخلي المهلة فوري 0 د).</string>
+    <string name="checklist_skip_button">استخدم المعاينة دلوقتي</string>
+
+    <string name="preview_setup_banner_title">كمّل الإعداد (وضع المعاينة)</string>
+    <string name="preview_setup_banner_desc">شغال في وضع المعاينة. افتح فحص الجاهزية (6 خطوات) لتفعيل مالك الجهاز من الهاتف فقط أو الكمبيوتر. رمز الإدارة الافتراضي: 1234.</string>
+    <string name="preview_setup_open_btn">دليل الإعداد</string>
+    <string name="preview_setup_dismiss_btn">إخفاء</string>
 </resources>

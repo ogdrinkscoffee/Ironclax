@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/urgeRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/lock_bg_top"
+    android:clipToPadding="false"
     android:fillViewport="true">
 
     <LinearLayout
+        android:id="@+id/urgeContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:padding="24dp">
@@ -56,8 +60,8 @@
                 android:layout_width="168dp"
                 android:layout_height="168dp"
                 android:layout_gravity="center"
-                android:alpha="0.28"
-                android:background="@color/lock_accent" />
+                android:alpha="0.34"
+                android:background="@drawable/bg_breathing_halo" />
 
             <com.google.android.material.progressindicator.CircularProgressIndicator
                 android:id="@+id/urgeTimerProgress"

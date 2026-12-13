@@ -278,7 +278,7 @@
 
         <receiver
             android:name=".widget.StreakWidgetProvider"
-            android:exported="false"
+            android:exported="true"
             android:label="@string/widget_streak_eyebrow">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

@@ -706,6 +706,9 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                         .addOnSuccessListener { done(true, null) }
                         .addOnFailureListener { e -> done(false, e.message) }
                 } else {
+                    if (pendingDisable == null && snap.contains("pendingProtectionDisable")) {
+                        updatable["pendingProtectionDisable"] = FieldValue.delete()
+                    }
                     deviceRef.update(updatable)
                         .addOnSuccessListener { done(true, null) }
                         .addOnFailureListener { e -> done(false, e.message) }

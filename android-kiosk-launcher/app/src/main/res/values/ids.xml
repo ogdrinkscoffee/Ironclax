@@ -2,4 +2,6 @@
 <resources>
     <item name="action_move_tile_earlier" type="id" />
     <item name="action_move_tile_later" type="id" />
+    <item name="tag_count_up_animator" type="id" />
+    <item name="tag_equalizer_attached" type="id" />
 </resources>

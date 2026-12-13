@@ -46,11 +46,51 @@ class DevicePolicyHelper(context: Context) {
     val isDeviceOwner: Boolean
         get() = runCatching { dpm.isDeviceOwnerApp(appContext.packageName) }.getOrDefault(false)
 
+    val isProfileOwner: Boolean
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            runCatching { dpm.isProfileOwnerApp(appContext.packageName) }.getOrDefault(false)
+        } else false
+
     val isAdminActive: Boolean
         get() = runCatching { dpm.isAdminActive(admin) }.getOrDefault(false)
 
     /** Outcome of [relinquishDeviceOwner]. */
     enum class OwnershipRelease { NOT_OWNER, RELEASED, FAILED }
+
+    /**
+     * Clears Profile Owner (Work Profile Admin), Device Owner, and Active Device Admin,
+     * releasing restrictions and uninstall blocks.
+     */
+    fun clearProfileOwnerOrAdmin(): Boolean {
+        clearEnforcedState()
+        releaseUninstallBlocksNow()
+        runCatching { dpm.setUninstallBlocked(admin, appContext.packageName, false) }
+        runCatching { dpm.setLockTaskPackages(admin, emptyArray()) }
+        runCatching { dpm.clearPackagePersistentPreferredActivities(admin, appContext.packageName) }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && isProfileOwner) {
+            runCatching { dpm.clearProfileOwner(admin) }
+        }
+        if (isDeviceOwner) {
+            @Suppress("DEPRECATION")
+            runCatching { dpm.clearDeviceOwnerApp(appContext.packageName) }
+        }
+        if (isAdminActive) {
+            @Suppress("DEPRECATION")
+            runCatching { dpm.removeActiveAdmin(admin) }
+        }
+        prefs.kioskEnabled = false
+        DirectBootPolicyMirror.syncFromPrefs(appContext, prefs)
+        return !isAdminActive && !isProfileOwner && !isDeviceOwner
+    }
+
+    /**
+     * Deactivates basic Device Admin or Work Profile Admin when the app holds admin without full Device Owner.
+     */
+    fun removeBasicDeviceAdmin(): Boolean {
+        if (!isAdminActive || isDeviceOwner) return false
+        return clearProfileOwnerOrAdmin()
+    }
 
     fun applyPolicy() {
         // Keeps the window's alarm in step with its deadline, including on a cold start long
@@ -221,7 +261,7 @@ class DevicePolicyHelper(context: Context) {
         val vpnIntent = Intent(appContext, com.kiosk.launcher.service.KioskDnsVpnService::class.java)
         runCatching {
             if (enabled) {
-                dpm.setAlwaysOnVpnPackage(admin, appContext.packageName, true)
+                dpm.setAlwaysOnVpnPackage(admin, appContext.packageName, false)
                 if (android.net.VpnService.prepare(appContext) == null) {
                     appContext.startService(vpnIntent)
                 }
@@ -293,7 +333,10 @@ class DevicePolicyHelper(context: Context) {
     @Suppress("DEPRECATION")
     fun relinquishDeviceOwner(): OwnershipRelease {
         if (!isDeviceOwner) {
-            if (isAdminActive) runCatching { dpm.removeActiveAdmin(admin) }
+            if (isProfileOwner || isAdminActive) {
+                val released = clearProfileOwnerOrAdmin()
+                return if (released) OwnershipRelease.RELEASED else OwnershipRelease.FAILED
+            }
             return OwnershipRelease.NOT_OWNER
         }
 
@@ -308,6 +351,7 @@ class DevicePolicyHelper(context: Context) {
         if (isAdminActive) runCatching { dpm.removeActiveAdmin(admin) }
 
         prefs.kioskEnabled = false
+        DirectBootPolicyMirror.syncFromPrefs(appContext, prefs)
         val released = cleared && !isDeviceOwner
         prefs.logPolicy(
             appContext.getString(
@@ -703,6 +747,10 @@ class DevicePolicyHelper(context: Context) {
 
         const val PROVISION_COMMAND =
             "adb shell dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver"
+
+        /** Local shell command (for LADB / Shizuku / Termux where `adb shell` must be omitted). */
+        const val SHELL_PROVISION_COMMAND =
+            "dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver"
 
         const val PLAY_STORE_PACKAGE = "com.android.vending"
 

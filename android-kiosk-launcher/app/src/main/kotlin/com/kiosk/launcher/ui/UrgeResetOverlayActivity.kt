@@ -5,6 +5,8 @@ import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.CountDownTimer
@@ -13,11 +15,16 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.kiosk.launcher.R
+import com.kiosk.launcher.data.AppThemePalette
 import com.kiosk.launcher.data.KioskPreferences
+import com.kiosk.launcher.data.LockScreenConfig
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.sync.CloudSyncManager
 
@@ -50,6 +57,48 @@ class UrgeResetOverlayActivity : AppCompatActivity() {
         prefs = KioskPreferences(this)
         growthRepo = SelfImprovementRepository(this)
 
+        val root = findViewById<View>(R.id.urgeRoot)
+        val content = findViewById<View>(R.id.urgeContent)
+        applyResponsiveMaxWidth(content, R.dimen.launcher_max_content_width)
+
+        val theme = LockScreenConfig.LockTheme.fromId(prefs.lockTheme)
+        val accent = LockScreenConfig.LockAccent.fromId(prefs.lockAccent)
+        val accentColor = accent.colorArgb
+        val onAccentColor = LockScreenConfig.contrastingInkFor(accentColor)
+
+        window?.let { win ->
+            WindowCompat.setDecorFitsSystemWindows(win, false)
+            win.statusBarColor = Color.TRANSPARENT
+            win.navigationBarColor = Color.TRANSPARENT
+            WindowInsetsControllerCompat(win, win.decorView).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        }
+        val baseStart = content.paddingStart
+        val baseTop = content.paddingTop
+        val baseEnd = content.paddingEnd
+        val baseBottom = content.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            content.setPaddingRelative(
+                baseStart + bars.left,
+                baseTop + bars.top,
+                baseEnd + bars.right,
+                baseBottom + bars.bottom
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
+
+        root.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+        )
+
+        val eyebrow = findViewById<TextView>(R.id.urgeResetEyebrow)
         reasonText = findViewById(R.id.urgeResetReason)
         countdownText = findViewById(R.id.urgeCountdownText)
         breathingCue = findViewById(R.id.urgeBreathingCue)
@@ -59,6 +108,17 @@ class UrgeResetOverlayActivity : AppCompatActivity() {
         whyStartedText = findViewById(R.id.urgeWhyStartedText)
         victoryButton = findViewById(R.id.urgeVictoryButton)
         returnHomeButton = findViewById(R.id.urgeReturnHomeButton)
+
+        eyebrow.setTextColor(accentColor)
+        breathingCue.setTextColor(accentColor)
+        streakSummary.setTextColor(accentColor)
+        timerProgress.setIndicatorColor(accentColor)
+        victoryButton.backgroundTintList = ColorStateList.valueOf(accentColor)
+        victoryButton.setTextColor(onAccentColor)
+        returnHomeButton.backgroundTintList = ColorStateList.valueOf(0x1EFFFFFF)
+        returnHomeButton.setTextColor(Color.WHITE)
+        returnHomeButton.strokeWidth = dp(1)
+        returnHomeButton.strokeColor = ColorStateList.valueOf(0x40FFFFFF)
 
         val triggerReason = intent.getStringExtra(EXTRA_REASON)?.takeIf { it.isNotBlank() }
             ?: getString(R.string.urge_reset_default_reason)
@@ -71,9 +131,16 @@ class UrgeResetOverlayActivity : AppCompatActivity() {
         val why = growthRepo.whyIStarted.trim()
         whyStartedText.text = why.ifEmpty { getString(R.string.mindful_pause_why_default) }
 
-        breathingHalo.background = GradientDrawable().apply {
+        breathingHalo.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                AppThemePalette.withAlpha(accentColor, 0x66),
+                AppThemePalette.withAlpha(accentColor, 0x00)
+            )
+        ).apply {
             shape = GradientDrawable.OVAL
-            setColor(ContextCompat.getColor(this@UrgeResetOverlayActivity, R.color.lock_accent))
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = dp(84).toFloat()
         }
 
         victoryButton.setOnClickListener {
@@ -99,6 +166,7 @@ class UrgeResetOverlayActivity : AppCompatActivity() {
             }
         })
 
+        AppearanceController.applyButtonStyle(content, prefs.buttonStyle)
         startBreathingAnimation()
         startSixtySecondTimer()
     }

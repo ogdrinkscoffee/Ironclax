@@ -1200,5 +1200,311 @@ export const panelAr: Record<string, string> = {
   'Title cannot be empty.': 'العنوان مينفعش يكون فاضي.',
   'Write a reflection before saving.': 'اكتب تأمل قبل ما تحفظ.',
   'Enter a domain or URL.': 'اكتب نطاق أو رابط.',
+
+  // Post-APK Device Admin & Device Owner Setup Guide (WelcomeScrollPage & AdbProvisioningView)
+  'Post-APK Setup Guide': 'دليل الإعداد بعد تثبيت التطبيق',
+  'How to set up Device Admin or Device Owner after installing the APK':
+    'إزاي تفعّل مسؤول الجهاز أو مالك الجهاز بعد تثبيت ملف APK',
+  'Use only your phone with Wireless Debugging (LADB or Shizuku) or connect a PC over USB. Basic Device Admin takes one tap inside the app, while full Device Owner enables complete tamper immunity.':
+    'استخدم موبايلك لوحده عبر تصحيح الأخطاء اللاسلكي (LADB أو Shizuku) أو وصّل الكمبيوتر بكابل USB. مسؤول الجهاز الأساسي بيتفعّل بضغطة واحدة جوه التطبيق، ومالك الجهاز الكامل بيديك حماية شاملة ضد التلاعب.',
+  'Phone-Only: Split-Screen LADB': 'الموبايل فقط: تقسيم الشاشة LADB',
+  'Phone-Only: Shizuku': 'الموبايل فقط: Shizuku',
+  'PC: USB ADB / WebUSB': 'الكمبيوتر: USB ADB / WebUSB',
+  'Step 0 (Required for Device Owner): Temporarily remove accounts':
+    'الخطوة 0 (مطلوبة لمالك الجهاز): امسح الحسابات مؤقتًا',
+  'Open Android Settings -> Accounts (or Passwords & accounts) and remove Google, Samsung, or work accounts before running the Device Owner command. You can sign right back into all your accounts immediately after setup succeeds.':
+    'افتح إعدادات أندرويد ← الحسابات (أو كلمات المرور والحسابات) وشيل حسابات Google أو Samsung أو العمل مؤقتًا قبل تنفيذ أمر مالك الجهاز. وتقدر ترجع تسجل دخول في حساباتك فورًا بعد ما التفعيل ينجح.',
+  'Phone-Only Setup: Split-Screen Wireless Debugging + LADB':
+    'إعداد بالموبايل فقط: تصحيح لاسلكي بتقسيم الشاشة + LADB',
+  'Open Android Settings -> About phone and tap Build number 7 times to enable Developer options.':
+    'افتح إعدادات أندرويد ← حول الهاتف واضغط على رقم الإصدار (Build number) 7 مرات لتفعيل خيارات المطور.',
+  'Go into Developer options, turn on Wireless debugging, and open its sub-screen showing Pair device with pairing code.':
+    'ادخل خيارات المطور، فعّل تصحيح الأخطاء اللاسلكي (Wireless debugging)، وافتح صفحته اللي فيها «إقران الجهاز برمز الإقران».',
+  'Open LADB alongside Settings in Split Screen (or a floating window). Keeping Wireless debugging on-screen prevents Android from closing or rotating the pairing port.':
+    'افتح LADB جنب الإعدادات في وضع تقسيم الشاشة (أو نافذة عائمة). بقاء صفحة التصحيح اللاسلكي مفتوحة بيمنع أندرويد إنه يقفل أو يغيّر رقم البورت.',
+  'Copy the 5-digit pairing port and 6-digit pairing code into LADB, wait for the shell prompt, then run this command:':
+    'انقل رقم البورت (5 أرقام) ورمز الإقران (6 أرقام) جوه LADB، واستنى ظهور سطر الأوامر، وبعدين نفّذ الأمر ده:',
+  'Copy Device Owner shell command': 'نسخ أمر تفعيل مالك الجهاز',
+  'Inside the Android app, Settings -> Security or System -> Setup Device Owner (Phone-Only / PC) also gives you one-tap copy and direct Settings shortcuts.':
+    'جوه تطبيق أندرويد، هتلاقي في الإعدادات ← الأمان أو النظام ← إعداد مالك الجهاز (موبايل فقط / كمبيوتر) نسخ بضغطة واحدة واختصارات مباشرة للإعدادات.',
+  'Phone-Only Setup: Shizuku + Local Shell (No PC)':
+    'إعداد بالموبايل فقط: Shizuku + طرفية محلية (من غير كمبيوتر)',
+  'Install Shizuku and a compatible local shell app (such as aShell or Termux), then enable Developer options and Wireless debugging.':
+    'ثبّت Shizuku وتطبيق طرفية متوافق (زي aShell أو Termux)، وبعدين فعّل خيارات المطور وتصحيح الأخطاء اللاسلكي.',
+  'Tap Pair inside Shizuku, pair using the Wireless debugging notification code, and start the Shizuku service.':
+    'اضغط «إقران» جوه Shizuku، وأقرنه برمز إشعار التصحيح اللاسلكي، وبعدين شغّل خدمة Shizuku.',
+  'Open your Shizuku shell app, grant Shizuku access when prompted, and run the Device Owner command below:':
+    'افتح تطبيق الطرفية، ووافق على صلاحية Shizuku لما يطلبها، وبعدين نفّذ أمر مالك الجهاز اللي تحت:',
+  'Once you see "Success: Device owner set", re-add your accounts and follow the 6-Step Setup Checklist inside Ironclax OS.':
+    'أول ما تشوف «Success: Device owner set»، رجّع حساباتك واتّبع قائمة الإعداد من 6 خطوات جوه Ironclax OS.',
+  'PC Setup: 1-Click Browser WebUSB or ADB CLI':
+    'إعداد بالكمبيوتر: WebUSB بضغطة واحدة أو أوامر ADB',
+  'Enable USB debugging in Developer options and connect your phone to your computer with a data USB cable.':
+    'فعّل تصحيح أخطاء USB من خيارات المطور ووصّل موبايلك بالكمبيوتر بكابل USB بيدعم نقل البيانات.',
+  'Sign in to open the built-in 1-Click WebUSB ADB Provisioner in Chrome or Edge, or open a PC terminal with Android platform-tools.':
+    'سجّل دخول عشان تفتح أداة WebUSB المدمجة بضغطة واحدة في Chrome أو Edge، أو افتح الطرفية على الكمبيوتر جوه مجلد platform-tools.',
+  'Approve the RSA debugging prompt on your phone screen and run the Device Owner command below:':
+    'وافق على نافذة السماح بتصحيح USB (RSA) على شاشة الموبايل وبعدين نفّذ أمر مالك الجهاز اللي تحت:',
+  'Copy PC ADB Device Owner command': 'نسخ أمر الكمبيوتر لتفعيل مالك الجهاز',
+  'Basic Device Admin vs. Full Device Owner': 'مسؤول الجهاز الأساسي مقابل مالك الجهاز الكامل',
+  'Basic Device Admin (1 Tap):': 'مسؤول الجهاز الأساسي (ضغطة واحدة):',
+  'Activate straight inside the app under Admin Settings -> Security or System without ADB or removing accounts. Protects against accidental uninstall.':
+    'بيتفعّل مباشرة من جوه التطبيق في إعدادات الإدارة ← الأمان أو النظام من غير ADB ومن غير مسح الحسابات، وبيمنع المسح السهل للتطبيق.',
+  'Full Device Owner (LADB / Shizuku / PC):': 'مالك الجهاز الكامل (LADB / Shizuku / الكمبيوتر):',
+  'Unlocks Safe Mode blocking, Force-Stop immunity, Hardware & USB locks, Family DNS enforcement, and full Kiosk Lock Task.':
+    'بيفتح حظر الوضع الآمن، ومنع الإيقاف الإجباري، وقفول العتاد والـ USB، وفرض Family DNS، وقفل الكشك الكامل.',
+  'Unlock or Remove Anytime': 'افتح أو شيل الصلاحية في أي وقت',
+  'Need to hand back control or uninstall cleanly? Open Admin Settings -> Security or System -> Remove Device Ownership (or Remove Basic Admin). Release Friction cooldowns are optional and can be set down to Instant (0m).':
+    'محتاج ترجع التحكم أو تمسح التطبيق بنظافة؟ افتح إعدادات الإدارة ← الأمان أو النظام ← إزالة ملكية الجهاز (أو إزالة مسؤول الجهاز الأساسي). مهلة الانتظار اختيارية وتقدر تخليها فوري (0 دقيقة).',
+  'Opening the Android app for the first time also launches an interactive Welcome & 6-Step Setup Checklist that guides you directly through every step.':
+    'أول مرة تفتح فيها تطبيق أندرويد هيظهرلك ترحيب تفاعلي وقائمة إعداد من 6 خطوات توجهك لكل خطوة مباشرة.',
+  'Provision using only your phone (Wireless Debugging + LADB / Shizuku), 1-click browser WebUSB ADB, or the manual PC CLI steps below for':
+    'فعّل الصلاحية بموبايلك لوحده (تصحيح لاسلكي + LADB / Shizuku)، أو عبر WebUSB بضغطة واحدة من المتصفح، أو بأوامر الكمبيوتر اليدوية تحت لحزمة',
+  'Phone-Only Setup (No PC Required — Wireless Debugging + LADB / Shizuku)':
+    'الإعداد بالموبايل فقط (بدون كمبيوتر — تصحيح لاسلكي + LADB / Shizuku)',
+  'First remove Google/OEM accounts under Settings -> Accounts (you can sign back in after setup). Enable Developer options & Wireless debugging, open Settings beside LADB in Split Screen (or pair Shizuku + aShell), then run:':
+    'الأول شيل حسابات Google أو الشركة من الإعدادات ← الحسابات (وتقدر ترجعها بعد الإعداد). فعّل خيارات المطور والتصحيح اللاسلكي، وافتح الإعدادات جنب LADB في تقسيم الشاشة (أو اقرن Shizuku مع aShell)، وبعدين نفّذ:',
+  'Copy Phone-Only Device Owner shell command': 'نسخ أمر الشيل لتفعيل مالك الجهاز بالموبايل فقط',
+
+  // Concise 3D Post-APK Setup Console
+  'Post-APK Setup': 'الإعداد بعد التثبيت',
+  'Activate Device Owner or Device Admin': 'تفعيل مالك الجهاز أو مسؤول الجهاز',
+  'PC USB Method': 'طريقة كابل USB من الكمبيوتر',
+  'Phone-Only (No PC)': 'بالموبايل فقط (بدون كمبيوتر)',
+  'Setup method': 'طريقة الإعداد',
+  LADB: 'LADB',
+  Shizuku: 'Shizuku',
+  'PC USB': 'USB الكمبيوتر',
+  'Prerequisite: Temporarily remove Google/OEM accounts in Settings -> Accounts (re-add right after).':
+    'شرط مهم: شيل حسابات Google أو الشركة مؤقتًا من الإعدادات ← الحسابات (ورجّعها فورًا بعد الإعداد).',
+  'Enable Developer options & Wireless debugging.': 'فعّل خيارات المطور وتصحيح الأخطاء اللاسلكي.',
+  'Open Settings beside LADB in Split Screen.': 'افتح الإعدادات جنب LADB في وضع تقسيم الشاشة.',
+  'Enter port + pairing code, then run below:': 'اكتب رقم البورت ورمز الإقران، وبعدين نفّذ الأمر ده:',
+  'Pair and start the Shizuku service.': 'اقرن وشغّل خدمة Shizuku.',
+  'Open a Shizuku shell and run below:': 'افتح طرفية Shizuku ونفّذ الأمر ده:',
+  'Enable USB debugging & connect to PC.': 'فعّل تصحيح أخطاء USB ووصّل الموبايل بالكمبيوتر.',
+  'Use WebUSB after sign-in or platform-tools.': 'استخدم WebUSB بعد تسجيل الدخول أو أداة platform-tools.',
+  'Approve RSA prompt and run below:': 'وافق على رسالة RSA على الشاشة وبعدين نفّذ الأمر ده:',
+
+  // Competitive Completeness & Architecture Guarantees
+  'Competitive Completeness': 'المقارنة الكاملة',
+  'How Ironclax OS compares end-to-end': 'إزاي بيقارن Ironclax OS من الأول للآخر',
+  Capability: 'الميزة',
+  'Device Owner OS Lock + One UI Guard': 'قفل مالك الجهاز + حماية One UI',
+  'Full DPM + Clear Data/Safe Boot Lock': 'DPM كامل + منع مسح البيانات والوضع الآمن',
+  'Cold Turkey / BlockerX': 'Cold Turkey / BlockerX',
+  'Accessibility Only': 'صلاحية الوصول بس',
+  'Opal / Jomo': 'Opal / Jomo',
+  'Screen Time API': 'واجهة وقت الشاشة',
+  'Release Friction & Monotonic Timer': 'صعوبة الفك والمؤقت المحصّن',
+  '24h Cooldown + 4 Friction Modes': 'مهلة 24 ساعة + 4 أوضاع تقييد',
+  Brick: 'Brick',
+  'Physical Tap Only': 'لمس فيزيائي فقط',
+  'OwnDroid / Test DPC': 'OwnDroid / Test DPC',
+  'Immediate Toggle': 'تبديل فوري',
+  'Always-On Loopback DNS + In-App Guard': 'DNS محلي دائم + حارس جوه التطبيقات',
+  'VpnService + Aho-Corasick Accessibility': 'VpnService + فلترة Aho-Corasick',
+  'Browser / Accessibility': 'المتصفح / صلاحية الوصول',
+  'App Limits Only': 'حدود التطبيقات بس',
+  'Safe Browser Setup (WebUSB ADB)': 'إعداد آمن من المتصفح (WebUSB ADB)',
+  'Built-In Step Wizard + Clean Exit': 'معالج خطوات مدمج + خروج نظيف',
+  'App Store Only': 'متجر التطبيقات بس',
+  'Manual CLI adb': 'أوامر adb يدوية',
+  'Minimalist Launcher + Recovery Studio': 'مشغّل بسيط + استوديو التعافي',
+  'Monochrome Home + Streaks + Urge Reset': 'شاشة رئيسية أحادية + سلاسل + تهدية الرغبة',
+  'Blocker Only': 'حظر فقط',
+  'Minimalist Mode': 'الوضع البسيط',
+  'NFC + App Suspension': 'NFC + إيقاف التطبيقات',
+  'Manual Enterprise Flags': 'إعدادات مؤسسية يدوية',
+  'Timed Lock / Random Text': 'قفل مؤقت / نص عشوائي',
+  'Timeout Friction': 'تأخير مؤقت',
+  'DNS / Content': 'DNS / المحتوى',
+  'Private DNS Toggle': 'تبديل DNS الخاص',
+  'Play Store Only': 'متجر Play بس',
+  'Paired Hardware Tag': 'شريحة هاردوير مربوطة',
+  'Stats Only': 'إحصائيات بس',
+  None: 'لا يوجد',
+  'Architecture guarantees & everyday safety': 'ضمانات البنية والأمان اليومي',
+  'Offline-First Lock Enforcement': 'فرض القيود أوفلاين أولًا',
+  'All Device Owner rules, DNS blocklists, cooldown timers, and recovery habits run locally on Android even in airplane mode.':
+    'كل قواعد مالك الجهاز وقوائم حظر DNS ومؤقتات المهلة وعادات التعافي بتشتغل محليًا على أندرويد حتى في وضع الطيران.',
+  'Samsung One UI & Direct Boot Safe': 'آمن مع Samsung One UI وDirect Boot',
+  'Critical lock state mirrors into device-encrypted storage so protections apply immediately on LOCKED_BOOT_COMPLETED before PIN entry.':
+    'حالة القفل الأساسية بتتنسخ لتخزين مشفر على مستوى الجهاز عشان الحماية تبدأ فورًا مع LOCKED_BOOT_COMPLETED قبل فتح القفل.',
+  'Clean Guided Setup & Safe Exit': 'إعداد موجه وخروج آمن بنظافة',
+  'Provision from Chrome via WebUSB ADB in minutes, and remove Device Owner cleanly inside Admin Settings once your release condition passes.':
+    'فعّل الصلاحية من Chrome عبر WebUSB ADB في دقايق، وشيل مالك الجهاز بنظافة من إعدادات الإدارة أول ما شرط الفك يعدي.',
+
+  // WebUSB ADB Provisioning & Safe Exit
+  'Device Owner Provisioning & Safe Exit': 'تفعيل مالك الجهاز والخروج الآمن',
+  '1-Click Browser WebUSB ADB Provisioner': 'أداة تفعيل WebUSB ADB بضغطة واحدة من المتصفح',
+  'Automatically verifies accounts/users, binds Device Owner, grants Usage/Overlay permissions, and activates the Accessibility Guard directly over USB.':
+    'بيتأكد لوحده من الحسابات والمستخدمين، ويربط مالك الجهاز، ويدي صلاحيات الاستخدام والظهور فوق التطبيقات، ويشغّل حارس النوافذ عبر USB مباشرة.',
+  'Connecting...': 'بنتوصل...',
+  'Connect Phone via USB': 'وصّل الموبايل بـ USB',
+  Disconnect: 'افصل الاتصال',
+  'WebUSB is not supported in this browser or context. Use desktop Google Chrome or Microsoft Edge over HTTPS for 1-click USB provisioning, or copy the 4 manual ADB commands below.':
+    'WebUSB مش مدعوم في المتصفح أو الوضع ده. استخدم Google Chrome أو Microsoft Edge على الكمبيوتر عبر HTTPS للتفعيل بضغطة واحدة، أو انسخ أوامر ADB الأربعة اللي تحت.',
+  'Grant Usage Stats': 'اسمح بإحصائيات الاستخدام',
+  'Grant Draw Over Apps': 'اسمح بالظهور فوق التطبيقات',
+  'Activate Window Guard': 'فعّل حارس النوافذ',
+  'APK Installed': 'التطبيق متثبّت',
+  Yes: 'أيوه',
+  Missing: 'مش موجود',
+  'Blocking Accounts': 'حسابات مانعة للتفعيل',
+  'User Profiles': 'ملفات المستخدمين',
+  'Re-run Pre-Flight Check': 'أعد فحص ما قبل التفعيل',
+  'Running...': 'شغال...',
+  'Set Device Owner & Harden': 'فعّل مالك الجهاز وحصّن الحماية',
+  'Safe Exit (Remove Admin)': 'خروج آمن (إزالة الإدارة)',
+  'Safe Exit & Uninstall Recovery': 'الخروج الآمن ومسح التطبيق',
+  'To uninstall Ironclax OS cleanly without factory resetting, wait out your configured Release Friction cooldown inside Admin Settings -> Remove Device Ownership. It releases all UserManager restrictions, package uninstall blocks, and Home launcher pins before handing back control.':
+    'عشان تمسح Ironclax OS بنظافة من غير فورمات، استنى مهلة التبريد المتظبطة جوه إعدادات الإدارة ← إزالة ملكية الجهاز. هيفك كل قيود UserManager ومنع المسح وتثبيت الشاشة الرئيسية قبل ما يرجّعلك التحكم.',
+
+  // Device QR Modal & Auth & Quick Settings & Legal
+  'Device Enrollment QR Code': 'كود QR لربط الجهاز',
+  'Close modal': 'اقفل النافذة',
+  'Scan this QR code during Android setup to instantly provision policies, allowlists, and encryption keys.':
+    'امسح كود QR ده أثناء إعداد أندرويد عشان تطبّق السياسات والقوائم المسموحة ومفاتيح التشفير فورًا.',
+  'Copy Link': 'انسخ الرابط',
+  'Privacy Policy': 'سياسة الخصوصية',
+  'Terms & Licensing': 'الشروط والتراخيص',
+  'An account action is already in progress.': 'في إجراء حساب شغال بالفعل.',
+  'Quick Settings': 'الإعدادات السريعة',
+  Appearance: 'المظهر',
+
+  // Heartbeat, Release Friction & PC Remote Workspace
+  'Heartbeat: Awaiting phone': 'النبض: مستني اتصال الموبايل',
+  'Heartbeat: Online (<15s)': 'النبض: متصل (أقل من 15 ث)',
+  'Heartbeat: Online ({s}s ago)': 'النبض: متصل (من {s} ث)',
+  'Heartbeat: Idle ({m}m ago)': 'النبض: خامل (من {m} د)',
+  'Heartbeat: Offline ({m}m ago)': 'النبض: أوفلاين (من {m} د)',
+  'Too many invalid Admin PIN attempts. Wait {secs}s before retrying.':
+    'محاولات رمز إدارة غلط كتير. استنى {secs} ث قبل ما تجرب تاني.',
+  'Cooldown queued ({window}) before "{label}" can complete.':
+    'اتسجّلت مهلة تبريد ({window}) قبل ما «{label}» يكمل.',
+  'Server cooldown timer has not finished yet.': 'مؤقت مهلة التبريد على السيرفر لسه مخلصش.',
+  'Cooldown timer still has {s}s remaining.': 'لسه فاضل {s} ث في مؤقت مهلة التبريد.',
+  'Cooldown complete. Requested change applied cleanly.': 'مهلة التبريد خلصت. التغيير المطلوب اتطبّق بنظافة.',
+  'Strict Anti-Relapse Lock active ({m}m left) — "{label}" is blocked.':
+    'القفل الصارم ضد الانتكاسة شغال (فاضل {m} د) — «{label}» محظور.',
+  'Ironclad release mode is active: weakening shields is locked until switched out.':
+    'وضع القفل الفولاذي شغال: مينفعش تضعف الدروع غير لما تغيّر الوضع.',
+  'Partner Co-Sign mode requires your accountability partner approval code on the phone.':
+    'وضع موافقة الشريك محتاج كود موافقة شريك المساءلة على الموبايل.',
+  'Pending Unlock Request: {label}': 'طلب فك منتظر: {label}',
+  'Wait timer remaining: {m}m ({s}s)': 'الوقت الباقي من الانتظار: {m} د ({s} ث)',
+  'Cooldown elapsed — ready to apply or stay clean.': 'مهلة الانتظار خلصت — تقدر تطبّق التغيير أو تكمل نظيف.',
+  'Complete Unlock': 'كمّل الفك',
+  'Cancelled pending unlock — full protection kept active.': 'طلب الفك اتلغى — الحماية الكاملة فضلت شغالة.',
+  'Cancel Unlock Request (Stay Clean)': 'الغي طلب الفك (خليك نظيف)',
+  'Release Friction & Cooldown Window': 'صعوبة الفك ومهلة التبريد',
+  'Default is 24h Cooldown before weakening shields or Device Owner.':
+    'الافتراضي مهلة تبريد 24 ساعة قبل إضعاف الدروع أو إزالة مالك الجهاز.',
+  'Strict Ironclad lock active ({m}m left).': 'القفل الفولاذي الصارم شغال (فاضل {m} د).',
+  'Set release friction mode to {mode}.': 'وضع صعوبة الفك اتغيّر إلى {mode}.',
+  'Strict lock prevents shortening cool-off ({m}m left).': 'القفل الصارم بيمنع تقليل مهلة التبريد (فاضل {m} د).',
+  'Updated cool-off window to {w}.': 'مهلة التبريد اتحدّثت إلى {w}.',
+  'Trusted Wi-Fi SSIDs': 'شبكات Wi-Fi الموثوقة (SSIDs)',
+  'Saved {n} trusted Wi-Fi SSIDs.': 'اتحفظ {n} شبكة Wi-Fi موثوقة.',
+  'Save Trusted Wi-Fi': 'احفظ شبكات Wi-Fi الموثوقة',
+  'Normalize & Dedupe Lists': 'رتّب وامسح التكرار من القوائم',
+  'Audit Events Timeline': 'سجل أحداث المراجعة',
+  entries: 'سجلات',
+
+  // Policy Inspector & Accountability Partner (Ally)
+  'Strict Cool-Off Pending: {label}': 'مهلة تبريد صارمة شغالة: {label}',
+  'Protection remains enforced for {m}m {s}s before this change can apply.':
+    'الحماية بتفضل مفعّلة لمدة {m} د {s} ث قبل ما التغيير ده يتنفّذ.',
+  'Cool-off wait finished. Confirm below to apply the requested change.':
+    'وقت الانتظار خلص. أكّد من تحت عشان تطبّق التغيير المطلوب.',
+  'Keep Protection': 'خلي الحماية شغالة',
+  'Confirm Disable': 'أكّد التعطيل',
+  'Quick Protection Profiles': 'بروفايلات الحماية السريعة',
+  'Active: {p}': 'الشغال: {p}',
+  'Custom policy': 'سياسة مخصصة',
+  'Applied {label} protection preset.': 'تم تطبيق وضع حماية {label}.',
+  'Release Friction Mode': 'وضع صعوبة الفك',
+  'Controls how shields or Device Owner can be weakened (24h Cooldown default).':
+    'بيتحكم إزاي الدروع أو مالك الجهاز يتفكّوا (الافتراضي مهلة 24 ساعة).',
+  'Strict Mode Cool-Off Delay': 'تأخير مهلة التبريد الصارمة',
+  'Requires waiting before Device Owner, web shields, or Family DNS can be weakened.':
+    'بيفرض انتظار قبل إضعاف مالك الجهاز أو دروع الويب أو DNS العائلي.',
+  'Always-On DNS VPN': 'VPN الفلترة الدائم للـ DNS',
+  '2FA / SMS / Maps Safe': 'أمان رسائل 2FA والبنوك والخرائط',
+  'Grayscale Icons': 'أيقونات أبيض وأسود',
+  'Trusted Wi-Fi SSIDs:': 'شبكات Wi-Fi الموثوقة:',
+  'Any Wi-Fi': 'أي شبكة Wi-Fi',
+  'Preset Trusted SSIDs': 'شبكات موثوقة مسبقة',
+  'Accountability Partner (Ally) & Alert Log': 'شريك المساءلة (Ally) وسجل التنبيهات',
+  'Designate a trusted partner and export tamper, uninstall, panic, and cool-off alerts.':
+    'حدّد شريك موثوق وصدّر تنبيهات العبث ومحاولات المسح والطوارئ وطلبات الفك.',
+  'Digest Copied': 'ملخص التنبيهات اتنسخ',
+  'Copy Ally Digest': 'انسخ ملخص الشريك',
+  'Clear Log': 'امسح السجل',
+  'Partner Name': 'اسم الشريك',
+  'e.g., Alex Morgan': 'مثال: أحمد علي',
+  'Partner Email or Contact': 'إيميل أو وسيلة تواصل الشريك',
+  'partner@example.com': 'partner@example.com',
+  'Flag tamper & uninstall attempts': 'سجّل محاولات العبث والمسح',
+  'Flag cool-off unlock requests': 'سجّل طلبات فك مهلة التبريد',
+  'Accountability Alert History ({n})': 'سجل تنبيهات المساءلة ({n})',
+  'Digest ready for {recipient}': 'الملخص جاهز لـ {recipient}',
+  'No tamper, unauthorized uninstall, panic, or cool-off alerts recorded yet.':
+    'مفيش تنبيهات عبث أو مسح أو طوارئ أو فك متسجّلة لحد دلوقتي.',
+  'Device Audit Events': 'أحداث مراجعة الجهاز',
+
+  // Rich Notes & AI Prompt Disclosure
+  'AI-generated reflection prompt created by Gemini AI using your streak, habit rate, and goal titles.':
+    'سؤال تأمل مُنشأ بالذكاء الاصطناعي من Gemini اعتمادًا على سلسلتك ومعدل عاداتك وعناوين أهدافك.',
+  'AI-generated': 'مُنشأ بالذكاء الاصطناعي',
+  'AI prompt transparency disclosure': 'إفصاح الشفافية لاقتراح الذكاء الاصطناعي',
+  'About AI-generated prompts': 'عن الاقتراحات المُنشأة بالذكاء الاصطناعي',
+  'EU AI Act Art. 50 disclosure: Prompt questions and starters are AI-generated by Gemini using your streak count, habit completion rate, goal titles, and recent note titles. Full journal entries are never sent, and you decide whether to save or edit any prompt.':
+    'إفصاح شفافية: الأسئلة وبدايات الكتابة بتتولّد بالذكاء الاصطناعي من Gemini باستخدام عدد أيام سلسلتك ومعدل إنجاز عاداتك وعناوين أهدافك وآخر الملاحظات. محتوى مذكراتك الكامل مش بيتبعت أبدًا، وانت اللي بتقرر تحفظ أو تعدّل أي اقتراح.',
+
+  // Self-Improvement Milestones, Slip Reflections & 7-Day Trend
+  'Log Slip & Reflect': 'سجّل زلة وتأمّل',
+  'Recovery Milestones': 'إنجازات التعافي',
+  '{n} of {total} unlocked': '{n} من {total} مفتوحة',
+  Earned: 'اتحققت',
+  Target: 'الهدف',
+  '7-Day Deep Focus': 'تركيز عميق 7 أيام',
+  'Urge Defeats Logged': 'انتصارات على الرغبة اتسجلت',
+  'Slip Reflections': 'تأملات الزلات',
+  'Recent Slip Reflections': 'آخر تأملات الزلات',
+  'Best kept: {d}d': 'أفضل سلسلة محفوظة: {d} ي',
+  'Log Slip & Reset Clean Streak': 'سجّل الزلة وصفّر السلسلة الحالية',
+  'Your best streak ({best}d) and {urges} urge victories stay preserved. Name the trigger so your shields can stop it next time.':
+    'أفضل سلسلة ليك ({best} ي) و{urges} انتصار على الرغبة هيفضلوا محفوظين. سمّي المحفّز عشان الدروع توقفه المرة الجاية.',
+  'Primary Trigger': 'المحفّز الأساسي',
+  'Or type what triggered the slip…': 'أو اكتب إيه اللي سبّب الزلة…',
+  'Next Environment Fix': 'تعديل البيئة المرة الجاية',
+  'e.g., Charge phone in kitchen after 22:00 and block the browser domain.':
+    'مثال: اشحن الموبايل بره الأوضة بعد 22:00 واحظر النطاق من المتصفح.',
+  'Save Reflection & Reset Streak': 'احفظ التأمل وصفّر السلسلة',
+  '7-Day Focus & Blocked Attempts Trend': 'مؤشر التركيز والمحاولات المحظورة لـ 7 أيام',
+  'Completed deep-focus minutes compared against distraction blocks enforced today':
+    'دقايق التركيز العميق المكتملة مقارنة بمحاولات التشتيت المحظورة النهارده',
+  '7d Focus:': 'تركيز 7 أيام:',
+  'Blocked Today:': 'المحظور النهارده:',
+  'Focus Minutes': 'دقايق التركيز',
+  'Blocked Attempts': 'محاولات محظورة',
+
+  // Signed-In Dashboard & Account Deletion
+  'Type DELETE in the confirmation box to proceed.': 'اكتب DELETE في خانة التأكيد عشان تكمل.',
+  'Failed to delete account.': 'معرفناش نمسح الحساب.',
+  'Device QR': 'QR الجهاز',
+  'Delete Account & Cloud Data': 'مسح الحساب والبيانات السحابية',
+  'Delete Account & Data': 'مسح الحساب والبيانات',
+  'Delete account & cloud data': 'مسح الحساب والبيانات السحابية',
+  'This action permanently erases your synced data.': 'الإجراء ده بيمسح بياناتك المتزامنة نهائيًا.',
+  'Your Firebase user profile, paired device snapshots, Focus & Growth history, and local browser state will be permanently deleted. Local Android kiosk rules on your phone remain offline until uninstalled.':
+    'حسابك في Firebase ولقطات الأجهزة المربوطة وسجل التركيز والنمو وحالة المتصفح المحلية هيتمسحوا نهائيًا. قواعد الكشك المحلية على موبايلك هتفضل شغالة أوفلاين لحد ما تمسح التطبيق.',
+  'Type DELETE to confirm': 'اكتب DELETE للتأكيد',
+  'Deleting...': 'بنمسح...',
+  'Permanently Delete': 'مسح نهائي',
 };
+
+
 

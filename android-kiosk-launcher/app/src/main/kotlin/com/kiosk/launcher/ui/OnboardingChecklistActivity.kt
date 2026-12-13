@@ -1,9 +1,8 @@
 package com.kiosk.launcher.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.net.VpnService
 import android.os.Bundle
@@ -30,8 +29,9 @@ import com.kiosk.launcher.service.KioskGuardAccessibilityService
 import com.kiosk.launcher.sync.CloudSyncManager
 
 /**
- * 6-Step real device readiness checklist covering Device Owner, Default Launcher,
- * Accessibility Guard, Draw Over Apps, Battery Optimization exemption, and DNS Shield.
+ * First-launch Welcome + 6-Step real device readiness checklist covering Device Owner
+ * (Phone-Only LADB/Shizuku or PC), Default Launcher, Accessibility Guard, Draw Over Apps,
+ * Battery Optimization exemption, and DNS Shield.
  */
 class OnboardingChecklistActivity : AppCompatActivity() {
 
@@ -41,6 +41,7 @@ class OnboardingChecklistActivity : AppCompatActivity() {
     private lateinit var scoreText: TextView
     private lateinit var progressBar: LinearProgressIndicator
     private lateinit var rowsContainer: LinearLayout
+    private lateinit var skipButton: MaterialButton
     private lateinit var completeButton: MaterialButton
 
     private val homePickerLauncher =
@@ -65,17 +66,28 @@ class OnboardingChecklistActivity : AppCompatActivity() {
 
         prefs = KioskPreferences(this)
         policy = DevicePolicyHelper(this)
+        prefs.hasCompletedOnboarding = true
 
         val toolbar = findViewById<MaterialToolbar>(R.id.checklistToolbar)
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
         toolbar.setNavigationOnClickListener { finish() }
 
+        applyEdgeToEdge(toolbar, findViewById(R.id.checklistScroll))
+        applyResponsiveMaxWidth(findViewById(R.id.checklistContent), R.dimen.launcher_max_content_width)
+
         scoreText = findViewById(R.id.checklistScoreText)
         progressBar = findViewById(R.id.checklistProgressBar)
         rowsContainer = findViewById(R.id.checklistRowsContainer)
+        skipButton = findViewById(R.id.checklistSkipButton)
         completeButton = findViewById(R.id.checklistCompleteButton)
 
+        skipButton.setOnClickListener {
+            prefs.hasCompletedOnboarding = true
+            finish()
+        }
+
         completeButton.setOnClickListener {
+            prefs.hasCompletedOnboarding = true
             policy.applyPolicy()
             CloudSyncManager.scheduleSyncIfSignedIn(this)
             Toast.makeText(this, R.string.checklist_applied_toast, Toast.LENGTH_SHORT).show()
@@ -87,7 +99,9 @@ class OnboardingChecklistActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        syncSystemBarAppearance(prefs)
         renderChecklist()
+        AppearanceController.applyGlobalTheme(this, prefs)
     }
 
     private data class CheckStep(
@@ -111,16 +125,17 @@ class OnboardingChecklistActivity : AppCompatActivity() {
         val steps = listOf(
             CheckStep(
                 title = getString(R.string.check_step_owner_title),
-                detail = if (hasDeviceOwner) getString(R.string.check_step_owner_ok)
-                else getString(R.string.check_step_owner_missing),
+                detail = when {
+                    hasDeviceOwner -> getString(R.string.check_step_owner_ok)
+                    policy.isAdminActive -> getString(R.string.do_status_admin_only_desc)
+                    else -> getString(R.string.check_step_owner_missing)
+                },
                 passed = hasDeviceOwner,
-                actionLabel = getString(R.string.copy_command),
+                actionLabel = getString(R.string.do_setup_open_guide_btn),
                 onFix = {
-                    val cb = getSystemService(ClipboardManager::class.java)
-                    cb?.setPrimaryClip(
-                        ClipData.newPlainText("adb", DevicePolicyHelper.PROVISION_COMMAND)
-                    )
-                    Toast.makeText(this, R.string.provision_copied, Toast.LENGTH_SHORT).show()
+                    DeviceOwnerSetupSheet(this, prefs, policy) {
+                        renderChecklist()
+                    }.show()
                 }
             ),
             CheckStep(
@@ -214,6 +229,9 @@ class OnboardingChecklistActivity : AppCompatActivity() {
             )
         )
 
+        val palette = AppearanceController.palette(this, prefs)
+        val dangerColor = ContextCompat.getColor(this, R.color.danger)
+
         val passedCount = steps.count { it.passed }
         scoreText.text = getString(R.string.checklist_score_fmt, passedCount, steps.size)
         progressBar.max = steps.size
@@ -230,8 +248,8 @@ class OnboardingChecklistActivity : AppCompatActivity() {
                 }
                 radius = dp(16).toFloat()
                 strokeWidth = dp(1)
-                strokeColor = ContextCompat.getColor(this@OnboardingChecklistActivity, R.color.divider_rim)
-                setCardBackgroundColor(ContextCompat.getColor(this@OnboardingChecklistActivity, R.color.surface_elevated))
+                strokeColor = palette.cardStroke
+                setCardBackgroundColor(palette.cardBg)
                 cardElevation = 0f
             }
 
@@ -248,19 +266,16 @@ class OnboardingChecklistActivity : AppCompatActivity() {
             val titleView = TextView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 text = "${idx + 1}. ${step.title}"
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 textSize = 14f
-                setTextColor(ContextCompat.getColor(this@OnboardingChecklistActivity, R.color.text_primary))
+                setTextColor(palette.primaryText)
             }
 
             val statusView = TextView(this).apply {
                 text = if (step.passed) getString(R.string.perm_status_granted) else getString(R.string.perm_status_missing)
                 textSize = 12f
-                setTextColor(
-                    ContextCompat.getColor(
-                        this@OnboardingChecklistActivity,
-                        if (step.passed) android.R.color.holo_green_dark else android.R.color.holo_red_dark
-                    )
-                )
+                setPadding(dp(8), 0, 0, 0)
+                setTextColor(if (step.passed) palette.uiAccent else dangerColor)
             }
 
             header.addView(titleView)
@@ -269,18 +284,25 @@ class OnboardingChecklistActivity : AppCompatActivity() {
 
             inner.addView(TextView(this).apply {
                 text = step.detail
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
                 textSize = 12f
                 setPadding(0, dp(6), 0, 0)
-                setTextColor(ContextCompat.getColor(this@OnboardingChecklistActivity, R.color.text_secondary))
+                setTextColor(palette.secondaryText)
             })
 
             if (!step.passed) {
-                inner.addView(MaterialButton(this).apply {
+                inner.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                     text = step.actionLabel
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
                     ).apply { topMargin = dp(10) }
+                    backgroundTintList = ColorStateList.valueOf(palette.secondaryButtonBg)
+                    setTextColor(palette.secondaryButtonFg)
+                    strokeWidth = dp(1)
+                    strokeColor = ColorStateList.valueOf(palette.cardStroke)
+                    stateListAnimator = null
+                    elevation = 0f
                     setOnClickListener { step.onFix() }
                 })
             }

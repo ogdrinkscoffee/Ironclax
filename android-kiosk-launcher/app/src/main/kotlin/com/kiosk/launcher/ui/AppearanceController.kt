@@ -347,6 +347,7 @@ object AppearanceController {
         root.findViewById<View>(R.id.adminRoot)?.setBackgroundColor(p.windowBg)
         root.findViewById<View>(R.id.siRoot)?.setBackgroundColor(p.windowBg)
         root.findViewById<View>(R.id.diagnosticsRoot)?.setBackgroundColor(p.windowBg)
+        root.findViewById<View>(R.id.checklistRoot)?.setBackgroundColor(p.windowBg)
         root.findViewById<View>(R.id.browserRoot)?.setBackgroundColor(p.windowBg)
 
         root.findViewById<View>(R.id.adminBottomNav)?.setBackgroundColor(p.navBarBg)
@@ -357,6 +358,9 @@ object AppearanceController {
 
         root.findViewById<View>(R.id.updateBanner)?.background = buildThemePillDrawable(activity, p, 14)
         root.findViewById<View>(R.id.modeBannerRow)?.background = buildThemePillDrawable(activity, p, 14)
+        root.findViewById<View>(R.id.pendingCooldownBanner)?.background = buildThemePillDrawable(activity, p, 14)
+        root.findViewById<View>(R.id.ownerPendingCooldownBanner)?.background = buildThemePillDrawable(activity, p, 14)
+        root.findViewById<View>(R.id.previewSetupBanner)?.background = buildThemePillDrawable(activity, p, 14)
 
         root.findViewById<TextView>(R.id.streakValue)?.setTextColor(p.uiAccent)
     }
@@ -441,8 +445,8 @@ object AppearanceController {
                     }
                 }
                 rootView.post { syncRowButtonHeights(rootView) }
-                if (rootView.getTag(TAG_EQUALIZER_ATTACHED) != true) {
-                    rootView.setTag(TAG_EQUALIZER_ATTACHED, true)
+                if (rootView.getTag(R.id.tag_equalizer_attached) != true) {
+                    rootView.setTag(R.id.tag_equalizer_attached, true)
                     rootView.addOnLayoutChangeListener { v, left, _, right, _, oldLeft, _, oldRight, _ ->
                         if ((right - left) != (oldRight - oldLeft) && v is LinearLayout) {
                             v.post { syncRowButtonHeights(v) }
@@ -511,6 +515,7 @@ object AppearanceController {
         R.id.panicButton,
         R.id.browserPanicButton,
         R.id.releaseOwnerButton,
+        R.id.securityOwnerActionButton,
         R.id.cloudDeleteAccountButton,
         R.id.resetAppDataButton,
         R.id.siResetStreak,
@@ -535,6 +540,7 @@ object AppearanceController {
         R.id.updateButton,
         R.id.modeActionButton,
         R.id.detoxPreviewDismiss,
+        R.id.previewSetupDismissButton,
         R.id.mindfulPauseButton,
         R.id.editAppIconButton,
         R.id.updateCustomSourceToggle,
@@ -545,6 +551,10 @@ object AppearanceController {
     private val PRIMARY_BUTTON_IDS = setOf(
         R.id.markCleanDay,
         R.id.activateAdminButton,
+        R.id.pendingCooldownCancelButton,
+        R.id.ownerPendingCooldownCancelButton,
+        R.id.previewSetupActionButton,
+        R.id.checklistCompleteButton,
         R.id.domainsSave,
         R.id.scheduleSave,
         R.id.lockCustomizeSheetButton,
@@ -568,6 +578,10 @@ object AppearanceController {
         R.id.reorderHomeButton,
         R.id.openBrowserHomeButton,
         R.id.copyCommandButton,
+        R.id.securitySetupOwnerButton,
+        R.id.securityUnlockSettingsButton,
+        R.id.openSetupChecklistButton,
+        R.id.checklistSkipButton,
         R.id.diagnosticsButton,
         R.id.openBrowserButton,
         R.id.openDisplaySettingsButton,
@@ -594,6 +608,4 @@ object AppearanceController {
         R.id.browserForwardButton,
         R.id.browserReloadButton
     )
-
-    private const val TAG_EQUALIZER_ATTACHED = 0x49434F53
 }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/checklistRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg"
@@ -15,21 +16,64 @@
         app:title="@string/checklist_title" />
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/checklistScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:fillViewport="true">
 
         <LinearLayout
+            android:id="@+id/checklistContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
             android:orientation="vertical"
             android:padding="16dp">
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/checklistWelcomeCard"
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/checklist_welcome_eyebrow"
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/checklist_welcome_title"
+                        android:textAlignment="viewStart"
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Title"
+                        android:textSize="18sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingExtra="3dp"
+                        android:text="@string/checklist_welcome_body"
+                        android:textAlignment="viewStart"
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Body" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/checklistProgressCard"
+                style="@style/Widget.IronclaxOS.Card.Spatial"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -48,6 +92,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
+                        android:textAlignment="viewStart"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Title"
                         android:textSize="18sp" />
 
@@ -67,6 +112,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="@string/checklist_subtitle"
+                        android:textAlignment="viewStart"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Body" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -78,13 +124,32 @@
                 android:layout_marginTop="12dp"
                 android:orientation="vertical" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/checklistCompleteButton"
-                style="@style/Widget.IronclaxOS.Button"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="@string/checklist_done_button" />
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/checklistSkipButton"
+                    style="@style/Widget.IronclaxOS.Button.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:text="@string/checklist_skip_button" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/checklistCompleteButton"
+                    style="@style/Widget.IronclaxOS.Button"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:minWidth="0dp"
+                    android:text="@string/checklist_done_button" />
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

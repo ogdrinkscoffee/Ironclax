@@ -3,6 +3,7 @@ package com.kiosk.launcher.ui
 import android.animation.ValueAnimator
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
+import com.kiosk.launcher.R
 
 /**
  * Smooth numerical count-up animator for recovery streak days and focus time statistics.
@@ -24,7 +25,8 @@ object NumberAnimators {
         formatter: (Int) -> String = { it.toString() }
     ) {
         // Cancel any active animation attached to this view
-        (textView.getTag(textView.id) as? ValueAnimator)?.cancel()
+        (textView.getTag(R.id.tag_count_up_animator) as? ValueAnimator)?.cancel()
+        textView.setTag(R.id.tag_count_up_animator, null)
 
         if (targetValue <= 0 && fromValue <= 0) {
             textView.text = formatter(0)
@@ -45,7 +47,7 @@ object NumberAnimators {
                 textView.text = formatter(current)
             }
         }
-        textView.setTag(textView.id, animator)
+        textView.setTag(R.id.tag_count_up_animator, animator)
         animator.start()
     }
 }

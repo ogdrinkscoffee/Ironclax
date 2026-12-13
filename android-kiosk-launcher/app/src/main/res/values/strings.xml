@@ -1029,8 +1029,8 @@
     <string name="release_mode_desc_ironclad">No changes while locked.</string>
     <string name="release_mode_desc_partner">Requires partner unlock code.</string>
     <string name="release_mode_desc_schedule_wifi">Unlocks on schedule or Wi-Fi.</string>
-    <string name="cooloff_delay_label">Cooldown duration</string>
-    <string name="cooloff_0m">0m</string>
+    <string name="cooloff_delay_label">Optional cooldown wait</string>
+    <string name="cooloff_0m">Instant (0m)</string>
     <string name="cooloff_12h">12h</string>
     <string name="cooloff_24h">24h</string>
     <string name="cooloff_3d">3d</string>
@@ -1089,7 +1089,7 @@
     <string name="check_enable_dns_button">Enable Family DNS</string>
     <string name="check_step_owner_title">Device Owner Authority</string>
     <string name="check_step_owner_ok">Device Owner active.</string>
-    <string name="check_step_owner_missing">Connect to PC to activate.</string>
+    <string name="check_step_owner_missing">Not set yet. Use Phone-Only (Split-Screen Wireless Debugging + LADB/Shizuku) or PC ADB.</string>
     <string name="check_step_home_title">Default Home Launcher</string>
     <string name="check_step_home_ok">Default Home launcher active.</string>
     <string name="check_step_home_missing">Set as default launcher.</string>
@@ -1130,4 +1130,58 @@
     <string name="slip_logged_toast">Reflection saved — shields stay active for day 1</string>
     <string name="slip_history_heading">RECENT SLIP REFLECTIONS</string>
     <string name="slip_history_entry_fmt">%1$s (was %2$dd) · %3$s</string>
+
+    <!-- Phone-Only & PC Device Owner Setup Guide + Unlock Controls -->
+    <string name="do_setup_open_guide_btn">Phone / PC Setup Guide</string>
+    <string name="do_setup_sheet_title">Device Owner &amp; Admin Setup</string>
+    <string name="do_setup_sheet_subtitle">Choose Phone-Only (no PC required) or PC USB ADB to unlock full kiosk protections.</string>
+    <string name="do_setup_method_eyebrow">PROVISIONING METHOD</string>
+    <string name="do_setup_tab_ladb">Phone (LADB)</string>
+    <string name="do_setup_tab_shizuku">Phone (Shizuku)</string>
+    <string name="do_setup_tab_pc">PC (ADB)</string>
+    <string name="do_setup_prereq_title">Required Step First: Remove Accounts Temporarily</string>
+    <string name="do_setup_prereq_body">Android only allows setting a Device Owner when no Google, Samsung, Mi, or work accounts are logged in. Remove them temporarily below (you can sign right back in immediately after setup).</string>
+    <string name="do_setup_open_accounts">Open Accounts</string>
+    <string name="do_setup_open_dev">Developer Options</string>
+    <string name="do_setup_open_accounts_fallback">Open Settings → Accounts &amp; Passwords to remove accounts temporarily.</string>
+    <string name="do_setup_dev_options_hint">Enable Developer Options by tapping Build Number 7 times under About Phone.</string>
+
+    <string name="do_setup_ladb_title">Phone-Only: Split-Screen Wireless Debugging + LADB</string>
+    <string name="do_setup_ladb_steps">1. Remove Google/OEM accounts in Accounts above, then open Developer Options and enable Wireless Debugging.\n2. Open Settings (Wireless Debugging → Pair device with pairing code) and LADB side-by-side in Split Screen (if you switch apps full-screen, Android changes the pairing port).\n3. Copy LADB\'s Port and 6-digit Pairing Code, wait for Shell connected, then paste and run this command:</string>
+    <string name="do_setup_shizuku_title">Phone-Only: Shizuku + Local ADB Shell</string>
+    <string name="do_setup_shizuku_steps">1. Remove accounts temporarily, open Developer Options, enable Wireless Debugging, and start Shizuku via Wireless Debugging pairing.\n2. Open a Shizuku-authorized local shell app (such as aShell or Termux with rish).\n3. Grant Shizuku permission when prompted, then run this shell command:</string>
+    <string name="do_setup_pc_title">PC Method: USB ADB or WebUSB</string>
+    <string name="do_setup_pc_steps">1. Remove Google/OEM accounts temporarily, enable USB Debugging in Developer Options, and connect your USB cable.\n2. Accept the "Allow USB debugging" prompt on your phone, or use our 1-click WebUSB Provisioner in the web dashboard.\n3. Or run this full command from your PC terminal:</string>
+    <string name="do_setup_copy_shell_cmd">Copy Shell Command</string>
+    <string name="do_setup_copy_pc_cmd">Copy PC ADB Command</string>
+    <string name="do_setup_shell_copied">Phone shell command copied</string>
+    <string name="do_setup_basic_admin_title">About Basic Device Admin vs. Device Owner</string>
+    <string name="do_setup_basic_admin_body">Tapping "Activate admin" only grants Basic Device Admin (anti-uninstall prompt). Full kiosk lock-task, DNS pinning, and Force-Stop protection require Device Owner via LADB, Shizuku, or PC ADB.</string>
+    <string name="do_setup_manage_basic_admin">Open Device Admin Settings</string>
+
+    <string name="do_status_owner_active_title">Device Owner Active — Full Protection</string>
+    <string name="do_status_owner_active_desc">You can unlock System Settings or remove Device Ownership right below (respecting your optional Security cooldown — set to Instant 0m for no wait).</string>
+    <string name="do_status_admin_only_title">Basic Device Admin Only (Not Device Owner)</string>
+    <string name="do_status_admin_only_desc">Basic Admin is active. Use the Setup Guide above for Phone-Only (LADB / Shizuku) or PC Device Owner, or tap below to remove Basic Admin in 1 tap.</string>
+    <string name="do_status_preview_title">Preview Mode — Device Owner Not Active</string>
+    <string name="do_status_preview_desc">You can customize apps, Focus timer, themes, and icons right now. Use the Phone / PC Setup Guide above to unlock full Device Owner locks, and unlock/removal controls will appear here.</string>
+    <string name="do_admin_remove_button">Remove Basic Device Admin</string>
+    <string name="do_admin_remove_confirm_title">Remove Basic Device Admin?</string>
+    <string name="do_admin_remove_confirm_body">This turns off Basic Device Admin for Ironclax OS so it can be uninstalled normally without visiting System Settings.</string>
+    <string name="do_admin_remove_done">Basic Device Admin removed</string>
+    <string name="do_admin_remove_manual">Disable Ironclax OS under Settings → Security → Device admin apps.</string>
+
+    <string name="cooldown_started_dialog_title">Unlock Cooldown Started</string>
+    <string name="cooldown_started_dialog_body_fmt">A cooldown wait for "%1$s" is now running (%2$s remaining).\n\nLook at the countdown banner in Security or System and tap this action again once the timer finishes.\n\nIf you want instant unlock without waiting next time, change Optional Cooldown Wait to "Instant (0m)" in Security before locking.</string>
+
+    <!-- First-Launch Welcome Guide & Home Preview Setup Banner -->
+    <string name="checklist_welcome_eyebrow">WELCOME TO IRONCLAX OS</string>
+    <string name="checklist_welcome_title">How First-Time Setup Works</string>
+    <string name="checklist_welcome_body">1. Preview Mode Ready: You can explore Home, Focus &amp; Growth, and Admin Settings right away (default Admin PIN: 1234).\n\n2. Phone-Only or PC Device Owner: Tap Step 1 below for our interactive guide using Split-Screen LADB, Shizuku, or PC ADB.\n\n3. Always Reversible: Remove Device Owner or Basic Admin anytime under Admin → Security or System (cooldown wait can be set to Instant 0m).</string>
+    <string name="checklist_skip_button">Use Preview Now</string>
+
+    <string name="preview_setup_banner_title">Finish Setup (Preview Mode)</string>
+    <string name="preview_setup_banner_desc">Running in Preview Mode. Open the 6-Step Health Checklist for Phone-Only (LADB/Shizuku) or PC Device Owner setup. Default Admin PIN: 1234.</string>
+    <string name="preview_setup_open_btn">Setup Checklist</string>
+    <string name="preview_setup_dismiss_btn">Dismiss</string>
 </resources>

@@ -236,10 +236,20 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private lateinit var trustedWifiLayout: View
     private lateinit var trustedWifiInput: TextInputEditText
     private lateinit var trustedWifiSaveButton: MaterialButton
-    private lateinit var openSetupChecklistButton: MaterialButton
+        private lateinit var openSetupChecklistButton: MaterialButton
+    private lateinit var securityOwnerStatusTitle: TextView
+    private lateinit var securityOwnerStatusDetail: TextView
+    private lateinit var securitySetupOwnerButton: MaterialButton
+    private lateinit var securityUnlockSettingsButton: MaterialButton
+    private lateinit var securityOwnerActionButton: MaterialButton
     private lateinit var defaultLauncherSwitch: SwitchMaterial
+    private lateinit var ownerStatusTitle: TextView
+    private lateinit var ownerStatusDetail: TextView
+    private lateinit var ownerPendingCooldownBanner: View
+    private lateinit var ownerPendingCooldownText: TextView
+    private lateinit var ownerPendingCooldownCancelButton: MaterialButton
     private lateinit var activateAdminButton: MaterialButton
-    private lateinit var releaseOwnerButton: View
+    private lateinit var releaseOwnerButton: MaterialButton
     private lateinit var backupExportButton: MaterialButton
     private lateinit var backupImportButton: MaterialButton
     private lateinit var resetAppDataButton: MaterialButton
@@ -542,11 +552,26 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         trustedWifiInput = findViewById(R.id.trustedWifiInput)
         trustedWifiSaveButton = findViewById(R.id.trustedWifiSaveButton)
         openSetupChecklistButton = findViewById(R.id.openSetupChecklistButton)
+        securityOwnerStatusTitle = findViewById(R.id.securityOwnerStatusTitle)
+        securityOwnerStatusDetail = findViewById(R.id.securityOwnerStatusDetail)
+        securitySetupOwnerButton = findViewById(R.id.securitySetupOwnerButton)
+        securityUnlockSettingsButton = findViewById(R.id.securityUnlockSettingsButton)
+        securityOwnerActionButton = findViewById(R.id.securityOwnerActionButton)
         modeHint = findViewById(R.id.modeHint)
         defaultLauncherSwitch = findViewById(R.id.defaultLauncherSwitch)
+        ownerStatusTitle = findViewById(R.id.ownerStatusTitle)
+        ownerStatusDetail = findViewById(R.id.ownerStatusDetail)
+        ownerPendingCooldownBanner = findViewById(R.id.ownerPendingCooldownBanner)
+        ownerPendingCooldownText = findViewById(R.id.ownerPendingCooldownText)
+        ownerPendingCooldownCancelButton = findViewById(R.id.ownerPendingCooldownCancelButton)
         activateAdminButton = findViewById(R.id.activateAdminButton)
         releaseOwnerButton = findViewById(R.id.releaseOwnerButton)
-        releaseOwnerButton.setOnClickListener { confirmReleaseOwner() }
+        securitySetupOwnerButton.setOnClickListener { openDeviceOwnerSetupSheet() }
+        securityUnlockSettingsButton.setOnClickListener {
+            openSystemSettings(Intent(Settings.ACTION_SETTINGS), fallbackIntent = null)
+        }
+        securityOwnerActionButton.setOnClickListener { handleOwnerActionClick() }
+        releaseOwnerButton.setOnClickListener { handleOwnerActionClick() }
         setupReleaseFrictionUi()
 
         backupExportButton = findViewById(R.id.backupExportButton)
@@ -632,7 +657,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         findViewById<View>(R.id.lockPreviewButton).setOnClickListener {
             KioskLockScreenActivity.launch(this, preview = true)
         }
-        findViewById<View>(R.id.copyCommandButton).setOnClickListener { copyProvisionCommand() }
+        findViewById<View>(R.id.copyCommandButton).setOnClickListener { openDeviceOwnerSetupSheet() }
         activateAdminButton.setOnClickListener { activateDeviceAdmin() }
         clearPanicButton.setOnClickListener {
             prefs.clearPanicLockdown()
@@ -1709,13 +1734,95 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     }
 
     // ---------------------------------------------------------------- provisioning
+    private fun openDeviceOwnerSetupSheet() {
+        DeviceOwnerSetupSheet(this, prefs, policy) {
+            renderOwner()
+            renderDefaultLauncher()
+            renderCustomLockScreenStatus()
+            renderRecoveryState()
+        }.show()
+    }
+
     private fun renderOwner() {
+        val isOwner = policy.isDeviceOwner
         val adminActive = policy.isAdminActive
+        val palette = AppearanceController.palette(this, prefs)
+
         activateAdminButton.setText(
             if (adminActive) R.string.admin_active_badge else R.string.activate_admin
         )
         activateAdminButton.alpha = if (adminActive) 0.7f else 1f
-        releaseOwnerButton.visibility = if (policy.isDeviceOwner) View.VISIBLE else View.GONE
+
+        when {
+            isOwner -> {
+                ownerStatusTitle.setText(R.string.do_status_owner_active_title)
+                ownerStatusTitle.setTextColor(palette.uiAccent)
+                ownerStatusDetail.setText(R.string.do_status_owner_active_desc)
+
+                securityOwnerStatusTitle.setText(R.string.do_status_owner_active_title)
+                securityOwnerStatusTitle.setTextColor(palette.uiAccent)
+                securityOwnerStatusDetail.setText(R.string.do_status_owner_active_desc)
+
+                releaseOwnerButton.visibility = View.VISIBLE
+                releaseOwnerButton.setText(R.string.release_owner_button)
+                securityOwnerActionButton.visibility = View.VISIBLE
+                securityOwnerActionButton.setText(R.string.release_owner_button)
+            }
+            adminActive -> {
+                ownerStatusTitle.setText(R.string.do_status_admin_only_title)
+                ownerStatusTitle.setTextColor(palette.primaryText)
+                ownerStatusDetail.setText(R.string.do_status_admin_only_desc)
+
+                securityOwnerStatusTitle.setText(R.string.do_status_admin_only_title)
+                securityOwnerStatusTitle.setTextColor(palette.primaryText)
+                securityOwnerStatusDetail.setText(R.string.do_status_admin_only_desc)
+
+                releaseOwnerButton.visibility = View.VISIBLE
+                releaseOwnerButton.setText(R.string.do_admin_remove_button)
+                securityOwnerActionButton.visibility = View.VISIBLE
+                securityOwnerActionButton.setText(R.string.do_admin_remove_button)
+            }
+            else -> {
+                ownerStatusTitle.setText(R.string.do_status_preview_title)
+                ownerStatusTitle.setTextColor(palette.primaryText)
+                ownerStatusDetail.setText(R.string.do_status_preview_desc)
+
+                securityOwnerStatusTitle.setText(R.string.do_status_preview_title)
+                securityOwnerStatusTitle.setTextColor(palette.primaryText)
+                securityOwnerStatusDetail.setText(R.string.do_status_preview_desc)
+
+                releaseOwnerButton.visibility = View.GONE
+                securityOwnerActionButton.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun handleOwnerActionClick() {
+        when {
+            policy.isDeviceOwner -> confirmReleaseOwner()
+            policy.isAdminActive -> confirmRemoveBasicAdmin()
+            else -> openDeviceOwnerSetupSheet()
+        }
+    }
+
+    private fun confirmRemoveBasicAdmin() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.do_admin_remove_confirm_title)
+            .setMessage(R.string.do_admin_remove_confirm_body)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.do_admin_remove_button) { _, _ ->
+                if (policy.removeBasicDeviceAdmin()) {
+                    renderOwner()
+                    renderDefaultLauncher()
+                    renderCustomLockScreenStatus()
+                    renderRecoveryState()
+                    toast(getString(R.string.do_admin_remove_done))
+                } else {
+                    openSystemSettings(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                    toast(getString(R.string.do_admin_remove_manual))
+                }
+            }
+            .show()
     }
 
     private fun confirmReleaseOwner() {
@@ -1880,13 +1987,15 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
 
     // ------------------------------------------- release friction & checklist
     private fun setupReleaseFrictionUi() {
-        pendingCooldownCancelButton.setOnClickListener {
+        val cancelCooldownClick = View.OnClickListener {
             CooldownEngine.cancelPending(prefs)
             renderReleaseFriction()
             renderPolicyLog()
             CloudSyncManager.scheduleSyncIfSignedIn(this)
             toast(getString(R.string.pending_cooldown_cancelled_toast))
         }
+        pendingCooldownCancelButton.setOnClickListener(cancelCooldownClick)
+        ownerPendingCooldownCancelButton.setOnClickListener(cancelCooldownClick)
 
         releaseModeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (syncingReleaseModeUi || !isChecked) return@addOnButtonCheckedListener
@@ -2020,8 +2129,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val pending = CooldownEngine.currentPending(prefs)
         if (pending != null) {
             val remaining = CooldownEngine.remainingCooldownMs(pending)
-            pendingCooldownBanner.visibility = View.VISIBLE
-            pendingCooldownText.text = if (remaining > 0L) {
+            val bannerText = if (remaining > 0L) {
                 getString(
                     R.string.pending_cooldown_banner_fmt,
                     pending.label,
@@ -2030,8 +2138,13 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             } else {
                 getString(R.string.cooldown_ready_toast)
             }
+            pendingCooldownBanner.visibility = View.VISIBLE
+            pendingCooldownText.text = bannerText
+            ownerPendingCooldownBanner.visibility = View.VISIBLE
+            ownerPendingCooldownText.text = bannerText
         } else {
             pendingCooldownBanner.visibility = View.GONE
+            ownerPendingCooldownBanner.visibility = View.GONE
         }
         syncingReleaseModeUi = false
     }
@@ -2060,12 +2173,13 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 renderReleaseFriction()
                 renderPolicyLog()
                 CloudSyncManager.scheduleSyncIfSignedIn(this)
-                toast(
-                    getString(
-                        R.string.cooldown_started_toast_fmt,
-                        CooldownEngine.formatRemaining(outcome.remainingMs)
-                    )
-                )
+                val formatted = CooldownEngine.formatRemaining(outcome.remainingMs)
+                toast(getString(R.string.cooldown_started_toast_fmt, formatted))
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.cooldown_started_dialog_title)
+                    .setMessage(getString(R.string.cooldown_started_dialog_body_fmt, label, formatted))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
             }
             is CooldownEngine.GateOutcome.BlockedIronclad -> {
                 onRevertUi()
@@ -2304,22 +2418,26 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     }
 
     private fun updateGuardPermissionsStatus() {
+        val palette = AppearanceController.palette(this, prefs)
+        val okColor = palette.uiAccent
+        val missingColor = colorOf(R.color.danger)
+
         val hasOverlay = Settings.canDrawOverlays(this)
         permOverlayStatus.text = getString(if (hasOverlay) R.string.perm_status_granted else R.string.perm_status_missing)
-        permOverlayStatus.setTextColor(ContextCompat.getColor(this, if (hasOverlay) android.R.color.holo_green_dark else android.R.color.holo_red_dark))
+        permOverlayStatus.setTextColor(if (hasOverlay) okColor else missingColor)
 
         val hasAccess = isAccessibilityServiceEnabled()
         permAccessibilityStatus.text = getString(if (hasAccess) R.string.perm_status_granted else R.string.perm_status_missing)
-        permAccessibilityStatus.setTextColor(ContextCompat.getColor(this, if (hasAccess) android.R.color.holo_green_dark else android.R.color.holo_red_dark))
+        permAccessibilityStatus.setTextColor(if (hasAccess) okColor else missingColor)
 
         val hasUsage = isUsageStatsGranted()
         permUsageStatus.text = getString(if (hasUsage) R.string.perm_status_granted else R.string.perm_status_missing)
-        permUsageStatus.setTextColor(ContextCompat.getColor(this, if (hasUsage) android.R.color.holo_green_dark else android.R.color.holo_red_dark))
+        permUsageStatus.setTextColor(if (hasUsage) okColor else missingColor)
 
         val powerManager = getSystemService(PowerManager::class.java)
         val hasBattery = powerManager != null && powerManager.isIgnoringBatteryOptimizations(packageName)
         permBatteryStatus.text = getString(if (hasBattery) R.string.perm_status_granted else R.string.perm_status_missing)
-        permBatteryStatus.setTextColor(ContextCompat.getColor(this, if (hasBattery) android.R.color.holo_green_dark else android.R.color.holo_red_dark))
+        permBatteryStatus.setTextColor(if (hasBattery) okColor else missingColor)
     }
 
     private fun isAccessibilityServiceEnabled(): Boolean {

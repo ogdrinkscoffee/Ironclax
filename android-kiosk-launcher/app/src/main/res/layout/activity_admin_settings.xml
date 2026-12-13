@@ -97,8 +97,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_pill"
                         android:orientation="vertical"
-                        android:padding="10dp"
+                        android:padding="12dp"
                         android:visibility="gone">
 
                         <TextView
@@ -121,7 +122,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="12dp"
                         android:text="@string/release_mode_label"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
@@ -142,6 +143,8 @@
                             android:ellipsize="end"
                             android:maxLines="1"
                             android:minWidth="0dp"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
                             android:text="@string/release_mode_cooldown" />
 
                         <com.google.android.material.button.MaterialButton
@@ -153,6 +156,8 @@
                             android:ellipsize="end"
                             android:maxLines="1"
                             android:minWidth="0dp"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
                             android:text="@string/release_mode_ironclad" />
 
                         <com.google.android.material.button.MaterialButton
@@ -164,6 +169,8 @@
                             android:ellipsize="end"
                             android:maxLines="1"
                             android:minWidth="0dp"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
                             android:text="@string/release_mode_partner" />
 
                         <com.google.android.material.button.MaterialButton
@@ -175,6 +182,8 @@
                             android:ellipsize="end"
                             android:maxLines="1"
                             android:minWidth="0dp"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
                             android:text="@string/release_mode_schedule_wifi" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
 
@@ -208,7 +217,11 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:minWidth="0dp"
+                            android:paddingStart="2dp"
+                            android:paddingEnd="2dp"
                             android:text="@string/cooloff_0m" />
 
                         <com.google.android.material.button.MaterialButton
@@ -217,7 +230,11 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:minWidth="0dp"
+                            android:paddingStart="2dp"
+                            android:paddingEnd="2dp"
                             android:text="@string/cooloff_12h" />
 
                         <com.google.android.material.button.MaterialButton
@@ -226,7 +243,11 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:minWidth="0dp"
+                            android:paddingStart="2dp"
+                            android:paddingEnd="2dp"
                             android:text="@string/cooloff_24h" />
 
                         <com.google.android.material.button.MaterialButton
@@ -235,7 +256,11 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:minWidth="0dp"
+                            android:paddingStart="2dp"
+                            android:paddingEnd="2dp"
                             android:text="@string/cooloff_3d" />
 
                         <com.google.android.material.button.MaterialButton
@@ -244,7 +269,11 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:minWidth="0dp"
+                            android:paddingStart="2dp"
+                            android:paddingEnd="2dp"
                             android:text="@string/cooloff_7d" />
 
                         <com.google.android.material.button.MaterialButton
@@ -253,7 +282,11 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:minWidth="0dp"
+                            android:paddingStart="2dp"
+                            android:paddingEnd="2dp"
                             android:text="@string/cooloff_30d" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
 
@@ -304,6 +337,84 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:text="@string/setup_checklist_button" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="14dp"
+                        android:background="@color/divider_rim" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/eyebrow_device_owner"
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
+
+                    <TextView
+                        android:id="@+id/securityOwnerStatusTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/status_checking"
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/securityOwnerStatusDetail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text=""
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/securitySetupOwnerButton"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:minWidth="0dp"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp"
+                            android:text="@string/do_setup_open_guide_btn" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/securityUnlockSettingsButton"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:minWidth="0dp"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp"
+                            android:text="@string/open_system_settings" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/securityOwnerActionButton"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/release_owner_button" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -2017,6 +2128,55 @@
                         android:text="@string/eyebrow_device_owner"
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
+                    <TextView
+                        android:id="@+id/ownerStatusTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/status_checking"
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/ownerStatusDetail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text=""
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:id="@+id/ownerPendingCooldownBanner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_pill"
+                        android:orientation="vertical"
+                        android:padding="12dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/ownerPendingCooldownText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
+                            android:textColor="@color/danger"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/ownerPendingCooldownCancelButton"
+                            style="@style/Widget.IronclaxOS.Button"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/pending_cooldown_cancel" />
+                    </LinearLayout>
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -2030,7 +2190,12 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="@string/copy_command" />
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:minWidth="0dp"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp"
+                            android:text="@string/do_setup_open_guide_btn" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/activateAdminButton"
@@ -2039,6 +2204,11 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="2"
+                            android:minWidth="0dp"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp"
                             android:text="@string/activate_admin" />
                     </LinearLayout>
 
@@ -2048,8 +2218,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="@string/release_owner_button"
-                        android:visibility="gone" />
+                        android:text="@string/release_owner_button" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/diagnosticsButton"
