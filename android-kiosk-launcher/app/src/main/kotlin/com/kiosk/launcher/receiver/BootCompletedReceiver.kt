@@ -37,15 +37,9 @@ class BootCompletedReceiver : BroadcastReceiver() {
         val prefs = KioskPreferences(context)
         val policy = DevicePolicyHelper(context)
         if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            if (com.kiosk.launcher.admin.KioskEmergencyResetter.shouldPerformEmergencyReset(context, prefs)) {
-                runCatching {
-                    com.kiosk.launcher.admin.KioskEmergencyResetter.performReset(context, prefs)
-                }
-            } else {
-                runCatching {
-                    KioskUpdateResetter.applyNonDestructiveUpdate(context, prefs)
-                    AppearanceController.applyOnAppStart(prefs)
-                }
+            runCatching {
+                KioskUpdateResetter.applyNonDestructiveUpdate(context, prefs)
+                AppearanceController.applyOnAppStart(prefs)
             }
             runCatching {
                 if (!prefs.migrateKioskState(homeIsKiosk = policy.isDefaultLauncher).enabled) {
@@ -58,9 +52,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
         runCatching { policy.applyPolicy() }
         runCatching { DirectBootPolicyMirror.syncFromPrefs(context, prefs) }
         runCatching { ScreenLockService.sync(context) }
-        if (!prefs.v205EmergencyResetCompleted) {
-            runCatching { KioskHealthWorker.schedule(context) }
-        }
+        runCatching { KioskHealthWorker.schedule(context) }
 
         // Bring the kiosk back to the front after a reboot or update, but only when the
         // kiosk is enabled and owns Home: an un-opted or turned-off install must not

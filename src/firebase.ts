@@ -157,9 +157,15 @@ export function formatFirebaseAuthError(error: unknown): string {
     case 'auth/too-many-requests':
       return 'Too many attempts. Wait a moment and try again.';
     case 'auth/operation-not-allowed':
-      return 'Email/Password sign-in is not enabled yet in Firebase Console. Use Google Sign-In or enable Email/Password under Authentication → Sign-in method.';
+      return 'This sign-in method is not enabled yet in Firebase Console. Enable Google and Email/Password under Authentication → Sign-in method.';
+    case 'auth/unauthorized-domain':
+      return 'This website domain is not authorized in Firebase Console yet. Add it under Authentication → Settings → Authorized domains.';
+    case 'auth/account-exists-with-different-credential':
+      return 'This email is already linked to another sign-in method. Sign in with the original method.';
     case 'auth/popup-closed-by-user':
       return 'Google Sign-In window was closed before completing.';
+    case 'auth/cancelled-popup-request':
+      return 'Google Sign-In was interrupted by another sign-in request. Please try again.';
     case 'auth/popup-blocked':
       return 'Browser blocked the Google Sign-In popup. Allow popups for this site and try again.';
     case 'auth/requires-recent-login':

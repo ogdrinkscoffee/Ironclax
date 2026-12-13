@@ -21,22 +21,17 @@ import com.kiosk.launcher.sync.CloudSyncManager
 import com.kiosk.launcher.ui.AppearanceController
 
 /**
- * Emergency reset mechanism for v2.0.5.
- * Clears Work Profile Admin (Profile Owner), Device Owner, Active Device Admin,
- * parent profile restrictions, Always-On VPN, all UserManager restrictions,
- * persistent Home launcher pins, lock-task packages, suspended apps, uninstall blocks,
- * background workers/services, and wipes all local preferences so the app can immediately
- * launch Android's Uninstall prompt.
+ * Legacy emergency reset helper from v2.0.5.
+ * Automatic resets on app updates are disabled starting in v2.0.6 so upgrading
+ * preserves all user preferences, kiosk settings, and signed-in cloud state.
  */
 object KioskEmergencyResetter {
 
     const val RESET_VERSION_CODE = 25
     const val RESET_VERSION_NAME = "2.0.5"
 
-    fun shouldPerformEmergencyReset(context: Context, prefs: KioskPreferences): Boolean {
-        val currentCode = KioskUpdateResetter.installedVersionCode(context)
-        return currentCode >= RESET_VERSION_CODE && !prefs.v205EmergencyResetCompleted
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun shouldPerformEmergencyReset(context: Context, prefs: KioskPreferences): Boolean = false
 
     @Synchronized
     fun performReset(context: Context, prefs: KioskPreferences = KioskPreferences(context)) {

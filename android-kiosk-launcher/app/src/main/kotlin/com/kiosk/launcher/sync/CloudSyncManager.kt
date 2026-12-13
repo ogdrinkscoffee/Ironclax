@@ -13,6 +13,10 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.FirebaseApp
@@ -26,6 +30,7 @@ import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.ListenerRegistration
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.DevicePolicyHelper
@@ -78,6 +83,8 @@ class CloudSyncManager private constructor(private val appContext: Context) {
     private var activeListeningUid: String? = null
     private var lastAppliedRemoteDeviceUpdatedAtMs: Long = 0L
     private var lastAppliedRemoteGrowthUpdatedAtMs: Long = 0L
+    @Volatile
+    private var lastAutoVerifyCheckMs: Long = 0L
 
     @Volatile
     var lastError: String? = null
@@ -144,6 +151,22 @@ class CloudSyncManager private constructor(private val appContext: Context) {
         }
         if (user.isEmailVerified) {
             ensureListeners(user)
+        } else {
+            autoRefreshVerificationIfPending(user)
+        }
+    }
+
+    private fun autoRefreshVerificationIfPending(user: FirebaseUser) {
+        val now = System.currentTimeMillis()
+        if (now - lastAutoVerifyCheckMs < 5_000L) return
+        lastAutoVerifyCheckMs = now
+        user.reload().addOnSuccessListener {
+            val refreshed = auth?.currentUser ?: return@addOnSuccessListener
+            if (refreshed.isEmailVerified) {
+                lastError = null
+                syncAfterSignIn(refreshed) { _, _ -> }
+                notifyStateChanged()
+            }
         }
     }
 
@@ -177,8 +200,7 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                 syncBusy = false
                 val user = result.user
                 if (user != null && user.isEmailVerified) {
-                    ensureListeners(user)
-                    pushNow { _, _ -> }
+                    syncAfterSignIn(user) { _, _ -> }
                 } else {
                     notifyStateChanged()
                 }
@@ -259,8 +281,7 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                 val refreshed = auth?.currentUser
                 if (refreshed != null && refreshed.isEmailVerified) {
                     lastError = null
-                    ensureListeners(refreshed)
-                    pushNow { ok, err ->
+                    syncAfterSignIn(refreshed) { ok, err ->
                         onComplete(ok, err)
                     }
                 } else {
@@ -310,11 +331,32 @@ class CloudSyncManager private constructor(private val appContext: Context) {
         syncBusy = true
         notifyStateChanged()
 
-        val googleIdOption = GetSignInWithGoogleOption.Builder(webClientId)
-            .build()
+        requestGoogleCredential(
+            activity = activity,
+            webClientId = webClientId,
+            useFallbackGoogleIdOption = false,
+            onComplete = onComplete
+        )
+    }
+
+    private fun requestGoogleCredential(
+        activity: Activity,
+        webClientId: String,
+        useFallbackGoogleIdOption: Boolean,
+        onComplete: (Boolean, String?) -> Unit
+    ) {
+        val option = if (!useFallbackGoogleIdOption) {
+            GetSignInWithGoogleOption.Builder(webClientId).build()
+        } else {
+            GetGoogleIdOption.Builder()
+                .setFilterByAuthorizedAccounts(false)
+                .setServerClientId(webClientId)
+                .setAutoSelectEnabled(false)
+                .build()
+        }
 
         val request = GetCredentialRequest.Builder()
-            .addCredentialOption(googleIdOption)
+            .addCredentialOption(option)
             .build()
 
         runCatching {
@@ -337,8 +379,7 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                                     syncBusy = false
                                     val user = authResult.user
                                     if (user != null && user.isEmailVerified) {
-                                        ensureListeners(user)
-                                        pushNow { _, _ -> }
+                                        syncAfterSignIn(user) { _, _ -> }
                                     } else {
                                         notifyStateChanged()
                                     }
@@ -361,25 +402,117 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                     }
 
                     override fun onError(e: GetCredentialException) {
-                        syncBusy = false
-                        val msg = if (e is GetCredentialCancellationException) {
-                            appContext.getString(R.string.cloud_google_cancelled)
-                        } else {
-                            appContext.getString(R.string.cloud_google_signin_failed)
+                        val shouldRetryWithFallback = !useFallbackGoogleIdOption &&
+                            (e is NoCredentialException || e is GetCredentialUnsupportedException)
+                        if (shouldRetryWithFallback) {
+                            requestGoogleCredential(
+                                activity = activity,
+                                webClientId = webClientId,
+                                useFallbackGoogleIdOption = true,
+                                onComplete = onComplete
+                            )
+                            return
                         }
+                        syncBusy = false
+                        val msg = formatGoogleCredentialError(e)
                         lastError = msg
                         notifyStateChanged()
                         onComplete(false, msg)
                     }
                 }
             )
-        }.onFailure { _ ->
+        }.onFailure { err ->
             syncBusy = false
-            val msg = appContext.getString(R.string.cloud_google_signin_failed)
+            val msg = if (err is GetCredentialException) {
+                formatGoogleCredentialError(err)
+            } else {
+                appContext.getString(R.string.cloud_google_signin_failed)
+            }
             lastError = msg
             notifyStateChanged()
             onComplete(false, msg)
         }
+    }
+
+    private fun formatGoogleCredentialError(e: GetCredentialException): String {
+        if (e is GetCredentialCancellationException) {
+            return appContext.getString(R.string.cloud_google_cancelled)
+        }
+        val rawDetail = listOfNotNull(e.errorMessage?.toString(), e.message)
+            .joinToString(" ")
+            .lowercase(Locale.US)
+        if (rawDetail.contains("developer") ||
+            rawDetail.contains("sha") ||
+            rawDetail.contains("signature") ||
+            rawDetail.contains("10:") ||
+            rawDetail.contains("16:") ||
+            rawDetail.contains("caller not whitelisted") ||
+            rawDetail.contains("reauth")
+        ) {
+            return appContext.getString(R.string.cloud_google_config_error)
+        }
+        return when (e) {
+            is NoCredentialException -> appContext.getString(R.string.cloud_google_no_account)
+            is GetCredentialProviderConfigurationException,
+            is GetCredentialUnsupportedException ->
+                appContext.getString(R.string.cloud_google_provider_unavailable)
+            else -> appContext.getString(R.string.cloud_google_signin_failed)
+        }
+    }
+
+    /**
+     * On a fresh Android install (cloudLastSyncedAtMs == 0), pulls existing cloud Growth &
+     * PC-authored device state before pushing so signing in on a new phone does not
+     * overwrite habits, notes, goals, or clean streak already saved from the website.
+     */
+    private fun syncAfterSignIn(
+        user: FirebaseUser,
+        onComplete: (Boolean, String?) -> Unit
+    ) {
+        val db = firestore
+        if (db == null) {
+            onComplete(false, appContext.getString(R.string.cloud_init_failed))
+            return
+        }
+        ensureListeners(user)
+        if (prefs.cloudLastSyncedAtMs > 0L) {
+            pushNow(onComplete)
+            return
+        }
+
+        val uid = user.uid
+        val deviceId = sanitizeFirestoreId(prefs.cloudDeviceId, "android-device")
+        val userRef = db.collection("users").document(uid)
+        val growthRef = userRef.collection("growth").document(DEFAULT_PROFILE_ID)
+        val deviceRef = userRef.collection("devices").document(deviceId)
+
+        growthRef.get()
+            .addOnSuccessListener { growthSnap ->
+                if (growthSnap.exists()) {
+                    val updatedAtMs = growthSnap.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
+                    if (updatedAtMs > lastAppliedRemoteGrowthUpdatedAtMs) {
+                        lastAppliedRemoteGrowthUpdatedAtMs = updatedAtMs
+                    }
+                    applyRemoteGrowth(growthSnap.data)
+                }
+                deviceRef.get()
+                    .addOnSuccessListener { devSnap ->
+                        if (devSnap.exists() && devSnap.getString("lastModifiedBy") == "pc_web") {
+                            val devUpdatedAtMs = devSnap.getTimestamp("updatedAt")?.toDate()?.time ?: System.currentTimeMillis()
+                            if (devUpdatedAtMs > lastAppliedRemoteDeviceUpdatedAtMs) {
+                                lastAppliedRemoteDeviceUpdatedAtMs = devUpdatedAtMs
+                            }
+                            applyRemoteDevicePolicy(devSnap.data)
+                        }
+                        pushNow(onComplete)
+                    }
+                    .addOnFailureListener {
+                        pushNow(onComplete)
+                    }
+            }
+            .addOnFailureListener {
+                pushNow(onComplete)
+            }
     }
 
     fun signOut() {
@@ -1150,12 +1283,27 @@ class CloudSyncManager private constructor(private val appContext: Context) {
         if (err is FirebaseAuthRecentLoginRequiredException) {
             return appContext.getString(R.string.cloud_delete_account_recent_login)
         }
+        if (err is FirebaseFirestoreException) {
+            return when (err.code) {
+                FirebaseFirestoreException.Code.PERMISSION_DENIED ->
+                    appContext.getString(R.string.cloud_error_permission_denied)
+                FirebaseFirestoreException.Code.UNAVAILABLE,
+                FirebaseFirestoreException.Code.DEADLINE_EXCEEDED ->
+                    appContext.getString(R.string.cloud_network_error)
+                else -> appContext.getString(R.string.cloud_sync_failed)
+            }
+        }
         if (err is FirebaseAuthException) {
             return when (err.errorCode) {
                 "ERROR_INVALID_EMAIL" -> appContext.getString(R.string.cloud_error_invalid_email)
                 "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL", "ERROR_USER_NOT_FOUND" ->
                     appContext.getString(R.string.cloud_error_wrong_credentials)
                 "ERROR_EMAIL_ALREADY_IN_USE" -> appContext.getString(R.string.cloud_error_email_exists)
+                "ERROR_ACCOUNT_EXISTS_WITH_DIFFERENT_CREDENTIAL" ->
+                    appContext.getString(R.string.cloud_error_different_provider)
+                "ERROR_USER_DISABLED" -> appContext.getString(R.string.cloud_error_user_disabled)
+                "ERROR_USER_TOKEN_EXPIRED", "ERROR_INVALID_USER_TOKEN" ->
+                    appContext.getString(R.string.cloud_error_session_expired)
                 "ERROR_WEAK_PASSWORD" -> appContext.getString(R.string.cloud_error_weak_password)
                 "ERROR_TOO_MANY_REQUESTS" -> appContext.getString(R.string.cloud_error_too_many_requests)
                 "ERROR_OPERATION_NOT_ALLOWED" -> appContext.getString(R.string.cloud_error_email_disabled)

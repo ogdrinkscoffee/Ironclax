@@ -216,78 +216,102 @@
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
+                            android:layout_weight="1.5"
+                            android:ellipsize="none"
                             android:maxLines="1"
                             android:minWidth="0dp"
-                            android:paddingStart="2dp"
-                            android:paddingEnd="2dp"
-                            android:text="@string/cooloff_0m" />
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
+                            android:text="@string/cooloff_0m"
+                            app:autoSizeMaxTextSize="11.5sp"
+                            app:autoSizeMinTextSize="9sp"
+                            app:autoSizeStepGranularity="0.5sp"
+                            app:autoSizeTextType="uniform" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/coolOff12h"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
+                            android:layout_weight="0.9"
+                            android:ellipsize="none"
                             android:maxLines="1"
                             android:minWidth="0dp"
                             android:paddingStart="2dp"
                             android:paddingEnd="2dp"
-                            android:text="@string/cooloff_12h" />
+                            android:text="@string/cooloff_12h"
+                            app:autoSizeMaxTextSize="11.5sp"
+                            app:autoSizeMinTextSize="9sp"
+                            app:autoSizeStepGranularity="0.5sp"
+                            app:autoSizeTextType="uniform" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/coolOff24h"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
+                            android:layout_weight="0.9"
+                            android:ellipsize="none"
                             android:maxLines="1"
                             android:minWidth="0dp"
                             android:paddingStart="2dp"
                             android:paddingEnd="2dp"
-                            android:text="@string/cooloff_24h" />
+                            android:text="@string/cooloff_24h"
+                            app:autoSizeMaxTextSize="11.5sp"
+                            app:autoSizeMinTextSize="9sp"
+                            app:autoSizeStepGranularity="0.5sp"
+                            app:autoSizeTextType="uniform" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/coolOff3d"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
+                            android:layout_weight="0.85"
+                            android:ellipsize="none"
                             android:maxLines="1"
                             android:minWidth="0dp"
                             android:paddingStart="2dp"
                             android:paddingEnd="2dp"
-                            android:text="@string/cooloff_3d" />
+                            android:text="@string/cooloff_3d"
+                            app:autoSizeMaxTextSize="11.5sp"
+                            app:autoSizeMinTextSize="9sp"
+                            app:autoSizeStepGranularity="0.5sp"
+                            app:autoSizeTextType="uniform" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/coolOff7d"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
+                            android:layout_weight="0.85"
+                            android:ellipsize="none"
                             android:maxLines="1"
                             android:minWidth="0dp"
                             android:paddingStart="2dp"
                             android:paddingEnd="2dp"
-                            android:text="@string/cooloff_7d" />
+                            android:text="@string/cooloff_7d"
+                            app:autoSizeMaxTextSize="11.5sp"
+                            app:autoSizeMinTextSize="9sp"
+                            app:autoSizeStepGranularity="0.5sp"
+                            app:autoSizeTextType="uniform" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/coolOff30d"
                             style="@style/Widget.IronclaxOS.SegmentedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
+                            android:layout_weight="1.0"
+                            android:ellipsize="none"
                             android:maxLines="1"
                             android:minWidth="0dp"
                             android:paddingStart="2dp"
                             android:paddingEnd="2dp"
-                            android:text="@string/cooloff_30d" />
+                            android:text="@string/cooloff_30d"
+                            app:autoSizeMaxTextSize="11.5sp"
+                            app:autoSizeMinTextSize="9sp"
+                            app:autoSizeStepGranularity="0.5sp"
+                            app:autoSizeTextType="uniform" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
 
                     <com.google.android.material.button.MaterialButton

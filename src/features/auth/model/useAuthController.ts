@@ -136,10 +136,21 @@ export function useAuthController({
       authCooldownUntilRef.current = 0;
       return true;
     } catch (err) {
-      const nextFails = authFailuresRef.current + 1;
-      authFailuresRef.current = nextFails;
-      if (nextFails >= 3) {
-        authCooldownUntilRef.current = Date.now() + Math.min(60_000, 5_000 * 2 ** (nextFails - 3));
+      const errorCode =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      const nonBruteForceError =
+        errorCode === 'auth/popup-closed-by-user' ||
+        errorCode === 'auth/cancelled-popup-request' ||
+        errorCode === 'auth/popup-blocked' ||
+        errorCode === 'auth/unauthorized-domain';
+      if (!nonBruteForceError) {
+        const nextFails = authFailuresRef.current + 1;
+        authFailuresRef.current = nextFails;
+        if (nextFails >= 3) {
+          authCooldownUntilRef.current = Date.now() + Math.min(60_000, 5_000 * 2 ** (nextFails - 3));
+        }
       }
       setAuthError(err ? formatFirebaseAuthError(err) : fallbackError);
       return false;

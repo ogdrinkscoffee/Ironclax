@@ -34,8 +34,8 @@ class KioskEmergencyResetterTest {
         context.getSharedPreferences("kiosk_prefs", Context.MODE_PRIVATE).edit().clear().commit()
         val pkgInfo = context.packageManager.getPackageInfo(context.packageName, 0).apply {
             @Suppress("DEPRECATION")
-            versionCode = KioskEmergencyResetter.RESET_VERSION_CODE
-            longVersionCode = KioskEmergencyResetter.RESET_VERSION_CODE.toLong()
+            versionCode = 26
+            longVersionCode = 26L
         }
         shadowOf(context.packageManager).installPackage(pkgInfo)
         prefs = KioskPreferences(context)
@@ -44,18 +44,35 @@ class KioskEmergencyResetterTest {
     }
 
     @Test
-    fun performResetClearsWorkProfileOwnerAdminRestrictionsAndPrefsThenSchedulesUninstall() {
+    fun updatesToV206NeverAutoResetAndPreserveSettings() {
         val shadowDpm = shadowOf(dpm)
         shadowDpm.setActiveAdmin(admin)
         shadowDpm.setProfileOwner(admin)
 
         prefs.kioskEnabled = true
         prefs.setPin("987654")
-        prefs.v204EmergencyResetCompleted = true
+        prefs.pendingV205UninstallLaunch = true
+
+        assertFalse(KioskEmergencyResetter.shouldPerformEmergencyReset(context, prefs))
+
+        KioskUpdateResetter.applyNonDestructiveUpdate(context, prefs, 26)
 
         assertTrue(dpm.isProfileOwnerApp(context.packageName))
         assertTrue(dpm.isAdminActive(admin))
-        assertTrue(KioskEmergencyResetter.shouldPerformEmergencyReset(context, prefs))
+        assertTrue(prefs.kioskEnabled == true)
+        assertTrue(prefs.checkPin("987654"))
+        assertFalse(prefs.pendingV205UninstallLaunch)
+        assertEquals(26, prefs.lastAppliedVersionCode)
+    }
+
+    @Test
+    fun manualPerformResetStillClearsAdminAndPrefsWhenExplicitlyInvoked() {
+        val shadowDpm = shadowOf(dpm)
+        shadowDpm.setActiveAdmin(admin)
+        shadowDpm.setProfileOwner(admin)
+
+        prefs.kioskEnabled = true
+        prefs.setPin("987654")
 
         KioskEmergencyResetter.performReset(context, prefs)
 
@@ -64,8 +81,6 @@ class KioskEmergencyResetterTest {
         assertFalse(prefs.kioskEnabled == true)
         assertTrue(prefs.v205EmergencyResetCompleted)
         assertTrue(prefs.pendingV205UninstallLaunch)
-        assertEquals(KioskEmergencyResetter.RESET_VERSION_CODE, prefs.lastAppliedVersionCode)
-        assertFalse(KioskEmergencyResetter.shouldPerformEmergencyReset(context, prefs))
     }
 
     @Test

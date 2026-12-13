@@ -52,10 +52,6 @@ class KioskApplication : Application() {
         val policy = DevicePolicyHelper(this)
         val currentVersionCode = KioskUpdateResetter.installedVersionCode(this)
 
-        if (com.kiosk.launcher.admin.KioskEmergencyResetter.shouldPerformEmergencyReset(this, prefs)) {
-            com.kiosk.launcher.admin.KioskEmergencyResetter.performReset(this, prefs)
-        }
-
         when (
             KioskUpdateResetPolicy.decide(
                 installedVersionCode = currentVersionCode,
@@ -87,10 +83,8 @@ class KioskApplication : Application() {
         // and a release pass whenever the kiosk is off or another launcher owns Home.
         policy.applyPolicy()
         com.kiosk.launcher.data.DirectBootPolicyMirror.syncFromPrefs(this, prefs)
-        if (!prefs.v205EmergencyResetCompleted) {
-            com.kiosk.launcher.recovery.KioskHealthWorker.schedule(this)
-            runCatching { com.kiosk.launcher.sync.CloudSyncManager.getInstance(this).startIfSignedIn() }
-        }
+        com.kiosk.launcher.recovery.KioskHealthWorker.schedule(this)
+        runCatching { com.kiosk.launcher.sync.CloudSyncManager.getInstance(this).startIfSignedIn() }
         ScreenLockService.sync(this)
         registerPackageUpdates()
         registerWatchdogSignals()

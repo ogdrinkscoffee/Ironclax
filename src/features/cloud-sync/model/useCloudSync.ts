@@ -572,10 +572,43 @@ export function useCloudSync({
       }
     );
 
+    const unsubDevicesList = onSnapshot(
+      query(
+        collection(db, 'users', user.uid, 'devices'),
+        where('ownerId', '==', user.uid),
+        limit(DEVICE_PAGE_SIZE)
+      ),
+      (snapshot) => {
+        const liveDocs = snapshot.docs.map((d) =>
+          toDeviceSnapshot(d.data() as CloudDeviceSnapshot)
+        );
+        if (liveDocs.length === 0) return;
+        setSyncedDevices((prev) => {
+          const byId = new Map(prev.map((d) => [d.deviceId, d]));
+          for (const docItem of liveDocs) {
+            byId.set(docItem.deviceId, docItem);
+          }
+          return Array.from(byId.values());
+        });
+        const androidDoc = liveDocs.find((d) => d.platform === 'android');
+        if (
+          androidDoc &&
+          selectedDeviceId === DEFAULT_DEVICE_ID &&
+          !liveDocs.some((d) => d.deviceId === DEFAULT_DEVICE_ID && d.platform === 'android')
+        ) {
+          setSelectedDeviceId(androidDoc.deviceId);
+        }
+      },
+      () => {
+        // Ignore transient collection listener errors; selected-device listener handles surfacing sync errors.
+      }
+    );
+
     return () => {
       cancelled = true;
       unsubSelectedDevice();
       unsubGrowth();
+      unsubDevicesList();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, selectedDeviceId, syncRetryNonce, authRefreshNonce]);

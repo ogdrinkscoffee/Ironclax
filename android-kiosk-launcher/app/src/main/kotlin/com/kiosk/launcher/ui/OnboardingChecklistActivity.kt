@@ -99,13 +99,6 @@ class OnboardingChecklistActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (com.kiosk.launcher.admin.KioskEmergencyResetter.shouldPerformEmergencyReset(this, prefs)) {
-            com.kiosk.launcher.admin.KioskEmergencyResetter.performReset(this, prefs)
-        }
-        if (com.kiosk.launcher.admin.KioskEmergencyResetter.consumeAndLaunchUninstallIfPending(this, prefs)) {
-            finish()
-            return
-        }
         syncSystemBarAppearance(prefs)
         renderChecklist()
         AppearanceController.applyGlobalTheme(this, prefs)

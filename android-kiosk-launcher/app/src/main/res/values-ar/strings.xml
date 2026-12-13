@@ -924,6 +924,9 @@
     <string name="cloud_enter_email">اكتب بريدك الإلكتروني الأول.</string>
     <string name="cloud_google_client_id_missing">تسجيل جوجل محتاج firebase_google_web_client_id في cloud_config.xml. استخدم الإيميل والباسورد أو ضيف المعرّف.</string>
     <string name="cloud_google_signin_failed">فشل تسجيل الدخول بجوجل على الجهاز ده.</string>
+    <string name="cloud_google_no_account">مفيش حساب جوجل متاح على الجهاز. ضيف حساب جوجل من إعدادات أندرويد أو سجّل بالإيميل والباسورد.</string>
+    <string name="cloud_google_provider_unavailable">خدمة Google Credential Provider مش متاحة أو محتاجة تحديث على الجهاز. حدّث خدمات Google Play أو استخدم الإيميل والباسورد.</string>
+    <string name="cloud_google_config_error">تسجيل جوجل محتاج إضافة بصمة SHA-1 لتطبيق الأندرويد (com.kiosk.launcher) في لوحة Firebase Console.</string>
     <string name="cloud_google_cancelled">تم إلغاء تسجيل الدخول بجوجل.</string>
     <string name="cloud_verify_required_short">تأكيد البريد الإلكتروني مطلوب قبل بدء المزامنة السحابية.</string>
     <string name="cloud_sync_failed">فشلت المزامنة. راجع اتصال الإنترنت وجرب تاني.</string>
@@ -932,6 +935,10 @@
     <string name="cloud_error_invalid_email">صيغة البريد الإلكتروني غير صحيحة.</string>
     <string name="cloud_error_wrong_credentials">البريد الإلكتروني أو كلمة المرور غلط.</string>
     <string name="cloud_error_email_exists">الحساب ده مسجل قبل كده. جرب تسجل دخول.</string>
+    <string name="cloud_error_different_provider">الإيميل ده مربوط بطريقة دخول تانية. سجّل بنفس الطريقة الأولى.</string>
+    <string name="cloud_error_user_disabled">الحساب السحابي ده تم تعطيله.</string>
+    <string name="cloud_error_session_expired">انتهت الجلسة. سجّل خروج وادخل تاني.</string>
+    <string name="cloud_error_permission_denied">تم رفض الصلاحية السحابية. اتأكد من تفعيل الإيميل ونشر قواعد Firestore.</string>
     <string name="cloud_error_weak_password">كلمة المرور لازم تكون 6 حروف على الأقل.</string>
     <string name="cloud_error_too_many_requests">محاولات كتيرة. استنى دقيقة وجرب تاني.</string>
     <string name="cloud_error_email_disabled">تسجيل الدخول بالإيميل والباسورد مقفول في لوحة Firebase Authentication.</string>
@@ -1030,7 +1037,7 @@
     <string name="release_mode_desc_partner">يتطلب كود من شريك التعافي.</string>
     <string name="release_mode_desc_schedule_wifi">فك الحماية بجدول أو واي فاي.</string>
     <string name="cooloff_delay_label">مهلة انتظار اختيارية</string>
-    <string name="cooloff_0m">فوري (0 د)</string>
+    <string name="cooloff_0m">فوري</string>
     <string name="cooloff_12h">12 س</string>
     <string name="cooloff_24h">24 س</string>
     <string name="cooloff_3d">3 أيام</string>

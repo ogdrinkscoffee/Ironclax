@@ -31,6 +31,7 @@ object KioskUpdateResetter {
         newVersionCode: Int = installedVersionCode(context)
     ) {
         clearUpdateCaches(context)
+        prefs.pendingV205UninstallLaunch = false
         prefs.setLastAppliedVersionCodeNow(newVersionCode)
     }
 

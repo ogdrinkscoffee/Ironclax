@@ -988,9 +988,15 @@ export const panelAr: Record<string, string> = {
   'An account with this email already exists. Try signing in instead.':
     'في حساب مسجل بالإيميل ده فعلًا. جرّب تسجل دخول.',
   'Too many attempts. Wait a moment and try again.': 'محاولات كتير. استنى شوية وجرّب تاني.',
-  'Email/Password sign-in is not enabled yet in Firebase Console. Use Google Sign-In or enable Email/Password under Authentication → Sign-in method.':
-    'دخول الإيميل وكلمة السر لسه مش متفعّل في Firebase Console. استخدم جوجل أو فعّل Email/Password من Authentication → Sign-in method.',
+  'This sign-in method is not enabled yet in Firebase Console. Enable Google and Email/Password under Authentication → Sign-in method.':
+    'طريقة الدخول دي لسه مش متفعلة في Firebase Console. فعّل Google وEmail/Password من Authentication → Sign-in method.',
+  'This website domain is not authorized in Firebase Console yet. Add it under Authentication → Settings → Authorized domains.':
+    'نطاق الموقع ده لسه مش مضاف في Firebase Console. ضيفه من Authentication → Settings → Authorized domains.',
+  'This email is already linked to another sign-in method. Sign in with the original method.':
+    'الإيميل ده مربوط بطريقة دخول تانية. سجّل بنفس الطريقة الأولى.',
   'Google Sign-In window was closed before completing.': 'نافذة دخول جوجل اتقفلت قبل ما تكمل.',
+  'Google Sign-In was interrupted by another sign-in request. Please try again.':
+    'دخول جوجل اتقاطع بطلب تاني. جرّب تاني من فضلك.',
   'Browser blocked the Google Sign-In popup. Allow popups for this site and try again.':
     'المتصفح منع نافذة دخول جوجل. اسمح بالنوافذ المنبثقة للموقع وجرّب تاني.',
   'Network error while contacting authentication service.': 'مشكلة في الشبكة أثناء الاتصال بخدمة الدخول.',
