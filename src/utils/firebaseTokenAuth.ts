@@ -32,7 +32,11 @@ export function resolveFirebaseWebApiKey(explicitKey?: string): string {
     const raw = fs.readFileSync(configPath, 'utf8');
     const parsed = JSON.parse(raw) as { apiKey?: unknown };
     cachedConfigApiKey = typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '';
-  } catch {
+  } catch (err) {
+    console.warn(
+      '[firebaseTokenAuth:resolveFirebaseWebApiKey]',
+      err instanceof Error ? err.message : String(err)
+    );
     cachedConfigApiKey = '';
   }
   return cachedConfigApiKey;

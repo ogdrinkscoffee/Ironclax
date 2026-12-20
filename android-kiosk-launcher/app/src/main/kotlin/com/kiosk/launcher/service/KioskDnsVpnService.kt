@@ -109,6 +109,7 @@ class KioskDnsVpnService : VpnService() {
                 if (now - lastAuditMs > 5_000L) {
                     lastAuditMs = now
                     prefs.appendAuditEvent("dns_blocked", "DNS VPN blocked: $qname")
+                    prefs.recordBlockedEvent(now)
                 }
                 buildNxDomainDnsResponse(parsed.udpPayload) ?: continue
             } else {

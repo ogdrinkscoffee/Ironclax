@@ -1,5 +1,6 @@
 package com.kiosk.launcher.update
 
+import android.util.Log
 import org.json.JSONObject
 import java.net.URI
 
@@ -15,13 +16,16 @@ data class UpdateManifest(
     val versionCode: Int,
     val apkUrl: String,
     val sha256: String,
-    val sizeBytes: Long
+    val sizeBytes: Long,
+    val notes: String? = null
 ) {
 
     /** Only a strictly higher version code is an update; re-signing the same one is not. */
     fun isNewerThan(installedVersionCode: Int): Boolean = versionCode > installedVersionCode
 
     companion object {
+        private const val TAG = "UpdateManifest"
+
         /**
          * Returns null instead of throwing: the feed is remote input and a malformed
          * document should read as "no update", not as a crash in Admin.
@@ -36,6 +40,7 @@ data class UpdateManifest(
             val apkUrl = resolveApkUrl(rawApkUrl, feedUrl)
             val sha256 = root.optString("sha256").trim().lowercase()
             val sizeBytes = root.optLong("sizeBytes", 0L)
+            val notes = root.optString("notes", "").trim().takeIf { it.isNotEmpty() }
 
             when {
                 versionName.isBlank() -> null
@@ -43,8 +48,10 @@ data class UpdateManifest(
                 !apkUrl.startsWith("https://") -> null
                 sha256.length != 64 || !sha256.all { it.isDigit() || it in 'a'..'f' } -> null
                 sizeBytes <= 0L -> null
-                else -> UpdateManifest(versionName, versionCode, apkUrl, sha256, sizeBytes)
+                else -> UpdateManifest(versionName, versionCode, apkUrl, sha256, sizeBytes, notes)
             }
+        }.onFailure {
+            Log.w(TAG, "Malformed update manifest: ${it.message}")
         }.getOrNull()
 
         private fun resolveApkUrl(rawApkUrl: String, feedUrl: String?): String {
@@ -57,6 +64,7 @@ data class UpdateManifest(
                 return ""
             }
             return runCatching { URI(feedUrl).resolve(rawApkUrl).toString() }
+                .onFailure { Log.w(TAG, "Failed to resolve relative apkUrl '$rawApkUrl': ${it.message}") }
                 .getOrDefault("")
                 .takeIf { it.startsWith("https://", ignoreCase = true) }
                 .orEmpty()
@@ -111,6 +119,7 @@ data class UpdateManifest(
         /** Resolves `IronclaxOS.apk` next to [feedUrl] as a verified fallback when `apkUrl` 404s. */
         fun siblingApkUrl(feedUrl: String, fileName: String = "IronclaxOS.apk"): String? =
             runCatching { URI(feedUrl).resolve(fileName).toString() }
+                .onFailure { Log.w(TAG, "Failed to resolve sibling APK from '$feedUrl': ${it.message}") }
                 .getOrNull()
                 ?.takeIf { it.startsWith("https://") }
     }

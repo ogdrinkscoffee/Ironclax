@@ -35,7 +35,9 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.KioskNetworkPolicy
+import com.kiosk.launcher.data.DailyUsageEntry
 import com.kiosk.launcher.data.KioskPreferences
+import com.kiosk.launcher.usage.DailyUsageTracker
 import com.kiosk.launcher.selfimprovement.Goal
 import com.kiosk.launcher.selfimprovement.GoalCategories
 import com.kiosk.launcher.selfimprovement.Habit
@@ -745,6 +747,18 @@ class CloudSyncManager private constructor(private val appContext: Context) {
             tamperCount >= 2 -> 1
             else -> 0
         }
+        val todayAppUsage = DailyUsageTracker.queryTodayPackageUsageSeconds(appContext)
+        val usageHistorySync = DailyUsageTracker.buildHistoryForSync(appContext, prefs)
+        val todayDate = KioskPreferences.localDateIso()
+        val blockedToday = usageHistorySync.firstOrNull { it.date == todayDate }?.blockedEvents
+            ?: prefs.todayBlockedEvents()
+        val dailyUsageHistoryPayload = usageHistorySync.takeLast(14).map { entry ->
+            hashMapOf<String, Any>(
+                "date" to entry.date,
+                "screenTimeSeconds" to entry.screenTimeSeconds.coerceIn(0, KioskPreferences.MAX_DAILY_SCREEN_TIME_SECONDS),
+                "blockedEvents" to entry.blockedEvents.coerceIn(0, KioskPreferences.MAX_DAILY_BLOCK_EVENTS)
+            )
+        }
 
         val updatable = hashMapOf<String, Any>(
             "deviceLabel" to deviceLabel,
@@ -790,7 +804,7 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                 "strictShieldLockUntilMs" to 0L
             ),
             "appTimeLimits" to emptyMap<String, Long>(),
-            "appUsageSeconds" to emptyMap<String, Long>(),
+            "appUsageSeconds" to todayAppUsage,
             "downtimeSchedule" to hashMapOf(
                 "enabled" to prefs.scheduleEnabled,
                 "startHour" to 22L,
@@ -800,7 +814,8 @@ class CloudSyncManager private constructor(private val appContext: Context) {
             "focusBlockUntilMs" to 0L,
             "panicLockUntilMs" to prefs.panicLockUntilMs.coerceAtLeast(0L),
             "panicCount" to prefs.panicCount.coerceIn(0, 100_000),
-            "blockedAttemptsToday" to 0,
+            "blockedAttemptsToday" to blockedToday.coerceIn(0, KioskPreferences.MAX_DAILY_BLOCK_EVENTS),
+            "dailyUsageHistory" to dailyUsageHistoryPayload,
             "tamperWarningsCount" to tamperCount,
             "tamperEscalationTier" to tamperTier,
             "pinLockedUntilMs" to prefs.pinLockedUntilMs.coerceAtLeast(0L),
@@ -1127,6 +1142,17 @@ class CloudSyncManager private constructor(private val appContext: Context) {
                 rawPending.forEach { (k, v) -> if (k is String && v != null) obj.put(k, v) }
                 prefs.pendingProtectionDisableJson = obj.toString()
             }
+        }
+        val remoteDailyHistory = (data["dailyUsageHistory"] as? List<*>)?.mapNotNull { item ->
+            val map = item as? Map<*, *> ?: return@mapNotNull null
+            val date = (map["date"] as? String)?.trim().orEmpty()
+            if (date.length != 10) return@mapNotNull null
+            val screenSecs = (map["screenTimeSeconds"] as? Number)?.toInt() ?: 0
+            val blocks = (map["blockedEvents"] as? Number)?.toInt() ?: 0
+            DailyUsageEntry(date = date, screenTimeSeconds = screenSecs, blockedEvents = blocks)
+        }
+        if (!remoteDailyHistory.isNullOrEmpty()) {
+            prefs.mergeDailyUsageHistory(remoteDailyHistory)
         }
 
         prefs.cloudLastSyncedAtMs = System.currentTimeMillis()

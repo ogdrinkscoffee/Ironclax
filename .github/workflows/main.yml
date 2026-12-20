@@ -71,6 +71,31 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: node scripts/apk-meta.mjs --check --apk android-kiosk-launcher/app/build/outputs/apk/release/app-release.apk
 
+      # Verifies the APK signature and prints the certificate fingerprint so signing
+      # drift is caught before publishing an update feed entry.
+      - name: Verify APK signature with apksigner
+        working-directory: ${{ github.workspace }}
+        run: |
+          APKSIGNER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner"
+          "$APKSIGNER" verify --print-certs android-kiosk-launcher/app/build/outputs/apk/release/app-release.apk
+
+      # Ensures versionCode never regresses or silently overwrites the same code.
+      - name: Verify versionCode strictly increases over published feed
+        working-directory: ${{ github.workspace }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const published = JSON.parse(fs.readFileSync("public/downloads/latest.json", "utf8")).versionCode;
+            const gradle = fs.readFileSync("android-kiosk-launcher/app/build.gradle.kts", "utf8");
+            const m = gradle.match(/versionCode\s*=\s*(\d+)/);
+            if (!m) throw new Error("Missing versionCode in build.gradle.kts");
+            const next = Number(m[1]);
+            if (next <= published) {
+              throw new Error(`versionCode must increase (declared ${next} <= published ${published})`);
+            }
+            console.log(`versionCode ok: ${published} -> ${next}`);
+          '
+
       # Copies the built APK over the published download and regenerates both the
       # version metadata and public/downloads/latest.json (the in-app update feed).
       - name: Publish the built APK and update feed
@@ -95,12 +120,8 @@ jobs:
 
       # Commits the freshly published APK so the deployed site and the in-app feed
       # both point at this build. Skipped for forks and pull requests.
-      #
-      # continue-on-error: the download page is the only thing affected if this fails,
-      # and a red build would hide the successful APK build above it.
       - name: Commit the published APK
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        continue-on-error: true
         working-directory: ${{ github.workspace }}
         run: |
           git config user.name "github-actions[bot]"

@@ -3,6 +3,7 @@ export interface UpdateFeedMeta {
   versionCode: number;
   sizeBytes: number;
   sha256: string;
+  notes?: string;
   generatedAt?: string;
 }
 
@@ -12,11 +13,11 @@ export interface UpdateFeedPayload {
   apkUrl: string;
   sha256: string;
   sizeBytes: number;
+  notes?: string;
   generatedAt: string;
 }
 
-const DEFAULT_FALLBACK_ORIGIN =
-  'https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app';
+export const DEFAULT_CANONICAL_FEED_ORIGIN = 'https://ironclax-os.freecode.page';
 
 const SAFE_HOST_RE = /^[a-z0-9.-]+(?::\d+)?$/i;
 const LOCAL_HOST_RE = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?$/i;
@@ -30,9 +31,13 @@ export function resolveFeedOrigin(options: {
   fallbackOrigin?: string;
 }): string {
   const envOrigin = options.envBaseUrl?.trim().replace(/\/+$/, '');
-  const fallback = (
-    envOrigin && envOrigin.startsWith('https://') ? envOrigin : options.fallbackOrigin || DEFAULT_FALLBACK_ORIGIN
-  ).replace(/\/+$/, '');
+  const fallbackCandidate = options.fallbackOrigin?.trim().replace(/\/+$/, '');
+  const fallback =
+    envOrigin && envOrigin.startsWith('https://')
+      ? envOrigin
+      : fallbackCandidate && fallbackCandidate.startsWith('https://')
+      ? fallbackCandidate
+      : DEFAULT_CANONICAL_FEED_ORIGIN;
 
   const rawHost = (options.forwardedHost || options.host || '').split(',')[0].trim();
   if (!rawHost || !SAFE_HOST_RE.test(rawHost) || LOCAL_HOST_RE.test(rawHost)) {
@@ -44,9 +49,11 @@ export function resolveFeedOrigin(options: {
     .trim()
     .toLowerCase();
 
-  // Android UpdateManifest strictly requires an https:// apkUrl.
-  const scheme = rawProto === 'https' ? 'https' : 'https';
-  return `${scheme}://${rawHost}`;
+  // Android UpdateManifest strictly requires an https:// apkUrl; refuse non-HTTPS request origins.
+  if (rawProto !== 'https') {
+    return fallback;
+  }
+  return `https://${rawHost}`;
 }
 
 export function buildUpdateFeedPayload(
@@ -55,7 +62,7 @@ export function buildUpdateFeedPayload(
   apkFileName = 'IronclaxOS.apk',
 ): UpdateFeedPayload {
   const cleanOrigin = origin.replace(/\/+$/, '');
-  return {
+  const payload: UpdateFeedPayload = {
     version: meta.version,
     versionCode: meta.versionCode,
     apkUrl: `${cleanOrigin}/downloads/${apkFileName}`,
@@ -63,4 +70,9 @@ export function buildUpdateFeedPayload(
     sizeBytes: meta.sizeBytes,
     generatedAt: meta.generatedAt || new Date().toISOString(),
   };
+  const trimmedNotes = meta.notes?.trim();
+  if (trimmedNotes) {
+    payload.notes = trimmedNotes;
+  }
+  return payload;
 }

@@ -1,51 +1,66 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildUpdateFeedPayload, resolveFeedOrigin } from './updateFeed.ts';
+import test from 'node:test';
+import {
+  DEFAULT_CANONICAL_FEED_ORIGIN,
+  buildUpdateFeedPayload,
+  resolveFeedOrigin,
+} from './updateFeed';
 
-test('resolveFeedOrigin uses forwarded host over https', () => {
-  const origin = resolveFeedOrigin({
-    forwardedProto: 'http',
-    forwardedHost: 'ironclax.example.com',
-    host: 'internal:3000',
-  });
-  assert.equal(origin, 'https://ironclax.example.com');
+test('resolveFeedOrigin defaults to canonical HTTPS origin', () => {
+  assert.equal(resolveFeedOrigin({}), DEFAULT_CANONICAL_FEED_ORIGIN);
+  assert.equal(DEFAULT_CANONICAL_FEED_ORIGIN, 'https://ironclax-os.freecode.page');
 });
 
-test('resolveFeedOrigin falls back to hosted https origin for localhost requests', () => {
-  const origin = resolveFeedOrigin({
-    protocol: 'http',
-    host: 'localhost:3000',
-    fallbackOrigin: 'https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app',
-  });
+test('resolveFeedOrigin honors HTTPS envBaseUrl override and ignores insecure values', () => {
   assert.equal(
-    origin,
-    'https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app',
+    resolveFeedOrigin({ envBaseUrl: 'https://updates.example.com/' }),
+    'https://updates.example.com',
+  );
+  assert.equal(
+    resolveFeedOrigin({ envBaseUrl: 'http://insecure.example.com' }),
+    DEFAULT_CANONICAL_FEED_ORIGIN,
   );
 });
 
-test('resolveFeedOrigin rejects malformed Host headers', () => {
-  const origin = resolveFeedOrigin({
-    host: 'evil.com/path?foo=bar',
-    fallbackOrigin: 'https://safe.example.com',
-  });
-  assert.equal(origin, 'https://safe.example.com');
+test('resolveFeedOrigin refuses plain HTTP request headers and local hosts', () => {
+  assert.equal(
+    resolveFeedOrigin({ forwardedProto: 'http', forwardedHost: 'ironclax-os.freecode.page' }),
+    DEFAULT_CANONICAL_FEED_ORIGIN,
+  );
+  assert.equal(
+    resolveFeedOrigin({ forwardedProto: 'https', forwardedHost: 'localhost:3000' }),
+    DEFAULT_CANONICAL_FEED_ORIGIN,
+  );
+  assert.equal(
+    resolveFeedOrigin({ forwardedProto: 'https', forwardedHost: 'mirror.ironclax.example' }),
+    'https://mirror.ironclax.example',
+  );
 });
 
-test('buildUpdateFeedPayload constructs valid HTTPS manifest matching APK metadata', () => {
-  const payload = buildUpdateFeedPayload(
+test('buildUpdateFeedPayload includes apkUrl and optional trimmed notes', () => {
+  const base = buildUpdateFeedPayload(
     {
-      version: '1.3.4',
-      versionCode: 11,
-      sizeBytes: 5098200,
-      sha256: '46acfeec5cd1fd28932f7fc307ab4588786852ba1c65a478a028a0c6eba639d4',
-      generatedAt: '2026-11-25T13:40:00.405Z',
+      version: '2.0.3',
+      versionCode: 21,
+      sizeBytes: 1024,
+      sha256: 'a'.repeat(64),
+      generatedAt: '2026-01-01T00:00:00.000Z',
     },
-    'https://example.org/',
+    'https://ironclax-os.freecode.page/',
   );
+  assert.equal(base.apkUrl, 'https://ironclax-os.freecode.page/downloads/IronclaxOS.apk');
+  assert.equal(base.notes, undefined);
 
-  assert.equal(payload.version, '1.3.4');
-  assert.equal(payload.versionCode, 11);
-  assert.equal(payload.apkUrl, 'https://example.org/downloads/IronclaxOS.apk');
-  assert.equal(payload.sha256.length, 64);
-  assert.equal(payload.sizeBytes, 5098200);
+  const withNotes = buildUpdateFeedPayload(
+    {
+      version: '2.0.3',
+      versionCode: 21,
+      sizeBytes: 1024,
+      sha256: 'a'.repeat(64),
+      notes: '  Battery improvements and updater popup  ',
+      generatedAt: '2026-01-01T00:00:00.000Z',
+    },
+    'https://ironclax-os.freecode.page',
+  );
+  assert.equal(withNotes.notes, 'Battery improvements and updater popup');
 });

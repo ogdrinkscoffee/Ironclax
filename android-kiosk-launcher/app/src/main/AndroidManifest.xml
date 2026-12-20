@@ -288,6 +288,11 @@
                 android:resource="@xml/streak_widget_info" />
         </receiver>
 
+        <!-- Handles PackageInstaller commit results even if the launching Activity was recreated. -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="false" />
+
         <!-- Read-only access to the downloaded APK for the system package installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"

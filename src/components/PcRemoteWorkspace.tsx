@@ -19,7 +19,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { EASE_SETTLE } from './MotionPrimitives';
+import { EASE_SETTLE, PhoneLockShieldShowcase } from './MotionPrimitives';
 import { AnimatedCountUp } from './AnimatedCountUp';
 import {
   AuditEventEntry,
@@ -59,6 +59,11 @@ import {
   kioskTitleSchema,
 } from '../utils/validation';
 import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
+import { usePowerMode } from '../shared/context/PowerModeContext';
+import { logRecoverableError } from '../utils/safeLog';
+import { build7DayUsageAnalytics } from '../utils/usageAnalytics';
+import { DailyUsageAnalyticsChart } from './DailyUsageAnalyticsChart';
+import { SkeletonTelemetryGrid } from './ui/Skeleton';
 
 interface PcRemoteWorkspaceProps {
   user: User | null;
@@ -92,6 +97,7 @@ interface PcRemoteWorkspaceProps {
   onLogCleanDay: () => void;
   onLogUrgeVictory: () => void;
   onOpenSelfImprovementTab: () => void;
+  onOpenPolicySimulator?: () => void;
 }
 
 const SHIELD_TOGGLES: { key: BlockerShieldToggleKey; label: string; detail: string }[] = [
@@ -212,8 +218,10 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   onLogCleanDay,
   onLogUrgeVictory,
   onOpenSelfImprovementTab,
+  onOpenPolicySimulator,
 }) => {
   const { tr, pluralDays } = useI18n();
+  const { isLowBattery } = usePowerMode();
   const [adminPasswordInput, setAdminPasswordInput] = useState('');
   const [remoteAdminUnlocked, setRemoteAdminUnlocked] = useState(false);
   const [remoteUnlockBusy, setRemoteUnlockBusy] = useState(false);
@@ -311,13 +319,36 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
         lastHeartbeatMs:
           activeStatusSource.lastHeartbeatMs ?? localKioskState.lastHeartbeatMs ?? 0,
         auditEvents: activeStatusSource.auditEvents ?? localKioskState.auditEvents ?? [],
+        dailyUsageHistory:
+          activeStatusSource.dailyUsageHistory ?? localKioskState.dailyUsageHistory ?? [],
       }
     : localKioskState;
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNowTickMs(Date.now()), 10_000);
-    return () => window.clearInterval(timer);
-  }, []);
+    if (isLowBattery) return;
+    let timer: number | null = null;
+    const start = () => {
+      if (timer !== null || document.visibilityState !== 'visible') return;
+      setNowTickMs(Date.now());
+      timer = window.setInterval(() => setNowTickMs(Date.now()), 10_000);
+    };
+    const stop = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') start();
+      else stop();
+    };
+    start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [isLowBattery]);
 
   useEffect(() => {
     setTitleDraft(remoteDevice?.kioskTitle ?? localKioskState.kioskTitle);
@@ -470,7 +501,8 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               return;
             }
           }
-        } catch {
+        } catch (err) {
+          logRecoverableError('PcRemoteWorkspace.verifyAdminPinServer', err);
           // Network or server fallback proceeds to offline salted SHA-256 check below.
         }
       }
@@ -506,7 +538,8 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
         }
         setAdminPasswordInput('');
       }
-    } catch {
+    } catch (err) {
+      logRecoverableError('PcRemoteWorkspace.handleUnlockRemoteAdmin', err);
       setPasswordError(tr('Unable to verify Admin Password right now. Please try again.'));
     } finally {
       remoteUnlockBusyRef.current = false;
@@ -578,7 +611,8 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
           if (typeof data.readyAtMs === 'number') readyAtMs = data.readyAtMs;
           if (typeof data.cooldownToken === 'string') cooldownToken = data.cooldownToken;
         }
-      } catch {
+      } catch (err) {
+        logRecoverableError('PcRemoteWorkspace.scheduleRemoteCooldown', err);
         // Fallback to local timestamp window if network unavailable.
       }
     }
@@ -642,7 +676,8 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
           });
           return;
         }
-      } catch {
+      } catch (err) {
+        logRecoverableError('PcRemoteWorkspace.handleCompleteRemoteCooldown', err);
         // Check local ready timestamp if server unreachable.
         if (Date.now() < pendingDisable.readyAtMs) {
           setActionFeedback({
@@ -729,17 +764,20 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
       {/* Top Account & Offline-First Guarantee Header */}
       <section className="surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 max-w-2xl">
-            <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
-              <Laptop className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
-              <h2 className="text-base font-semibold tracking-tight">
-                {tr("Phone Status & Cross-Device Sync")}
-              </h2>
+          <div className="flex min-w-0 max-w-2xl items-start gap-3.5">
+            <PhoneLockShieldShowcase size="sm" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
+                <Laptop className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                <h2 className="text-base font-semibold tracking-tight">
+                  {tr("Phone Status & Cross-Device Sync")}
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+                {tr("Monitor your phone lock status, shields, app time limits, and self-improvement streaks in real time. Mobile kiosk locks stay")}{" "}
+                <strong>{tr("100% functional offline")}</strong>.
+              </p>
             </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-              {tr("Monitor your phone lock status, shields, app time limits, and self-improvement streaks in real time. Mobile kiosk locks stay")}{" "}
-              <strong>{tr("100% functional offline")}</strong>.
-            </p>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
@@ -952,22 +990,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
             </div>
 
             {devicesLoading && !remoteDevice ? (
-              <div
-                aria-busy="true"
-                aria-label={tr("Loading cloud device telemetry")}
-                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"
-              >
-                {[0, 1, 2, 3].map((idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 animate-pulse space-y-2"
-                  >
-                    <div className="h-3 w-28 rounded bg-slate-200 dark:bg-slate-700" />
-                    <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-700" />
-                    <div className="h-3 w-32 rounded bg-slate-200 dark:bg-slate-700" />
-                  </div>
-                ))}
-              </div>
+              <SkeletonTelemetryGrid label={tr("Loading cloud device telemetry")} />
             ) : !remoteDevice ? (
               <div className="p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="min-w-0 space-y-0.5">
@@ -1054,6 +1077,16 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               </div>
             </div>
           </section>
+
+          <DailyUsageAnalyticsChart
+            summary={build7DayUsageAnalytics({
+              remoteDevice,
+              localKioskState: effectiveKioskForReadout,
+            })}
+            loading={devicesLoading && !remoteDevice}
+            deviceLabel={remoteDevice?.deviceLabel}
+            onOpenPolicySimulator={onOpenPolicySimulator}
+          />
 
           {/* Section 2: Synced Self-Improvement Tracker */}
           <section className="surface p-5 space-y-4">

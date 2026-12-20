@@ -127,6 +127,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
     private var isPreviewMode = false
     private var unlocking = false
     private var passwordRevealed = false
+    private var hasAnimatedLockEntrance = false
 
     private var swipeDownY = 0f
     private var swipeDownX = 0f
@@ -256,7 +257,35 @@ class KioskLockScreenActivity : AppCompatActivity() {
             registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         }.getOrNull()
         renderLockScreen()
+        if (!hasAnimatedLockEntrance) {
+            hasAnimatedLockEntrance = true
+            lockContent.post { playLockEntrance() }
+        }
         restartSecondTicker()
+    }
+
+    private fun lockEntranceViews(): List<View> = listOf(
+        lockStatusPillContainer,
+        lockClockSection,
+        lockWidgetsScroll,
+        quickDockSection,
+        swipeUnlockHint,
+        unlockButton
+    )
+
+    private fun playLockEntrance() {
+        animateEntrance3D(lockEntranceViews(), baseDelayMs = 38L)
+    }
+
+    private fun settleLockEntranceImmediately() {
+        if (!::lockStatusPillContainer.isInitialized) return
+        lockEntranceViews().forEach { v ->
+            v.animate().cancel()
+            v.alpha = 1f
+            v.translationY = 0f
+            v.scaleX = 1f
+            v.scaleY = 1f
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -267,6 +296,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         handler.removeCallbacks(secondTick)
+        settleLockEntranceImmediately()
         if (!isPreviewMode) {
             policy.setTemporaryStatusBarDisabled(false)
         }
@@ -275,6 +305,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         isShowing = false
+        hasAnimatedLockEntrance = false
         handler.removeCallbacks(secondTick)
         unregisterReceivers()
     }
@@ -311,6 +342,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 val dx = ev.rawX - swipeDownX
                 if (!swipeDragging && dy < -swipeStartSlopPx && abs(dy) > abs(dx) * 1.35f) {
                     swipeDragging = true
+                    settleLockEntranceImmediately()
                 }
                 if (swipeDragging) {
                     lockContent.translationY = dy.coerceAtMost(0f)
@@ -1306,10 +1338,12 @@ class KioskLockScreenActivity : AppCompatActivity() {
 
     private fun onQuickLaunchTap(entry: AppEntry) {
         if (prefs.isPanicLocked()) {
+            prefs.recordBlockedEvent()
             Toast.makeText(this, R.string.panic_app_blocked, Toast.LENGTH_SHORT).show()
             return
         }
         if (!prefs.isAllowed(entry.packageName)) {
+            prefs.recordBlockedEvent()
             Toast.makeText(this, getString(R.string.app_not_allowed_fmt, entry.label), Toast.LENGTH_SHORT).show()
             return
         }

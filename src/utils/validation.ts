@@ -10,12 +10,14 @@ import {
   MAX_ADMIN_PIN_LENGTH,
   MAX_DAILY_APP_LIMIT_MINUTES,
   MIN_ADMIN_PIN_LENGTH,
+  normalizeDailyUsageHistory,
   syncAllowedAppsMap,
 } from './kioskEngine';
 import type {
   AllyAlertEntry,
   AuditEventEntry,
   CoolOffDelayMinutes,
+  DailyUsageStat,
   KioskState,
   PendingProtectionDisable,
 } from './kioskEngine';
@@ -92,7 +94,10 @@ function extractSafeHref(attrs: string): string | null {
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
       return parsed.toString();
     }
-  } catch {
+  } catch (err) {
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('[validation:extractSafeHref]', err instanceof Error ? err.message : String(err));
+    }
     return null;
   }
   return null;
@@ -839,6 +844,9 @@ export function parseStoredKioskPayload(raw: unknown, fallback: KioskState): Kio
       typeof obj.usageDateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.usageDateIso)
         ? obj.usageDateIso
         : fallback.usageDateIso,
+    dailyUsageHistory: Array.isArray(obj.dailyUsageHistory)
+      ? normalizeDailyUsageHistory(obj.dailyUsageHistory as DailyUsageStat[])
+      : normalizeDailyUsageHistory(fallback.dailyUsageHistory),
     downtimeSchedule: {
       enabled: typeof dsRaw.enabled === 'boolean' ? dsRaw.enabled : DEFAULT_DOWNTIME_SCHEDULE.enabled,
       startHour: z.coerce.number().int().min(0).max(23).catch(DEFAULT_DOWNTIME_SCHEDULE.startHour).parse(dsRaw.startHour),

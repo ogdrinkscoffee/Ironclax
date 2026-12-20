@@ -284,6 +284,15 @@ object AppearanceController {
             is GrowthChartView -> {
                 view.setAccentColor(p.uiAccent)
             }
+            is UsageAnalyticsChartView -> {
+                view.applyPalette(
+                    uiAccent = p.uiAccent,
+                    grid = p.divider,
+                    secondaryText = p.secondaryText,
+                    cardBg = p.cardBg,
+                    isDark = p.isDark
+                )
+            }
             is MaterialButton -> {
                 if (view.parent !is MaterialButtonToggleGroup && view.id !in CUSTOM_STYLED_BUTTON_IDS) {
                     styleStandardButton(view, p)
@@ -363,6 +372,10 @@ object AppearanceController {
         root.findViewById<View>(R.id.previewSetupBanner)?.background = buildThemePillDrawable(activity, p, 14)
 
         root.findViewById<TextView>(R.id.streakValue)?.setTextColor(p.uiAccent)
+        root.findViewById<TextView>(R.id.usageLegendScreen)?.setTextColor(p.uiAccent)
+        root.findViewById<TextView>(R.id.usageLegendBlocks)?.setTextColor(
+            if (p.isDark) 0xFFF59E0B.toInt() else 0xFFD97706.toInt()
+        )
     }
 
     /**
@@ -606,6 +619,7 @@ object AppearanceController {
         R.id.diagnosticsExport,
         R.id.browserBackButton,
         R.id.browserForwardButton,
-        R.id.browserReloadButton
+        R.id.browserReloadButton,
+        R.id.usagePermissionGrantButton
     )
 }

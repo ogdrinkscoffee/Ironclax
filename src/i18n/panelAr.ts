@@ -1496,6 +1496,22 @@ export const panelAr: Record<string, string> = {
   'Type DELETE to confirm': 'اكتب DELETE للتأكيد',
   'Deleting...': 'بنمسح...',
   'Permanently Delete': 'مسح نهائي',
+
+  // Daily Usage Analytics Chart (7-Day Screen Time & App Block Events)
+  'Daily Usage Analytics (Last 7 Days)': 'تحليلات الاستخدام اليومي (آخر 7 أيام)',
+  'Screen time minutes (bars, left axis) compared against enforced app block events (line, right axis).':
+    'دقايق وقت الشاشة (الأعمدة، المحور الشمال) مقارنة بأحداث حظر التطبيقات المفروضة (الخط، المحور اليمين).',
+  'Screen Time': 'وقت الشاشة',
+  'App Block Events': 'أحداث حظر التطبيقات',
+  'Synced Android UsageStats': 'إحصائيات استخدام أندرويد المتزامنة',
+  'Device Simulator History': 'سجل محاكي الجهاز',
+  '7d Screen Time': 'وقت الشاشة (7 أيام)',
+  'Daily Average': 'المتوسط اليومي',
+  '7d App Blocks': 'حظر التطبيقات (7 أيام)',
+  'Loading 7-day usage analytics...': 'بنحمّل تحليلات الاستخدام لـ 7 أيام...',
+  'Open Policy Simulator': 'افتح محاكي السياسات',
+  'No screen time or app block events recorded across the last 7 days yet. Data fills in as your phone syncs UsageStats or as you test blocks in the Policy Simulator.':
+    'مفيش وقت شاشة ولا أحداث حظر تطبيقات متسجّلة في آخر 7 أيام لحد دلوقتي. البيانات بتتملي لما موبايلك يزامن إحصائيات الاستخدام أو لما تجرب الحظر في محاكي السياسات.',
 };
 
 

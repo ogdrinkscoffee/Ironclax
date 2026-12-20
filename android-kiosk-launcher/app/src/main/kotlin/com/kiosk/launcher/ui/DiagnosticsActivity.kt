@@ -63,6 +63,11 @@ class DiagnosticsActivity : AppCompatActivity() {
         }
 
         render()
+        val contentGroup = findViewById<android.view.ViewGroup>(R.id.diagnosticsContent)
+        contentGroup.post {
+            animateChildrenEntrance(contentGroup, baseDelayMs = 36L)
+            animateEntrance3D(listOf(bottomBar), baseDelayMs = 40L)
+        }
         AppearanceController.applyGlobalTheme(this, prefs)
     }
 

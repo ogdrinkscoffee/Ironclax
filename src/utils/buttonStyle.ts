@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { logRecoverableError } from './safeLog';
 
 export type ButtonStyleMode = '3d' | '2d';
 
@@ -10,7 +11,8 @@ export function loadInitialButtonStyle(): ButtonStyleMode {
   try {
     const saved = window.localStorage.getItem(BUTTON_STYLE_STORAGE_KEY);
     return saved === '2d' ? '2d' : '3d';
-  } catch {
+  } catch (err) {
+    logRecoverableError('buttonStyle:load', err);
     return '3d';
   }
 }
@@ -58,8 +60,8 @@ export function useButtonStyle(): {
     applyButtonStyleToDocument(mode);
     try {
       window.localStorage.setItem(BUTTON_STYLE_STORAGE_KEY, mode);
-    } catch {
-      // Ignore storage quota errors in private contexts.
+    } catch (err) {
+      logRecoverableError('buttonStyle:save', err);
     }
     window.dispatchEvent(new CustomEvent<ButtonStyleMode>(BUTTON_STYLE_EVENT, { detail: mode }));
   }, []);

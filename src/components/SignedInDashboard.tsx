@@ -29,7 +29,14 @@ import { DeviceQrModal } from './DeviceQrModal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LegalFooter } from './LegalFooter';
 import { QuickSettingsMenu } from './QuickSettingsMenu';
-import { EASE_SETTLE, MotionWorkspacePanel, SPRING_MODAL } from './MotionPrimitives';
+import {
+  EASE_SETTLE,
+  MotionWorkspacePanel,
+  PhoneLockShieldShowcase,
+  RevealSection,
+  SPRING_MODAL,
+  ScrollProgressBar,
+} from './MotionPrimitives';
 import { PcRemoteWorkspace } from './PcRemoteWorkspace';
 import { PolicyInspectorPanel } from './PolicyInspectorPanel';
 import { SelfImprovementWorkspace } from './SelfImprovementWorkspace';
@@ -616,6 +623,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
             </motion.div>
           )}
         </AnimatePresence>
+        <ScrollProgressBar />
       </header>
 
       <div className="mx-auto flex w-full max-w-7xl flex-1 gap-7 px-4 py-5 sm:px-6 sm:py-8">
@@ -646,11 +654,16 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
             </nav>
 
             <div className="surface space-y-2.5 p-4 text-xs">
-              <div className="font-semibold text-slate-900 dark:text-white">
-                {user.displayName || tr('Signed-In Account')}
-              </div>
-              <div className="truncate font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                {user.email}
+              <div className="flex items-center gap-3">
+                <PhoneLockShieldShowcase size="xs" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold text-slate-900 dark:text-white">
+                    {user.displayName || tr('Signed-In Account')}
+                  </div>
+                  <div className="truncate font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                    {user.email}
+                  </div>
+                </div>
               </div>
               <div className="border-t border-slate-200/80 pt-2.5 text-[11px] text-slate-600 tabular-nums dark:border-white/10 dark:text-slate-400">
                 {remoteDevice
@@ -708,9 +721,10 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
           </nav>
 
           {!user.emailVerified && (
-            <div
-              role="status"
-              data-testid="email-verification-banner"
+            <RevealSection
+              onMount
+              testId="email-verification-banner"
+              ariaLabel={tr('Email verification status')}
               className="surface flex flex-col gap-4 border-amber-300/80 bg-amber-50/90 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-500/10"
             >
               <div className="flex min-w-0 items-start gap-3">
@@ -759,7 +773,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                   <span>{tr("I've Verified — Refresh")}</span>
                 </button>
               </div>
-            </div>
+            </RevealSection>
           )}
 
           <ErrorBoundary
@@ -799,6 +813,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     onLogCleanDay={onLogCleanDay}
                     onLogUrgeVictory={onLogUrgeVictory}
                     onOpenSelfImprovementTab={() => onSelectSection('growth')}
+                    onOpenPolicySimulator={() => onSelectSection('policy')}
                   />
                 )}
 
@@ -807,6 +822,10 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     state={selfImprovement}
                     isDark={isDark}
                     blockedAttemptsToday={localKioskState.blockedAttemptsToday ?? 0}
+                    localKioskState={localKioskState}
+                    remoteDevice={remoteDevice}
+                    devicesLoading={devicesLoading}
+                    onOpenPolicySimulator={() => onSelectSection('policy')}
                     onLogCleanDay={onLogCleanDay}
                     onResetCleanStreak={props.onResetCleanStreak}
                     onRecordSlipAndReflect={props.onRecordSlipAndReflect}
@@ -871,7 +890,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
             </AnimatePresence>
           </ErrorBoundary>
 
-          <div className="pt-2">
+          <RevealSection className="pt-2">
             <div className="flex items-start gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-4 dark:border-amber-500/25 dark:bg-amber-500/[0.07]">
               <AlertTriangle
                 className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400"
@@ -886,7 +905,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                 </p>
               </div>
             </div>
-          </div>
+          </RevealSection>
         </main>
       </div>
 

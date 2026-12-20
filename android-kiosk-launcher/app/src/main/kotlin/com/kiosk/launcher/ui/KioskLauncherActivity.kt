@@ -12,6 +12,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -105,6 +106,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     private var hasAutoLaunchedMode = false
     private var hasCheckedFirstRunOnboarding = false
     private var previewDetoxMode = false
+    private var hasAnimatedEntrance = false
 
     // 10-second steady hold-to-remove tracking for the main kiosk grid
     private var holdDownX = 0f
@@ -117,17 +119,12 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     private lateinit var updateManager: UpdateManager
     private var pendingUpdate: UpdateManifest? = null
+    private var pendingUpdateFeedUrl: String? = null
+    private var shownUpdateDialogVersionCode: Int = -1
     private var updateCheckInFlight = false
 
     private val handler = Handler(Looper.getMainLooper())
-    private val clockTick = object : Runnable {
-        override fun run() {
-            renderClock()
-            renderPanicBanner()
-            renderDetoxBanner()
-            handler.postDelayed(this, 20_000L)
-        }
-    }
+    private var timeTickReceiver: BroadcastReceiver? = null
     private var batteryReceiver: BroadcastReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -481,9 +478,16 @@ class KioskLauncherActivity : AppCompatActivity() {
         findViewById<View>(R.id.updateButton).setOnClickListener {
             if (showDigitalDetoxLockIfActive()) return@setOnClickListener
             pendingUpdate?.let { manifest ->
-                startActivity(
-                    Intent(this, AdminSettingsActivity::class.java)
-                        .putExtra(AdminSettingsActivity.EXTRA_UPDATE_VERSION, manifest.versionCode)
+                UpdateDialogHelper.show(
+                    activity = this,
+                    prefs = prefs,
+                    updateManager = updateManager,
+                    manifest = manifest,
+                    resolvedFeedUrl = pendingUpdateFeedUrl,
+                    onLater = {
+                        pendingUpdate = null
+                        renderUpdateBanner()
+                    }
                 )
             }
         }
@@ -513,6 +517,11 @@ class KioskLauncherActivity : AppCompatActivity() {
         syncSystemBars()
         ScreenLockService.sync(this)
         renderAll()
+        if (!hasAnimatedEntrance) {
+            hasAnimatedEntrance = true
+            val content = findViewById<android.view.ViewGroup>(R.id.launcherContent)
+            content.post { animateChildrenEntrance(content, baseDelayMs = 36L) }
+        }
         LockScreenController.onKioskVisible(this)
         // Auto-launch Welcome + 6-Step Checklist once for first-time Preview Mode users.
         if (!hasCheckedFirstRunOnboarding &&
@@ -570,7 +579,10 @@ class KioskLauncherActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         registerBattery()
-        handler.post(clockTick)
+        registerTimeTick()
+        renderClock()
+        renderPanicBanner()
+        renderDetoxBanner()
     }
 
     override fun onPause() {
@@ -587,9 +599,16 @@ class KioskLauncherActivity : AppCompatActivity() {
         }
         cancelHoldToRemove()
         activeFolderHoldCancel?.invoke()
-        handler.removeCallbacks(clockTick)
         handler.removeCallbacks(unlockExpiryTick)
-        batteryReceiver?.let { receiver -> runCatching { unregisterReceiver(receiver) } }
+        timeTickReceiver?.let { receiver ->
+            runCatching { unregisterReceiver(receiver) }
+                .onFailure { Log.w(TAG, "Failed to unregister time tick receiver: ${it.message}") }
+        }
+        timeTickReceiver = null
+        batteryReceiver?.let { receiver ->
+            runCatching { unregisterReceiver(receiver) }
+                .onFailure { Log.w(TAG, "Failed to unregister battery receiver: ${it.message}") }
+        }
         batteryReceiver = null
     }
 
@@ -662,12 +681,29 @@ class KioskLauncherActivity : AppCompatActivity() {
         if (prefs.lastUpdateCheckMs > 0L && sinceLast < UPDATE_CHECK_INTERVAL_MS) return
 
         updateCheckInFlight = true
-        updateManager.check { manifest ->
+        updateManager.checkDetailed { outcome ->
             updateCheckInFlight = false
-            if (isFinishing || isDestroyed) return@check
+            if (isFinishing || isDestroyed) return@checkDetailed
+            val success = outcome as? UpdateManager.CheckOutcome.Success ?: return@checkDetailed
+            val manifest = success.manifest
             if (updateManager.isUpdateAvailable(manifest) && !updateManager.isSkipped(manifest)) {
                 pendingUpdate = manifest
+                pendingUpdateFeedUrl = success.resolvedFeedUrl
                 renderUpdateBanner()
+                if (shownUpdateDialogVersionCode != manifest.versionCode) {
+                    shownUpdateDialogVersionCode = manifest.versionCode
+                    UpdateDialogHelper.show(
+                        activity = this,
+                        prefs = prefs,
+                        updateManager = updateManager,
+                        manifest = manifest,
+                        resolvedFeedUrl = success.resolvedFeedUrl,
+                        onLater = {
+                            pendingUpdate = null
+                            renderUpdateBanner()
+                        }
+                    )
+                }
             }
         }
     }
@@ -1245,6 +1281,29 @@ class KioskLauncherActivity : AppCompatActivity() {
         }
     }
 
+    private fun registerTimeTick() {
+        if (timeTickReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                renderClock()
+                renderPanicBanner()
+                renderDetoxBanner()
+            }
+        }
+        timeTickReceiver = receiver
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                receiver,
+                IntentFilter(Intent.ACTION_TIME_TICK),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        }.onFailure {
+            Log.w(TAG, "Unable to register time tick receiver: ${it.message}")
+            timeTickReceiver = null
+        }
+    }
+
     private fun registerBattery() {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
@@ -1261,6 +1320,9 @@ class KioskLauncherActivity : AppCompatActivity() {
                 IntentFilter(Intent.ACTION_BATTERY_CHANGED),
                 ContextCompat.RECEIVER_NOT_EXPORTED
             )
+        }.onFailure {
+            Log.w(TAG, "Unable to register battery receiver: ${it.message}")
+            batteryReceiver = null
         }
     }
 
@@ -1272,6 +1334,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val TAG = "KioskLauncherActivity"
         const val EXTRA_PREVIEW_DETOX = "preview_detox"
         private const val STATE_AUTO_LAUNCHED_MODE = "auto_launched_mode"
         private const val STATE_CHECKED_FIRST_RUN = "checked_first_run_onboarding"

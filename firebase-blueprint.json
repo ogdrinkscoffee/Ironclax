@@ -182,6 +182,10 @@
         "auditEvents": {
           "type": "array"
         },
+        "dailyUsageHistory": {
+          "type": "array",
+          "description": "Trailing 14-day daily screen time (seconds) and app block event counts."
+        },
         "buttonStyle": {
           "type": "string",
           "maxLength": 40

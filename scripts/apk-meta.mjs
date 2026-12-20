@@ -45,7 +45,7 @@ const rawFeedBaseUrl = process.env.UPDATE_FEED_BASE_URL?.trim();
 const DEFAULT_FEED_BASE_URL =
   rawFeedBaseUrl && rawFeedBaseUrl.startsWith('https://')
     ? rawFeedBaseUrl
-    : 'https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app';
+    : 'https://ironclax-os.freecode.page';
 const APK_FILE_NAME = 'IronclaxOS.apk';
 
 const args = process.argv.slice(2);

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
 import { DashboardSection, SignedInDashboard } from './components/SignedInDashboard';
 import { WelcomeScrollPage } from './components/WelcomeScrollPage';
+import { SkeletonAppShell } from './components/ui/Skeleton';
 import { useAuthController } from './features/auth/model/useAuthController';
 import { useCloudSync } from './features/cloud-sync/model/useCloudSync';
 import { useKioskSimulator } from './features/kiosk-policy/model/useKioskSimulator';
@@ -64,6 +65,10 @@ export default function App() {
   const handleToggleTheme = useCallback(() => {
     setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
+
+  if (authController.authInitializing) {
+    return <SkeletonAppShell label={tr('Loading Ironclax OS...')} />;
+  }
 
   if (!authController.user) {
     return (

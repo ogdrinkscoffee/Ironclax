@@ -112,4 +112,13 @@ test('device and growth sync payloads satisfy every required key in firebase-blu
   assert.match(rulesContent, /\(!\('blockAllInAppBrowsers' in bs\) \|\| bs\.blockAllInAppBrowsers is bool\)/);
   assert.equal(devicePayload.hardwareLocks.blockPasswordClipboard, false);
   assert.equal(devicePayload.blockerShields.blockAllInAppBrowsers, false);
+  assert.ok(Array.isArray(devicePayload.dailyUsageHistory));
+  assert.match(rulesContent, /isAbsentOrDailyUsageHistoryBounded\(data, 'dailyUsageHistory', 14\)/);
+  assert.equal((rulesContent.match(/'auditEvents',[\s\n]*'dailyUsageHistory'/g) ?? []).length, 3);
+  assert.equal(
+    /hasAll\(\[[^\]]*'dailyUsageHistory'/.test(rulesContent),
+    false,
+    'dailyUsageHistory must remain optional for backwards compatibility'
+  );
 });
+

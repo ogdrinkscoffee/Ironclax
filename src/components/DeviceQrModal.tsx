@@ -1,8 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Copy, QrCode, X } from 'lucide-react';
+import { AlertCircle, Check, Copy, QrCode, X } from 'lucide-react';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
+import { buildQrMatrix } from '../utils/qrCode';
+import { logRecoverableError } from '../utils/safeLog';
 import { SPRING_MODAL } from './MotionPrimitives';
 import { CloudDeviceSnapshot } from '../utils/cloudSyncEngine';
 
@@ -21,78 +23,42 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
 }) => {
   const { tr } = useI18n();
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
   useDialogFocusTrap(open, dialogRef, onClose);
 
-  if (!open) return null;
-
   const deviceId = selectedDevice?.deviceId || 'android-device';
   const deviceLabel = selectedDevice?.deviceLabel || 'Ironclax Kiosk';
-  const enrollmentUrl = `${window.location.origin}/#enroll=${encodeURIComponent(deviceId)}&uid=${encodeURIComponent(userUid || 'local')}`;
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ironclax-os.freecode.page';
+  const enrollmentUrl = `${origin}/#enroll=${encodeURIComponent(deviceId)}&uid=${encodeURIComponent(userUid || 'local')}`;
+
+  const qrResult = useMemo(() => {
+    try {
+      return { ok: true as const, matrix: buildQrMatrix(enrollmentUrl, 2) };
+    } catch (error) {
+      logRecoverableError('DeviceQrModal:qr', error);
+      return { ok: false as const, error: tr('Unable to generate enrollment QR code.') };
+    }
+  }, [enrollmentUrl, tr]);
+
+  if (!open) return null;
 
   const handleCopy = async () => {
+    setCopyError(null);
+    if (!navigator.clipboard?.writeText) {
+      setCopyError(tr('Clipboard access is unavailable in this browser. Copy the link manually.'));
+      return;
+    }
     try {
       await navigator.clipboard.writeText(enrollmentUrl);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Fallback
+    } catch (error) {
+      logRecoverableError('DeviceQrModal:copy', error);
+      setCopyError(tr('Clipboard permission denied. Select and copy the link manually.'));
     }
   };
-
-  // Generate deterministic pseudo-QR visual SVG blocks representing the enrollment link
-  // (Ensures pristine rendering without external network dependencies)
-  const generateQrGrid = (seed: string): boolean[][] => {
-    const size = 21;
-    const grid: boolean[][] = Array.from({ length: size }, () => Array(size).fill(false));
-
-    // Finder patterns (corners)
-    const drawFinder = (startX: number, startY: number) => {
-      for (let y = 0; y < 7; y++) {
-        for (let x = 0; x < 7; x++) {
-          const isOuter = x === 0 || x === 6 || y === 0 || y === 6;
-          const isInner = x >= 2 && x <= 4 && y >= 2 && y <= 4;
-          if (isOuter || isInner) {
-            grid[startY + y][startX + x] = true;
-          }
-        }
-      }
-    };
-
-    drawFinder(0, 0);
-    drawFinder(size - 7, 0);
-    drawFinder(0, size - 7);
-
-    // Timing patterns
-    for (let i = 8; i < size - 8; i++) {
-      grid[6][i] = i % 2 === 0;
-      grid[i][6] = i % 2 === 0;
-    }
-
-    // Data payload representation based on seed hash
-    let hash = 0;
-    for (let i = 0; i < seed.length; i++) {
-      hash = (hash << 5) - hash + seed.charCodeAt(i);
-      hash |= 0;
-    }
-
-    let bitIndex = 0;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        // Skip finder patterns
-        if ((x < 8 && y < 8) || (x >= size - 7 && y < 8) || (x < 8 && y >= size - 7)) {
-          continue;
-        }
-        const bit = ((hash >> (bitIndex % 31)) & 1) === 1 || ((x * y + hash) % 3) === 0;
-        grid[y][x] = bit;
-        bitIndex++;
-      }
-    }
-    return grid;
-  };
-
-  const qrGrid = generateQrGrid(enrollmentUrl);
 
   return (
     <AnimatePresence>
@@ -141,28 +107,32 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
           </div>
 
           <div className="mt-6 flex flex-col items-center justify-center">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
-              <svg
-                viewBox="0 0 21 21"
-                className="h-52 w-52 rounded-xl"
-                aria-label="Configuration QR Code"
-              >
-                <rect width="21" height="21" fill="#FFFFFF" />
-                {qrGrid.map((row, y) =>
-                  row.map((isFilled, x) =>
-                    isFilled ? (
-                      <rect
-                        key={`${y}-${x}`}
-                        x={x}
-                        y={y}
-                        width="1"
-                        height="1"
-                        fill="#0F172A"
-                      />
-                    ) : null
-                  )
-                )}
-              </svg>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10">
+              {qrResult.ok ? (
+                <svg
+                  data-testid="enrollment-qr-svg"
+                  viewBox={`0 0 ${qrResult.matrix.viewBoxSize} ${qrResult.matrix.viewBoxSize}`}
+                  className="h-52 w-52 rounded-lg"
+                  role="img"
+                  aria-label={tr('Configuration QR Code')}
+                  shapeRendering="crispEdges"
+                >
+                  <rect
+                    width={qrResult.matrix.viewBoxSize}
+                    height={qrResult.matrix.viewBoxSize}
+                    fill="#FFFFFF"
+                  />
+                  <path d={qrResult.matrix.pathData} fill="#0F172A" />
+                </svg>
+              ) : (
+                <div
+                  role="alert"
+                  className="flex h-52 w-52 flex-col items-center justify-center gap-2 rounded-lg bg-slate-50 p-4 text-center text-xs text-red-700"
+                >
+                  <AlertCircle className="h-5 w-5" aria-hidden="true" />
+                  <span>{qrResult.error}</span>
+                </div>
+              )}
             </div>
 
             <p className="mt-4 text-center text-xs text-slate-600 dark:text-slate-400">
@@ -191,6 +161,14 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
                 )}
               </button>
             </div>
+            {copyError && (
+              <p
+                role="alert"
+                className="mt-2 w-full text-center text-[11px] font-medium text-red-700 dark:text-red-400"
+              >
+                {copyError}
+              </p>
+            )}
           </div>
 
           <div className="mt-6 flex items-center justify-end gap-3 border-t border-slate-200/80 pt-4 dark:border-white/10">

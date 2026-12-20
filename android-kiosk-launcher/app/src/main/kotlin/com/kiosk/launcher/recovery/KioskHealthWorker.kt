@@ -2,6 +2,8 @@ package com.kiosk.launcher.recovery
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -55,18 +57,25 @@ class KioskHealthWorker(
     }
 
     companion object {
+        private const val TAG = "KioskHealthWorker"
         private const val UNIQUE_WORK_NAME = "ironclax_kiosk_health_worker"
 
         fun schedule(context: Context) {
             runCatching {
-                val request = PeriodicWorkRequestBuilder<KioskHealthWorker>(15, TimeUnit.MINUTES)
+                val constraints = Constraints.Builder()
+                    .setRequiresBatteryNotLow(true)
+                    .build()
+                val request = PeriodicWorkRequestBuilder<KioskHealthWorker>(30, TimeUnit.MINUTES)
+                    .setConstraints(constraints)
                     .build()
                 WorkManager.getInstance(context.applicationContext)
                     .enqueueUniquePeriodicWork(
                         UNIQUE_WORK_NAME,
-                        ExistingPeriodicWorkPolicy.KEEP,
+                        ExistingPeriodicWorkPolicy.UPDATE,
                         request
                     )
+            }.onFailure {
+                Log.w(TAG, "Failed to schedule KioskHealthWorker: ${it.message}")
             }
         }
 
@@ -74,6 +83,8 @@ class KioskHealthWorker(
             runCatching {
                 WorkManager.getInstance(context.applicationContext)
                     .cancelUniqueWork(UNIQUE_WORK_NAME)
+            }.onFailure {
+                Log.w(TAG, "Failed to cancel KioskHealthWorker: ${it.message}")
             }
         }
     }

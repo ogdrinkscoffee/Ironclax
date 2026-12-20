@@ -57,8 +57,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     document.documentElement.dir = dir;
     try {
       localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-    } catch {
-      // Storage is optional; the language still applies for this session.
+    } catch (err) {
+      console.warn('[LocaleProvider:persist]', err instanceof Error ? err.message : String(err));
     }
   }, [locale, dir]);
 

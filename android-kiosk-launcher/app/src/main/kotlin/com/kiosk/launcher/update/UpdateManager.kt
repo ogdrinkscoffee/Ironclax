@@ -124,10 +124,7 @@ class UpdateManager(private val context: Context) {
         installer.download(manifest, fallbackApkUrl = fallbackApkUrl, onEvent = { event ->
             when (event) {
                 is UpdateInstaller.Event.ReadyToInstall -> {
-                    val file = java.io.File(
-                        activity.cacheDir,
-                        "IronclaxOS-${manifest.versionCode}.apk"
-                    )
+                    val file = UpdateInstaller.stagedApkFile(activity, manifest.versionCode)
                     // Mark update install active BEFORE refreshing lock task packages so
                     // INSTALLER_PACKAGES are always included.
                     prefs.beginUpdateInstall()
@@ -139,6 +136,8 @@ class UpdateManager(private val context: Context) {
                             val launchedConfirm = confirm != null && runCatching {
                                 activity.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                 true
+                            }.onFailure {
+                                android.util.Log.w("UpdateManager", "Confirm intent launch failed: ${it.message}")
                             }.getOrDefault(false)
 
                             if (launchedConfirm) {

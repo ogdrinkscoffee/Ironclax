@@ -40,6 +40,8 @@ import { TURNSTILE_SITE_KEY, TurnstileChallenge } from './TurnstileChallenge';
 import { escapeHtml, sanitizeRichHtml } from '../utils/validation';
 import { auth, onAuthStateChanged } from '../firebase';
 import { extractApiErrorMessage } from '../shared/api/problemDetails';
+import { logRecoverableError } from '../utils/safeLog';
+import { SkeletonPromptCard } from './ui/Skeleton';
 
 export interface DailyPromptContext {
   cleanStreakDays: number;
@@ -304,7 +306,8 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
       if (rawText) {
         try {
           data = JSON.parse(rawText) as Partial<AiDailyPrompt> & Record<string, unknown>;
-        } catch {
+        } catch (parseErr) {
+          logRecoverableError('RichNotesEditor.parseDailyPromptJson', parseErr);
           data = {};
         }
       }
@@ -451,6 +454,10 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
           </motion.p>
         )}
         </AnimatePresence>
+
+        {aiLoading && !aiPrompt && (
+          <SkeletonPromptCard label={tr('Generating reflection prompt...')} />
+        )}
 
         <AnimatePresence>
         {aiPrompt && (

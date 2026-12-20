@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.UserManager
+import android.util.Log
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.KioskDeviceAdminReceiver
 import com.kiosk.launcher.admin.KioskUpdateResetter
@@ -40,26 +41,38 @@ class BootCompletedReceiver : BroadcastReceiver() {
             runCatching {
                 KioskUpdateResetter.applyNonDestructiveUpdate(context, prefs)
                 AppearanceController.applyOnAppStart(prefs)
-            }
+            }.onFailure { Log.e(TAG, "Non-destructive update migration failed", it) }
             runCatching {
                 if (!prefs.migrateKioskState(homeIsKiosk = policy.isDefaultLauncher).enabled) {
                     policy.clearHomeLauncher()
                 }
-            }
+            }.onFailure { Log.w(TAG, "Home launcher migration check failed", it) }
             runCatching { prefs.finishUpdateInstall() }
+                .onFailure { Log.w(TAG, "finishUpdateInstall failed", it) }
         }
 
         runCatching { policy.applyPolicy() }
+            .onFailure { Log.e(TAG, "applyPolicy failed on boot/update", it) }
         runCatching { DirectBootPolicyMirror.syncFromPrefs(context, prefs) }
+            .onFailure { Log.w(TAG, "DirectBootPolicyMirror sync failed", it) }
         runCatching { ScreenLockService.sync(context) }
+            .onFailure { Log.w(TAG, "ScreenLockService sync failed", it) }
         runCatching { KioskHealthWorker.schedule(context) }
+            .onFailure { Log.w(TAG, "KioskHealthWorker schedule failed", it) }
 
         // Bring the kiosk back to the front after a reboot or update, but only when the
         // kiosk is enabled and owns Home: an un-opted or turned-off install must not
         // pull itself to the front.
-        if (runCatching { prefs.kioskEnabled == true && policy.isDefaultLauncher }.getOrDefault(false)) {
-            if (runCatching { prefs.customLockScreenEnabled }.getOrDefault(false)) {
+        val shouldForeground = runCatching { prefs.kioskEnabled == true && policy.isDefaultLauncher }
+            .onFailure { Log.w(TAG, "Unable to evaluate kiosk foreground state", it) }
+            .getOrDefault(false)
+        if (shouldForeground) {
+            if (runCatching { prefs.customLockScreenEnabled }
+                    .onFailure { Log.w(TAG, "Unable to read customLockScreenEnabled", it) }
+                    .getOrDefault(false)
+            ) {
                 runCatching { LockScreenController.onScreenOff(context) }
+                    .onFailure { Log.w(TAG, "LockScreenController.onScreenOff failed", it) }
             }
             val launchFlags = if (action == Intent.ACTION_MY_PACKAGE_REPLACED) {
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -70,8 +83,11 @@ class BootCompletedReceiver : BroadcastReceiver() {
                 context.startActivity(
                     Intent(context, KioskLauncherActivity::class.java).addFlags(launchFlags)
                 )
-            }
-            if (runCatching { ScreenLockReceiver.shouldTrigger(context) }.getOrDefault(false)) {
+            }.onFailure { Log.e(TAG, "Failed to launch KioskLauncherActivity on boot", it) }
+            if (runCatching { ScreenLockReceiver.shouldTrigger(context) }
+                    .onFailure { Log.w(TAG, "ScreenLockReceiver.shouldTrigger failed", it) }
+                    .getOrDefault(false)
+            ) {
                 KioskLockScreenActivity.launch(context)
             }
         }
@@ -81,17 +97,26 @@ class BootCompletedReceiver : BroadcastReceiver() {
         val mirror = DirectBootPolicyMirror.readSnapshot(context)
         if (!mirror.kioskEnabled) return
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager ?: return
-        if (!runCatching { dpm.isDeviceOwnerApp(context.packageName) }.getOrDefault(false)) return
+        val isOwner = runCatching { dpm.isDeviceOwnerApp(context.packageName) }
+            .onFailure { Log.w(TAG, "Direct-boot isDeviceOwnerApp check failed", it) }
+            .getOrDefault(false)
+        if (!isOwner) return
         val admin = ComponentName(context, KioskDeviceAdminReceiver::class.java)
         runCatching {
             if (mirror.disallowSafeBoot) dpm.addUserRestriction(admin, UserManager.DISALLOW_SAFE_BOOT)
             if (mirror.disallowFactoryReset) dpm.addUserRestriction(admin, UserManager.DISALLOW_FACTORY_RESET)
-        }
+        }.onFailure { Log.e(TAG, "Failed to enforce direct-boot restrictions", it) }
     }
 
     private fun isUserUnlocked(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return true
         val um = context.getSystemService(UserManager::class.java) ?: return true
-        return runCatching { um.isUserUnlocked }.getOrDefault(true)
+        return runCatching { um.isUserUnlocked }
+            .onFailure { Log.w(TAG, "isUserUnlocked check failed", it) }
+            .getOrDefault(true)
+    }
+
+    private companion object {
+        const val TAG = "BootCompletedReceiver"
     }
 }

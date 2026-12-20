@@ -8,13 +8,12 @@ import {
   KeyRound,
   Lock,
   Mail,
-  ShieldCheck,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
-import { EASE_SETTLE, SPRING_MODAL } from './MotionPrimitives';
+import { EASE_SETTLE, PhoneLockShieldShowcase, SPRING_MODAL } from './MotionPrimitives';
 import { TURNSTILE_SITE_KEY, TurnstileChallenge } from './TurnstileChallenge';
 
 export type AuthModalMode = 'signin' | 'signup' | 'reset';
@@ -218,10 +217,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-50 text-sky-700 dark:border-sky-500/25 dark:bg-sky-500/15 dark:text-sky-300">
-                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-              </span>
+            <div className="flex items-center gap-3">
+              <PhoneLockShieldShowcase size="xs" />
               <div>
                 <h2
                   id={titleId}

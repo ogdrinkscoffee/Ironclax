@@ -66,6 +66,30 @@ service cloud.firestore {
       return !(field in data) || isMapListBounded(data[field], maxLen);
     }
 
+    function isValidDailyUsageStat(entry) {
+      return entry is map
+        && entry.keys().hasAll(['date', 'screenTimeSeconds', 'blockedEvents'])
+        && entry.keys().hasOnly(['date', 'screenTimeSeconds', 'blockedEvents'])
+        && entry.date is string
+        && entry.date.size() == 10
+        && entry.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && entry.screenTimeSeconds is number
+        && entry.screenTimeSeconds >= 0
+        && entry.screenTimeSeconds <= 86400
+        && entry.blockedEvents is number
+        && entry.blockedEvents >= 0
+        && entry.blockedEvents <= 100000;
+    }
+
+    function isAbsentOrDailyUsageHistoryBounded(data, field, maxLen) {
+      return !(field in data)
+        || (data[field] is list
+          && data[field].size() <= maxLen
+          && (data[field].size() == 0
+            || (isValidDailyUsageStat(data[field][0])
+              && isValidDailyUsageStat(data[field][data[field].size() - 1]))));
+    }
+
     function isAbsentOrReleaseMode(data, field) {
       return !(field in data)
         || (data[field] is string
@@ -215,7 +239,7 @@ service cloud.firestore {
           'blockedAttemptsToday', 'tamperWarningsCount', 'tamperEscalationTier',
           'pinLockedUntilMs', 'releaseMode', 'coolOffDelayMinutes', 'pendingProtectionDisable',
           'vpnDnsEnabled', 'essentialUtilityExemptions', 'monochromeLauncher', 'trustedWifiSsids',
-          'partnerCoSignCodeHash', 'lastHeartbeatMs', 'auditEvents', 'buttonStyle',
+          'partnerCoSignCodeHash', 'lastHeartbeatMs', 'auditEvents', 'dailyUsageHistory', 'buttonStyle',
           'lastModifiedBy', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.ownerId)
@@ -260,6 +284,7 @@ service cloud.firestore {
         && isAbsentOrHex64Empty(data, 'partnerCoSignCodeHash')
         && isAbsentOrNumberNonNeg(data, 'lastHeartbeatMs', 9999999999999)
         && isAbsentOrMapListBounded(data, 'auditEvents', 60)
+        && isAbsentOrDailyUsageHistoryBounded(data, 'dailyUsageHistory', 14)
         && (!('buttonStyle' in data) || (data.buttonStyle is string && data.buttonStyle.size() <= 40))
         && data.lastModifiedBy is string && data.lastModifiedBy in ['mobile_app', 'web_simulator', 'pc_web']
         && data.createdAt is timestamp
@@ -354,7 +379,7 @@ service cloud.firestore {
                 'tamperEscalationTier', 'pinLockedUntilMs', 'releaseMode', 'coolOffDelayMinutes',
                 'pendingProtectionDisable', 'vpnDnsEnabled', 'essentialUtilityExemptions',
                 'monochromeLauncher', 'trustedWifiSsids', 'partnerCoSignCodeHash',
-                'lastHeartbeatMs', 'auditEvents', 'lastModifiedBy', 'updatedAt'
+                'lastHeartbeatMs', 'auditEvents', 'dailyUsageHistory', 'lastModifiedBy', 'updatedAt'
               ])
             )
             ||
@@ -369,7 +394,7 @@ service cloud.firestore {
                 'releaseMode', 'coolOffDelayMinutes', 'pendingProtectionDisable',
                 'vpnDnsEnabled', 'essentialUtilityExemptions', 'monochromeLauncher',
                 'trustedWifiSsids', 'partnerCoSignCodeHash', 'lastHeartbeatMs', 'auditEvents',
-                'lastModifiedBy', 'updatedAt'
+                'dailyUsageHistory', 'lastModifiedBy', 'updatedAt'
               ])
             )
           );

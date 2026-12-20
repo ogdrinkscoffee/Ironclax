@@ -2,10 +2,13 @@ package com.kiosk.launcher.ui
 
 import android.app.DatePickerDialog
 import android.app.Dialog
+import android.content.Intent
 import android.graphics.Paint
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -36,6 +39,8 @@ import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.selfimprovement.TaskFilters
 import com.kiosk.launcher.selfimprovement.TaskPriorities
 import com.kiosk.launcher.sync.CloudSyncManager
+import com.kiosk.launcher.usage.DailyUsagePoint
+import com.kiosk.launcher.usage.DailyUsageTracker
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -92,6 +97,14 @@ class SelfImprovementActivity : AppCompatActivity() {
 
     private lateinit var cleanChart: GrowthChartView
     private lateinit var habitChart: GrowthChartView
+    private lateinit var usageAnalyticsChart: UsageAnalyticsChartView
+    private lateinit var usageKpiTotalScreen: TextView
+    private lateinit var usageKpiDailyAvg: TextView
+    private lateinit var usageKpiTotalBlocks: TextView
+    private lateinit var usageKpiTodayBlocks: TextView
+    private lateinit var usageSelectedDayReadout: TextView
+    private lateinit var usagePermissionBanner: View
+    private lateinit var usagePermissionGrantButton: MaterialButton
 
     private var totalSeconds = 25 * 60
     private var secondsLeft = 25 * 60
@@ -207,7 +220,22 @@ class SelfImprovementActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (running) {
+            handler.removeCallbacks(ticker)
+            handler.postDelayed(ticker, 1_000L)
+        }
+        if (urgeRunning) {
+            handler.removeCallbacks(urgeTicker)
+            handler.postDelayed(urgeTicker, 1_000L)
+        }
+        renderCharts()
         AppearanceController.applyGlobalTheme(this, prefs)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(ticker)
+        handler.removeCallbacks(urgeTicker)
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -260,6 +288,23 @@ class SelfImprovementActivity : AppCompatActivity() {
         habitChart = findViewById(R.id.habitChart)
         habitChart.barMode = true
         habitChart.fixedMax = 100f
+
+        usageAnalyticsChart = findViewById(R.id.usageAnalyticsChart)
+        usageKpiTotalScreen = findViewById(R.id.usageKpiTotalScreen)
+        usageKpiDailyAvg = findViewById(R.id.usageKpiDailyAvg)
+        usageKpiTotalBlocks = findViewById(R.id.usageKpiTotalBlocks)
+        usageKpiTodayBlocks = findViewById(R.id.usageKpiTodayBlocks)
+        usageSelectedDayReadout = findViewById(R.id.usageSelectedDayReadout)
+        usagePermissionBanner = findViewById(R.id.usagePermissionBanner)
+        usagePermissionGrantButton = findViewById(R.id.usagePermissionGrantButton)
+        findViewById<TextView>(R.id.usageLegendScreen).text =
+            "■ " + getString(R.string.usage_legend_screen)
+        findViewById<TextView>(R.id.usageLegendBlocks).text =
+            "● " + getString(R.string.usage_legend_blocks)
+
+        usageAnalyticsChart.onDaySelected = { pt ->
+            updateSelectedUsageDayReadout(pt)
+        }
 
         whyInput.setText(repo.whyIStarted)
         setUpNotebookSpinner()
@@ -342,6 +387,14 @@ class SelfImprovementActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.timerComplete).setOnClickListener { completeFocusEarly() }
         findViewById<View>(R.id.focusFullscreen).setOnClickListener { openFocusDialog() }
+        usagePermissionGrantButton.setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            } catch (e: Exception) {
+                Log.w("SelfImprovementActivity", "Unable to open Usage Access settings: ${e.message}")
+                toast(getString(R.string.usage_permission_open_failed))
+            }
+        }
     }
 
     private fun wireHabits() {
@@ -545,6 +598,15 @@ class SelfImprovementActivity : AppCompatActivity() {
     }
 
     private fun renderCharts() {
+        val summary = DailyUsageTracker.buildWeeklySummary(this, prefs)
+        usageKpiTotalScreen.text = DailyUsageTracker.formatDurationCompact(summary.totalScreenTimeSeconds)
+        usageKpiDailyAvg.text = DailyUsageTracker.formatDurationCompact(summary.averageScreenTimeSeconds)
+        usageKpiTotalBlocks.text = summary.totalBlockedEvents.toString()
+        usageKpiTodayBlocks.text = summary.blockedToday.toString()
+        usageAnalyticsChart.points = summary.days
+        updateSelectedUsageDayReadout(summary.days.getOrNull(usageAnalyticsChart.selectedIndex) ?: summary.days.lastOrNull())
+        usagePermissionBanner.visibility = if (summary.hasUsagePermission) View.GONE else View.VISIBLE
+
         val days = repo.last30Days()
         val labels = days.map { dayLabel(it.day) }
         cleanChart.labels = labels
@@ -556,6 +618,19 @@ class SelfImprovementActivity : AppCompatActivity() {
             getString(R.string.chart_current_fmt, prefs.streak)
         findViewById<TextView>(R.id.habitChartCaption).text =
             getString(R.string.chart_avg_fmt, days.sumOf { it.habitPercent } / days.size)
+    }
+
+    private fun updateSelectedUsageDayReadout(point: DailyUsagePoint?) {
+        if (point == null) {
+            usageSelectedDayReadout.text = ""
+            return
+        }
+        usageSelectedDayReadout.text = getString(
+            R.string.usage_selected_day_fmt,
+            point.date,
+            DailyUsageTracker.formatDurationCompact(point.screenTimeSeconds),
+            point.blockedEvents
+        )
     }
 
     private fun renderHabits() {
@@ -775,6 +850,25 @@ class SelfImprovementActivity : AppCompatActivity() {
         tasksSection.visibility = if (chipId == R.id.chipTasks) View.VISIBLE else View.GONE
         goalsSection.visibility = if (chipId == R.id.chipGoals) View.VISIBLE else View.GONE
         notesSection.visibility = if (chipId == R.id.chipNotes) View.VISIBLE else View.GONE
+        val active = when (chipId) {
+            R.id.chipHabits -> habitsSection
+            R.id.chipTasks -> tasksSection
+            R.id.chipGoals -> goalsSection
+            R.id.chipNotes -> notesSection
+            else -> overviewSection
+        } as? android.view.ViewGroup
+        if (active != null) {
+            active.post { animateChildrenEntrance(active, baseDelayMs = 32L) }
+        } else {
+            val target = when (chipId) {
+                R.id.chipHabits -> habitsSection
+                R.id.chipTasks -> tasksSection
+                R.id.chipGoals -> goalsSection
+                R.id.chipNotes -> notesSection
+                else -> overviewSection
+            }
+            target.post { animateEntrance3D(listOf(target), baseDelayMs = 32L) }
+        }
     }
 
     // -------------------------------------------------------------- focus helpers

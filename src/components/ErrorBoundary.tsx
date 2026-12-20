@@ -42,17 +42,23 @@ export class ErrorBoundary extends React.Component<
   override render() {
     if (this.state.hasError) {
       let friendly = this.state.message;
-      try {
-        const parsed = JSON.parse(this.state.message) as {
-          error?: string;
-          operationType?: string;
-          path?: string;
-        };
-        if (parsed.error) {
-          friendly = `Cloud sync permission or network notice (${parsed.operationType ?? 'op'} on ${parsed.path ?? 'doc'}): ${parsed.error}`;
+      const trimmed = this.state.message.trim();
+      if (trimmed.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(trimmed) as {
+            error?: string;
+            operationType?: string;
+            path?: string;
+          };
+          if (parsed.error) {
+            friendly = `Cloud sync permission or network notice (${parsed.operationType ?? 'op'} on ${parsed.path ?? 'doc'}): ${parsed.error}`;
+          }
+        } catch (parseErr) {
+          console.warn(
+            '[ErrorBoundary:parseError]',
+            parseErr instanceof Error ? parseErr.message : String(parseErr)
+          );
         }
-      } catch {
-        // Non-JSON error message
       }
 
       const isSection = Boolean(this.props.sectionName);

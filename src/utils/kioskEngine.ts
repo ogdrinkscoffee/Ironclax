@@ -156,6 +156,14 @@ export interface AllyAlertEntry {
   summary: string;
 }
 
+export interface DailyUsageStat {
+  date: string;
+  screenTimeSeconds: number;
+  blockedEvents: number;
+}
+
+export const MAX_DAILY_USAGE_HISTORY_DAYS = 14;
+
 export interface KioskState {
   isDeviceOwner: boolean;
   adminPin: string;
@@ -183,6 +191,7 @@ export interface KioskState {
   appTimeLimits: Record<string, number>;
   appUsageSeconds: Record<string, number>;
   usageDateIso: string;
+  dailyUsageHistory?: DailyUsageStat[];
   downtimeSchedule: DowntimeSchedule;
   focusBlockUntilMs: number;
   panicLockUntilMs: number;
@@ -547,6 +556,7 @@ export function createInitialKioskState(): KioskState {
     appTimeLimits: {},
     appUsageSeconds: {},
     usageDateIso: getLocalDateIso(),
+    dailyUsageHistory: [],
     downtimeSchedule: { ...DEFAULT_DOWNTIME_SCHEDULE },
     focusBlockUntilMs: 0,
     panicLockUntilMs: 0,
@@ -674,6 +684,86 @@ export function getPanicLockRemainingMinutes(state: KioskState, nowMs = Date.now
   return diff > 0 ? Math.ceil(diff / 60_000) : 0;
 }
 
+export function sumAppUsageSeconds(appUsageSeconds: Record<string, number> | undefined): number {
+  if (!appUsageSeconds) return 0;
+  let total = 0;
+  for (const val of Object.values(appUsageSeconds)) {
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+      total += Math.round(val);
+    }
+  }
+  return Math.min(86400, Math.max(0, total));
+}
+
+export function normalizeDailyUsageHistory(
+  history: DailyUsageStat[] | undefined
+): DailyUsageStat[] {
+  if (!Array.isArray(history) || history.length === 0) return [];
+  const byDate = new Map<string, DailyUsageStat>();
+  for (const entry of history) {
+    if (!entry || typeof entry.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
+      continue;
+    }
+    const screenTimeSeconds = Number.isFinite(entry.screenTimeSeconds)
+      ? Math.max(0, Math.min(86400, Math.round(entry.screenTimeSeconds)))
+      : 0;
+    const blockedEvents = Number.isFinite(entry.blockedEvents)
+      ? Math.max(0, Math.min(100000, Math.round(entry.blockedEvents)))
+      : 0;
+    const prev = byDate.get(entry.date);
+    byDate.set(entry.date, {
+      date: entry.date,
+      screenTimeSeconds: prev ? Math.max(prev.screenTimeSeconds, screenTimeSeconds) : screenTimeSeconds,
+      blockedEvents: prev ? Math.max(prev.blockedEvents, blockedEvents) : blockedEvents,
+    });
+  }
+  return Array.from(byDate.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-MAX_DAILY_USAGE_HISTORY_DAYS);
+}
+
+export function upsertDailyUsageHistory(
+  history: DailyUsageStat[] | undefined,
+  dateIso: string,
+  screenTimeSeconds: number,
+  blockedEvents: number
+): DailyUsageStat[] {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) {
+    return normalizeDailyUsageHistory(history);
+  }
+  const normalized = normalizeDailyUsageHistory(history).filter((e) => e.date !== dateIso);
+  normalized.push({
+    date: dateIso,
+    screenTimeSeconds: Math.max(0, Math.min(86400, Math.round(screenTimeSeconds))),
+    blockedEvents: Math.max(0, Math.min(100000, Math.round(blockedEvents))),
+  });
+  return normalized
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-MAX_DAILY_USAGE_HISTORY_DAYS);
+}
+
+function recordBlockedAttemptUpdate(state: KioskState): {
+  blockedAttemptsToday: number;
+  dailyUsageHistory: DailyUsageStat[];
+} {
+  const nextBlocked = Math.min(100000, (state.blockedAttemptsToday ?? 0) + 1);
+  const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(state.usageDateIso)
+    ? state.usageDateIso
+    : getLocalDateIso();
+  const existingScreen =
+    (state.dailyUsageHistory ?? []).find((e) => e.date === dateIso)?.screenTimeSeconds ?? 0;
+  const currentScreen = Math.max(existingScreen, sumAppUsageSeconds(state.appUsageSeconds));
+  return {
+    blockedAttemptsToday: nextBlocked,
+    dailyUsageHistory: upsertDailyUsageHistory(
+      state.dailyUsageHistory,
+      dateIso,
+      currentScreen,
+      nextBlocked
+    ),
+  };
+}
+
 export function ensureUsageDateCurrent(
   state: KioskState,
   todayIso = getLocalDateIso()
@@ -681,11 +771,28 @@ export function ensureUsageDateCurrent(
   if (state.usageDateIso === todayIso) {
     return state;
   }
+  const prevDate = state.usageDateIso;
+  const prevScreenSeconds = sumAppUsageSeconds(state.appUsageSeconds);
+  const prevBlocked = Math.max(0, Math.min(100000, Math.round(state.blockedAttemptsToday ?? 0)));
+  let nextHistory = normalizeDailyUsageHistory(state.dailyUsageHistory);
+  if (
+    /^\d{4}-\d{2}-\d{2}$/.test(prevDate) &&
+    (prevScreenSeconds > 0 || prevBlocked > 0 || nextHistory.some((e) => e.date === prevDate))
+  ) {
+    const existingPrev = nextHistory.find((e) => e.date === prevDate);
+    nextHistory = upsertDailyUsageHistory(
+      nextHistory,
+      prevDate,
+      Math.max(existingPrev?.screenTimeSeconds ?? 0, prevScreenSeconds),
+      Math.max(existingPrev?.blockedEvents ?? 0, prevBlocked)
+    );
+  }
   return {
     ...state,
     usageDateIso: todayIso,
     appUsageSeconds: {},
     blockedAttemptsToday: 0,
+    dailyUsageHistory: nextHistory,
   };
 }
 
@@ -822,7 +929,10 @@ export function extractHost(rawUrl: string): string {
       return '';
     }
     return parsed.hostname.toLowerCase().replace(/^www\./, '');
-  } catch {
+  } catch (err) {
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('[kioskEngine:extractHost]', err instanceof Error ? err.message : String(err));
+    }
     return '';
   }
 }
@@ -1243,7 +1353,7 @@ export function launchApp(
   ) {
     const blocked: KioskState = {
       ...currentState,
-      blockedAttemptsToday: (currentState.blockedAttemptsToday ?? 0) + 1,
+      ...recordBlockedAttemptUpdate(currentState),
       blockedNotice: `${app.label} (${packageName}) is suspended by Unsupported Browser Shield. Only managed Kiosk Browser is allowed.`,
       events: appendEvent(
         currentState.events,
@@ -1260,7 +1370,7 @@ export function launchApp(
   if (timeOrScheduleBlock && !currentState.adminUnlocked) {
     const blocked: KioskState = {
       ...currentState,
-      blockedAttemptsToday: (currentState.blockedAttemptsToday ?? 0) + 1,
+      ...recordBlockedAttemptUpdate(currentState),
       blockedNotice: `${app.label}: ${timeOrScheduleBlock}`,
       events: appendEvent(
         currentState.events,
@@ -1280,7 +1390,7 @@ export function launchApp(
   ) {
     const blocked: KioskState = {
       ...currentState,
-      blockedAttemptsToday: (currentState.blockedAttemptsToday ?? 0) + 1,
+      ...recordBlockedAttemptUpdate(currentState),
       blockedNotice:
         'Camera is disabled by DevicePolicyManager.setCameraDisabled(admin, true).',
       events: appendEvent(
@@ -1297,7 +1407,7 @@ export function launchApp(
   if (app.isSystemRestricted && !currentState.adminUnlocked) {
     const blocked: KioskState = {
       ...currentState,
-      blockedAttemptsToday: (currentState.blockedAttemptsToday ?? 0) + 1,
+      ...recordBlockedAttemptUpdate(currentState),
       blockedNotice: `${app.label} (${app.packageName}) is blocked by Device Owner policy unless unlocked with the Admin PIN.`,
       events: appendEvent(
         currentState.events,
@@ -2126,7 +2236,7 @@ export function testInAppBrowserAccess(
     const reason = `Blocked embedded In-App Browser (WebView/CustomTab) inside ${packageName} — Disable All In-App Browsers is active.`;
     const blocked: KioskState = {
       ...state,
-      blockedAttemptsToday: (state.blockedAttemptsToday ?? 0) + 1,
+      ...recordBlockedAttemptUpdate(state),
       blockedNotice: reason,
       events: appendEvent(
         state.events,
@@ -2168,7 +2278,7 @@ export function testInAppBrowserAccess(
   const reason = `Blocked embedded In-App Browser (WebView/CustomTab) inside ${packageName} — not on Admin Whitelist.`;
   const blocked: KioskState = {
     ...state,
-    blockedAttemptsToday: (state.blockedAttemptsToday ?? 0) + 1,
+    ...recordBlockedAttemptUpdate(state),
     blockedNotice: reason,
     events: appendEvent(
       state.events,
@@ -2238,7 +2348,7 @@ export function navigateKioskBrowser(
   if (!check.allowed) {
     const blocked: KioskState = {
       ...state,
-      blockedAttemptsToday: (state.blockedAttemptsToday ?? 0) + 1,
+      ...recordBlockedAttemptUpdate(state),
       browserBlockedUrl: normalizedUrl,
       events: appendEvent(
         state.events,
@@ -2389,7 +2499,7 @@ export function setAppTimeLimit(
       ...nextState,
       activeScreen: 'home',
       activeAppPackage: null,
-      blockedAttemptsToday: (nextState.blockedAttemptsToday ?? 0) + 1,
+      ...recordBlockedAttemptUpdate(nextState),
       blockedNotice: `${packageName} immediately closed: today's usage already meets the ${clamped}m limit.`,
     };
   }
@@ -2430,13 +2540,20 @@ export function resetAppUsage(
       nextState: recordBypassAttempt(state, `Strict Lock bypass: reset usage ${packageName}`, 10, timestamp, nowMs),
     };
   }
-  const current = { ...(state.appUsageSeconds ?? {}) };
+  const rolled = ensureUsageDateCurrent(state, getLocalDateIso(nowMs));
+  const current = { ...(rolled.appUsageSeconds ?? {}) };
   delete current[packageName];
   return {
     ok: true,
     nextState: {
-      ...ensureUsageDateCurrent(state, getLocalDateIso(nowMs)),
+      ...rolled,
       appUsageSeconds: current,
+      dailyUsageHistory: upsertDailyUsageHistory(
+        rolled.dailyUsageHistory,
+        rolled.usageDateIso,
+        sumAppUsageSeconds(current),
+        rolled.blockedAttemptsToday ?? 0
+      ),
       events: appendEvent(
         state.events,
         `AppBlock.resetDailyUsage("${packageName}")`,
@@ -2458,17 +2575,25 @@ export function advanceAppUsage(
   if (deltaSeconds <= 0) return state;
   const rolled = ensureUsageDateCurrent(state, getLocalDateIso(nowMs));
   const limitMins = (rolled.appTimeLimits ?? {})[packageName] ?? 0;
-  if (limitMins <= 0) return rolled;
 
   const prevUsage = (rolled.appUsageSeconds ?? {})[packageName] ?? 0;
-  const nextUsage = prevUsage + deltaSeconds;
+  const nextUsage = Math.min(86400, prevUsage + Math.round(deltaSeconds));
+  const nextUsageMap = {
+    ...(rolled.appUsageSeconds ?? {}),
+    [packageName]: nextUsage,
+  };
   const updated: KioskState = {
     ...rolled,
-    appUsageSeconds: {
-      ...(rolled.appUsageSeconds ?? {}),
-      [packageName]: nextUsage,
-    },
+    appUsageSeconds: nextUsageMap,
+    dailyUsageHistory: upsertDailyUsageHistory(
+      rolled.dailyUsageHistory,
+      rolled.usageDateIso,
+      sumAppUsageSeconds(nextUsageMap),
+      rolled.blockedAttemptsToday ?? 0
+    ),
   };
+
+  if (limitMins <= 0) return updated;
 
   const remainingAfter = getAppRemainingSeconds(updated, packageName, rolled.usageDateIso);
   if (
@@ -2486,7 +2611,7 @@ export function advanceAppUsage(
       activeScreen: 'home',
       activeAppPackage: null,
       lockTaskActive: updated.isDeviceOwner,
-      blockedAttemptsToday: (updated.blockedAttemptsToday ?? 0) + 1,
+      ...recordBlockedAttemptUpdate(updated),
       blockedNotice: notice,
       events: appendEvent(
         updated.events,
@@ -2731,7 +2856,7 @@ export function triggerPanicLockdown(
     panicLockUntilMs: nextPanicUntil,
     panicCount: (state.panicCount ?? 0) + 1,
     lastClipboardWipedAt: timestamp,
-    blockedAttemptsToday: (state.blockedAttemptsToday ?? 0) + 1,
+    ...recordBlockedAttemptUpdate(state),
     blockedNotice: notice,
     blockerShields: {
       ...currentShields,

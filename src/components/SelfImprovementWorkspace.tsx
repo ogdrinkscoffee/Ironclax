@@ -31,7 +31,13 @@ import {
 } from 'recharts';
 import { AnimatePresence, motion } from 'motion/react';
 import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
-import { EASE_SETTLE, SPRING_MODAL, SPRING_SNAPPY, SvgProgressRing } from './MotionPrimitives';
+import {
+  EASE_SETTLE,
+  PhoneLockShieldShowcase,
+  SPRING_MODAL,
+  SPRING_SNAPPY,
+  SvgProgressRing,
+} from './MotionPrimitives';
 import { AnimatedCountUp } from './AnimatedCountUp';
 import { RichNotesEditor } from './RichNotesEditor';
 import {
@@ -64,11 +70,19 @@ import {
   taskFormSchema,
 } from '../utils/validation';
 import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
+import { CloudDeviceSnapshot } from '../utils/cloudSyncEngine';
+import { KioskState, createInitialKioskState } from '../utils/kioskEngine';
+import { build7DayUsageAnalytics } from '../utils/usageAnalytics';
+import { DailyUsageAnalyticsChart } from './DailyUsageAnalyticsChart';
 
 interface SelfImprovementWorkspaceProps {
   state: SelfImprovementState;
   isDark?: boolean;
   blockedAttemptsToday?: number;
+  localKioskState?: KioskState;
+  remoteDevice?: CloudDeviceSnapshot | null;
+  devicesLoading?: boolean;
+  onOpenPolicySimulator?: () => void;
   onLogCleanDay: () => void;
   onResetCleanStreak: () => void;
   onRecordSlipAndReflect?: (trigger: string, reflection: string) => void;
@@ -105,6 +119,10 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   state,
   isDark = false,
   blockedAttemptsToday = 0,
+  localKioskState,
+  remoteDevice = null,
+  devicesLoading = false,
+  onOpenPolicySimulator,
   onLogCleanDay,
   onResetCleanStreak,
   onRecordSlipAndReflect,
@@ -240,9 +258,22 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
     Math.max(0, Math.round(((focusTotalSeconds - focusSecondsLeft) / focusTotalSeconds) * 100))
   );
   const progress30Days = useMemo(() => buildLast30DaysProgress(state), [state]);
+  const effectiveBlockedToday = remoteDevice?.blockedAttemptsToday ?? blockedAttemptsToday;
+  const usageSummary = useMemo(
+    () =>
+      build7DayUsageAnalytics({
+        remoteDevice,
+        localKioskState: localKioskState ?? {
+          ...createInitialKioskState(),
+          blockedAttemptsToday: effectiveBlockedToday,
+        },
+        locale,
+      }),
+    [remoteDevice, localKioskState, effectiveBlockedToday, locale]
+  );
   const weeklyTrend = useMemo(
-    () => buildLast7DaysFocusAndBlockedTrend(state, blockedAttemptsToday),
-    [state, blockedAttemptsToday]
+    () => buildLast7DaysFocusAndBlockedTrend(state, effectiveBlockedToday),
+    [state, effectiveBlockedToday]
   );
   const weeklyFocusMinutes = useMemo(
     () => weeklyTrend.reduce((acc, p) => acc + p.focusMinutes, 0),
@@ -321,48 +352,51 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   return (
     <div className="space-y-5">
       {/* Segmented Sub-Navigation */}
-      <div
-        role="tablist"
-        aria-label={tr("Self-improvement sections")}
-        className="relative flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-white/10 dark:bg-white/[0.04]"
-      >
-        {(
-          [
-            { id: 'overview', label: 'Overview' },
-            { id: 'habits', label: 'Habits' },
-            { id: 'tasks', label: 'Tasks' },
-            { id: 'goals', label: 'Goals' },
-            { id: 'notes', label: 'Notes' },
-          ] as const
-        ).map((tab) => {
-          const active = subTab === tab.id;
-          return (
-            <motion.button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              whileTap={{ scale: 0.96 }}
-              transition={{ duration: 0.12, ease: EASE_SETTLE }}
-              onClick={() => setSubTab(tab.id)}
-              className={`relative min-h-10 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
-                active
-                  ? 'text-slate-900 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              {active && (
-                <motion.span
-                  layoutId="si-subtab-pill"
-                  transition={SPRING_SNAPPY}
-                  className="absolute inset-0 rounded-lg bg-white shadow-sm dark:bg-slate-800"
-                  aria-hidden="true"
-                />
-              )}
-              <span className="relative z-10">{tr(tab.label)}</span>
-            </motion.button>
-          );
-        })}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label={tr("Self-improvement sections")}
+          className="relative flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-white/10 dark:bg-white/[0.04]"
+        >
+          {(
+            [
+              { id: 'overview', label: 'Overview' },
+              { id: 'habits', label: 'Habits' },
+              { id: 'tasks', label: 'Tasks' },
+              { id: 'goals', label: 'Goals' },
+              { id: 'notes', label: 'Notes' },
+            ] as const
+          ).map((tab) => {
+            const active = subTab === tab.id;
+            return (
+              <motion.button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                whileTap={{ scale: 0.96 }}
+                transition={{ duration: 0.12, ease: EASE_SETTLE }}
+                onClick={() => setSubTab(tab.id)}
+                className={`relative min-h-10 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                  active
+                    ? 'text-slate-900 dark:text-white'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="si-subtab-pill"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-lg bg-white shadow-sm dark:bg-slate-800"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{tr(tab.label)}</span>
+              </motion.button>
+            );
+          })}
+        </div>
+        <PhoneLockShieldShowcase size="xs" />
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
@@ -900,6 +934,15 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
         </motion.div>
       )}
       </AnimatePresence>
+
+      {/* 7-Day Daily Usage Analytics Combo Chart */}
+      <DailyUsageAnalyticsChart
+        summary={usageSummary}
+        isDark={isDark}
+        loading={devicesLoading && !remoteDevice}
+        deviceLabel={remoteDevice?.deviceLabel}
+        onOpenPolicySimulator={onOpenPolicySimulator}
+      />
 
       {/* 30-Day Progress Charts (Recharts) */}
       <section

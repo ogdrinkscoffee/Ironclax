@@ -2,17 +2,15 @@ package com.kiosk.launcher.update
 
 import android.app.Activity
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import androidx.core.content.ContextCompat
+import android.util.Log
 import androidx.core.content.FileProvider
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.data.KioskPreferences
@@ -21,14 +19,11 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
- * Downloads a published APK and hands it to Android's package installer.
+ * Downloads a published APK into `cacheDir/updates/` and hands it to Android's package installer.
  *
  * Two paths, in order:
- *  1. A [PackageInstaller] session — on a provisioned kiosk the system installs the
- *     update without the admin leaving the screen.
- *  2. The standard install prompt — used when the session is refused (non-owner install,
- *     OEM builds that require a tap). The launcher adds the installer packages to lock
- *     task while this runs so the prompt is not immediately bounced back home.
+ *  1. A [PackageInstaller] session backed by manifest-registered [UpdateInstallReceiver].
+ *  2. The standard install prompt via FileProvider — used when the session is refused.
  *
  * Android only accepts an update signed with the same key as the installed app, so a
  * mismatched APK fails at the platform rather than being trusted here.
@@ -36,7 +31,11 @@ import java.util.concurrent.Executors
 class UpdateInstaller(context: Context) {
 
     sealed interface Event {
-        data class Progress(val percent: Int) : Event
+        data class Progress(
+            val percent: Int,
+            val bytesDownloaded: Long = 0L,
+            val totalBytes: Long = 0L
+        ) : Event
         data class Failed(val reason: String) : Event
         data object ReadyToInstall : Event
         /** The system wants one confirmation tap before it will install. */
@@ -57,7 +56,8 @@ class UpdateInstaller(context: Context) {
         fun emit(event: Event) = mainHandler.post { onEvent(event) }
 
         worker.execute {
-            val target = File(appContext.cacheDir, "IronclaxOS-${manifest.versionCode}.apk")
+            val target = stagedApkFile(appContext, manifest.versionCode)
+            target.parentFile?.mkdirs()
             val cached = target.isFile &&
                 target.length() == manifest.sizeBytes &&
                 checksum(target) == manifest.sha256
@@ -70,8 +70,12 @@ class UpdateInstaller(context: Context) {
 
                 for (url in urls) {
                     val failure = runCatching {
-                        UpdateHttpClient().download(url, target) { percent ->
-                            emit(Event.Progress(percent))
+                        UpdateHttpClient().download(url, target) { percent, bytes, total ->
+                            val resolvedTotal = if (total > 0L) total else manifest.sizeBytes
+                            val resolvedPercent = if (percent >= 0) percent else {
+                                ((bytes * 100L) / resolvedTotal).toInt().coerceIn(0, 100)
+                            }
+                            emit(Event.Progress(resolvedPercent, bytes, resolvedTotal))
                         }
                     }.exceptionOrNull()
 
@@ -82,9 +86,11 @@ class UpdateInstaller(context: Context) {
                             downloaded = true
                             break
                         }
+                        Log.w(TAG, "SHA-256 or size mismatch for $url")
                         lastFailure = UpdateException(FAILED_CHECKSUM)
                         target.delete()
                     } else {
+                        Log.w(TAG, "Update download failed from $url: ${failure.message}")
                         lastFailure = failure
                         target.delete()
                     }
@@ -107,48 +113,12 @@ class UpdateInstaller(context: Context) {
     }
 
     /**
-     * Preferred path: installs through a package installer session. Returns false when the
-     * session could not be opened, so the caller can fall back to [promptUserInstall].
+     * Preferred path: installs through a package installer session whose commit status
+     * is delivered to the manifest-registered, non-exported [UpdateInstallReceiver].
      */
     fun installFromSession(apk: File, onEvent: (Event) -> Unit): Boolean {
         prefs.beginUpdateInstall()
-
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                val status = intent?.getIntExtra(
-                    PackageInstaller.EXTRA_STATUS,
-                    PackageInstaller.STATUS_FAILURE
-                ) ?: PackageInstaller.STATUS_FAILURE
-                val message = intent?.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-
-                if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-                    val confirmIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        intent?.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        intent?.getParcelableExtra(Intent.EXTRA_INTENT)
-                    }
-                    // Keep the receiver registered and keep the APK file intact while the
-                    // user responds to the system confirmation dialog.
-                    onEvent(Event.NeedsUserAction(confirmIntent))
-                    return
-                }
-
-                when (status) {
-                    PackageInstaller.STATUS_SUCCESS -> {
-                        prefs.finishUpdateInstall()
-                        onEvent(Event.Installed)
-                    }
-                    else -> {
-                        prefs.finishUpdateInstall()
-                        onEvent(Event.Failed(message ?: FAILED_INSTALL))
-                    }
-                }
-
-                runCatching { appContext.unregisterReceiver(this) }
-                runCatching { apk.delete() }
-            }
-        }
+        activeCallback = { event -> mainHandler.post { onEvent(event) } }
 
         return runCatching {
             val installer = appContext.packageManager.packageInstaller
@@ -164,37 +134,31 @@ class UpdateInstaller(context: Context) {
                     }
                 }
 
-                ContextCompat.registerReceiver(
-                    appContext,
-                    receiver,
-                    IntentFilter(ACTION_INSTALL_STATUS),
-                    ContextCompat.RECEIVER_NOT_EXPORTED
-                )
-
+                val callbackIntent = Intent(appContext, UpdateInstallReceiver::class.java).apply {
+                    action = UpdateInstallReceiver.ACTION_INSTALL_STATUS
+                    putExtra(UpdateInstallReceiver.EXTRA_APK_PATH, apk.absolutePath)
+                }
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
                 val pending = PendingIntent.getBroadcast(
                     appContext,
                     sessionId,
-                    Intent(ACTION_INSTALL_STATUS).setPackage(appContext.packageName),
+                    callbackIntent,
                     flags
                 )
                 session.commit(pending.intentSender)
             }
             true
-        }.getOrElse {
-            runCatching { appContext.unregisterReceiver(receiver) }
+        }.onFailure {
+            Log.w(TAG, "PackageInstaller session failed: ${it.message}")
+            activeCallback = null
             prefs.finishUpdateInstall()
-            false
-        }
+        }.getOrDefault(false)
     }
 
     /**
      * Fallback: the standard installer UI. The admin sees Android's own "Update app?"
      * dialog; lock task is relaxed just enough for it to appear over the launcher.
-     *
-     * Returns false when the permission to install is missing — the caller is sent to
-     * the system screen that grants it, and no install starts.
      */
     fun promptUserInstall(activity: Activity, apk: File): Boolean {
         val policy = DevicePolicyHelper(activity)
@@ -212,12 +176,16 @@ class UpdateInstaller(context: Context) {
                         Uri.parse("package:${appContext.packageName}")
                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
+            }.onFailure {
+                Log.w(TAG, "Unable to open install-unknown-apps settings: ${it.message}")
             }
             return false
         }
 
         val uri: Uri = runCatching {
             FileProvider.getUriForFile(appContext, "${appContext.packageName}.updates", apk)
+        }.onFailure {
+            Log.e(TAG, "FileProvider URI creation failed: ${it.message}")
         }.getOrElse {
             prefs.finishUpdateInstall()
             return false
@@ -234,6 +202,8 @@ class UpdateInstaller(context: Context) {
         return runCatching {
             activity.startActivity(viewIntent)
             true
+        }.onFailure {
+            Log.w(TAG, "ACTION_VIEW package install failed, trying fallback: ${it.message}")
         }.getOrElse {
             @Suppress("DEPRECATION")
             val installIntent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
@@ -246,6 +216,8 @@ class UpdateInstaller(context: Context) {
             runCatching {
                 activity.startActivity(installIntent)
                 true
+            }.onFailure {
+                Log.e(TAG, "ACTION_INSTALL_PACKAGE fallback failed: ${it.message}")
             }.getOrElse {
                 prefs.finishUpdateInstall()
                 false
@@ -254,10 +226,26 @@ class UpdateInstaller(context: Context) {
     }
 
     companion object {
-        private const val ACTION_INSTALL_STATUS = "com.kiosk.launcher.INSTALL_STATUS"
+        private const val TAG = "UpdateInstaller"
+        private const val UPDATES_SUBDIR = "updates"
         private const val FAILED_DOWNLOAD = "download_failed"
         private const val FAILED_CHECKSUM = "checksum_mismatch"
-        private const val FAILED_INSTALL = "install_failed"
+
+        @Volatile
+        private var activeCallback: ((Event) -> Unit)? = null
+
+        internal fun dispatchCallback(event: Event) {
+            val cb = activeCallback
+            if (event is Event.Installed || event is Event.Failed) {
+                activeCallback = null
+            }
+            cb?.invoke(event)
+        }
+
+        fun stagedApkFile(context: Context, versionCode: Int): File {
+            val dir = File(context.cacheDir, UPDATES_SUBDIR)
+            return File(dir, "IronclaxOS-$versionCode.apk")
+        }
 
         fun canInstall(context: Context): Boolean =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -277,6 +265,8 @@ class UpdateInstaller(context: Context) {
                 }
             }
             digest.digest().joinToString("") { "%02x".format(it) }
+        }.onFailure {
+            Log.e(TAG, "SHA-256 checksum failed for ${file.name}: ${it.message}")
         }.getOrDefault("")
 
         private val worker = Executors.newSingleThreadExecutor { runnable ->

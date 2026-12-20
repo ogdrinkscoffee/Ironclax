@@ -21,6 +21,12 @@ data class KioskFolder(
     val packageNames: List<String>
 )
 
+data class DailyUsageEntry(
+    val date: String,
+    val screenTimeSeconds: Int,
+    val blockedEvents: Int
+)
+
 /**
  * All persisted kiosk state. Everything is local: the app works offline and
  * never needs an account.
@@ -1216,6 +1222,92 @@ class KioskPreferences(context: Context) {
         return true
     }
 
+    // --------------------------------------------------- daily usage & blocks
+    fun dailyUsageHistory(): List<DailyUsageEntry> {
+        val rawJson = raw(KEY_DAILY_USAGE_HISTORY) ?: return emptyList()
+        return try {
+            val array = JSONArray(rawJson)
+            val byDate = linkedMapOf<String, DailyUsageEntry>()
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                val date = obj.optString("date", "").trim()
+                if (!DAILY_DATE_REGEX.matches(date)) continue
+                val screenSecs = obj.optInt("screenTimeSeconds", 0)
+                    .coerceIn(0, MAX_DAILY_SCREEN_TIME_SECONDS)
+                val blocks = obj.optInt("blockedEvents", 0)
+                    .coerceIn(0, MAX_DAILY_BLOCK_EVENTS)
+                val existing = byDate[date]
+                byDate[date] = if (existing == null) {
+                    DailyUsageEntry(date, screenSecs, blocks)
+                } else {
+                    DailyUsageEntry(
+                        date = date,
+                        screenTimeSeconds = maxOf(existing.screenTimeSeconds, screenSecs),
+                        blockedEvents = maxOf(existing.blockedEvents, blocks)
+                    )
+                }
+            }
+            byDate.values.sortedBy { it.date }.takeLast(MAX_DAILY_USAGE_HISTORY_DAYS)
+        } catch (e: Exception) {
+            android.util.Log.w("KioskPreferences", "Failed to parse daily usage history: ${e.message}")
+            emptyList()
+        }
+    }
+
+    private fun saveDailyUsageHistory(entries: List<DailyUsageEntry>) {
+        val normalized = normalizeDailyUsageEntries(entries)
+        val array = JSONArray()
+        normalized.forEach { entry ->
+            array.put(
+                JSONObject()
+                    .put("date", entry.date)
+                    .put("screenTimeSeconds", entry.screenTimeSeconds)
+                    .put("blockedEvents", entry.blockedEvents)
+            )
+        }
+        putRaw(KEY_DAILY_USAGE_HISTORY, array.toString())
+    }
+
+    fun todayBlockedEvents(nowMs: Long = System.currentTimeMillis()): Int {
+        val today = localDateIso(nowMs)
+        return dailyUsageHistory().firstOrNull { it.date == today }?.blockedEvents ?: 0
+    }
+
+    fun recordBlockedEvent(nowMs: Long = System.currentTimeMillis()): Int {
+        val today = localDateIso(nowMs)
+        val current = dailyUsageHistory().associateBy { it.date }.toMutableMap()
+        val existing = current[today]
+        val nextCount = ((existing?.blockedEvents ?: 0) + 1).coerceIn(0, MAX_DAILY_BLOCK_EVENTS)
+        current[today] = DailyUsageEntry(
+            date = today,
+            screenTimeSeconds = existing?.screenTimeSeconds ?: 0,
+            blockedEvents = nextCount
+        )
+        saveDailyUsageHistory(current.values.toList())
+        return nextCount
+    }
+
+    fun recordScreenTimeSeconds(seconds: Int, nowMs: Long = System.currentTimeMillis()) {
+        val today = localDateIso(nowMs)
+        val clamped = seconds.coerceIn(0, MAX_DAILY_SCREEN_TIME_SECONDS)
+        val current = dailyUsageHistory().associateBy { it.date }.toMutableMap()
+        val existing = current[today]
+        val nextSecs = maxOf(existing?.screenTimeSeconds ?: 0, clamped)
+        if (existing != null && existing.screenTimeSeconds == nextSecs) return
+        current[today] = DailyUsageEntry(
+            date = today,
+            screenTimeSeconds = nextSecs,
+            blockedEvents = existing?.blockedEvents ?: 0
+        )
+        saveDailyUsageHistory(current.values.toList())
+    }
+
+    fun mergeDailyUsageHistory(incoming: List<DailyUsageEntry>) {
+        if (incoming.isEmpty()) return
+        val merged = normalizeDailyUsageEntries(dailyUsageHistory() + incoming)
+        saveDailyUsageHistory(merged)
+    }
+
     // --------------------------------------------------------------- policy log
     fun policyEvents(): List<PolicyEvent> {
         val raw = raw(KEY_POLICY_LOG) ?: return emptyList()
@@ -1473,6 +1565,35 @@ class KioskPreferences(context: Context) {
             return (nowMs + offsetMs) / 86_400_000L
         }
 
+        fun localDateIso(nowMs: Long = System.currentTimeMillis()): String {
+            val cal = Calendar.getInstance().apply { timeInMillis = nowMs }
+            val year = cal.get(Calendar.YEAR)
+            val month = cal.get(Calendar.MONTH) + 1
+            val day = cal.get(Calendar.DAY_OF_MONTH)
+            return String.format(java.util.Locale.US, "%04d-%02d-%02d", year, month, day)
+        }
+
+        fun normalizeDailyUsageEntries(entries: List<DailyUsageEntry>): List<DailyUsageEntry> {
+            val byDate = linkedMapOf<String, DailyUsageEntry>()
+            for (raw in entries) {
+                val date = raw.date.trim()
+                if (!DAILY_DATE_REGEX.matches(date)) continue
+                val secs = raw.screenTimeSeconds.coerceIn(0, MAX_DAILY_SCREEN_TIME_SECONDS)
+                val blocks = raw.blockedEvents.coerceIn(0, MAX_DAILY_BLOCK_EVENTS)
+                val prev = byDate[date]
+                byDate[date] = if (prev == null) {
+                    DailyUsageEntry(date, secs, blocks)
+                } else {
+                    DailyUsageEntry(
+                        date = date,
+                        screenTimeSeconds = maxOf(prev.screenTimeSeconds, secs),
+                        blockedEvents = maxOf(prev.blockedEvents, blocks)
+                    )
+                }
+            }
+            return byDate.values.sortedBy { it.date }.takeLast(MAX_DAILY_USAGE_HISTORY_DAYS)
+        }
+
         private const val KEY_HOME_FOLDERS = "home_folders_json"
         private const val KEY_HOME_ITEMS_ORDER = "home_items_order_json"
         private const val KEY_PIN_HASH = "pin_hash"
@@ -1597,6 +1718,12 @@ class KioskPreferences(context: Context) {
         private const val KEY_V204_RESET_COMPLETED = "v204_emergency_reset_completed"
         private const val KEY_V205_RESET_COMPLETED = "v205_emergency_reset_completed"
         private const val KEY_V205_PENDING_UNINSTALL = "v205_pending_uninstall_launch"
+        private const val KEY_DAILY_USAGE_HISTORY = "daily_usage_history_json"
+
+        const val MAX_DAILY_USAGE_HISTORY_DAYS = 14
+        const val MAX_DAILY_SCREEN_TIME_SECONDS = 86_400
+        const val MAX_DAILY_BLOCK_EVENTS = 100_000
+        private val DAILY_DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
         const val RELEASE_MODE_COOLDOWN = "cooldown"
         const val RELEASE_MODE_IRONCLAD = "ironclad"

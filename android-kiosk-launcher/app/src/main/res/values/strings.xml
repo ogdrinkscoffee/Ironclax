@@ -429,7 +429,13 @@
     <string name="update_feed_save">Save custom URL</string>
     <string name="update_feed_saved">Custom update URL saved</string>
     <string name="update_feed_cleared">Using built-in automatic update source</string>
-    <string name="update_default_feed" translatable="false">https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app/downloads/latest.json</string>
+    <string name="update_default_feed" translatable="false">https://ironclax-os.freecode.page/downloads/latest.json</string>
+    <string name="update_dialog_title">Update available</string>
+    <string name="update_dialog_meta_fmt">Version %1$s (build %2$d) · %3$s MB</string>
+    <string name="update_whats_new_title">What\'s new</string>
+    <string name="update_notes_default">Stability, security, and battery improvements for Ironclax OS.</string>
+    <string name="update_progress_bytes_fmt">Downloading… %1$d%% (%2$s / %3$s MB)</string>
+    <string name="update_failed_detail_fmt">Update failed: %1$s</string>
 
     <!-- Per-app password protection -->
     <string name="require_password_short">Require Password</string>
@@ -1191,4 +1197,19 @@
     <string name="preview_setup_banner_desc">Running in Preview Mode. Open the 6-Step Health Checklist for Phone-Only (LADB/Shizuku) or PC Device Owner setup. Default Admin PIN: 1234.</string>
     <string name="preview_setup_open_btn">Setup Checklist</string>
     <string name="preview_setup_dismiss_btn">Dismiss</string>
+
+    <!-- 7-day Screen Time & App Block Events analytics -->
+    <string name="usage_chart_title">Daily Usage &amp; App Blocks (7 Days)</string>
+    <string name="usage_chart_subtitle">Screen time bars vs blocked launch &amp; guard events</string>
+    <string name="usage_chart_empty">No screen time or block events yet</string>
+    <string name="usage_kpi_7d_screen">7d Screen Time</string>
+    <string name="usage_kpi_daily_avg">Daily Avg</string>
+    <string name="usage_kpi_7d_blocks">7d Blocks</string>
+    <string name="usage_kpi_today_blocks">Blocked Today</string>
+    <string name="usage_legend_screen">Screen Time (bar)</string>
+    <string name="usage_legend_blocks">App Blocks (line)</string>
+    <string name="usage_selected_day_fmt">%1$s · Screen: %2$s · Blocked: %3$d</string>
+    <string name="usage_permission_hint">Enable Usage Access to include real screen time alongside app block events.</string>
+    <string name="usage_permission_grant_btn">Grant Usage Access</string>
+    <string name="usage_permission_open_failed">Open System Settings → Apps → Special app access → Usage access to grant permission.</string>
 </resources>

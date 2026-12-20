@@ -25,10 +25,12 @@ object AppLaunchGate {
     ) {
         val prefs = KioskPreferences(activity)
         if (prefs.isPanicLocked()) {
+            prefs.recordBlockedEvent()
             toast(activity, activity.getString(R.string.panic_app_blocked))
             return
         }
         if (!prefs.isAllowed(entry.packageName)) {
+            prefs.recordBlockedEvent()
             toast(activity, activity.getString(R.string.app_not_allowed_fmt, entry.label))
             return
         }

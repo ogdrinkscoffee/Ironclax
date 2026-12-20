@@ -75,6 +75,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
   const [appIconError, setAppIconError] = useState(false);
   const [heroImageError, setHeroImageError] = useState(false);
   const [heroPointer, setHeroPointer] = useState({ x: 0.5, y: 0.5 });
+  const heroPointerRef = useRef({ x: 0.5, y: 0.5 });
   const [adminSetupMethod, setAdminSetupMethod] = useState<'ladb' | 'shizuku' | 'pc'>('ladb');
   const [copiedSetupCmd, setCopiedSetupCmd] = useState<'shell' | 'pc' | null>(null);
   const [setupCopyError, setSetupCopyError] = useState<string | null>(null);
@@ -389,13 +390,19 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
             onPointerMove={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               if (rect.width > 0 && rect.height > 0) {
-                setHeroPointer({
+                const next = {
                   x: (e.clientX - rect.left) / rect.width,
                   y: (e.clientY - rect.top) / rect.height,
-                });
+                };
+                heroPointerRef.current = next;
+                setHeroPointer(next);
               }
             }}
-            onPointerLeave={() => setHeroPointer({ x: 0.5, y: 0.5 })}
+            onPointerLeave={() => {
+              const center = { x: 0.5, y: 0.5 };
+              heroPointerRef.current = center;
+              setHeroPointer(center);
+            }}
             className="mx-auto w-full max-w-[240px] sm:max-w-[270px] md:max-w-full"
           >
             <div
@@ -436,8 +443,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 </div>
               )}
               <HeroSecurityCanvas
-                pointerX={heroPointer.x}
-                pointerY={heroPointer.y}
+                pointerRef={heroPointerRef}
                 className="absolute inset-0 h-full w-full"
               />
               <div

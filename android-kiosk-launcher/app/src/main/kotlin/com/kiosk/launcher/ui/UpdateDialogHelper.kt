@@ -1,0 +1,209 @@
+package com.kiosk.launcher.ui
+
+import android.app.Activity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.kiosk.launcher.R
+import com.kiosk.launcher.data.KioskPreferences
+import com.kiosk.launcher.update.UpdateInstaller
+import com.kiosk.launcher.update.UpdateManager
+import com.kiosk.launcher.update.UpdateManifest
+import java.util.Locale
+
+/**
+ * Shared self-updater popup shown for both automatic launcher checks and manual Admin checks.
+ * Displays version, size, release notes (with a theme-aware skeleton state while populating),
+ * Update / Later actions, and transitions inline into a determinate download progress bar.
+ */
+object UpdateDialogHelper {
+
+    fun show(
+        activity: Activity,
+        prefs: KioskPreferences,
+        updateManager: UpdateManager,
+        manifest: UpdateManifest,
+        resolvedFeedUrl: String? = null,
+        onLater: (() -> Unit)? = null,
+        onEventForwarded: ((UpdateInstaller.Event) -> Unit)? = null
+    ): AlertDialog? {
+        if (activity.isFinishing || activity.isDestroyed) return null
+
+        val density = activity.resources.displayMetrics.density
+        val dp = { value: Int -> (value * density).toInt() }
+        val sizeMb = String.format(Locale.US, "%.1f", manifest.sizeBytes / (1024.0 * 1024.0))
+
+        val container = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(12), dp(24), dp(8))
+        }
+
+        val metaView = TextView(activity).apply {
+            text = activity.getString(
+                R.string.update_dialog_meta_fmt,
+                manifest.versionName,
+                manifest.versionCode,
+                sizeMb
+            )
+            textSize = 13f
+            setTextColor(activity.getColor(R.color.text_secondary))
+        }
+        container.addView(metaView)
+
+        val notesHeader = TextView(activity).apply {
+            text = activity.getString(R.string.update_whats_new_title)
+            textSize = 13f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(activity.getColor(R.color.text_primary))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+        }
+        container.addView(notesHeader)
+
+        val notesSkeleton = SkeletonView.buildTextLines(activity, lineCount = 3).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        container.addView(notesSkeleton)
+
+        val notesText = TextView(activity).apply {
+            text = manifest.notes?.takeIf { it.isNotBlank() }
+                ?: activity.getString(R.string.update_notes_default)
+            textSize = 13f
+            setTextColor(activity.getColor(R.color.text_primary))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        container.addView(notesText)
+
+        // Brief skeleton handoff so release-notes layout stays steady before text displays.
+        notesSkeleton.postDelayed({
+            if (!activity.isFinishing && !activity.isDestroyed) {
+                notesSkeleton.visibility = View.GONE
+                notesText.visibility = View.VISIBLE
+            }
+        }, 120L)
+
+        val progressBar = ProgressBar(
+            activity,
+            null,
+            android.R.attr.progressBarStyleHorizontal
+        ).apply {
+            max = 100
+            progress = 0
+            isIndeterminate = false
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(16) }
+        }
+        container.addView(progressBar)
+
+        val progressLabel = TextView(activity).apply {
+            textSize = 12f
+            setTextColor(activity.getColor(R.color.text_secondary))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        }
+        container.addView(progressLabel)
+
+        val dialog = MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.update_dialog_title)
+            .setView(container)
+            .setNegativeButton(R.string.update_later) { _, _ ->
+                updateManager.skip(manifest)
+                onLater?.invoke()
+            }
+            .setPositiveButton(R.string.update_action, null)
+            .create()
+
+        dialog.setOnShowListener {
+            AppearanceController.applyToDialog(dialog, prefs)
+            val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            val negative = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+
+            positive.setOnClickListener {
+                positive.isEnabled = false
+                negative.isEnabled = false
+                dialog.setCancelable(false)
+                progressBar.visibility = View.VISIBLE
+                progressBar.isIndeterminate = true
+                progressLabel.visibility = View.VISIBLE
+                progressLabel.setText(R.string.update_downloading)
+
+                updateManager.downloadAndInstall(
+                    activity = activity,
+                    manifest = manifest,
+                    resolvedFeedUrl = resolvedFeedUrl
+                ) { event ->
+                    onEventForwarded?.invoke(event)
+                    if (activity.isFinishing || activity.isDestroyed) return@downloadAndInstall
+                    when (event) {
+                        is UpdateInstaller.Event.Progress -> {
+                            progressBar.isIndeterminate = false
+                            progressBar.progress = event.percent
+                            val dlMb = String.format(
+                                Locale.US,
+                                "%.1f",
+                                event.bytesDownloaded / (1024.0 * 1024.0)
+                            )
+                            val totMb = String.format(
+                                Locale.US,
+                                "%.1f",
+                                (if (event.totalBytes > 0L) event.totalBytes else manifest.sizeBytes) /
+                                    (1024.0 * 1024.0)
+                            )
+                            progressLabel.text = activity.getString(
+                                R.string.update_progress_bytes_fmt,
+                                event.percent,
+                                dlMb,
+                                totMb
+                            )
+                        }
+                        is UpdateInstaller.Event.ReadyToInstall -> {
+                            progressBar.isIndeterminate = true
+                            progressLabel.setText(R.string.update_installing)
+                        }
+                        is UpdateInstaller.Event.NeedsUserAction -> {
+                            dialog.setCancelable(true)
+                            positive.isEnabled = true
+                            negative.isEnabled = true
+                            progressBar.visibility = View.GONE
+                            progressLabel.setText(R.string.update_needs_confirm_detail)
+                        }
+                        is UpdateInstaller.Event.Installed -> {
+                            dialog.dismiss()
+                        }
+                        is UpdateInstaller.Event.Failed -> {
+                            dialog.setCancelable(true)
+                            positive.isEnabled = true
+                            negative.isEnabled = true
+                            progressBar.visibility = View.GONE
+                            progressLabel.text = activity.getString(
+                                R.string.update_failed_detail_fmt,
+                                event.reason
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        dialog.show()
+        return dialog
+    }
+}

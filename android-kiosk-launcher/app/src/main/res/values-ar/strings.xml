@@ -429,7 +429,13 @@
     <string name="update_feed_save">احفظ الرابط</string>
     <string name="update_feed_saved">رابط التحديث المخصص اتحفظ</string>
     <string name="update_feed_cleared">رجعنا لمصدر التحديث التلقائي الرسمي</string>
-    <string name="update_default_feed" translatable="false">https://ais-pre-h5uwcix4pzxabprn5sis6a-576194698709.europe-west2.run.app/downloads/latest.json</string>
+    <string name="update_default_feed" translatable="false">https://ironclax-os.freecode.page/downloads/latest.json</string>
+    <string name="update_dialog_title">فيه تحديث جديد</string>
+    <string name="update_dialog_meta_fmt">الإصدار %1$s (نسخة %2$d) · %3$s ميجابايت</string>
+    <string name="update_whats_new_title">إيه الجديد</string>
+    <string name="update_notes_default">تحسينات في الأمان والاستقرار وتوفير البطارية لـ Ironclax OS.</string>
+    <string name="update_progress_bytes_fmt">بينزّل… %1$d%% (%2$s / %3$s ميجابايت)</string>
+    <string name="update_failed_detail_fmt">التحديث فشل: %1$s</string>
 
     <!-- Per-app password protection -->
     <string name="require_password_short">محتاج رمز</string>
@@ -1191,4 +1197,19 @@
     <string name="preview_setup_banner_desc">شغال في وضع المعاينة. افتح فحص الجاهزية (6 خطوات) لتفعيل مالك الجهاز من الهاتف فقط أو الكمبيوتر. رمز الإدارة الافتراضي: 1234.</string>
     <string name="preview_setup_open_btn">دليل الإعداد</string>
     <string name="preview_setup_dismiss_btn">إخفاء</string>
+
+    <!-- 7-day Screen Time & App Block Events analytics -->
+    <string name="usage_chart_title">الاستخدام اليومي ومحاولات الحظر (7 أيام)</string>
+    <string name="usage_chart_subtitle">مدة استخدام الشاشة مقابل التطبيقات والمحتوى المحظور</string>
+    <string name="usage_chart_empty">لسه مفيش بيانات شاشة أو حظر متسجلة</string>
+    <string name="usage_kpi_7d_screen">شاشة آخر 7 أيام</string>
+    <string name="usage_kpi_daily_avg">المتوسط اليومي</string>
+    <string name="usage_kpi_7d_blocks">الحظر في 7 أيام</string>
+    <string name="usage_kpi_today_blocks">حظر النهارده</string>
+    <string name="usage_legend_screen">وقت الشاشة (أعمدة)</string>
+    <string name="usage_legend_blocks">محاولات الحظر (خط)</string>
+    <string name="usage_selected_day_fmt">%1$s · الشاشة: %2$s · الحظر: %3$d</string>
+    <string name="usage_permission_hint">فعّل إذن الوصول للاستخدام (Usage Access) عشان يظهر وقت الشاشة الحقيقي جنب عدد الحظر.</string>
+    <string name="usage_permission_grant_btn">فعّل إذن الاستخدام</string>
+    <string name="usage_permission_open_failed">افتح الإعدادات ← التطبيقات ← وصول خاص للتطبيقات ← الوصول إلى بيانات الاستخدام.</string>
 </resources>

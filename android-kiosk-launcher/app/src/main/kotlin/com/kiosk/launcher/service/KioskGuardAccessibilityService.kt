@@ -29,12 +29,22 @@ class KioskGuardAccessibilityService : AccessibilityService() {
     private var keywordMatcher: AhoCorasickMatcher = AhoCorasickMatcher.compile(emptyList())
     private var lastContentScanElapsedMs: Long = 0L
     private var lastOverlayLaunchElapsedMs: Long = 0L
+    private var lastBlockedEventElapsedMs: Long = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         prefs = KioskPreferences(this)
         policy = DevicePolicyHelper(this)
     }
+
+    private var cachedImePackages: Set<String> = emptySet()
+    private var lastImeRefreshElapsedMs: Long = 0L
+
+    private data class TreeScanResult(
+        val isOAuthOrBanking: Boolean = false,
+        val hasShortFormFeed: Boolean = false,
+        val hasBlockedKeyword: Boolean = false
+    )
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
@@ -73,15 +83,25 @@ class KioskGuardAccessibilityService : AccessibilityService() {
 
         val windowClassName = event.className?.toString().orEmpty()
         val nowElapsed = SystemClock.elapsedRealtime()
-
-        // Inspect volatile window content for short-form feeds, OAuth safe harbor, and blocked keywords.
-        val root = runCatching { rootInActiveWindow }.getOrNull()
-        val safeHarborFlow = if (store.essentialUtilityExemptions) {
-            InAppBrowserPolicy.isOAuthOrBankingFlow(windowClassName) ||
-                (root != null && treeMatchesOAuthOrBanking(root))
-        } else {
-            false
+        val shouldScanTree = isWindowChange || (nowElapsed - lastContentScanElapsedMs >= CONTENT_SCAN_THROTTLE_MS)
+        val root = if (shouldScanTree) runCatching { rootInActiveWindow }.getOrNull() else null
+        if (shouldScanTree) {
+            lastContentScanElapsedMs = nowElapsed
         }
+
+        val scanResult = if (root != null) {
+            scanTree(
+                root = root,
+                checkOAuth = store.essentialUtilityExemptions,
+                checkShortForm = store.blockShortFormFeeds,
+                matcher = ensureMatcher(store)
+            )
+        } else {
+            TreeScanResult()
+        }
+
+        val safeHarborFlow = store.essentialUtilityExemptions &&
+            (InAppBrowserPolicy.isOAuthOrBankingFlow(windowClassName) || scanResult.isOAuthOrBanking)
 
         if (!safeHarborFlow &&
             InAppBrowserPolicy.shouldBlockWindow(
@@ -93,11 +113,13 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         ) {
             performGlobalAction(GLOBAL_ACTION_HOME)
             store.appendAuditEvent("browser_blocked", "Blocked in-app browser in $packageName")
+            recordBlockedEventDebounced(store, nowElapsed)
             return
         }
 
         if (store.isPanicLocked()) {
             performGlobalAction(GLOBAL_ACTION_HOME)
+            recordBlockedEventDebounced(store, nowElapsed)
             return
         }
 
@@ -107,19 +129,14 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (isContentOrScroll || isWindowChange) {
-            if (nowElapsed - lastContentScanElapsedMs >= CONTENT_SCAN_THROTTLE_MS) {
-                lastContentScanElapsedMs = nowElapsed
-                if (root != null) {
-                    if (store.blockShortFormFeeds && containsShortFormFeedNode(root)) {
-                        triggerUrgeReset(store, "Short-Form Feed")
-                        return
-                    }
-                    if (!safeHarborFlow && matchesBlockedKeywordInAddressBar(store, root)) {
-                        triggerUrgeReset(store, "Blocked Keyword")
-                        return
-                    }
-                }
+        if (shouldScanTree && root != null) {
+            if (store.blockShortFormFeeds && scanResult.hasShortFormFeed) {
+                triggerUrgeReset(store, "Short-Form Feed")
+                return
+            }
+            if (!safeHarborFlow && scanResult.hasBlockedKeyword) {
+                triggerUrgeReset(store, "Blocked Keyword")
+                return
             }
         }
 
@@ -140,6 +157,14 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         if (store.isAllowed(packageName)) return
 
         performGlobalAction(GLOBAL_ACTION_HOME)
+        recordBlockedEventDebounced(store, nowElapsed)
+    }
+
+    private fun recordBlockedEventDebounced(store: KioskPreferences, nowElapsed: Long) {
+        if (nowElapsed - lastBlockedEventElapsedMs > BLOCK_EVENT_DEBOUNCE_MS) {
+            lastBlockedEventElapsedMs = nowElapsed
+            store.recordBlockedEvent()
+        }
     }
 
     private fun triggerUrgeReset(store: KioskPreferences, reason: String) {
@@ -147,6 +172,8 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         val nowElapsed = SystemClock.elapsedRealtime()
         if (nowElapsed - lastOverlayLaunchElapsedMs > OVERLAY_DEBOUNCE_MS) {
             lastOverlayLaunchElapsedMs = nowElapsed
+            lastBlockedEventElapsedMs = nowElapsed
+            store.recordBlockedEvent()
             store.appendAuditEvent("urge_blocked", "Intercepted $reason and launched Urge Reset")
             UrgeResetOverlayActivity.launch(this, reason)
         }
@@ -161,70 +188,80 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         return keywordMatcher
     }
 
-    private fun treeMatchesOAuthOrBanking(root: AccessibilityNodeInfo): Boolean {
+    private fun scanTree(
+        root: AccessibilityNodeInfo,
+        checkOAuth: Boolean,
+        checkShortForm: Boolean,
+        matcher: AhoCorasickMatcher
+    ): TreeScanResult {
+        val checkKeywords = !matcher.isEmpty
+        if (!checkOAuth && !checkShortForm && !checkKeywords) return TreeScanResult()
+
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.addLast(root)
         var visited = 0
+        var isOAuth = false
+        var hasShortForm = false
+        var hasKeyword = false
+
         while (queue.isNotEmpty() && visited < MAX_INSPECTED_NODES) {
             val node = queue.removeFirst()
             visited++
             val viewId = node.viewIdResourceName
-            if (InAppBrowserPolicy.isBrowserAddressBarId(viewId) || viewId == null) {
+            val isAddressBar = InAppBrowserPolicy.isBrowserAddressBarId(viewId)
+
+            if (checkOAuth && !isOAuth && (isAddressBar || viewId == null)) {
                 val txt = node.text?.toString()
                 if (!txt.isNullOrBlank() && InAppBrowserPolicy.isOAuthOrBankingFlow(txt)) {
-                    return true
+                    isOAuth = true
                 }
             }
-            for (i in 0 until node.childCount) {
-                node.getChild(i)?.let { queue.addLast(it) }
+            if (checkShortForm && !hasShortForm && node.isVisibleToUser &&
+                InAppBrowserPolicy.isKnownShortFormFeedNodeId(viewId)
+            ) {
+                hasShortForm = true
             }
-        }
-        return false
-    }
-
-    private fun containsShortFormFeedNode(root: AccessibilityNodeInfo): Boolean {
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.addLast(root)
-        var visited = 0
-        while (queue.isNotEmpty() && visited < MAX_INSPECTED_NODES) {
-            val node = queue.removeFirst()
-            visited++
-            val viewId = node.viewIdResourceName
-            if (node.isVisibleToUser && InAppBrowserPolicy.isKnownShortFormFeedNodeId(viewId)) {
-                return true
-            }
-            for (i in 0 until node.childCount) {
-                node.getChild(i)?.let { queue.addLast(it) }
-            }
-        }
-        return false
-    }
-
-    private fun matchesBlockedKeywordInAddressBar(
-        store: KioskPreferences,
-        root: AccessibilityNodeInfo
-    ): Boolean {
-        val matcher = ensureMatcher(store)
-        if (matcher.isEmpty) return false
-
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.addLast(root)
-        var visited = 0
-        while (queue.isNotEmpty() && visited < MAX_INSPECTED_NODES) {
-            val node = queue.removeFirst()
-            visited++
-            val viewId = node.viewIdResourceName
-            if (InAppBrowserPolicy.isBrowserAddressBarId(viewId)) {
-                val text = node.text
-                if (!text.isNullOrBlank() && matcher.containsAny(text)) {
-                    return true
+            if (checkKeywords && !hasKeyword && isAddressBar) {
+                val txt = node.text
+                if (!txt.isNullOrBlank() && matcher.containsAny(txt)) {
+                    hasKeyword = true
                 }
             }
+
+            if (hasShortForm || (isOAuth && !checkKeywords)) {
+                recycleRemaining(node, root, queue)
+                break
+            }
+
             for (i in 0 until node.childCount) {
                 node.getChild(i)?.let { queue.addLast(it) }
             }
+            recycleIfChild(node, root)
         }
-        return false
+        recycleRemaining(null, root, queue)
+        return TreeScanResult(
+            isOAuthOrBanking = isOAuth,
+            hasShortFormFeed = hasShortForm,
+            hasBlockedKeyword = hasKeyword
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun recycleIfChild(node: AccessibilityNodeInfo?, root: AccessibilityNodeInfo) {
+        if (node != null && node !== root && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            runCatching { node.recycle() }
+        }
+    }
+
+    private fun recycleRemaining(
+        current: AccessibilityNodeInfo?,
+        root: AccessibilityNodeInfo,
+        queue: ArrayDeque<AccessibilityNodeInfo>
+    ) {
+        recycleIfChild(current, root)
+        while (queue.isNotEmpty()) {
+            recycleIfChild(queue.removeFirst(), root)
+        }
     }
 
     private fun isTextSelectionOrImeWindow(event: AccessibilityEvent, packageName: String): Boolean {
@@ -240,6 +277,10 @@ class KioskGuardAccessibilityService : AccessibilityService() {
     }
 
     private fun enabledImePackages(): Set<String> {
+        val now = SystemClock.elapsedRealtime()
+        if (cachedImePackages.isNotEmpty() && now - lastImeRefreshElapsedMs < IME_CACHE_TTL_MS) {
+            return cachedImePackages
+        }
         val out = LinkedHashSet<String>()
         runCatching {
             val defaultIme = Settings.Secure.getString(
@@ -256,6 +297,8 @@ class KioskGuardAccessibilityService : AccessibilityService() {
                 info.packageName?.takeIf { it.isNotBlank() }?.let { out.add(it) }
             }
         }
+        cachedImePackages = out
+        lastImeRefreshElapsedMs = now
         return out
     }
 
@@ -266,6 +309,8 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         const val MAX_INSPECTED_NODES = 48
         const val CONTENT_SCAN_THROTTLE_MS = 400L
         const val OVERLAY_DEBOUNCE_MS = 1800L
+        const val BLOCK_EVENT_DEBOUNCE_MS = 2_000L
+        const val IME_CACHE_TTL_MS = 60_000L
 
         val TEXT_SELECTION_HELPER_PACKAGES = setOf(
             "com.google.android.as",

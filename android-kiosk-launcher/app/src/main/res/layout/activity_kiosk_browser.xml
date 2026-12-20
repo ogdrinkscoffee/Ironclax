@@ -16,6 +16,13 @@
         android:paddingStart="8dp"
         android:paddingEnd="16dp">
 
+        <com.kiosk.launcher.ui.PhoneLockShieldView
+            android:id="@+id/browserShieldBadge"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="6dp"
+            android:importantForAccessibility="no" />
+
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             style="@style/Widget.IronclaxOS.Toolbar"

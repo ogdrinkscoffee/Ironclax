@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  BatteryLow,
   Check,
   Languages,
+  Layers,
   Moon,
   Settings2,
   Sun,
@@ -11,7 +13,10 @@ import {
 } from 'lucide-react';
 import { Locale } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
+import { usePowerMode } from '../shared/context/PowerModeContext';
+import { type PowerModePreference } from '../utils/powerMode';
 import { computeMobilePopoverPosition, MobilePopoverPosition } from '../utils/popoverPosition';
+import { ButtonStyleToggle } from './ButtonStyleToggle';
 import { EASE_SETTLE } from './MotionPrimitives';
 
 interface QuickSettingsMenuProps {
@@ -30,6 +35,7 @@ export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
   triggerClassName = '',
 }) => {
   const { locale, setLocale, tr, t } = useI18n();
+  const { preference: powerPref, isLowBattery, setPreference: setPowerPref } = usePowerMode();
   const [isOpen, setIsOpen] = useState(false);
   const [mobilePos, setMobilePos] = useState<MobilePopoverPosition | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -95,14 +101,15 @@ export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
 
   const popoverCard = (
     <motion.div
+      key="quick-settings-popover"
       ref={popoverRef}
       role="dialog"
       aria-label={tr('Quick Settings')}
       data-testid="quick-settings-popover"
-      initial={{ opacity: 0, y: -6, scale: 0.95 }}
+      initial={isLowBattery ? false : { opacity: 0, y: -6, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -6, scale: 0.95 }}
-      transition={{ duration: 0.16, ease: EASE_SETTLE }}
+      exit={isLowBattery ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.95 }}
+      transition={{ duration: isLowBattery ? 0 : 0.16, ease: EASE_SETTLE }}
       style={
         mobilePos
           ? {
@@ -115,8 +122,16 @@ export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
       }
       className={
         mobilePos
-          ? 'z-[60] origin-top overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-2xl backdrop-blur-xl dark:border-white/10 dark:bg-[#0d131b]/95'
-          : 'absolute end-0 top-full z-50 mt-2 w-72 origin-top-right overflow-hidden rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-2xl backdrop-blur-xl rtl:origin-top-left dark:border-white/10 dark:bg-[#0d131b]/95'
+          ? `z-[60] origin-top overflow-hidden rounded-2xl border border-slate-200/90 p-3.5 shadow-2xl dark:border-white/10 ${
+              isLowBattery
+                ? 'bg-white dark:bg-[#0d131b]'
+                : 'bg-white/95 backdrop-blur-xl dark:bg-[#0d131b]/95'
+            }`
+          : `absolute end-0 top-full z-50 mt-2 w-72 origin-top-right overflow-hidden rounded-2xl border border-slate-200/90 p-3.5 shadow-2xl rtl:origin-top-left dark:border-white/10 ${
+              isLowBattery
+                ? 'bg-white dark:bg-[#0d131b]'
+                : 'bg-white/95 backdrop-blur-xl dark:bg-[#0d131b]/95'
+            }`
       }
     >
             {/* Header */}
@@ -207,6 +222,71 @@ export const QuickSettingsMenu: React.FC<QuickSettingsMenuProps> = ({
                     <span>{t('theme.darkMode')}</span>
                   </button>
                 </div>
+              </div>
+
+              {/* Button Style Section */}
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <div className="flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+                  <Layers className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                  <span>{tr('Button Style')}</span>
+                </div>
+                <ButtonStyleToggle className="h-8 px-2.5" />
+              </div>
+
+              {/* Low Battery Mode Section */}
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2 font-medium text-slate-600 dark:text-slate-300">
+                  <div className="flex items-center gap-1.5">
+                    <BatteryLow
+                      className={`h-3.5 w-3.5 ${
+                        isLowBattery ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{tr('Low Battery Mode')}</span>
+                  </div>
+                  {isLowBattery && (
+                    <span
+                      data-testid="power-saving-active-label"
+                      className="text-[10px] font-semibold text-amber-700 dark:text-amber-300"
+                    >
+                      {tr('Saving active')}
+                    </span>
+                  )}
+                </div>
+                <div
+                  role="group"
+                  aria-label={tr('Low Battery Mode')}
+                  className="grid grid-cols-3 gap-1 rounded-xl border border-slate-200/70 bg-slate-50/70 p-1 dark:border-white/[0.06] dark:bg-white/[0.03]"
+                >
+                  {(
+                    [
+                      { id: 'off', label: tr('Off') },
+                      { id: 'auto', label: tr('Auto') },
+                      { id: 'on', label: tr('On') },
+                    ] as { id: PowerModePreference; label: string }[]
+                  ).map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      data-testid={`power-mode-${option.id}`}
+                      aria-pressed={powerPref === option.id}
+                      onClick={() => setPowerPref(option.id)}
+                      className={`inline-flex items-center justify-center rounded-lg py-1.5 text-[11px] font-semibold transition-all ${
+                        powerPref === option.id
+                          ? 'bg-white text-sky-700 shadow-xs dark:bg-sky-950 dark:text-sky-300'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                {isLowBattery && (
+                  <p className="mt-1 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                    {tr('Animations & polling paused to save battery.')}
+                  </p>
+                )}
               </div>
             </div>
           </motion.div>

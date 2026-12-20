@@ -41,6 +41,7 @@ export function useAuthController({
   onAfterDeleteLocalReset,
 }: UseAuthControllerOptions) {
   const [user, setUser] = useState<User | null>(null);
+  const [authInitializing, setAuthInitializing] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signin');
   const [authBusy, setAuthBusy] = useState(false);
@@ -60,6 +61,7 @@ export function useAuthController({
       auth,
       (nextUser) => {
         setUser(nextUser);
+        setAuthInitializing(false);
         if (nextUser) {
           setAuthModalOpen(false);
           onAuthenticatedRef.current?.();
@@ -68,6 +70,7 @@ export function useAuthController({
         }
       },
       (err) => {
+        setAuthInitializing(false);
         setAuthError(err instanceof Error ? err.message : tr('Authentication listener failed.'));
       }
     );
@@ -114,7 +117,11 @@ export function useAuthController({
         if (rawText) {
           try {
             verifyData = JSON.parse(rawText) as Record<string, unknown>;
-          } catch {
+          } catch (parseErr) {
+            console.warn(
+              '[useAuthController:verifyTurnstileJson]',
+              parseErr instanceof Error ? parseErr.message : String(parseErr)
+            );
             verifyData = {};
           }
         }
@@ -310,6 +317,7 @@ export function useAuthController({
 
   return {
     user,
+    authInitializing,
     authModalOpen,
     setAuthModalOpen,
     authModalMode,

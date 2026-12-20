@@ -7,6 +7,7 @@ import {
   DEFAULT_BLOCKER_SHIELDS,
   DEFAULT_DOWNTIME_SCHEDULE,
   DEFAULT_HARDWARE_LOCKS,
+  DailyUsageStat,
   DowntimeSchedule,
   HardwareLockPolicies,
   KioskOperationMode,
@@ -15,6 +16,10 @@ import {
   PendingProtectionDisable,
   ReleaseFrictionMode,
   RestrictionKey,
+  getLocalDateIso,
+  normalizeDailyUsageHistory,
+  sumAppUsageSeconds,
+  upsertDailyUsageHistory,
 } from './kioskEngine';
 import {
   FocusSessionLog,
@@ -81,6 +86,7 @@ export interface CloudDeviceSnapshot {
   partnerCoSignCodeHash?: string;
   lastHeartbeatMs?: number;
   auditEvents?: AuditEventEntry[];
+  dailyUsageHistory?: DailyUsageStat[];
   lastModifiedBy: SyncSourceTag;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -314,6 +320,18 @@ export function buildDeviceSyncPayload(params: {
         : '',
     lastHeartbeatMs: Math.max(0, Math.floor(state.lastHeartbeatMs ?? 0)),
     auditEvents: (state.auditEvents ?? []).slice(0, 60),
+    dailyUsageHistory: (() => {
+      const base = normalizeDailyUsageHistory(state.dailyUsageHistory);
+      const usageSecs = sumAppUsageSeconds(state.appUsageSeconds);
+      const blockedToday = Math.max(0, Math.min(100000, Math.floor(state.blockedAttemptsToday ?? 0)));
+      const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(state.usageDateIso)
+        ? state.usageDateIso
+        : getLocalDateIso();
+      if (usageSecs > 0 || blockedToday > 0) {
+        return upsertDailyUsageHistory(base, dateIso, usageSecs, blockedToday);
+      }
+      return base;
+    })(),
     lastModifiedBy: source,
   };
 }
@@ -385,6 +403,9 @@ export function applyRemoteDeviceToKioskState(
             ])
           )
         : localState.allowedApps,
+      dailyUsageHistory: normalizeDailyUsageHistory(
+        remote.dailyUsageHistory ?? localState.dailyUsageHistory
+      ),
     },
     localState
   );

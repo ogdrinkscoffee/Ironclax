@@ -2679,7 +2679,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                     availableUpdateFeedUrl = outcome.resolvedFeedUrl
                     renderUpdate()
                     if (manual && updates.isUpdateAvailable(outcome.manifest)) {
-                        runInstall(outcome.manifest)
+                        installAvailableUpdate()
                     }
                 }
                 is UpdateManager.CheckOutcome.Error -> {
@@ -2699,72 +2699,54 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val manifest = availableUpdate ?: return
         if (!updates.isUpdateAvailable(manifest)) return
 
-        val notes = getString(
-            R.string.update_confirm_body_fmt,
-            manifest.versionName,
-            manifest.versionCode
-        )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.update_confirm_title)
-            .setMessage(notes)
-            .setNegativeButton(R.string.cancel, null)
-            .setNeutralButton(R.string.update_later) { _, _ ->
-                updates.skip(manifest)
+        UpdateDialogHelper.show(
+            activity = this,
+            prefs = prefs,
+            updateManager = updates,
+            manifest = manifest,
+            resolvedFeedUrl = availableUpdateFeedUrl,
+            onLater = {
                 availableUpdate = null
                 renderUpdate()
-            }
-            .setPositiveButton(R.string.update_now) { _, _ -> runInstall(manifest) }
-            .show()
-    }
-
-    private fun runInstall(manifest: UpdateManifest) {
-        updateInProgress = true
-        updateInstallButton.visibility = View.GONE
-        updateCheckButton.isEnabled = false
-        updateProgress.visibility = View.VISIBLE
-        updateProgress.isIndeterminate = true
-        updateStatus.setText(R.string.update_downloading)
-        updateDetail.text = ""
-
-        updates.downloadAndInstall(
-            this,
-            manifest,
-            resolvedFeedUrl = availableUpdateFeedUrl
-        ) { event ->
-            if (isFinishing || isDestroyed) return@downloadAndInstall
-            when (event) {
-                is UpdateInstaller.Event.Progress -> {
-                    updateProgress.isIndeterminate = false
-                    updateProgress.progress = event.percent
-                    updateDetail.text = getString(R.string.update_progress_fmt, event.percent)
-                }
-                is UpdateInstaller.Event.Failed -> {
-                    updateInProgress = false
-                    updateProgress.visibility = View.GONE
-                    updateCheckButton.isEnabled = true
-                    updateStatus.setText(R.string.update_failed)
-                    updateDetail.text = event.reason
-                }
-                UpdateInstaller.Event.ReadyToInstall -> {
-                    updateProgress.isIndeterminate = true
-                    updateStatus.setText(R.string.update_installing)
-                }
-                is UpdateInstaller.Event.NeedsUserAction -> {
-                    updateInProgress = false
-                    updateProgress.visibility = View.GONE
-                    updateStatus.setText(R.string.update_needs_confirm)
-                    updateDetail.setText(R.string.update_needs_confirm_detail)
-                    updateInstallButton.visibility = View.VISIBLE
-                    updateCheckButton.isEnabled = true
-                }
-                UpdateInstaller.Event.Installed -> {
-                    updateInProgress = false
-                    updateProgress.visibility = View.GONE
-                    updateStatus.setText(R.string.update_installed_again)
-                    updateCheckButton.isEnabled = true
+            },
+            onEventForwarded = { event ->
+                if (isFinishing || isDestroyed) return@show
+                when (event) {
+                    is UpdateInstaller.Event.Progress -> {
+                        updateProgress.visibility = View.VISIBLE
+                        updateProgress.isIndeterminate = false
+                        updateProgress.progress = event.percent
+                        updateDetail.text = getString(R.string.update_progress_fmt, event.percent)
+                    }
+                    is UpdateInstaller.Event.Failed -> {
+                        updateInProgress = false
+                        updateProgress.visibility = View.GONE
+                        updateCheckButton.isEnabled = true
+                        updateStatus.setText(R.string.update_failed)
+                        updateDetail.text = event.reason
+                    }
+                    UpdateInstaller.Event.ReadyToInstall -> {
+                        updateProgress.visibility = View.VISIBLE
+                        updateProgress.isIndeterminate = true
+                        updateStatus.setText(R.string.update_installing)
+                    }
+                    is UpdateInstaller.Event.NeedsUserAction -> {
+                        updateInProgress = false
+                        updateProgress.visibility = View.GONE
+                        updateStatus.setText(R.string.update_needs_confirm)
+                        updateDetail.setText(R.string.update_needs_confirm_detail)
+                        updateInstallButton.visibility = View.VISIBLE
+                        updateCheckButton.isEnabled = true
+                    }
+                    UpdateInstaller.Event.Installed -> {
+                        updateInProgress = false
+                        updateProgress.visibility = View.GONE
+                        updateStatus.setText(R.string.update_installed_again)
+                        updateCheckButton.isEnabled = true
+                    }
                 }
             }
-        }
+        )
     }
 
     private fun saveUpdateFeed() {

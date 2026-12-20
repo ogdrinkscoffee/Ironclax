@@ -169,10 +169,24 @@ class UrgeResetOverlayActivity : AppCompatActivity() {
         AppearanceController.applyButtonStyle(content, prefs.buttonStyle)
         startBreathingAnimation()
         startSixtySecondTimer()
+        val entranceViews = listOfNotNull<View>(
+            findViewById(R.id.urgeResetEyebrow),
+            findViewById(R.id.urgeResetTitle),
+            reasonText,
+            timerProgress,
+            streakSummary,
+            whyStartedText,
+            victoryButton,
+            returnHomeButton
+        )
+        reasonText.post { animateEntrance3D(entranceViews, baseDelayMs = 36L) }
     }
 
     private fun startBreathingAnimation() {
-        if (isReducedMotionEnabled()) return
+        if (isReducedMotionEnabled() || com.kiosk.launcher.admin.PowerModeManager.isLowPower(this)) {
+            breathingHalo.alpha = 0.2f
+            return
+        }
         haloAnimator = ObjectAnimator.ofPropertyValuesHolder(
             breathingHalo,
             PropertyValuesHolder.ofFloat(View.SCALE_X, 0.88f, 1.06f),

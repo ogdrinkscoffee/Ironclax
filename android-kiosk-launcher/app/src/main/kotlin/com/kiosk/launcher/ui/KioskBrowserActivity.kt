@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.webkit.CookieManager
@@ -40,6 +41,7 @@ class KioskBrowserActivity : AppCompatActivity() {
     private lateinit var forwardButton: MaterialButton
     private lateinit var reloadButton: MaterialButton
     private lateinit var domainChips: ChipGroup
+    private var lastBlockedRecordedElapsedMs: Long = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -146,13 +148,34 @@ class KioskBrowserActivity : AppCompatActivity() {
 
         renderAllowedDomains()
         syncNavButtons()
+        browserHeader.post {
+            animateEntrance3D(listOf(browserHeader, contentContainer), baseDelayMs = 38L)
+        }
         AppearanceController.applyGlobalTheme(this, prefs)
     }
 
     override fun onResume() {
         super.onResume()
+        webView.onResume()
         renderAllowedDomains()
         AppearanceController.applyGlobalTheme(this, prefs)
+    }
+
+    override fun onPause() {
+        webView.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        runCatching {
+            webView.stopLoading()
+            (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+            webView.removeAllViews()
+            webView.destroy()
+        }.onFailure {
+            Log.w(TAG, "WebView teardown failed: ${it.message}")
+        }
+        super.onDestroy()
     }
 
     private fun renderAllowedDomains() {
@@ -256,6 +279,11 @@ class KioskBrowserActivity : AppCompatActivity() {
     }
 
     private fun showBlocked(bannerText: String, toastText: String) {
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        if (nowElapsed - lastBlockedRecordedElapsedMs > 500L) {
+            lastBlockedRecordedElapsedMs = nowElapsed
+            prefs.recordBlockedEvent()
+        }
         banner.visibility = View.VISIBLE
         banner.text = bannerText
         Toast.makeText(this, toastText, Toast.LENGTH_SHORT).show()
@@ -281,6 +309,8 @@ class KioskBrowserActivity : AppCompatActivity() {
             webView.clearCache(true)
             webView.clearFormData()
             CookieManager.getInstance().removeAllCookies(null)
+        }.onFailure {
+            Log.w(TAG, "Browser panic wipe failed: ${it.message}")
         }
         policy.wipeClipboard()
         prefs.triggerPanicLockdown()
@@ -291,5 +321,9 @@ class KioskBrowserActivity : AppCompatActivity() {
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
         finish()
+    }
+
+    private companion object {
+        const val TAG = "KioskBrowserActivity"
     }
 }

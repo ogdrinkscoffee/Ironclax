@@ -482,6 +482,42 @@ html[data-button-style="2d"] .btn-primary::after {
   will-change: transform, opacity;
 }
 
+@keyframes ironclax-phone-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.04) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scale(1.06) rotate(0.8deg);
+  }
+}
+
+.gpu-phone-float {
+  animation: ironclax-phone-float 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes ironclax-welcome-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+[data-welcome-reveal="pending"] {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.985);
+}
+
+[data-welcome-reveal="visible"] {
+  animation: ironclax-welcome-enter 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--welcome-reveal-delay, 0ms);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -494,8 +530,12 @@ html[data-button-style="2d"] .btn-primary::after {
 
   .gpu-orbit-cw,
   .gpu-orbit-ccw,
-  .gpu-sweep {
+  .gpu-sweep,
+  .gpu-phone-float,
+  [data-welcome-reveal] {
     animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 
   .spatial-tilt {
@@ -506,6 +546,97 @@ html[data-button-style="2d"] .btn-primary::after {
   .btn-primary::after {
     display: none;
   }
+}
+
+/* Adaptive Low Battery Mode: freeze ambient animations, drop heavy blurs & GPU layer churn */
+html[data-power-mode="low"] .gpu-orbit-cw,
+html[data-power-mode="low"] .gpu-orbit-ccw,
+html[data-power-mode="low"] .gpu-sweep,
+html[data-power-mode="low"] .gpu-phone-float,
+html[data-power-mode="low"] [data-skeleton-bone],
+html[data-power-mode="low"] [data-skeleton-bone]::after,
+html[data-power-mode="low"] [data-welcome-reveal] {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+html[data-power-mode="low"] .spatial-tilt,
+html[data-power-mode="low"] .btn-primary,
+html[data-power-mode="low"] .btn-quiet {
+  will-change: auto !important;
+  transform: none !important;
+}
+
+html[data-power-mode="low"] .btn-primary::after {
+  display: none !important;
+}
+
+html[data-power-mode="low"] .backdrop-blur-xl,
+html[data-power-mode="low"] .backdrop-blur-md,
+html[data-power-mode="low"] .backdrop-blur-sm,
+html[data-power-mode="low"] .backdrop-blur-xs {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html[data-power-mode="low"] header {
+  background-color: var(--page-bg) !important;
+}
+
+/* Theme-aware Skeleton Bone Shimmer (respects light/dark & freezes in Low Battery / Reduced Motion) */
+@keyframes ironclax-skeleton-shimmer {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+[data-skeleton-bone] {
+  position: relative;
+  overflow: hidden;
+  background-color: rgb(148 163 184 / 0.22);
+}
+
+html.dark [data-skeleton-bone] {
+  background-color: rgb(148 163 184 / 0.14);
+}
+
+[data-skeleton-bone]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.48) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-100%, 0, 0);
+  animation: ironclax-skeleton-shimmer 1.45s ease-in-out infinite;
+  pointer-events: none;
+}
+
+html.dark [data-skeleton-bone]::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.08) 50%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-skeleton-bone]::after {
+    animation: none !important;
+    display: none;
+  }
+}
+
+html[data-power-mode="low"] [data-skeleton-bone]::after {
+  display: none;
 }
 
 /* OS Reduce Transparency fallback: solid opaque surfaces and zero backdrop blur */

@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -17,9 +18,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.kiosk.launcher.admin.PowerModeManager
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig.LockClockStyle
 import kotlin.math.roundToInt
+
+private val WELCOME_EASE_SETTLE = PathInterpolator(0.16f, 1f, 0.3f, 1f)
 
 internal fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).roundToInt()
 
@@ -223,9 +227,10 @@ internal fun View.enable3DPressPhysics(
  * Staggers compositor-only entrance transitions (`alpha`, `translationY`, `scaleX/Y`)
  * across visible cards or section containers, skipped immediately under reduced motion.
  */
-internal fun Context.animateEntrance3D(views: List<View>, baseDelayMs: Long = 24L) {
-    if (isReducedMotionEnabled()) {
+internal fun Context.animateEntrance3D(views: List<View>, baseDelayMs: Long = 32L) {
+    if (isReducedMotionEnabled() || PowerModeManager.isLowPower(this)) {
         views.forEach { view ->
+            view.animate().cancel()
             if (view.visibility == View.VISIBLE) {
                 view.alpha = 1f
                 view.translationY = 0f
@@ -236,24 +241,38 @@ internal fun Context.animateEntrance3D(views: List<View>, baseDelayMs: Long = 24
         return
     }
 
-    val offset = dp(12).toFloat()
-    views.forEachIndexed { idx, view ->
-        if (view.visibility != View.VISIBLE) return@forEachIndexed
+    val offset = dp(16).toFloat()
+    var staggerIdx = 0
+    views.forEach { view ->
+        view.animate().cancel()
+        if (view.visibility != View.VISIBLE) return@forEach
         view.alpha = 0f
         view.translationY = offset
-        view.scaleX = 0.985f
-        view.scaleY = 0.985f
+        view.scaleX = 0.96f
+        view.scaleY = 0.96f
         view.animate()
             .alpha(1f)
             .translationY(0f)
             .scaleX(1f)
             .scaleY(1f)
-            .setStartDelay((idx * baseDelayMs).coerceAtMost(220L))
-            .setDuration(240L)
-            .setInterpolator(OvershootInterpolator(0.85f))
+            .setStartDelay((staggerIdx * baseDelayMs).coerceAtMost(240L))
+            .setDuration(380L)
+            .setInterpolator(WELCOME_EASE_SETTLE)
             .withLayer()
             .start()
+        staggerIdx += 1
     }
+}
+
+/**
+ * Staggers the welcome-page settle entrance across visible direct children of [container].
+ */
+internal fun Context.animateChildrenEntrance(container: ViewGroup, baseDelayMs: Long = 32L) {
+    val children = ArrayList<View>(container.childCount)
+    for (i in 0 until container.childCount) {
+        children.add(container.getChildAt(i))
+    }
+    animateEntrance3D(children, baseDelayMs = baseDelayMs)
 }
 
 internal fun applyTypographyHierarchy(root: View) {

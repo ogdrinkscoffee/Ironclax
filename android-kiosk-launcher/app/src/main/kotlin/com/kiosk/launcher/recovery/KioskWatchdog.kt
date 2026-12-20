@@ -19,8 +19,8 @@ import android.os.Build
  */
 object KioskWatchdog {
 
-    /** Android may coalesce or defer an inexact repeating alarm; this is the floor, not a promise. */
-    const val INTERVAL_MS = 2 * 60_000L
+    /** Relaxed 15-minute non-wakeup floor aligned with KioskHealthWorker to spare Doze battery. */
+    const val INTERVAL_MS = 15 * 60_000L
 
     /** A crash is retried almost immediately; the repeating alarm stays the slower backstop. */
     private const val CRASH_RETRY_MS = 3_000L
@@ -37,7 +37,7 @@ object KioskWatchdog {
             ?: return
         runCatching {
             manager.setInexactRepeating(
-                AlarmManager.RTC_WAKEUP,
+                AlarmManager.RTC,
                 System.currentTimeMillis() + INTERVAL_MS,
                 INTERVAL_MS,
                 pending

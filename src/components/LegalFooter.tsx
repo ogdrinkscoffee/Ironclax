@@ -5,16 +5,12 @@ import { useI18n } from '../i18n/LocaleProvider';
 import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
 import { EASE_SETTLE, SPRING_MODAL } from './MotionPrimitives';
 
-type LegalTab = 'terms' | 'privacy';
+type LegalTab = 'privacy' | 'terms' | 'licensing';
 
 const TERMS: { heading: string; body: string }[] = [
   {
     heading: 'Intellectual property',
     body: 'All software, web tools, APK packages, source code, graphics and branding associated with Ironclax OS are the exclusive property of the creator and are protected by copyright law. All rights reserved.',
-  },
-  {
-    heading: 'Permitted licence',
-    body: 'You are granted a limited, personal, non-exclusive, non-transferable licence to use this web application and install the official Ironclax OS APK on Android devices that you own or are explicitly authorised to manage.',
   },
   {
     heading: 'Usage restrictions',
@@ -27,6 +23,21 @@ const TERMS: { heading: string; body: string }[] = [
   {
     heading: 'Disclaimer',
     body: 'Ironclax OS is provided “as is”, without warranties of any kind. The copyright holder assumes no liability for device lockouts, data loss or system issues resulting from installation or use.',
+  },
+];
+
+const LICENSING_SECTIONS: { heading: string; body: string }[] = [
+  {
+    heading: 'Permitted licence',
+    body: 'You are granted a limited, personal, non-exclusive, non-transferable licence to use this web application and install the official Ironclax OS APK on Android devices that you own or are explicitly authorised to manage.',
+  },
+  {
+    heading: 'Official APK distribution & signing',
+    body: 'Official Ironclax OS updates are signed with the publisher release certificate and distributed over HTTPS with SHA-256 checksum verification. Repackaged or re-signed binaries are not licensed or supported.',
+  },
+  {
+    heading: 'Open-source dependencies',
+    body: 'The web console and Android launcher bundle third-party open-source libraries (including React, Motion, Tailwind CSS, QRCode, AndroidX, and Firebase SDKs) under their respective MIT and Apache-2.0 licences.',
   },
 ];
 
@@ -61,8 +72,18 @@ export function LegalFooter() {
 
   useDialogFocusTrap(activeTab !== null, dialogRef, closeDialog);
 
-  const sections = activeTab === 'privacy' ? PRIVACY_SECTIONS : TERMS;
-  const headingText = activeTab === 'privacy' ? tr('Privacy Policy') : tr('Terms & conditions');
+  const sections =
+    activeTab === 'privacy'
+      ? PRIVACY_SECTIONS
+      : activeTab === 'licensing'
+      ? LICENSING_SECTIONS
+      : TERMS;
+  const headingText =
+    activeTab === 'privacy'
+      ? tr('Privacy Policy')
+      : activeTab === 'licensing'
+      ? tr('Software Licensing')
+      : tr('Terms & conditions');
 
   return (
     <>
@@ -86,7 +107,7 @@ export function LegalFooter() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('terms')}
+              onClick={() => setActiveTab('licensing')}
               className="min-h-[36px] font-medium text-slate-700 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
             >
               {t('footer.licensing')}
@@ -143,12 +164,13 @@ export function LegalFooter() {
                 </button>
               </div>
 
-              <div className="surface-muted mb-5 grid grid-cols-2 gap-1 p-1">
+              <div role="tablist" aria-label={tr('Legal documents')} className="surface-muted mb-5 grid grid-cols-3 gap-1 p-1">
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'privacy'}
                   onClick={() => setActiveTab('privacy')}
-                  aria-pressed={activeTab === 'privacy'}
-                  className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-h-9 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
                     activeTab === 'privacy'
                       ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
                       : 'text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
@@ -158,15 +180,29 @@ export function LegalFooter() {
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'terms'}
                   onClick={() => setActiveTab('terms')}
-                  aria-pressed={activeTab === 'terms'}
-                  className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  className={`min-h-9 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
                     activeTab === 'terms'
                       ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
                       : 'text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                   }`}
                 >
-                  {tr('Terms & Licensing')}
+                  {t('footer.terms')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'licensing'}
+                  onClick={() => setActiveTab('licensing')}
+                  className={`min-h-9 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors ${
+                    activeTab === 'licensing'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                      : 'text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  {t('footer.licensing')}
                 </button>
               </div>
 

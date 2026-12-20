@@ -15,6 +15,7 @@ import {
   parseSelfImprovementPayload,
   parseStoredKioskPayload,
 } from '../../utils/validation';
+import { logRecoverableError } from '../../utils/safeLog';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -47,8 +48,8 @@ export function loadInitialTheme(): ThemeMode {
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
       return 'dark';
     }
-  } catch {
-    // Ignore storage access issues
+  } catch (err) {
+    logRecoverableError('storage:loadInitialTheme', err);
   }
   return 'light';
 }
@@ -57,8 +58,8 @@ export function persistThemeMode(mode: ThemeMode): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, mode);
-  } catch {
-    // Ignore storage quota errors
+  } catch (err) {
+    logRecoverableError('storage:persistThemeMode', err);
   }
 }
 
@@ -70,7 +71,8 @@ export function getOrCreatePinSalt(): string {
     const created = generatePinSalt();
     window.localStorage.setItem(PIN_SALT_STORAGE_KEY, created);
     return created;
-  } catch {
+  } catch (err) {
+    logRecoverableError('storage:getOrCreatePinSalt', err);
     return generatePinSalt();
   }
 }
@@ -79,8 +81,8 @@ export function persistPinSalt(salt: string): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(PIN_SALT_STORAGE_KEY, salt);
-  } catch {
-    // Ignore storage quota errors
+  } catch (err) {
+    logRecoverableError('storage:persistPinSalt', err);
   }
 }
 
@@ -88,8 +90,8 @@ export function writeLocalJson(key: string, value: unknown): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors
+  } catch (err) {
+    logRecoverableError(`storage:writeLocalJson:${key}`, err);
   }
 }
 
@@ -99,8 +101,8 @@ export function clearAccountLocalData(): void {
     window.localStorage.removeItem(STORAGE_KEY);
     window.localStorage.removeItem(SI_STORAGE_KEY);
     window.localStorage.removeItem(PIN_SALT_STORAGE_KEY);
-  } catch {
-    // Ignore storage errors
+  } catch (err) {
+    logRecoverableError('storage:clearAccountLocalData', err);
   }
 }
 
@@ -127,7 +129,8 @@ export function loadInitialKioskState(): KioskState {
     const parsed: unknown = JSON.parse(raw);
     const validatedState = parseStoredKioskPayload(parsed, createInitialKioskState());
     return ensureUsageDateCurrent(validatedState, getLocalDateIso());
-  } catch {
+  } catch (err) {
+    logRecoverableError('storage:loadInitialKioskState', err);
     return createInitialKioskState();
   }
 }
@@ -141,7 +144,8 @@ export function loadInitialSelfImprovement(): SelfImprovementState {
     if (!raw) return createInitialSelfImprovementState();
     const parsed: unknown = JSON.parse(raw);
     return parseSelfImprovementPayload(parsed, createInitialSelfImprovementState());
-  } catch {
+  } catch (err) {
+    logRecoverableError('storage:loadInitialSelfImprovement', err);
     return createInitialSelfImprovementState();
   }
 }

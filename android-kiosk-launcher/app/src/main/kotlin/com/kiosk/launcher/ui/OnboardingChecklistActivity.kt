@@ -43,6 +43,7 @@ class OnboardingChecklistActivity : AppCompatActivity() {
     private lateinit var rowsContainer: LinearLayout
     private lateinit var skipButton: MaterialButton
     private lateinit var completeButton: MaterialButton
+    private var hasAnimatedChecklist = false
 
     private val homePickerLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -309,6 +310,13 @@ class OnboardingChecklistActivity : AppCompatActivity() {
 
             card.addView(inner)
             rowsContainer.addView(card)
+        }
+        if (!hasAnimatedChecklist) {
+            hasAnimatedChecklist = true
+            rowsContainer.post {
+                animateChildrenEntrance(rowsContainer, baseDelayMs = 36L)
+                animateEntrance3D(listOf(completeButton), baseDelayMs = 40L)
+            }
         }
     }
 

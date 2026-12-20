@@ -174,8 +174,10 @@ export function initialLocale(): Locale {
   try {
     const saved = localStorage.getItem(LOCALE_STORAGE_KEY);
     if (isLocale(saved)) return saved;
-  } catch {
-    // Private mode or blocked storage: fall through to the browser language.
+  } catch (err) {
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('[i18n:initialLocale]', err instanceof Error ? err.message : String(err));
+    }
   }
   const browser = typeof navigator === 'undefined' ? 'en' : navigator.language ?? 'en';
   return browser.toLowerCase().startsWith('ar') ? 'ar' : 'en';
