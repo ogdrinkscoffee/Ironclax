@@ -19,7 +19,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { EASE_SETTLE, PhoneLockShieldShowcase } from './MotionPrimitives';
+import { EASE_SETTLE } from './MotionPrimitives';
 import { AnimatedCountUp } from './AnimatedCountUp';
 import {
   AuditEventEntry,
@@ -766,20 +766,17 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
       {/* Top Account & Offline-First Guarantee Header */}
       <section className="surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 max-w-2xl items-start gap-3.5">
-            <PhoneLockShieldShowcase size="sm" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
-                <Laptop className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
-                <h2 className="text-base font-semibold tracking-tight">
-                  {tr("Phone Status & Cross-Device Sync")}
-                </h2>
-              </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-                {tr("Monitor your phone lock status, shields, app time limits, and self-improvement streaks in real time. Mobile kiosk locks stay")}{" "}
-                <strong>{tr("100% functional offline")}</strong>.
-              </p>
+          <div className="min-w-0 max-w-2xl">
+            <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
+              <Laptop className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+              <h2 className="text-base font-semibold tracking-tight">
+                {tr("Phone Status & Cross-Device Sync")}
+              </h2>
             </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
+              {tr("Monitor your phone lock status, shields, app time limits, and self-improvement streaks in real time. Mobile kiosk locks stay")}{" "}
+              <strong>{tr("100% functional offline")}</strong>.
+            </p>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">

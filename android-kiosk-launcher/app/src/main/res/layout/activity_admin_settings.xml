@@ -88,12 +88,6 @@
                                 android:textSize="14sp" />
                         </LinearLayout>
 
-                        <com.kiosk.launcher.ui.PhoneLockShieldView
-                            android:id="@+id/adminShieldBadge"
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
-                            android:layout_marginStart="12dp"
-                            android:importantForAccessibility="no" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton

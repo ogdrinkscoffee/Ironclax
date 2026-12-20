@@ -32,7 +32,6 @@ import { QuickSettingsMenu } from './QuickSettingsMenu';
 import {
   EASE_SETTLE,
   MotionWorkspacePanel,
-  PhoneLockShieldShowcase,
   RevealSection,
   SPRING_MODAL,
   ScrollProgressBar,
@@ -656,15 +655,12 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
             </nav>
 
             <div className="surface space-y-2.5 p-4 text-xs">
-              <div className="flex items-center gap-3">
-                <PhoneLockShieldShowcase size="xs" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold text-slate-900 dark:text-white">
-                    {user.displayName || tr('Signed-In Account')}
-                  </div>
-                  <div className="truncate font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                    {user.email}
-                  </div>
+              <div className="min-w-0">
+                <div className="truncate font-semibold text-slate-900 dark:text-white">
+                  {user.displayName || tr('Signed-In Account')}
+                </div>
+                <div className="truncate font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                  {user.email}
                 </div>
               </div>
               <div className="border-t border-slate-200/80 pt-2.5 text-[11px] text-slate-600 tabular-nums dark:border-white/10 dark:text-slate-400">

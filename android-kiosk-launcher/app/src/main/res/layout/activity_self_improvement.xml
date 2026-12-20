@@ -124,12 +124,6 @@
                                 android:text="@string/eyebrow_clean_streak"
                                 android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                            <com.kiosk.launcher.ui.PhoneLockShieldView
-                                android:id="@+id/siShieldBadge"
-                                android:layout_width="38dp"
-                                android:layout_height="38dp"
-                                android:layout_marginStart="10dp"
-                                android:importantForAccessibility="no" />
                         </LinearLayout>
 
                         <LinearLayout

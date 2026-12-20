@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import React, { useEffect, useRef } from 'react';
 import {
   Variants,
   motion,
@@ -601,99 +600,6 @@ export const HeroSecurityCanvas: React.FC<{
       aria-hidden="true"
       className={`pointer-events-none select-none ${className}`}
     />
-  );
-};
-
-interface PhoneLockShieldShowcaseProps {
-  size?: 'xs' | 'sm' | 'md';
-  className?: string;
-}
-
-const SHOWCASE_SIZE_CLASSES = {
-  xs: 'h-11 w-11 rounded-xl',
-  sm: 'h-16 w-16 rounded-2xl',
-  md: 'h-20 w-20 rounded-2xl',
-} as const;
-
-/**
- * Compact, interactive Phone + Lock Shield vault showcase carrying the welcome page's
- * live orbital canvas & ambient float animation into every signed-in and modal view.
- * Automatically freezes under Low Battery Mode or prefers-reduced-motion.
- */
-export const PhoneLockShieldShowcase: React.FC<PhoneLockShieldShowcaseProps> = ({
-  size = 'sm',
-  className = '',
-}) => {
-  const shouldReduceMotion = useReducedMotion();
-  const { isLowBattery } = usePowerMode();
-  const skipMotion = Boolean(shouldReduceMotion || isLowBattery);
-  const pointerRef = useRef({ x: 0.5, y: 0.5 });
-  const tiltRef = useRef<HTMLDivElement | null>(null);
-  const [imgError, setImgError] = useState(false);
-
-  return (
-    <div
-      data-testid="phone-lock-showcase"
-      onPointerMove={(e) => {
-        if (skipMotion || e.pointerType === 'touch') return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const nx = (e.clientX - rect.left) / rect.width;
-        const ny = (e.clientY - rect.top) / rect.height;
-        pointerRef.current.x = nx;
-        pointerRef.current.y = ny;
-        if (tiltRef.current) {
-          tiltRef.current.style.transform = `perspective(700px) rotateX(${(
-            (0.5 - ny) *
-            10
-          ).toFixed(2)}deg) rotateY(${((nx - 0.5) * 10).toFixed(2)}deg)`;
-        }
-      }}
-      onPointerLeave={() => {
-        pointerRef.current.x = 0.5;
-        pointerRef.current.y = 0.5;
-        if (tiltRef.current) {
-          tiltRef.current.style.transform = 'perspective(700px) rotateX(0deg) rotateY(0deg)';
-        }
-      }}
-      className={`relative shrink-0 select-none ${SHOWCASE_SIZE_CLASSES[size]} ${className}`}
-    >
-      <div
-        ref={tiltRef}
-        style={
-          skipMotion
-            ? undefined
-            : {
-                transform: 'perspective(700px) rotateX(0deg) rotateY(0deg)',
-                transition: 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
-              }
-        }
-        className="relative h-full w-full overflow-hidden rounded-[inherit] border border-slate-300/60 bg-[#0a1220] shadow-md dark:border-white/15"
-      >
-        {!imgError ? (
-          <img
-            src="/brand/ironclax-shield.jpg"
-            alt=""
-            width={1024}
-            height={1024}
-            loading="lazy"
-            onError={() => setImgError(true)}
-            className={`h-full w-full object-cover opacity-90 ${
-              skipMotion ? '' : 'gpu-phone-float'
-            }`}
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-900 to-[#060b14]">
-            <ShieldCheck className="h-1/2 w-1/2 text-sky-400/85" aria-hidden="true" />
-          </div>
-        )}
-        <HeroSecurityCanvas pointerRef={pointerRef} className="absolute inset-0 h-full w-full" />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-white/20"
-        />
-      </div>
-    </div>
   );
 };
 

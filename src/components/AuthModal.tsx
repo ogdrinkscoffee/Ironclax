@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
-import { EASE_SETTLE, PhoneLockShieldShowcase, SPRING_MODAL } from './MotionPrimitives';
+import { EASE_SETTLE, SPRING_MODAL } from './MotionPrimitives';
 import { TURNSTILE_SITE_KEY, TurnstileChallenge } from './TurnstileChallenge';
 
 export type AuthModalMode = 'signin' | 'signup' | 'reset';
@@ -217,23 +217,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
 
-            <div className="flex items-center gap-3">
-              <PhoneLockShieldShowcase size="xs" />
-              <div>
-                <h2
-                  id={titleId}
-                  className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white"
-                >
-                  {mode === 'signup'
-                    ? tr('Create your Ironclax sync account')
-                    : mode === 'reset'
-                    ? tr('Reset your password')
-                    : tr('Sign in to sync your phone')}
-                </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
-                  {tr('Use Google or email to link your Android device and PC dashboard.')}
-                </p>
-              </div>
+            <div className="pe-8">
+              <h2
+                id={titleId}
+                className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white"
+              >
+                {mode === 'signup'
+                  ? tr('Create your Ironclax sync account')
+                  : mode === 'reset'
+                  ? tr('Reset your password')
+                  : tr('Sign in to sync your phone')}
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {tr('Use Google or email to link your Android device and PC dashboard.')}
+              </p>
             </div>
 
             {mode !== 'reset' && (

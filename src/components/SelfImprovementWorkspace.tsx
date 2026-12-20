@@ -33,7 +33,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
 import {
   EASE_SETTLE,
-  PhoneLockShieldShowcase,
   SPRING_MODAL,
   SPRING_SNAPPY,
   SvgProgressRing,
@@ -396,7 +395,6 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
             );
           })}
         </div>
-        <PhoneLockShieldShowcase size="xs" />
       </div>
 
       <AnimatePresence mode="wait" initial={false}>

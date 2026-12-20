@@ -61,12 +61,6 @@
                             android:text="@string/eyebrow_diagnostics"
                             android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
-                        <com.kiosk.launcher.ui.PhoneLockShieldView
-                            android:id="@+id/diagnosticsShieldBadge"
-                            android:layout_width="38dp"
-                            android:layout_height="38dp"
-                            android:layout_marginStart="10dp"
-                            android:importantForAccessibility="no" />
                     </LinearLayout>
 
                     <TextView
