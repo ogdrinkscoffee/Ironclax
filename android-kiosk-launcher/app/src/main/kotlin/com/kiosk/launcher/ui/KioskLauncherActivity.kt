@@ -406,7 +406,12 @@ class KioskLauncherActivity : AppCompatActivity() {
                             }
                             is HomeItem.Folder -> {
                                 val mergedPkgs = (target.folder.packageNames + dragged.entry.packageName).distinct()
-                                prefs.updateFolder(target.folder.id, target.folder.name, mergedPkgs)
+                                prefs.updateFolder(
+                                    target.folder.id,
+                                    target.folder.name,
+                                    mergedPkgs,
+                                    target.folder.isLocked
+                                )
                                 currentOrder.remove(dragged.id)
                                 prefs.homeItemsOrder = currentOrder
                                 toast(
