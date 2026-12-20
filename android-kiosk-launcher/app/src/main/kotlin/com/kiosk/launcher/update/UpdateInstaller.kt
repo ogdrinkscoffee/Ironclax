@@ -234,12 +234,14 @@ class UpdateInstaller(context: Context) {
         @Volatile
         private var activeCallback: ((Event) -> Unit)? = null
 
-        internal fun dispatchCallback(event: Event) {
+        internal fun dispatchCallback(event: Event): Boolean {
             val cb = activeCallback
             if (event is Event.Installed || event is Event.Failed) {
                 activeCallback = null
             }
-            cb?.invoke(event)
+            if (cb == null) return false
+            cb.invoke(event)
+            return true
         }
 
         fun stagedApkFile(context: Context, versionCode: Int): File {

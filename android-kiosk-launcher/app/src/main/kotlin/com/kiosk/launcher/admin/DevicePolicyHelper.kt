@@ -552,7 +552,7 @@ class DevicePolicyHelper(context: Context) {
             wifiLocked = prefs.wifiLocked,
             bluetoothLocked = prefs.bluetoothLocked,
             adbLocked = prefs.adbLocked,
-            unknownSourcesLocked = prefs.unknownSourcesLocked,
+            unknownSourcesLocked = prefs.unknownSourcesLocked && !prefs.isInstallingUpdate(),
             vpnConfigLocked = prefs.vpnDnsEnabled,
             statusBarLocked = prefs.statusBarLocked,
             keyguardDisabled = prefs.keyguardDisabled,
@@ -740,6 +740,15 @@ class DevicePolicyHelper(context: Context) {
     fun refreshLockTaskPackages() {
         if (!isDeviceOwner) return
         runCatching { dpm.setLockTaskPackages(admin, lockTaskPackages()) }
+    }
+
+    /** Directly toggles system Location when Device Owner on Android 11+ (API 30+). */
+    fun setLocationEnabled(enabled: Boolean): Boolean {
+        if (!isDeviceOwner || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        return runCatching {
+            dpm.setLocationEnabled(admin, enabled)
+            true
+        }.getOrDefault(false)
     }
 
     companion object {

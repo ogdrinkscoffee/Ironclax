@@ -121,14 +121,29 @@ object UpdateDialogHelper {
         }
         container.addView(progressLabel)
 
+        var downloadStarted = false
+        var allowSkipOnDismiss = true
+        var dismissed = false
+        val handleDismissAsLater = {
+            if (!dismissed && (!downloadStarted || !allowSkipOnDismiss)) {
+                dismissed = true
+                if (allowSkipOnDismiss) {
+                    updateManager.skip(manifest)
+                }
+                onLater?.invoke()
+            }
+        }
+
         val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.update_dialog_title)
             .setView(container)
             .setNegativeButton(R.string.update_later) { _, _ ->
-                updateManager.skip(manifest)
-                onLater?.invoke()
+                handleDismissAsLater()
             }
             .setPositiveButton(R.string.update_action, null)
+            .setOnCancelListener {
+                handleDismissAsLater()
+            }
             .create()
 
         dialog.setOnShowListener {
@@ -137,6 +152,7 @@ object UpdateDialogHelper {
             val negative = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
 
             positive.setOnClickListener {
+                downloadStarted = true
                 positive.isEnabled = false
                 negative.isEnabled = false
                 dialog.setCancelable(false)
@@ -179,6 +195,7 @@ object UpdateDialogHelper {
                             progressLabel.setText(R.string.update_installing)
                         }
                         is UpdateInstaller.Event.NeedsUserAction -> {
+                            allowSkipOnDismiss = false
                             dialog.setCancelable(true)
                             positive.isEnabled = true
                             negative.isEnabled = true
@@ -186,9 +203,11 @@ object UpdateDialogHelper {
                             progressLabel.setText(R.string.update_needs_confirm_detail)
                         }
                         is UpdateInstaller.Event.Installed -> {
+                            dismissed = true
                             dialog.dismiss()
                         }
                         is UpdateInstaller.Event.Failed -> {
+                            allowSkipOnDismiss = false
                             dialog.setCancelable(true)
                             positive.isEnabled = true
                             negative.isEnabled = true

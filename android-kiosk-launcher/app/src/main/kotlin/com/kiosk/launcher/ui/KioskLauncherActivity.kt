@@ -1,5 +1,6 @@
 package com.kiosk.launcher.ui
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -20,6 +21,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -73,6 +75,12 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var dateLabel: TextView
     private lateinit var themeToggleButton: MaterialButton
     private lateinit var localeToggleButton: MaterialButton
+    private lateinit var quickControlsButton: MaterialButton
+    private var activeQuickControlsSheet: QuickControlsSheet? = null
+    private val bluetoothPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            activeQuickControlsSheet?.refreshState()
+        }
     private lateinit var batteryLabel: TextView
     private lateinit var panicBanner: TextView
     private lateinit var modeBannerRow: View
@@ -147,6 +155,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         dateLabel = findViewById(R.id.dateLabel)
         themeToggleButton = findViewById(R.id.themeToggleButton)
         localeToggleButton = findViewById(R.id.localeToggleButton)
+        quickControlsButton = findViewById(R.id.quickControlsButton)
         batteryLabel = findViewById<TextView>(R.id.batteryLabel).apply { applyMonoTypography() }
         panicBanner = findViewById(R.id.panicBanner)
         modeBannerRow = findViewById(R.id.modeBannerRow)
@@ -462,6 +471,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         }
         themeToggleButton.setOnClickListener { toggleThemeMode() }
         localeToggleButton.setOnClickListener { toggleLocaleMode() }
+        quickControlsButton.setOnClickListener { openQuickControls() }
         findViewById<View>(R.id.markCleanDay).setOnClickListener {
             val logged = prefs.markTodayClean()
             toast(getString(if (logged) R.string.streak_logged_today else R.string.streak_already_logged))
@@ -618,6 +628,29 @@ class KioskLauncherActivity : AppCompatActivity() {
         batteryReceiver = null
     }
 
+    override fun onDestroy() {
+        activeQuickControlsSheet?.dismiss()
+        activeQuickControlsSheet = null
+        super.onDestroy()
+    }
+
+    private fun openQuickControls() {
+        if (activeQuickControlsSheet != null) return
+        val sheet = QuickControlsSheet(
+            activity = this,
+            prefs = prefs,
+            policy = policy,
+            onRequestBluetoothPermission = {
+                bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            },
+            onDismissed = {
+                activeQuickControlsSheet = null
+            }
+        )
+        activeQuickControlsSheet = sheet
+        sheet.show()
+    }
+
     // -------------------------------------------------------------------- render
     private fun renderAll() {
         AppIconRenderer.clearCache()
@@ -630,6 +663,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         renderApps()
         renderUpdateBanner()
         AppearanceController.applyGlobalTheme(this, prefs, findViewById(R.id.root))
+        activeQuickControlsSheet?.refreshState()
     }
 
     private fun renderPreviewSetupBanner() {

@@ -100,6 +100,16 @@
             android:text="@string/locale_switch_to_arabic"
             app:icon="@drawable/ic_language" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/quickControlsButton"
+            style="@style/Widget.IronclaxOS.Button.CompactPill"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:contentDescription="@string/qc_button_desc"
+            android:text="@string/qc_button_label"
+            app:icon="@drawable/ic_tune" />
+
     </LinearLayout>
 
     <!-- In-app update available -->

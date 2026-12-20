@@ -32,7 +32,10 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 @Suppress("DEPRECATION")
                 intent.getParcelableExtra(Intent.EXTRA_INTENT)
             }
-            if (confirmIntent != null) {
+            val handledByUi = UpdateInstaller.dispatchCallback(
+                UpdateInstaller.Event.NeedsUserAction(confirmIntent)
+            )
+            if (!handledByUi && confirmIntent != null) {
                 runCatching {
                     appCtx.startActivity(confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }.onFailure {
@@ -43,11 +46,12 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                     )
                 }
             }
-            UpdateInstaller.dispatchCallback(UpdateInstaller.Event.NeedsUserAction(confirmIntent))
             return
         }
 
         prefs.finishUpdateInstall()
+        runCatching { com.kiosk.launcher.admin.DevicePolicyHelper(appCtx).applyPolicy() }
+            .onFailure { Log.w(TAG, "Failed to re-apply policy after update: ${it.message}") }
         if (!apkPath.isNullOrBlank()) {
             runCatching { File(apkPath).delete() }
                 .onFailure { Log.w(TAG, "Failed to delete staged APK: ${it.message}") }

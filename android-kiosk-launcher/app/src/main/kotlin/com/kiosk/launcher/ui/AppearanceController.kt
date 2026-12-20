@@ -546,7 +546,8 @@ object AppearanceController {
 
     private val COMPACT_PILL_BUTTON_IDS = setOf(
         R.id.themeToggleButton,
-        R.id.localeToggleButton
+        R.id.localeToggleButton,
+        R.id.quickControlsButton
     )
 
     private val TEXT_BUTTON_IDS = setOf(

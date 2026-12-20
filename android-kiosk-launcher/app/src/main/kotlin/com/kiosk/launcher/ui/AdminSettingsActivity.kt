@@ -288,6 +288,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     private var availableUpdate: UpdateManifest? = null
     private var availableUpdateFeedUrl: String? = null
     private var updateInProgress = false
+    private var updateCheckInFlight = false
+    private var shownUpdateDialogVersionCode = 0
 
     /** Guards listeners while syncing UI widgets with stored state. */
     private var syncingLauncherSwitch = false
@@ -823,6 +825,9 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 adminScroll.smoothScrollTo(0, offsetTop)
             }
             if (availableUpdate == null) checkForUpdates(manual = true)
+        } else {
+            // Silently check for updates on every Admin open, bypassing the launcher 24h cooldown.
+            checkForUpdates(manual = false)
         }
     }
 
@@ -2685,20 +2690,31 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
     }
 
     private fun checkForUpdates(manual: Boolean) {
-        if (updateInProgress) return
+        if (updateInProgress || updateCheckInFlight) return
+        if (!updates.hasFeed()) return
         if (manual) {
             updateStatus.setText(R.string.update_checking)
             updateDetail.text = ""
             updateCheckButton.isEnabled = false
         }
+        updateCheckInFlight = true
         updates.checkDetailed { outcome ->
+            updateCheckInFlight = false
             if (isFinishing || isDestroyed) return@checkDetailed
             when (outcome) {
                 is UpdateManager.CheckOutcome.Success -> {
                     availableUpdate = outcome.manifest
                     availableUpdateFeedUrl = outcome.resolvedFeedUrl
                     renderUpdate()
-                    if (manual && updates.isUpdateAvailable(outcome.manifest)) {
+                    val isNewer = updates.isUpdateAvailable(outcome.manifest)
+                    val shouldPopup = isNewer && (
+                        manual || (
+                            !updates.isSkipped(outcome.manifest) &&
+                                shownUpdateDialogVersionCode != outcome.manifest.versionCode
+                            )
+                        )
+                    if (shouldPopup) {
+                        if (manual) prefs.skippedUpdateVersionCode = 0
                         installAvailableUpdate()
                     }
                 }
@@ -2732,6 +2748,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val manifest = availableUpdate ?: return
         if (!updates.isUpdateAvailable(manifest)) return
 
+        shownUpdateDialogVersionCode = manifest.versionCode
         updateInProgress = true
         updateCheckButton.isEnabled = false
         UpdateDialogHelper.show(
@@ -2791,6 +2808,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val raw = updateFeedInput.text?.toString().orEmpty().trim()
         prefs.updateFeedUrl = raw
         prefs.lastUpdateCheckMs = 0L
+        prefs.skippedUpdateVersionCode = 0
+        shownUpdateDialogVersionCode = 0
         availableUpdate = null
         availableUpdateFeedUrl = null
         toast(getString(if (raw.isEmpty()) R.string.update_feed_cleared else R.string.update_feed_saved))

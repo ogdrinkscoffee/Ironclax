@@ -160,10 +160,11 @@ class UpdateManager(private val context: Context) {
             when (event) {
                 is UpdateInstaller.Event.ReadyToInstall -> {
                     val file = UpdateInstaller.stagedApkFile(activity, manifest.versionCode)
-                    // Mark update install active BEFORE refreshing lock task packages so
-                    // INSTALLER_PACKAGES are always included.
+                    // Mark update install active BEFORE refreshing policy so INSTALLER_PACKAGES
+                    // are allowed and DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY is temporarily lifted.
                     prefs.beginUpdateInstall()
-                    DevicePolicyHelper(activity).refreshLockTaskPackages()
+                    val policyHelper = DevicePolicyHelper(activity)
+                    policyHelper.applyPolicy()
 
                     val sessionStarted = installer.installFromSession(file) { installEvent ->
                         if (installEvent is UpdateInstaller.Event.NeedsUserAction) {
@@ -178,6 +179,7 @@ class UpdateManager(private val context: Context) {
                             if (launchedConfirm) {
                                 onEvent(installEvent)
                             } else if (!installer.promptUserInstall(activity, file)) {
+                                policyHelper.applyPolicy()
                                 onEvent(
                                     UpdateInstaller.Event.Failed(
                                         context.getString(R.string.update_install_permission)
@@ -187,11 +189,15 @@ class UpdateManager(private val context: Context) {
                                 onEvent(installEvent)
                             }
                         } else {
+                            if (installEvent is UpdateInstaller.Event.Failed || installEvent is UpdateInstaller.Event.Installed) {
+                                policyHelper.applyPolicy()
+                            }
                             onEvent(installEvent)
                         }
                     }
                     if (!sessionStarted) {
                         if (!installer.promptUserInstall(activity, file)) {
+                            policyHelper.applyPolicy()
                             onEvent(
                                 UpdateInstaller.Event.Failed(
                                     context.getString(R.string.update_install_permission)

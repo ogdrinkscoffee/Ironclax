@@ -1219,4 +1219,43 @@
     <string name="power_mode_desc">Pause heavy ambient animations and shimmer effects to conserve battery.</string>
     <string name="log_power_mode_on">Low Battery Mode forced on</string>
     <string name="log_power_mode_auto">Low Battery Mode set to automatic</string>
+
+    <!-- In-kiosk Quick Controls panel -->
+    <string name="qc_button_label">Controls</string>
+    <string name="qc_button_desc">Open quick controls panel</string>
+    <string name="qc_sheet_title">Quick Controls</string>
+    <string name="qc_close_desc">Close quick controls</string>
+    <string name="qc_wifi_label">Wi-Fi</string>
+    <string name="qc_bluetooth_label">Bluetooth</string>
+    <string name="qc_rotation_portrait">Portrait</string>
+    <string name="qc_rotation_auto">Auto-rotate</string>
+    <string name="qc_airplane_label">Airplane\nmode</string>
+    <string name="qc_flashlight_label">Flashlight</string>
+    <string name="qc_mobile_data_label">Mobile\ndata</string>
+    <string name="qc_hotspot_label">Mobile\nHotspot</string>
+    <string name="qc_power_save_label">Power\nsaving</string>
+    <string name="qc_location_label">Location</string>
+    <string name="qc_dnd_label">Do not\ndisturb</string>
+    <string name="qc_brightness_label">Brightness</string>
+    <string name="qc_auto_brightness_label">Auto</string>
+    <string name="qc_volume_label">Volume</string>
+    <string name="qc_mute_label">Mute</string>
+    <string name="qc_state_on">On</string>
+    <string name="qc_state_off">Off</string>
+    <string name="qc_state_connected">Connected</string>
+    <string name="qc_state_locked">Locked by Admin</string>
+    <string name="qc_state_unavailable">Unavailable</string>
+    <string name="qc_state_tap_to_open">Tap to open</string>
+    <string name="qc_state_permission_needed">Tap to allow</string>
+    <string name="qc_err_admin_locked_fmt">%1$s is locked by Admin.</string>
+    <string name="qc_err_lock_task_panel">Blocked while kiosk lock is active. Temporarily unlock in Admin to open system panels.</string>
+    <string name="qc_err_no_panel">No matching system panel is available on this device.</string>
+    <string name="qc_err_torch_unavailable">No camera flashlight available on this device.</string>
+    <string name="qc_err_torch_camera_blocked">Flashlight is disabled while the camera is blocked by Admin.</string>
+    <string name="qc_err_torch_failed">Could not toggle flashlight right now.</string>
+    <string name="qc_err_write_settings_needed">Allow "Modify system settings" once to change system brightness or rotation.</string>
+    <string name="qc_err_brightness_window_only">Adjusted launcher brightness. Allow "Modify system settings" for system-wide brightness.</string>
+    <string name="qc_err_dnd_permission_needed">Allow Do Not Disturb access once to toggle it directly.</string>
+    <string name="qc_err_bluetooth_permission_needed">Allow Nearby devices permission to view or toggle Bluetooth.</string>
+    <string name="qc_err_volume_blocked">System volume cannot be changed right now.</string>
 </resources>
