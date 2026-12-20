@@ -417,7 +417,8 @@ class QuickControlsSheet(
         }
 
         val camId = torchCameraId
-        if (torchCallback == null && camId != null && cameraManager != null) {
+        val cm = cameraManager
+        if (torchCallback == null && camId != null && cm != null) {
             val cb = object : CameraManager.TorchCallback() {
                 override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
                     if (cameraId == camId) {
@@ -434,7 +435,7 @@ class QuickControlsSheet(
                 }
             }
             runCatching {
-                cameraManager.registerTorchCallback(cb, mainHandler)
+                cm.registerTorchCallback(cb, mainHandler)
                 torchCallback = cb
             }
         }
