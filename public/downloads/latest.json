@@ -1,8 +1,8 @@
 {
-  "version": "2.0.6",
-  "versionCode": 26,
+  "version": "2.0.7",
+  "versionCode": 27,
   "apkUrl": "https://ironclax-os.freecode.page/downloads/IronclaxOS.apk",
   "sha256": "a3b3f5afdaa56fd42a890fc164ec38a33a6491bd65e1a4093b602a13f58c94eb",
   "sizeBytes": 10340960,
-  "generatedAt": "2026-12-20T09:23:57.889Z"
+  "generatedAt": "2026-12-20T10:52:52.160Z"
 }

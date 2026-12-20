@@ -60,6 +60,7 @@ import com.kiosk.launcher.admin.KioskConfigBackup
 import com.kiosk.launcher.admin.KioskDeviceAdminReceiver
 import com.kiosk.launcher.admin.KioskNetworkPolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
+import com.kiosk.launcher.admin.PowerModeManager
 import com.kiosk.launcher.service.KioskDnsVpnService
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
@@ -990,6 +991,21 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         ) {
             prefs.stayAwake = it
             applyLocks()
+        }
+        val isLowPower = PowerModeManager.getPreference(this) == PowerModeManager.MODE_ON
+        addToggle(
+            displayTogglesContainer,
+            getString(R.string.power_mode_title),
+            getString(R.string.power_mode_desc),
+            isLowPower
+        ) { forceOn ->
+            val nextMode = if (forceOn) PowerModeManager.MODE_ON else PowerModeManager.MODE_AUTO
+            PowerModeManager.setPreference(this, nextMode)
+            prefs.logPolicy(
+                getString(
+                    if (forceOn) R.string.log_power_mode_on else R.string.log_power_mode_auto
+                )
+            )
         }
         renderGlobalThemeAndAccentSelectors()
         renderDisplayTimeoutState()
@@ -2505,6 +2521,9 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             height = minOf(dp(260), (resources.displayMetrics.heightPixels * 0.36f).toInt())
         }
 
+        val lockCheckbox = dialogView.findViewById<com.google.android.material.checkbox.MaterialCheckBox>(R.id.folderLockCheckbox)
+        lockCheckbox.isChecked = folder?.isLocked == true
+
         nameInput.setText(folder?.name.orEmpty())
         nameInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -2573,14 +2592,15 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                         nameInput.requestFocus()
                         return@setOnClickListener
                     }
+                    val isLocked = lockCheckbox.isChecked
                     val finalPkgs = eligibleApps
                         .map { it.packageName }
                         .filter { selectedPackages.contains(it) }
                     if (folder == null) {
-                        prefs.createFolder(name, finalPkgs)
+                        prefs.createFolder(name, finalPkgs, isLocked)
                         toast(getString(R.string.folder_created_toast))
                     } else {
-                        prefs.updateFolder(folder.id, name, finalPkgs)
+                        prefs.updateFolder(folder.id, name, finalPkgs, isLocked)
                         toast(getString(R.string.folder_updated_toast))
                     }
                     dialog.dismiss()

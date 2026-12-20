@@ -18,7 +18,8 @@ data class PolicyEvent(val time: Long, val label: String)
 data class KioskFolder(
     val id: String,
     val name: String,
-    val packageNames: List<String>
+    val packageNames: List<String>,
+    val isLocked: Boolean = false
 )
 
 data class DailyUsageEntry(
@@ -1377,9 +1378,10 @@ class KioskPreferences(context: Context) {
                 val obj = array.optJSONObject(i) ?: return@mapNotNull null
                 val id = obj.optString("id") ?: return@mapNotNull null
                 val name = obj.optString("name") ?: "Folder"
+                val isLocked = obj.optBoolean("isLocked", false)
                 val pkgsArray = obj.optJSONArray("packageNames") ?: JSONArray()
                 val pkgs = (0 until pkgsArray.length()).mapNotNull { j -> pkgsArray.optString(j) }
-                KioskFolder(id = id, name = name, packageNames = pkgs)
+                KioskFolder(id = id, name = name, packageNames = pkgs, isLocked = isLocked)
             }
         }.getOrDefault(emptyList())
     }
@@ -1390,6 +1392,7 @@ class KioskPreferences(context: Context) {
             val obj = JSONObject()
             obj.put("id", f.id)
             obj.put("name", f.name)
+            obj.put("isLocked", f.isLocked)
             val pkgsArray = JSONArray()
             f.packageNames.distinct().forEach { pkgsArray.put(it) }
             obj.put("packageNames", pkgsArray)
@@ -1398,17 +1401,29 @@ class KioskPreferences(context: Context) {
         putRaw(KEY_HOME_FOLDERS, array.toString())
     }
 
-    fun createFolder(name: String, packageNames: List<String>): KioskFolder {
+    fun createFolder(name: String, packageNames: List<String>, isLocked: Boolean = false): KioskFolder {
         val id = "folder_" + System.currentTimeMillis()
-        val folder = KioskFolder(id, name, packageNames)
+        val folder = KioskFolder(id, name, packageNames, isLocked)
         val updated = homeFolders() + folder
         saveHomeFolders(updated)
         return folder
     }
 
-    fun updateFolder(folderId: String, name: String, packageNames: List<String>) {
+    fun updateFolder(folderId: String, name: String, packageNames: List<String>, isLocked: Boolean) {
         val updated = homeFolders().map {
-            if (it.id == folderId) KioskFolder(folderId, name, packageNames) else it
+            if (it.id == folderId) KioskFolder(folderId, name, packageNames, isLocked) else it
+        }
+        saveHomeFolders(updated)
+    }
+
+    fun isFolderProtected(folderId: String): Boolean {
+        val folder = homeFolders().firstOrNull { it.id == folderId }
+        return folder?.isLocked == true
+    }
+
+    fun setFolderProtected(folderId: String, locked: Boolean) {
+        val updated = homeFolders().map {
+            if (it.id == folderId) it.copy(isLocked = locked) else it
         }
         saveHomeFolders(updated)
     }

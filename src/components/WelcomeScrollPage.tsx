@@ -178,11 +178,10 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           </a>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Mobile Quick-Settings Menu (collapses Language, 3D style, and Theme on mobile) */}
+            {/* Quick-Settings Menu (Appearance, Language, Low Battery Mode, Button Style) */}
             <QuickSettingsMenu
               isDark={isDark}
               onToggleTheme={onToggleTheme}
-              className="sm:hidden"
             />
 
             {/* Tablet & Desktop Dedicated Toggles */}

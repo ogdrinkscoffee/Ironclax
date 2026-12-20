@@ -59,12 +59,13 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var focus: SelfImprovementRepository
     private val adapter = KioskAppAdapter(
         isProtected = { pkg -> prefs.isAppPasswordRequired(pkg) },
+        isFolderProtected = { folderId -> prefs.isFolderProtected(folderId) },
         onAppClick = { open(it) },
         onFolderClick = { openFolder(it) },
         onMoveStep = { pos, delta -> moveHomeTileByStep(pos, delta) },
         appIconProvider = { entry -> AppIconRenderer.renderAppIcon(this, prefs, entry) },
         folderIconProvider = { folderItem ->
-            AppIconRenderer.renderFolderIcon(this, prefs, folderItem.entries.size)
+            AppIconRenderer.renderFolderIcon(this, prefs, folderItem.entries.size, isLocked = folderItem.folder.isLocked)
         }
     )
 
@@ -1011,6 +1012,16 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     private fun openFolder(folderItem: HomeItem.Folder) {
+        if (prefs.isFolderProtected(folderItem.folder.id)) {
+            AppAccessPinGate.prompt(this, folderItem.folder.name) {
+                showFolderContentsDialog(folderItem)
+            }
+            return
+        }
+        showFolderContentsDialog(folderItem)
+    }
+
+    private fun showFolderContentsDialog(folderItem: HomeItem.Folder) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_folder_contents, null)
         val titleView = dialogView.findViewById<TextView>(R.id.folderTitle)
         val folderHoldBanner = dialogView.findViewById<View>(R.id.folderHoldRemoveBanner)

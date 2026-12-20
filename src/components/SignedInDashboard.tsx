@@ -403,11 +403,10 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               <span className="max-w-[180px] truncate font-medium">{user.email}</span>
             </div>
 
-            {/* Mobile Quick-Settings Menu (collapses Language, 3D style, and Theme on mobile) */}
+            {/* Quick-Settings Menu (Appearance, Language, Low Battery Mode, Button Style) */}
             <QuickSettingsMenu
               isDark={isDark}
               onToggleTheme={onToggleTheme}
-              className="sm:hidden"
             />
 
             {/* Tablet & Desktop Dedicated Toggles */}

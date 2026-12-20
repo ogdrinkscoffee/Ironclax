@@ -1364,6 +1364,11 @@ export const panelAr: Record<string, string> = {
   'An account action is already in progress.': 'في إجراء حساب شغال بالفعل.',
   'Quick Settings': 'الإعدادات السريعة',
   Appearance: 'المظهر',
+  'Low Battery Mode': 'وضع توفير البطارية',
+  'Low Battery Mode active': 'وضع توفير البطارية شغال',
+  'Saving active': 'توفير الطاقة شغال',
+  'Animations & polling paused to save battery.': 'تم إيقاف الرسوم المتحركة والمزامنة لتوفير البطارية.',
+  'Click to cycle (Auto → On → Off)': 'اضغط للتبديل (تلقائي ← تشغيل ← إيقاف)',
 
   // Heartbeat, Release Friction & PC Remote Workspace
   'Heartbeat: Awaiting phone': 'النبض: مستني اتصال الموبايل',

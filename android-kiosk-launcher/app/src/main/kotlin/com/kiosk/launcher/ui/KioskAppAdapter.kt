@@ -34,6 +34,7 @@ sealed class HomeItem {
 
 class KioskAppAdapter(
     private val isProtected: (String) -> Boolean = { false },
+    private val isFolderProtected: (String) -> Boolean = { false },
     private val onAppClick: (AppEntry) -> Unit,
     private val onFolderClick: (HomeItem.Folder) -> Unit = {},
     private val onMoveStep: ((Int, Int) -> Unit)? = null,
@@ -130,7 +131,8 @@ class KioskAppAdapter(
                     folderIconProvider?.invoke(item)
                         ?: ContextCompat.getDrawable(ctx, R.drawable.ic_folder)
                 )
-                holder.lockBadge.visibility = View.GONE
+                holder.lockBadge.visibility =
+                    if (isFolderProtected(item.folder.id)) View.VISIBLE else View.GONE
                 holder.itemView.setOnClickListener { onFolderClick(item) }
             }
         }

@@ -211,6 +211,7 @@
     <string name="folder_item_count">%1$d apps</string>
     <string name="folder_delete">Delete folder</string>
     <string name="folder_create_new">+ New folder</string>
+    <string name="folder_lock_checkbox">Require password to open folder</string>
     <string name="reorder_icons_button">Reorder home icons</string>
     <string name="reorder_icons_hint">Drag or use arrows to arrange items on the main kiosk screen.</string>
 
@@ -1212,4 +1213,9 @@
     <string name="usage_permission_hint">Enable Usage Access to include real screen time alongside app block events.</string>
     <string name="usage_permission_grant_btn">Grant Usage Access</string>
     <string name="usage_permission_open_failed">Open System Settings → Apps → Special app access → Usage access to grant permission.</string>
+    <!-- Low Battery / Power Mode settings -->
+    <string name="power_mode_title">Adaptive Low Battery Mode</string>
+    <string name="power_mode_desc">Pause heavy ambient animations and shimmer effects to conserve battery.</string>
+    <string name="log_power_mode_on">Low Battery Mode forced on</string>
+    <string name="log_power_mode_auto">Low Battery Mode set to automatic</string>
 </resources>

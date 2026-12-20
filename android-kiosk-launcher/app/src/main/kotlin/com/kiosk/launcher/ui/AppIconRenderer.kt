@@ -102,27 +102,33 @@ object AppIconRenderer {
         context: Context,
         prefs: KioskPreferences,
         itemCount: Int = 0,
-        sizePx: Int = context.dp(52)
+        sizePx: Int = context.dp(52),
+        isLocked: Boolean = false
     ): Drawable {
         val mono = prefs.monochromeLauncher
         if (!prefs.minimalistIconsEnabled) {
             val baseDrawable = ContextCompat.getDrawable(context, R.drawable.ic_folder)
                 ?: return BitmapDrawable(context.resources, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
-            if (!mono) return baseDrawable
-            val key = "folder_raw_mono|$sizePx"
-            val cached = cache.get(key)
-            if (cached != null) return BitmapDrawable(context.resources, cached)
-            val bitmap = applyGrayscale(drawableToBitmap(baseDrawable, sizePx))
-            cache.put(key, bitmap)
-            return BitmapDrawable(context.resources, bitmap)
+            val baseBmp = drawableToBitmap(baseDrawable, sizePx)
+            val canvas = Canvas(baseBmp)
+            if (isLocked) {
+                val lockDrawable = ContextCompat.getDrawable(context, R.drawable.ic_lock_badge)?.mutate()
+                if (lockDrawable != null) {
+                    val badgeSize = (sizePx * 0.32f).toInt()
+                    lockDrawable.setBounds(sizePx - badgeSize - context.dp(2), context.dp(2), sizePx - context.dp(2), badgeSize + context.dp(2))
+                    lockDrawable.draw(canvas)
+                }
+            }
+            val finalBmp = if (mono) applyGrayscale(baseBmp) else baseBmp
+            return BitmapDrawable(context.resources, finalBmp)
         }
         val palette = AppearanceController.palette(context, prefs)
-        val key = "folder|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|${itemCount.coerceAtMost(4)}|$sizePx"
+        val key = "folder|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|${itemCount.coerceAtMost(4)}|$sizePx|$isLocked"
         val cached = cache.get(key)
         if (cached != null) {
             return BitmapDrawable(context.resources, cached)
         }
-        val base = buildMinimalistFolderBitmap(context, palette, itemCount, sizePx)
+        val base = buildMinimalistFolderBitmap(context, palette, itemCount, sizePx, isLocked)
         val bitmap = if (mono) applyGrayscale(base) else base
         cache.put(key, bitmap)
         return BitmapDrawable(context.resources, bitmap)
@@ -185,7 +191,8 @@ object AppIconRenderer {
         context: Context,
         palette: AppThemePalette.ResolvedPalette,
         itemCount: Int,
-        sizePx: Int
+        sizePx: Int,
+        isLocked: Boolean = false
     ): Bitmap {
         val size = sizePx.coerceAtLeast(32)
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -209,7 +216,14 @@ object AppIconRenderer {
             vector.draw(canvas)
         }
 
-        if (itemCount > 0) {
+        if (isLocked) {
+            val lockDrawable = ContextCompat.getDrawable(context, R.drawable.ic_lock_badge)?.mutate()
+            if (lockDrawable != null) {
+                val badgeSize = (size * 0.32f).toInt()
+                lockDrawable.setBounds(size - badgeSize - context.dp(2), context.dp(2), size - context.dp(2), badgeSize + context.dp(2))
+                lockDrawable.draw(canvas)
+            }
+        } else if (itemCount > 0) {
             val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = palette.iconTileAccent
                 style = Paint.Style.FILL

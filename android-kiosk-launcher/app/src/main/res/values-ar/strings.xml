@@ -211,6 +211,7 @@
     <string name="folder_item_count">%1$d تطبيقات</string>
     <string name="folder_delete">حذف المجلد</string>
     <string name="folder_create_new">+ مجلد جديد</string>
+    <string name="folder_lock_checkbox">طلب رمز مرور لفتح المجلد</string>
     <string name="reorder_icons_button">ترتيب أيقونات الشاشة</string>
     <string name="reorder_icons_hint">اسحب العناصر لترتيبها على شبكة شاشة الكشك الرئيسية.</string>
 
@@ -1212,4 +1213,9 @@
     <string name="usage_permission_hint">فعّل إذن الوصول للاستخدام (Usage Access) عشان يظهر وقت الشاشة الحقيقي جنب عدد الحظر.</string>
     <string name="usage_permission_grant_btn">فعّل إذن الاستخدام</string>
     <string name="usage_permission_open_failed">افتح الإعدادات ← التطبيقات ← وصول خاص للتطبيقات ← الوصول إلى بيانات الاستخدام.</string>
+    <!-- Low Battery / Power Mode settings -->
+    <string name="power_mode_title">وضع توفير البطارية التكيفي</string>
+    <string name="power_mode_desc">إيقاف الرسوم المتحركة ومؤثرات اللمعان لتقليل استهلاك البطارية.</string>
+    <string name="log_power_mode_on">تم تفعيل وضع توفير البطارية يدويًا</string>
+    <string name="log_power_mode_auto">تم ضبط وضع توفير البطارية على تلقائي</string>
 </resources>
