@@ -212,7 +212,9 @@ export const DailyUsageAnalyticsChart: React.FC<DailyUsageAnalyticsChartProps> =
           <div className="flex items-start gap-2 min-w-0 text-slate-600 dark:text-slate-300">
             <ShieldAlert className="h-4 w-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              {tr('No screen time or app block events recorded across the last 7 days yet. Data fills in as your phone syncs UsageStats or as you test blocks in the Policy Simulator.')}
+              {summary.sourceKind === 'android_synced'
+                ? tr('No screen time synced yet. On your phone, open Admin → System and grant Usage data access, then sync again.')
+                : tr('No screen time or app block events recorded across the last 7 days yet. Data fills in as your phone syncs UsageStats or as you test blocks in the Policy Simulator.')}
             </span>
           </div>
           {onOpenPolicySimulator && (

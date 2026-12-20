@@ -118,6 +118,28 @@ jobs:
           name: Ironclax OS-release-apk
           path: android-kiosk-launcher/app/build/outputs/apk/release/app-release.apk
 
+      # Publishes a GitHub Release with both IronclaxOS.apk and latest.json attached so
+      # Android devices using GitHub Releases URLs can auto-update directly.
+      - name: Publish GitHub Release assets
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(node -p "require('./public/downloads/latest.json').version")"
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" public/downloads/IronclaxOS.apk public/downloads/latest.json --clobber
+          else
+            gh release create "$TAG" \
+              public/downloads/IronclaxOS.apk \
+              public/downloads/latest.json \
+              --title "Ironclax OS ${TAG}" \
+              --notes "Signed Android release build ${TAG} with checksum-verified latest.json feed." \
+              --latest
+          fi
+
       # Commits the freshly published APK so the deployed site and the in-app feed
       # both point at this build. Skipped for forks and pull requests.
       - name: Commit the published APK
@@ -142,4 +164,5 @@ jobs:
               "Settings → Actions → General → Workflow permissions to" \
               "'Read and write permissions'."
           fi
+
 

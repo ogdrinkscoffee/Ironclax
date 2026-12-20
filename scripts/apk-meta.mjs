@@ -188,26 +188,41 @@ const embedded = readApkBadging(publishedApk, 'public/downloads/IronclaxOS.apk')
 assertVersionsAgree(declared, embedded, 'the published APK');
 
 const published = readPublishedApk();
-const next = render(declared, published);
-const nextFeed = renderFeed(declared, published);
 
 if (checkOnly) {
   const current = existsSync(generatedFile) ? readFileSync(generatedFile, 'utf8') : null;
   if (current === null) {
     fail('src/generated/apkMeta.ts is missing. Run `npm run apk:meta`.');
   }
-  if (current !== next) {
-    fail(
-      'src/generated/apkMeta.ts does not match the shipped APK. ' +
-        'Run `npm run apk:meta` and commit the result.'
-    );
-  }
   // The feed drives in-app updates: a version mismatch here is worse than on the page.
   if (!existsSync(updateFeed)) {
     fail('public/downloads/latest.json is missing. Run `npm run apk:meta`.');
   }
   const currentFeed = JSON.parse(readFileSync(updateFeed, 'utf8'));
-  const expectedFeed = JSON.parse(nextFeed);
+  const pendingCiBump =
+    !embedded &&
+    typeof currentFeed.versionCode === 'number' &&
+    declared.versionCode > currentFeed.versionCode;
+
+  if (!pendingCiBump && typeof currentFeed.versionCode === 'number' && declared.versionCode < currentFeed.versionCode) {
+    fail(
+      `build.gradle.kts declares versionCode=${declared.versionCode} which is behind published ` +
+        `latest.json versionCode=${currentFeed.versionCode}. Bump versionCode forward.`
+    );
+  }
+
+  const effectiveRelease = pendingCiBump
+    ? { versionName: currentFeed.version, versionCode: currentFeed.versionCode }
+    : declared;
+  const expectedMeta = render(effectiveRelease, published);
+  const expectedFeed = JSON.parse(renderFeed(effectiveRelease, published));
+
+  if (current !== expectedMeta) {
+    fail(
+      'src/generated/apkMeta.ts does not match the shipped APK. ' +
+        'Run `npm run apk:meta` and commit the result.'
+    );
+  }
   for (const key of ['version', 'versionCode', 'apkUrl', 'sha256', 'sizeBytes']) {
     if (currentFeed[key] !== expectedFeed[key]) {
       fail(
@@ -216,11 +231,21 @@ if (checkOnly) {
       );
     }
   }
-  console.log(
-    `apk-meta: ok — IronclaxOS.apk v${declared.versionName} (code ${declared.versionCode}), ` +
-      `${published.sizeMb} MB, sha256 ${published.sha256.slice(0, 12)}…, update feed matches`
-  );
+  if (pendingCiBump) {
+    console.warn(
+      `apk-meta: pending CI build — shipped APK/feed verified at v${effectiveRelease.versionName} ` +
+        `(code ${effectiveRelease.versionCode}), build.gradle.kts is ready for v${declared.versionName} ` +
+        `(code ${declared.versionCode})`
+    );
+  } else {
+    console.log(
+      `apk-meta: ok — IronclaxOS.apk v${declared.versionName} (code ${declared.versionCode}), ` +
+        `${published.sizeMb} MB, sha256 ${published.sha256.slice(0, 12)}…, update feed matches`
+    );
+  }
 } else {
+  const next = render(declared, published);
+  const nextFeed = renderFeed(declared, published);
   mkdirSync(path.dirname(generatedFile), { recursive: true });
   writeFileSync(generatedFile, next);
   writeFileSync(updateFeed, nextFeed);

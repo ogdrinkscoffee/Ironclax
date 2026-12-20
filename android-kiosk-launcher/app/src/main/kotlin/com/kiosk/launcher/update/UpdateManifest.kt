@@ -96,6 +96,10 @@ data class UpdateManifest(
             if (ghMatch != null) {
                 val owner = ghMatch.groupValues[1]
                 val repo = ghMatch.groupValues[2].removeSuffix(".git")
+                if (normalized.endsWith("/latest.json")) {
+                    candidates += normalized
+                }
+                candidates += "https://github.com/$owner/$repo/releases/latest/download/latest.json"
                 candidates += "https://raw.githubusercontent.com/$owner/$repo/main/public/downloads/latest.json"
                 candidates += "https://raw.githubusercontent.com/$owner/$repo/master/public/downloads/latest.json"
                 return candidates.distinct()

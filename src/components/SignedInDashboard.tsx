@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { User } from '../firebase';
-import { APK_META_VARS } from '../generated/apkMeta';
+import { APK_META, APK_META_VARS } from '../generated/apkMeta';
 import { Locale } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
@@ -591,6 +591,9 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                       : tr('No synced Android phone yet')}
                     {lastSyncedAt ? ` · ${tr('Last synced {t}', { t: lastSyncedAt })}` : ''}
                   </div>
+                  <div className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                    {tr('Published APK: v{v} · {s} MB', { v: APK_META.version, s: APK_META.sizeMb })}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 sm:hidden">
@@ -676,6 +679,12 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                   {tr('Last synced {t}', { t: lastSyncedAt })}
                 </div>
               )}
+              <div
+                className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400"
+                data-testid="sidebar-apk-version"
+              >
+                {tr('Published APK: v{v} · {s} MB', { v: APK_META.version, s: APK_META.sizeMb })}
+              </div>
               <div className="border-t border-slate-200/80 pt-2.5 dark:border-white/10">
                 <button
                   type="button"
@@ -785,6 +794,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                 {activeSection === 'status' && (
                   <PcRemoteWorkspace
                     user={user}
+                    isDark={isDark}
                     authLoading={false}
                     authError={authError}
                     isOnline={isOnline}

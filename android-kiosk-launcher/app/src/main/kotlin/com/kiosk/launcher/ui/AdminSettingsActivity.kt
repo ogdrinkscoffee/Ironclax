@@ -2707,8 +2707,21 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                     availableUpdateFeedUrl = null
                     renderUpdate()
                     if (manual) {
+                        val installed = getString(
+                            R.string.update_installed_fmt,
+                            updates.installedVersionName(),
+                            updates.installedVersionCode()
+                        )
                         updateStatus.setText(R.string.update_check_failed)
-                        updateDetail.text = getString(R.string.update_check_failed_detail_fmt, outcome.reason)
+                        updateDetail.text = if (outcome.reason == "http_404") {
+                            getString(R.string.update_check_failed_404_detail_fmt, installed)
+                        } else {
+                            getString(
+                                R.string.update_check_failed_detail_fmt,
+                                outcome.reason,
+                                installed
+                            )
+                        }
                     }
                 }
             }
@@ -2719,6 +2732,8 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
         val manifest = availableUpdate ?: return
         if (!updates.isUpdateAvailable(manifest)) return
 
+        updateInProgress = true
+        updateCheckButton.isEnabled = false
         UpdateDialogHelper.show(
             activity = this,
             prefs = prefs,
@@ -2726,6 +2741,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
             manifest = manifest,
             resolvedFeedUrl = availableUpdateFeedUrl,
             onLater = {
+                updateInProgress = false
                 availableUpdate = null
                 renderUpdate()
             },
@@ -2733,6 +2749,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                 if (isFinishing || isDestroyed) return@show
                 when (event) {
                     is UpdateInstaller.Event.Progress -> {
+                        updateInProgress = true
                         updateProgress.visibility = View.VISIBLE
                         updateProgress.isIndeterminate = false
                         updateProgress.progress = event.percent
@@ -2746,6 +2763,7 @@ class AdminSettingsActivity : AppCompatActivity(), CloudSyncManager.StatusListen
                         updateDetail.text = event.reason
                     }
                     UpdateInstaller.Event.ReadyToInstall -> {
+                        updateInProgress = true
                         updateProgress.visibility = View.VISIBLE
                         updateProgress.isIndeterminate = true
                         updateStatus.setText(R.string.update_installing)

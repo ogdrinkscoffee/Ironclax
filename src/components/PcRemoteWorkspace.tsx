@@ -67,6 +67,7 @@ import { SkeletonTelemetryGrid } from './ui/Skeleton';
 
 interface PcRemoteWorkspaceProps {
   user: User | null;
+  isDark?: boolean;
   authLoading: boolean;
   authError: string | null;
   isOnline: boolean;
@@ -194,6 +195,7 @@ function formatHeartbeatStatus(
 
 export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   user,
+  isDark = false,
   authError,
   isOnline,
   cloudConnected,
@@ -1083,6 +1085,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               remoteDevice,
               localKioskState: effectiveKioskForReadout,
             })}
+            isDark={isDark}
             loading={devicesLoading && !remoteDevice}
             deviceLabel={remoteDevice?.deviceLabel}
             onOpenPolicySimulator={onOpenPolicySimulator}

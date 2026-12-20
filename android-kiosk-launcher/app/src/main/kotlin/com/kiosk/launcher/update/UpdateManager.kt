@@ -15,7 +15,11 @@ class UpdateManager(private val context: Context) {
 
     sealed interface CheckOutcome {
         data class Success(val manifest: UpdateManifest, val resolvedFeedUrl: String) : CheckOutcome
-        data class Error(val reason: String) : CheckOutcome
+        data class Error(
+            val reason: String,
+            val failedUrl: String? = null,
+            val customFeedConfigured: Boolean = false
+        ) : CheckOutcome
     }
 
     private val prefs = KioskPreferences(context)
@@ -50,9 +54,11 @@ class UpdateManager(private val context: Context) {
         if (prefs.updateFeedUrl.isNotBlank()) {
             list.addAll(UpdateManifest.candidateUrls(prefs.updateFeedUrl))
         }
-        list.addAll(UpdateManifest.candidateUrls(context.getString(R.string.update_default_feed)))
+        list.add(GITHUB_RELEASES_FEED)
         list.add(GITHUB_RAW_FEED)
+        list.add(GITHUB_RELEASES_FEED_ALT)
         list.add(GITHUB_RAW_FEED_ALT)
+        list.addAll(UpdateManifest.candidateUrls(context.getString(R.string.update_default_feed)))
         return list.distinct()
     }
 
@@ -71,15 +77,25 @@ class UpdateManager(private val context: Context) {
             mainHandler.post { onResult(CheckOutcome.Error("no_feed")) }
             return
         }
+        val customConfigured = prefs.updateFeedUrl.isNotBlank()
         worker.execute {
             val client = UpdateHttpClient()
+            var primaryError: String? = null
+            var primaryFailedUrl: String? = null
             var lastError: String? = null
+            var lastFailedUrl: String? = null
             var best: CheckOutcome.Success? = null
 
-            for (url in candidates) {
+            for ((index, url) in candidates.withIndex()) {
                 val bodyResult = runCatching { client.fetchText(url) }
                 if (bodyResult.isFailure) {
-                    lastError = bodyResult.exceptionOrNull()?.message ?: "network_error"
+                    val err = bodyResult.exceptionOrNull()?.message ?: "network_error"
+                    if (index == 0) {
+                        primaryError = err
+                        primaryFailedUrl = url
+                    }
+                    lastError = err
+                    lastFailedUrl = url
                     continue
                 }
                 val manifest = UpdateManifest.parse(bodyResult.getOrNull().orEmpty(), url)
@@ -91,12 +107,31 @@ class UpdateManager(private val context: Context) {
                         break
                     }
                 } else {
+                    if (index == 0) {
+                        primaryError = "invalid_manifest"
+                        primaryFailedUrl = url
+                    }
                     lastError = "invalid_manifest"
+                    lastFailedUrl = url
                 }
             }
 
             prefs.lastUpdateCheckMs = System.currentTimeMillis()
-            val outcome: CheckOutcome = best ?: CheckOutcome.Error(lastError ?: "unreachable")
+            val errorReason = if (customConfigured && primaryError != null) {
+                primaryError
+            } else {
+                primaryError ?: lastError ?: "unreachable"
+            }
+            val failedUrl = if (customConfigured && primaryFailedUrl != null) {
+                primaryFailedUrl
+            } else {
+                primaryFailedUrl ?: lastFailedUrl
+            }
+            val outcome: CheckOutcome = best ?: CheckOutcome.Error(
+                reason = errorReason,
+                failedUrl = failedUrl,
+                customFeedConfigured = customConfigured
+            )
             mainHandler.post { onResult(outcome) }
         }
     }
@@ -173,8 +208,12 @@ class UpdateManager(private val context: Context) {
     }
 
     private companion object {
+        const val GITHUB_RELEASES_FEED =
+            "https://github.com/ogdrinkscoffee/Ironclax/releases/latest/download/latest.json"
         const val GITHUB_RAW_FEED =
             "https://raw.githubusercontent.com/ogdrinkscoffee/Ironclax/main/public/downloads/latest.json"
+        const val GITHUB_RELEASES_FEED_ALT =
+            "https://github.com/ogdrinkscoffee/KioskOS-Locker/releases/latest/download/latest.json"
         const val GITHUB_RAW_FEED_ALT =
             "https://raw.githubusercontent.com/ogdrinkscoffee/KioskOS-Locker/main/public/downloads/latest.json"
 

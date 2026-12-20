@@ -103,6 +103,7 @@ class UpdateManifestTest {
 
         assertEquals(
             listOf(
+                "https://github.com/ogdrinkscoffee/KioskOS-Locker/releases/latest/download/latest.json",
                 "https://raw.githubusercontent.com/ogdrinkscoffee/KioskOS-Locker/main/public/downloads/latest.json",
                 "https://raw.githubusercontent.com/ogdrinkscoffee/KioskOS-Locker/master/public/downloads/latest.json"
             ),
