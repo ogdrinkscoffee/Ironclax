@@ -4,11 +4,11 @@
 // Refresh with `npm run apk:meta` (build-apk.sh and CI do it for you).
 
 export const APK_META = {
-  version: '2.0.9',
-  versionCode: 29,
-  sizeMb: '9.9',
-  sizeBytes: 10389024,
-  sha256: '63c8d42e20f5a5beb629f30a5d280c4d8474cc7a0c4cf267b813a625e64d878f',
+  version: '2.0.10',
+  versionCode: 30,
+  sizeMb: '10.0',
+  sizeBytes: 10441922,
+  sha256: 'ddc37f838213c522339f52e083f69d7ef75dd1d48a9e133889a30bbe03d75108',
 } as const;
 
 /** Interpolation values for the `download.apk*` strings. */
