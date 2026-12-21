@@ -5,5 +5,5 @@
     <string name="firebase_api_key" translatable="false">AIzaSyBhxGDnknVLH_Lf1JaJYjFoMwKKn-d7Fs0</string>
     <string name="firebase_app_id" translatable="false">1:948948664666:web:46024aac325b13860fb363</string>
     <string name="firebase_storage_bucket" translatable="false">ironclaxos.firebasestorage.app</string>
-    <string name="firebase_google_web_client_id" translatable="false">PASTE_WEB_CLIENT_ID_IN_CODE_TAB</string>
+    <string name="firebase_google_web_client_id" translatable="false">948948664666-qav9f3f536nfilqehflb1onoija4bdv4.apps.googleusercontent.com</string>
 </resources>

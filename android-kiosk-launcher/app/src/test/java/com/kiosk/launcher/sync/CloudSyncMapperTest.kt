@@ -36,9 +36,9 @@ class CloudSyncMapperTest {
     }
 
     @Test
-    fun configuredApiKeyRequiresGoogleWebClientIdForGoogleSignInAndStartsSignedOut() {
+    fun configuredApiKeyAndGoogleWebClientIdEnableCloudAuthAndStartSignedOut() {
         assertTrue(CloudSyncManager.isConfigured(context))
-        assertFalse(CloudSyncManager.isGoogleSignInConfigured(context))
+        assertTrue(CloudSyncManager.isGoogleSignInConfigured(context))
         assertFalse(CloudSyncManager.isSignedIn(context))
     }
 

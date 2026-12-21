@@ -36,7 +36,9 @@ export function isNetworkUnavailableError(err: unknown): boolean {
     msg.includes('unavailable') ||
     msg.includes('offline') ||
     msg.includes('failed to get document') ||
-    msg.includes('network')
+    msg.includes('network') ||
+    msg.includes('does not exist') ||
+    msg.includes('not-found')
   );
 }
 

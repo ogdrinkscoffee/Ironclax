@@ -59,7 +59,9 @@ export const firebaseConfig = {
   storageBucket: firebaseAppletConfig.storageBucket,
   messagingSenderId: firebaseAppletConfig.messagingSenderId,
   appId: firebaseAppletConfig.appId,
-  firestoreDatabaseId: firebaseAppletConfig.firestoreDatabaseId || '(default)',
+  firestoreDatabaseId:
+    firebaseAppletConfig.firestoreDatabaseId ||
+    'ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426',
 };
 
 let app: FirebaseApp | null = null;
