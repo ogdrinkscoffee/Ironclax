@@ -1,8 +1,8 @@
 {
   "version": "1.0.0",
-  "versionCode": 31,
+  "versionCode": 32,
   "apkUrl": "https://ironclax-os.freecode.page/downloads/IronclaxOS.apk",
-  "sha256": "a35b1439b8279c8a9dca2e1c9bb6e6623b8e179622c84af40901bf478a36422e",
-  "sizeBytes": 10441922,
-  "generatedAt": "2026-12-20T22:45:38.649Z"
+  "sha256": "989f28e4c356cee775e2e55c4a3946208959cd9af0c99382aadb83ad03396e88",
+  "sizeBytes": 10348941,
+  "generatedAt": "2026-12-21T20:26:03.893Z"
 }
