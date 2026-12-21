@@ -65,7 +65,10 @@ object CloudSyncManager {
     fun isGoogleSignInConfigured(context: Context): Boolean {
         if (!isConfigured(context)) return false
         val clientId = context.getString(R.string.firebase_google_web_client_id).trim()
-        return clientId.isNotEmpty() && !clientId.startsWith("PASTE_")
+        return clientId.isNotEmpty() &&
+            !clientId.startsWith("PASTE_") &&
+            !clientId.startsWith("AIza") &&
+            clientId.endsWith(".apps.googleusercontent.com")
     }
 
     @Synchronized
@@ -116,7 +119,11 @@ object CloudSyncManager {
             return
         }
         val webClientId = activity.getString(R.string.firebase_google_web_client_id).trim()
-        if (webClientId.isEmpty() || webClientId.startsWith("PASTE_")) {
+        if (webClientId.isEmpty() ||
+            webClientId.startsWith("PASTE_") ||
+            webClientId.startsWith("AIza") ||
+            !webClientId.endsWith(".apps.googleusercontent.com")
+        ) {
             postResult(onComplete, SyncResult(false, activity.getString(R.string.cloud_err_web_client_id_missing)))
             return
         }

@@ -36,8 +36,8 @@ class CloudSyncMapperTest {
     }
 
     @Test
-    fun offlineFallbackReportsUnconfiguredWhileApiKeyIsPlaceholder() {
-        assertFalse(CloudSyncManager.isConfigured(context))
+    fun configuredApiKeyRequiresGoogleWebClientIdForGoogleSignInAndStartsSignedOut() {
+        assertTrue(CloudSyncManager.isConfigured(context))
         assertFalse(CloudSyncManager.isGoogleSignInConfigured(context))
         assertFalse(CloudSyncManager.isSignedIn(context))
     }
