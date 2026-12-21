@@ -378,7 +378,8 @@ export const SpatialTiltCard: React.FC<SpatialTiltCardProps> = ({
 
 /**
  * 60fps HTML5 Canvas orbital security telemetry overlay for the Hero Shield showcase.
- * Zero React re-renders per frame; respects prefers-reduced-motion and pauses when tab is hidden.
+ * Zero React re-renders per frame; always animates while visible in viewport and tab is active,
+ * preserving rotation angle across pause/resume cycles.
  */
 export const HeroSecurityCanvas: React.FC<{
   pointerRef?: React.MutableRefObject<{ x: number; y: number }>;
@@ -393,25 +394,17 @@ export const HeroSecurityCanvas: React.FC<{
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const reduceMotionQuery =
-      typeof window !== 'undefined' && window.matchMedia
-        ? window.matchMedia('(prefers-reduced-motion: reduce)')
-        : null;
-
     let width = 0;
     let height = 0;
     let dpr = 1;
     let rafId = 0;
-    let startTs = performance.now();
+    let elapsedSec = 0;
+    let lastTickTs: number | null = null;
     let inViewport = true;
     let cachedGlow: CanvasGradient | null = null;
 
-    const isLowPower = () =>
-      Boolean(reduceMotionQuery?.matches) ||
-      document.documentElement.dataset.powerMode === 'low';
-
     const shouldAnimate = () =>
-      inViewport && document.visibilityState === 'visible' && !isLowPower();
+      inViewport && document.visibilityState === 'visible';
 
     const rebuildGlow = () => {
       if (width <= 0 || height <= 0) {
@@ -428,24 +421,11 @@ export const HeroSecurityCanvas: React.FC<{
       cachedGlow = glow;
     };
 
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-      width = rect.width;
-      height = rect.height;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      rebuildGlow();
-    };
-
-    const drawFrame = (now: number) => {
+    const drawFrame = (elapsed: number) => {
       if (width <= 0 || height <= 0) return;
-      const frozen = isLowPower();
-      const elapsed = frozen ? 0 : (now - startTs) * 0.001;
       const ptr = externalPointerRef?.current ?? fallbackPointerRef.current;
-      const px = frozen ? 0 : (ptr.x - 0.5) * 10;
-      const py = frozen ? 0 : (ptr.y - 0.5) * 10;
+      const px = (ptr.x - 0.5) * 10;
+      const py = (ptr.y - 0.5) * 10;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
@@ -465,7 +445,7 @@ export const HeroSecurityCanvas: React.FC<{
       // Luminous scanning radar arc (CW rotation)
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(elapsed * 0.65);
+      ctx.rotate(elapsed * 1.15);
       const sweepGrad = ctx.createRadialGradient(0, 0, baseR * 0.2, 0, 0, baseR * 1.12);
       sweepGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
       sweepGrad.addColorStop(0.65, 'rgba(56, 189, 248, 0.10)');
@@ -481,7 +461,7 @@ export const HeroSecurityCanvas: React.FC<{
       // Outer dashed telemetry ring (CW rotation)
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(elapsed * 0.34);
+      ctx.rotate(elapsed * 0.58);
       ctx.beginPath();
       ctx.setLineDash([5, 8]);
       ctx.arc(0, 0, baseR * 1.14, 0, Math.PI * 2);
@@ -508,7 +488,7 @@ export const HeroSecurityCanvas: React.FC<{
       // Inner lock arc (CCW rotation)
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(-elapsed * 0.52);
+      ctx.rotate(-elapsed * 0.92);
       for (let s = 0; s < 3; s += 1) {
         const startA = (s * Math.PI * 2) / 3;
         ctx.beginPath();
@@ -537,25 +517,49 @@ export const HeroSecurityCanvas: React.FC<{
       ctx.restore();
     };
 
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      rebuildGlow();
+      drawFrame(elapsedSec);
+    };
+
     const stopLoop = () => {
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
+      lastTickTs = null;
     };
 
     const tick = (now: number) => {
       rafId = 0;
-      if (!shouldAnimate()) return;
-      drawFrame(now);
+      if (!shouldAnimate()) {
+        lastTickTs = null;
+        return;
+      }
+      if (lastTickTs !== null) {
+        elapsedSec += Math.min(Math.max(0, (now - lastTickTs) * 0.001), 0.1);
+      }
+      lastTickTs = now;
+      drawFrame(elapsedSec);
       rafId = window.requestAnimationFrame(tick);
     };
 
     const syncLoop = () => {
-      stopLoop();
-      drawFrame(performance.now());
-      if (shouldAnimate()) {
-        startTs = performance.now();
+      if (!shouldAnimate()) {
+        stopLoop();
+        drawFrame(elapsedSec);
+        return;
+      }
+      drawFrame(elapsedSec);
+      if (!rafId) {
+        lastTickTs = performance.now();
         rafId = window.requestAnimationFrame(tick);
       }
     };
@@ -580,16 +584,12 @@ export const HeroSecurityCanvas: React.FC<{
     intersectionObserver?.observe(canvas);
 
     document.addEventListener('visibilitychange', syncLoop);
-    window.addEventListener('ironclax:power-mode-change', syncLoop);
-    reduceMotionQuery?.addEventListener?.('change', syncLoop);
 
     return () => {
       stopLoop();
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       document.removeEventListener('visibilitychange', syncLoop);
-      window.removeEventListener('ironclax:power-mode-change', syncLoop);
-      reduceMotionQuery?.removeEventListener?.('change', syncLoop);
     };
   }, [externalPointerRef]);
 

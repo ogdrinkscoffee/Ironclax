@@ -41,6 +41,12 @@ export default function App() {
     persistThemeMode(themeMode);
   }, [isDark, themeMode]);
 
+  useEffect(() => {
+    if (auth.authReady && !auth.user && activeView === 'console') {
+      setActiveView('welcome');
+    }
+  }, [auth.authReady, auth.user, activeView]);
+
   const handleToggleTheme = useCallback(() => {
     setThemeMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
@@ -83,11 +89,15 @@ export default function App() {
 
   return (
     <>
-      {activeView === 'welcome' ? (
+      {activeView === 'welcome' || !auth.user ? (
         <WelcomeScrollPage
           isDark={isDark}
           onToggleTheme={handleToggleTheme}
           onOpenConsole={() => {
+            if (!auth.user) {
+              handleOpenAuth();
+              return;
+            }
             setActiveSection('status');
             setActiveView('console');
           }}

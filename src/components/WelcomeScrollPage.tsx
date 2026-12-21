@@ -272,22 +272,23 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 type="button"
                 data-testid="welcome-auth-button"
                 onClick={authUser ? onOpenConsole : onOpenAuth}
-                className="btn-quiet hidden min-h-9 px-2.5 sm:inline-flex sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
+                className="btn-quiet inline-flex min-h-9 px-2.5 sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
               >
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                <span>{authUser ? (authUser.displayName || authUser.email?.split('@')[0] || tr('Synced')) : tr('Cloud Sign In')}</span>
+                <span>{authUser ? (authUser.displayName || authUser.email?.split('@')[0] || tr('Synced')) : tr('Sign In')}</span>
               </button>
             )}
 
-            <button
-              type="button"
-              data-testid="header-console-button"
-              onClick={onOpenConsole}
-              className="btn-quiet min-h-9 px-2.5 sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
-            >
-              <Terminal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{tr('Web Console')}</span>
-            </button>
+            {authUser && (
+              <button
+                type="button"
+                data-testid="header-console-button"
+                onClick={onOpenConsole}
+                className="btn-quiet min-h-9 px-2.5 sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
+              >
+                <Terminal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{tr('Web Console')}</span>
+              </button>
+            )}
 
             <a
               href="/downloads/IronclaxOS.apk"
@@ -359,15 +360,17 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                   {t('hero.meta', APK_META_VARS)}
                 </motion.p>
               </div>
-              <button
-                type="button"
-                data-testid="hero-console-button"
-                onClick={onOpenConsole}
-                className="btn-quiet min-h-11 w-full px-5 text-sm sm:w-auto"
-              >
-                <Terminal className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                <span>{tr('Open Web Console')}</span>
-              </button>
+              {authUser && (
+                <button
+                  type="button"
+                  data-testid="hero-console-button"
+                  onClick={onOpenConsole}
+                  className="btn-quiet min-h-11 w-full px-5 text-sm sm:w-auto"
+                >
+                  <Terminal className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                  <span>{tr('Open Web Console')}</span>
+                </button>
+              )}
             </motion.div>
 
             <motion.ul
@@ -1091,7 +1094,8 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           </div>
         </section>
 
-        {/* Chapter 04: Local Web Console & Provisioning */}
+        {/* Chapter 04: Local Web Console & Provisioning (signed-in only) */}
+        {authUser && (
         <section
           aria-labelledby="chapter-sync-heading"
           className="border-t border-slate-200/80 py-12 sm:py-16 lg:py-20 dark:border-white/10"
@@ -1190,6 +1194,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
             </motion.div>
           </div>
         </section>
+        )}
 
         {/* Permanent Lockdown Warning */}
         <section className="mx-auto w-full max-w-6xl px-4 pb-10 sm:px-6">

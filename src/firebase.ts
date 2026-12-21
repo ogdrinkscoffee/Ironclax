@@ -43,7 +43,9 @@ const envApiKey =
     ? String(import.meta.env.VITE_FIREBASE_API_KEY).trim()
     : '';
 
-const resolvedApiKey = envApiKey || firebaseAppletConfig.apiKey.trim();
+const configApiKey = firebaseAppletConfig.apiKey.trim();
+const resolvedApiKey =
+  configApiKey && !configApiKey.startsWith('PASTE_') ? configApiKey : envApiKey;
 
 export const isFirebaseConfigured = Boolean(
   resolvedApiKey &&
