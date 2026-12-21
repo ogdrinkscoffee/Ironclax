@@ -24,7 +24,7 @@ android {
         applicationId = "com.slopstead.ironclax"
         minSdk = 24
         targetSdk = 36
-        versionCode = 32
+        versionCode = 33
         versionName = "1.0.0"
     }
 
