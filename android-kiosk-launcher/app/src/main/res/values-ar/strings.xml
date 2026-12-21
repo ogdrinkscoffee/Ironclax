@@ -898,60 +898,6 @@
     <string name="log_locale_arabic">تم التحويل للعربي المصري</string>
     <string name="log_locale_english">تم التحويل للإنجليزي</string>
 
-    <!-- Cloud Account & PC Sync -->
-    <string name="eyebrow_cloud_sync">حساب السحابة والمزامنة مع الكمبيوتر</string>
-    <string name="cloud_sync_desc">سجّل دخولك بالإيميل والباسورد أو جوجل عشان تتابع حالة الجهاز والحماية والنمو والملاحظات لايف من لوحة الويب. كل الميزات بتشتغل أوفلاين من غير حساب برضو.</string>
-    <string name="cloud_status_signed_out">أوفلاين فقط · غير مسجل دخول</string>
-    <string name="cloud_status_verified_fmt">متصل · %1$s</string>
-    <string name="cloud_status_unverified">فعّل إيميلك عشان تبدأ المزامنة</string>
-    <string name="cloud_detail_signed_out">سجّل دخول بالإيميل والباسورد أو جوجل لربط الجهاز بلوحة التحكم على الكمبيوتر.</string>
-    <string name="cloud_detail_unverified_fmt">بعتنالك رسالة تأكيد على %1$s. افتح الرابط في البريد وبعدين اضغط فحص التفعيل.</string>
-    <string name="cloud_last_synced_fmt">آخر مزامنة %1$s · الجهاز: %2$s</string>
-    <string name="cloud_last_synced_never">متصل · في انتظار أول مزامنة (الجهاز: %1$s)</string>
-    <string name="cloud_syncing_now">جاري المزامنة مع السحابة…</string>
-    <string name="cloud_email_hint">البريد الإلكتروني</string>
-    <string name="cloud_password_hint">كلمة المرور (6 حروف على الأقل)</string>
-    <string name="cloud_sign_in_email">تسجيل الدخول</string>
-    <string name="cloud_create_account">إنشاء حساب</string>
-    <string name="cloud_forgot_password">نسيت كلمة المرور؟</string>
-    <string name="cloud_sign_in_google">المتابعة باستخدام Google</string>
-    <string name="cloud_resend_verify">إعادة إرسال التفعيل</string>
-    <string name="cloud_refresh_verify">فحص التفعيل</string>
-    <string name="cloud_sync_now">مزامنة الآن</string>
-    <string name="cloud_sign_out">تسجيل الخروج</string>
-    <string name="cloud_reset_sent_toast">بعتنالك رابط إعادة تعيين كلمة المرور على إيميلك.</string>
-    <string name="cloud_account_created_verify_toast">الحساب اتعمل. راجع بريدك لتأكيد الإيميل.</string>
-    <string name="cloud_verify_sent_toast">بعتنالك رسالة التفعيل على بريدك.</string>
-    <string name="cloud_synced_toast">تمت المزامنة مع لوحة التحكم السحابية</string>
-    <string name="cloud_signed_in_toast">تم تسجيل الدخول في الحساب السحابي</string>
-    <string name="cloud_signed_out_toast">تم تسجيل الخروج من الحساب السحابي</string>
-    <string name="cloud_init_failed">تعذر تهيئة خدمة المزامنة السحابية</string>
-    <string name="cloud_invalid_credentials">ادخل إيميل صحيح وباسورد من 6 حروف على الأقل.</string>
-    <string name="cloud_not_signed_in">مفيش حساب مسجل دخول حاليًا.</string>
-    <string name="cloud_verify_pending_toast">الإيميل لسه متأكدش. افتح رابط التفعيل في البريد الأول.</string>
-    <string name="cloud_enter_email">اكتب بريدك الإلكتروني الأول.</string>
-    <string name="cloud_google_client_id_missing">تسجيل جوجل محتاج firebase_google_web_client_id في cloud_config.xml. استخدم الإيميل والباسورد أو ضيف المعرّف.</string>
-    <string name="cloud_google_signin_failed">فشل تسجيل الدخول بجوجل على الجهاز ده.</string>
-    <string name="cloud_google_no_account">مفيش حساب جوجل متاح على الجهاز. ضيف حساب جوجل من إعدادات أندرويد أو سجّل بالإيميل والباسورد.</string>
-    <string name="cloud_google_provider_unavailable">خدمة Google Credential Provider مش متاحة أو محتاجة تحديث على الجهاز. حدّث خدمات Google Play أو استخدم الإيميل والباسورد.</string>
-    <string name="cloud_google_config_error">تسجيل جوجل محتاج إضافة بصمة SHA-1 لتطبيق الأندرويد (com.kiosk.launcher) في لوحة Firebase Console.</string>
-    <string name="cloud_google_cancelled">تم إلغاء تسجيل الدخول بجوجل.</string>
-    <string name="cloud_verify_required_short">تأكيد البريد الإلكتروني مطلوب قبل بدء المزامنة السحابية.</string>
-    <string name="cloud_sync_failed">فشلت المزامنة. راجع اتصال الإنترنت وجرب تاني.</string>
-    <string name="cloud_log_remote_applied">تم تطبيق تعديل سياسة عن بُعد من لوحة الكمبيوتر</string>
-    <string name="cloud_network_error">مفيش إنترنت حاليًا. الكشك شغال ومؤمّن أوفلاين.</string>
-    <string name="cloud_error_invalid_email">صيغة البريد الإلكتروني غير صحيحة.</string>
-    <string name="cloud_error_wrong_credentials">البريد الإلكتروني أو كلمة المرور غلط.</string>
-    <string name="cloud_error_email_exists">الحساب ده مسجل قبل كده. جرب تسجل دخول.</string>
-    <string name="cloud_error_different_provider">الإيميل ده مربوط بطريقة دخول تانية. سجّل بنفس الطريقة الأولى.</string>
-    <string name="cloud_error_user_disabled">الحساب السحابي ده تم تعطيله.</string>
-    <string name="cloud_error_session_expired">انتهت الجلسة. سجّل خروج وادخل تاني.</string>
-    <string name="cloud_error_permission_denied">تم رفض الصلاحية السحابية. اتأكد من تفعيل الإيميل ونشر قواعد Firestore.</string>
-    <string name="cloud_error_weak_password">كلمة المرور لازم تكون 6 حروف على الأقل.</string>
-    <string name="cloud_error_too_many_requests">محاولات كتيرة. استنى دقيقة وجرب تاني.</string>
-    <string name="cloud_error_email_disabled">تسجيل الدخول بالإيميل والباسورد مقفول في لوحة Firebase Authentication.</string>
-    <string name="cloud_auth_failed">فشل التحقق من الحساب. حاول تاني.</string>
-
     <!-- Single-tap home layout reordering (WCAG 2.5.7) -->
     <string name="action_reorder">ترتيب</string>
     <string name="reorder_dialog_title">ترتيب أيقونات الشاشة</string>
@@ -973,24 +919,17 @@
     <string name="mindful_pause_ready">جاهز</string>
     <string name="mindful_pause_open_now">فتح التطبيق</string>
 
-    <!-- Privacy Policy &amp; Account Deletion -->
+    <!-- Privacy Policy &amp; Security -->
     <string name="privacy_terms_action">الخصوصية والشروط</string>
     <string name="privacy_policy_title">سياسة الخصوصية والأمان</string>
-    <string name="privacy_policy_body">يعمل نظام Ironclax OS بمبدأ الأولوية للتخزين المحلي وانعدام التتبع تمامًا:\n\n1. حماية وتخزين محلي: كلمات المرور وقواعد التطبيقات ومواعيد الاستراحة والمهام والملاحظات بتتحفظ كلها على جهازك مباشرةً. كل قيود الكشك بتشتغل أوفلاين بالكامل بدون إنترنت.\n\n2. تشفير عتادي محلي: المعرفات الحساسة مشفرة محليًا بتشفير AES-256-GCM عبر مخزن المفاتيح العتادي الآمن Android Keystore.\n\n3. المزامنة السحابية: ربط الحساب اختياري بالكامل. عند تسجيل الدخول، يتم مزامنة القواعد وسجلات التطوير بأمان مع خوادم Google Cloud Firestore لتمكينك من إدارة جهازك من لوحة الكمبيوتر الشخصي فقط.\n\n4. الذكاء الاصطناعي: اقتراحات تدوين المذكرات في لوحة الويب بتتعمل فوريًا بدون استخدام نصوصك في تدريب أي نماذج.\n\n5. الحذف الذاتي الكامل: من حقك حذف حسابك وبياناتك السحابية بالكامل فورًا في أي وقت عبر زر حذف الحساب بالأسفل.</string>
-    <string name="cloud_delete_account">حذف الحساب والبيانات السحابية</string>
-    <string name="cloud_delete_account_confirm_title">حذف الحساب والبيانات السحابية؟</string>
-    <string name="cloud_delete_account_confirm_msg">الإجراء ده هيمسح حسابك وكل الأجهزة المرتبطة وسجلات التطوير من الخوادم السحابية نهائيًا. قيود الكشك المحلية على هذا الجهاز هتفضل شغالة.</string>
-    <string name="cloud_delete_account_confirm_action">حذف كل شيء</string>
-    <string name="cloud_delete_account_success">تم حذف حسابك وبياناتك السحابية نهائيًا بنجاح.</string>
-    <string name="cloud_delete_account_failed">تعذر حذف الحساب. تأكد من اتصال الإنترنت وجرب تاني.</string>
-    <string name="cloud_delete_account_recent_login">لحمايتك، يُرجى تسجيل الخروج ثم الدخول مجددًا قبل حذف الحساب.</string>
+    <string name="privacy_policy_body">يعمل نظام Ironclax OS بمبدأ الأولوية للتخزين المحلي وانعدام التتبع تمامًا:\n\n1. حماية وتخزين محلي: كلمات المرور وقواعد التطبيقات ومواعيد الاستراحة والمهام والملاحظات بتتحفظ كلها على جهازك مباشرةً. كل قيود الكشك بتشتغل أوفلاين بالكامل بدون إنترنت.\n\n2. تشفير عتادي محلي: القيم الحساسة مشفرة محليًا بتشفير AES-256-GCM عبر مخزن المفاتيح العتادي الآمن Android Keystore.\n\n3. بدون حسابات سحابية: مفيش أي تسجيل دخول أو مزامنة سحابية في الخلفية على هاتفك. النسخ الاحتياطي بصيغة JSON اختياري وتحت تحكمك الكامل.\n\n4. إعادة الضبط المحلية: تقدر تمسح كل إعدادات Ironclax المحلية وأرقام PIN والسجلات في أي وقت من خلال زر إعادة ضبط كل بيانات التطبيق.</string>
 
     <!-- Reset All App Data -->
     <string name="eyebrow_reset_data">إعادة ضبط بيانات التطبيق</string>
-    <string name="reset_app_data_desc">مسح كل أرقام PIN والتطبيقات المسموحة والمجلدات والجداول وبيانات المتصفح وتخصيص شاشة القفل والعادات وحالة المزامنة المحلية، مع إزالة قيود الكشك وتثبيت الشاشة الرئيسية. يظل مالك الجهاز محفوظًا لتعيد الإعداد بسهولة بدون adb.</string>
+    <string name="reset_app_data_desc">مسح كل أرقام PIN والتطبيقات المسموحة والمجلدات والجداول وبيانات المتصفح وتخصيص شاشة القفل والعادات، مع إزالة قيود الكشك وتثبيت الشاشة الرئيسية. يظل مالك الجهاز محفوظًا لتعيد الإعداد بسهولة بدون adb.</string>
     <string name="reset_app_data_button">إعادة ضبط كل بيانات التطبيق</string>
     <string name="reset_app_data_confirm_title">إعادة ضبط كل بيانات التطبيق؟</string>
-    <string name="reset_app_data_confirm_body">سيؤدي هذا إلى مسح كل الإعدادات المحلية وأرقام PIN والقوائم المسموحة والجداول والمجلدات وبيانات المتصفح وسجلات التطوير الذاتي على هذا الجهاز، وتسجيل الخروج محليًا.\n\nسيتم رفع قيود الكشك وتثبيت الشاشة الرئيسية، مع بقاء مالك الجهاز محفوظًا.</string>
+    <string name="reset_app_data_confirm_body">سيؤدي هذا إلى مسح كل الإعدادات المحلية وأرقام PIN والقوائم المسموحة والجداول والمجلدات وبيانات المتصفح وسجلات التطوير الذاتي على هذا الجهاز.\n\nسيتم رفع قيود الكشك وتثبيت الشاشة الرئيسية، مع بقاء مالك الجهاز محفوظًا.</string>
     <string name="reset_app_data_confirm_action">إعادة ضبط الكل</string>
     <string name="reset_app_data_done">تمت إعادة ضبط كل بيانات التطبيق مع الحفاظ على مالك الجهاز.</string>
 
@@ -1004,12 +943,15 @@
     <string name="display_minimalist_icons_title">أيقونات تطبيقات بسيطة</string>
     <string name="display_minimalist_icons_desc">تحويل أيقونات التطبيقات والمجلدات لبطاقات بسيطة بألوان الأبيض والأسود ولون الثيم</string>
 
-    <!-- 50-Preset App Icon Picker -->
+    <!-- 100-Preset App & Folder Icon Picker -->
     <string name="icon_picker_title_fmt">تخصيص الأيقونة · %1$s</string>
     <string name="icon_picker_row_btn">تغيير الأيقونة</string>
-    <string name="icon_picker_edit_action">تغيير الأيقونة (50 نموذج)</string>
+    <string name="icon_picker_edit_action">تغيير الأيقونة (100 نموذج)</string>
+    <string name="icon_picker_folder_btn">الأيقونة</string>
+    <string name="icon_picker_folder_saved_toast">تم تطبيق أيقونة المجلد المخصصة</string>
+    <string name="icon_picker_folder_reset_toast">تمت استعادة أيقونة المجلد الافتراضية</string>
     <string name="icon_picker_open_action">فتح التطبيق</string>
-    <string name="icon_picker_search_hint">ابحث في 50 أيقونة جاهزة…</string>
+    <string name="icon_picker_search_hint">ابحث في 100 أيقونة جاهزة…</string>
     <string name="icon_picker_style_label">نمط الخلفية</string>
     <string name="icon_picker_shape_label">شكل الأيقونة</string>
     <string name="icon_picker_accent_label">لون التمييز</string>
@@ -1025,7 +967,7 @@
     <string name="icon_shape_squircle">منحني</string>
     <string name="icon_shape_rounded">مربع ناعم</string>
     <string name="icon_shape_circle">دائري</string>
-    <string name="icon_cat_all">الكل (50)</string>
+    <string name="icon_cat_all">الكل (100)</string>
     <string name="icon_cat_comm">التواصل</string>
     <string name="icon_cat_prod">الإنتاجية</string>
     <string name="icon_cat_media">الوسائط</string>
@@ -1258,4 +1200,33 @@
     <string name="qc_err_dnd_permission_needed">اسمح بإذن عدم الإزعاج مرة واحدة عشان تتحكم فيه مباشرة.</string>
     <string name="qc_err_bluetooth_permission_needed">اسمح بإذن الأجهزة القريبة عشان تشوف أو تتحكم في البلوتوث.</string>
     <string name="qc_err_volume_blocked">مش قادر يغيّر صوت النظام دلوقتي.</string>
+
+    <!-- Firebase Authentication & Cloud Firestore Sync -->
+    <string name="eyebrow_cloud_sync">الحساب والمزامنة السحابية (اختياري)</string>
+    <string name="cloud_status_offline_unconfigured">الوضع المحلي أوفلاين شغال</string>
+    <string name="cloud_status_offline_unconfigured_desc">أضف مفتاح Firebase API في res/values/cloud_config.xml لتفعيل المزامنة الاختيارية مع ironclaxos. كل القيود والتتبع يشتغل 100% أوفلاين.</string>
+    <string name="cloud_status_signed_out">غير مسجل — حفظ محلي فقط</string>
+    <string name="cloud_status_signed_out_desc">سجّل بحساب Google أو البريد وكلمة المرور لمزامنة سياسات الكيوسك وبيانات التركيز والنمو مع ironclaxos.</string>
+    <string name="cloud_status_signed_in_fmt">مسجل باسم %1$s</string>
+    <string name="cloud_status_synced_detail_fmt">معرّف الجهاز: %1$s · آخر مزامنة: %2$s</string>
+    <string name="cloud_status_never_synced">لم تتم بعد</string>
+    <string name="cloud_status_last_error_fmt">معرّف الجهاز: %1$s · تنبيه: %2$s</string>
+    <string name="cloud_google_signin_btn">المتابعة بحساب Google</string>
+    <string name="cloud_email_signin_btn">البريد وكلمة المرور</string>
+    <string name="cloud_sync_now_btn">مزامنة الآن</string>
+    <string name="cloud_signout_btn">تسجيل الخروج</string>
+    <string name="cloud_syncing_progress">جاري المزامنة مع ironclaxos…</string>
+    <string name="cloud_sync_success">تمت مزامنة السياسات وبيانات النمو مع ironclaxos</string>
+    <string name="cloud_sync_success_pulled">تمت المزامنة وتطبيق أحدث تعديل من لوحة الويب</string>
+    <string name="cloud_signed_out_toast">تم تسجيل الخروج (الوضع المحلي شغال زي ما هو)</string>
+    <string name="cloud_email_dialog_title">تسجيل الدخول بالبريد الإلكتروني</string>
+    <string name="cloud_email_hint">البريد الإلكتروني</string>
+    <string name="cloud_password_hint">كلمة المرور (6 أحرف على الأقل)</string>
+    <string name="cloud_email_login_action">دخول</string>
+    <string name="cloud_email_create_action">إنشاء حساب</string>
+    <string name="cloud_err_api_key_missing">أضف مفتاح Firebase Web API في res/values/cloud_config.xml أولاً. الوضع الأوفلاين شغال.</string>
+    <string name="cloud_err_web_client_id_missing">أضف Web Client ID لـ Google في res/values/cloud_config.xml (firebase_google_web_client_id) أو استخدم البريد وكلمة المرور.</string>
+    <string name="cloud_err_google_token">تعذر قراءة رمز Google من مدير الاعتماد.</string>
+    <string name="cloud_err_invalid_credentials">أدخل بريداً صحيحاً وكلمة مرور من 6 أحرف على الأقل.</string>
+    <string name="cloud_err_signin_failed">تعذر تسجيل الدخول حالياً. الوضع المحلي شغال بشكل كامل.</string>
 </resources>

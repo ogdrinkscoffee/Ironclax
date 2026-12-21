@@ -6,7 +6,7 @@ import org.junit.Test
 
 /**
  * Pinned cross-platform vectors. These digests are also asserted in the web app
- * (src/utils/cloudSyncEngine.test.ts); changing the salt format or adding a
+ * (src/utils/pinHash.test.ts); changing the salt format or adding a
  * separator here would break PIN verification between the APK and the panel.
  */
 class PinHashTest {

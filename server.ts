@@ -20,16 +20,12 @@ import {
   dailyPromptResponseSchema,
   verifyPinRequestSchema,
 } from './src/utils/validation.js';
-import { verifyAdminPasscodeHash } from './src/utils/cloudSyncEngine.js';
+import { verifyAdminPasscodeHash } from './src/utils/pinHash.js';
 import { verifyTurnstileChallenge } from './src/utils/turnstile.js';
 import {
   buildProblemDetails,
   type BuildProblemDetailsInput,
 } from './src/shared/api/problemDetails.js';
-import {
-  extractBearerToken,
-  verifyFirebaseIdToken,
-} from './src/utils/firebaseTokenAuth.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -69,7 +65,7 @@ interface PinAttemptState {
 }
 
 interface ServerCooldownRecord {
-  uid: string;
+  clientKey: string;
   deviceId: string;
   actionType: 'disable_device_owner' | 'weaken_shield' | 'disable_dns';
   shieldKey?: string;
@@ -107,7 +103,7 @@ function verifyCooldownToken(token: string): ServerCooldownRecord | null {
   }
   try {
     const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as ServerCooldownRecord;
-    if (!parsed || typeof parsed.uid !== 'string' || typeof parsed.readyAtMs !== 'number') {
+    if (!parsed || typeof parsed.clientKey !== 'string' || typeof parsed.readyAtMs !== 'number') {
       return null;
     }
     return parsed;
@@ -272,28 +268,6 @@ async function createApp() {
       return;
     }
 
-    const bearerToken = extractBearerToken(req.header('authorization'));
-    if (!bearerToken) {
-      sendProblem(req, res, {
-        status: 401,
-        title: 'Unauthorized',
-        detail: 'Sign in with a verified account to verify the remote Admin PIN.',
-        code: 'missing_auth_token',
-      });
-      return;
-    }
-
-    const tokenCheck = await verifyFirebaseIdToken(bearerToken);
-    if (!tokenCheck.ok) {
-      sendProblem(req, res, {
-        status: tokenCheck.status,
-        title: tokenCheck.status === 401 ? 'Unauthorized' : 'Authentication Service Error',
-        detail: tokenCheck.error,
-        code: 'firebase_token_invalid',
-      });
-      return;
-    }
-
     const parsed = verifyPinRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       sendProblem(req, res, {
@@ -306,7 +280,7 @@ async function createApp() {
     }
 
     const nowMs = Date.now();
-    const attemptKey = `${tokenCheck.user.uid}:${parsed.data.deviceId}`;
+    const attemptKey = `${clientKey}:${parsed.data.deviceId}`;
     const existing = pinAttemptStore.get(attemptKey) ?? { failedAttempts: 0, lockedUntilMs: 0 };
 
     if (existing.lockedUntilMs > nowMs) {
@@ -385,27 +359,6 @@ async function createApp() {
       return;
     }
 
-    const bearerToken = extractBearerToken(req.header('authorization'));
-    if (!bearerToken) {
-      sendProblem(req, res, {
-        status: 401,
-        title: 'Unauthorized',
-        detail: 'Authentication required to schedule a server-verified cooldown.',
-        code: 'missing_auth_token',
-      });
-      return;
-    }
-    const tokenCheck = await verifyFirebaseIdToken(bearerToken);
-    if (!tokenCheck.ok) {
-      sendProblem(req, res, {
-        status: tokenCheck.status,
-        title: tokenCheck.status === 401 ? 'Unauthorized' : 'Authentication Service Error',
-        detail: tokenCheck.error,
-        code: 'firebase_token_invalid',
-      });
-      return;
-    }
-
     const parsed = cooldownRequestSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       sendProblem(req, res, {
@@ -420,7 +373,7 @@ async function createApp() {
     const requestedAtMs = Date.now();
     const readyAtMs = requestedAtMs + parsed.data.delayMinutes * 60_000;
     const record: ServerCooldownRecord = {
-      uid: tokenCheck.user.uid,
+      clientKey,
       deviceId: parsed.data.deviceId,
       actionType: parsed.data.actionType,
       shieldKey: parsed.data.shieldKey,
@@ -434,7 +387,7 @@ async function createApp() {
       const oldest = serverCooldownStore.keys().next().value;
       if (oldest) serverCooldownStore.delete(oldest);
     }
-    serverCooldownStore.set(`${tokenCheck.user.uid}:${parsed.data.deviceId}`, record);
+    serverCooldownStore.set(`${clientKey}:${parsed.data.deviceId}`, record);
 
     res.json({
       ok: true,
@@ -458,27 +411,6 @@ async function createApp() {
       return;
     }
 
-    const bearerToken = extractBearerToken(req.header('authorization'));
-    if (!bearerToken) {
-      sendProblem(req, res, {
-        status: 401,
-        title: 'Unauthorized',
-        detail: 'Authentication required to complete a server-verified cooldown.',
-        code: 'missing_auth_token',
-      });
-      return;
-    }
-    const tokenCheck = await verifyFirebaseIdToken(bearerToken);
-    if (!tokenCheck.ok) {
-      sendProblem(req, res, {
-        status: tokenCheck.status,
-        title: tokenCheck.status === 401 ? 'Unauthorized' : 'Authentication Service Error',
-        detail: tokenCheck.error,
-        code: 'firebase_token_invalid',
-      });
-      return;
-    }
-
     const parsed = cooldownCompleteSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       sendProblem(req, res, {
@@ -493,13 +425,13 @@ async function createApp() {
     const verifiedRecord = verifyCooldownToken(parsed.data.cooldownToken);
     if (
       !verifiedRecord ||
-      verifiedRecord.uid !== tokenCheck.user.uid ||
+      verifiedRecord.clientKey !== clientKey ||
       verifiedRecord.deviceId !== parsed.data.deviceId
     ) {
       sendProblem(req, res, {
         status: 403,
         title: 'Invalid Cooldown Token',
-        detail: 'Cooldown token is invalid or belongs to another account/device.',
+        detail: 'Cooldown token is invalid or does not match this device session.',
         code: 'invalid_cooldown_token',
       });
       return;
@@ -517,7 +449,7 @@ async function createApp() {
       return;
     }
 
-    serverCooldownStore.delete(`${tokenCheck.user.uid}:${parsed.data.deviceId}`);
+    serverCooldownStore.delete(`${clientKey}:${parsed.data.deviceId}`);
     res.json({
       ok: true,
       completedAtMs: nowMs,
@@ -551,23 +483,10 @@ async function createApp() {
       return;
     }
 
-    let quotaKey = clientKey;
-    const bearerToken = extractBearerToken(req.header('authorization'));
+    const quotaKey = clientKey;
     const turnstileSecret = process.env.TURNSTILE_SECRET_KEY?.trim();
 
-    if (bearerToken) {
-      const tokenCheck = await verifyFirebaseIdToken(bearerToken);
-      if (!tokenCheck.ok) {
-        sendProblem(req, res, {
-          status: tokenCheck.status,
-          title: tokenCheck.status === 401 ? 'Unauthorized' : 'Authentication Service Error',
-          detail: tokenCheck.error,
-          code: 'firebase_token_invalid',
-        });
-        return;
-      }
-      quotaKey = `uid:${tokenCheck.user.uid}`;
-    } else if (turnstileSecret) {
+    if (turnstileSecret) {
       const turnstileCheck = await verifyTurnstileChallenge({
         captchaToken: rawBody.captchaToken,
         honeypot: rawBody.website,
@@ -578,7 +497,7 @@ async function createApp() {
         sendProblem(req, res, {
           status: turnstileCheck.status,
           title: 'Verification Required',
-          detail: turnstileCheck.error ?? 'Complete verification or sign in to continue.',
+          detail: turnstileCheck.error ?? 'Complete verification to continue.',
           code: 'turnstile_required',
         });
         return;

@@ -23,10 +23,10 @@ import org.robolectric.annotation.Config
 class AppIconPresetsTest {
 
     @Test
-    fun `catalog contains 50 unique numbered presets across all categories`() {
-        assertEquals(50, AppIconPresets.PRESETS.size)
-        assertEquals((1..50).toList(), AppIconPresets.PRESETS.map { it.id })
-        assertEquals(50, AppIconPresets.PRESETS.map { it.key }.toSet().size)
+    fun `catalog contains 100 unique numbered presets across all categories`() {
+        assertEquals(100, AppIconPresets.PRESETS.size)
+        assertEquals((1..100).toList(), AppIconPresets.PRESETS.map { it.id })
+        assertEquals(100, AppIconPresets.PRESETS.map { it.key }.toSet().size)
         AppIconPresets.PresetCategory.entries.forEach { category ->
             assertTrue(AppIconPresets.PRESETS.any { it.category == category })
         }
@@ -54,7 +54,7 @@ class AppIconPresetsTest {
         assertEquals(original["com.example.chat"], decoded["com.example.chat"])
         assertEquals(original["com.example.focus"], decoded["com.example.focus"])
 
-        val filtered = AppIconPresets.decodeOverrides("""{"bad":{"presetId":99},"":{"presetId":1}}""")
+        val filtered = AppIconPresets.decodeOverrides("""{"bad":{"presetId":999},"":{"presetId":1}}""")
         assertTrue(filtered.isEmpty())
     }
 
@@ -115,5 +115,44 @@ class AppIconPresetsTest {
         val restored = prefs.appIconOverride("com.example.music")
         assertNotNull(restored)
         assertEquals(custom, restored)
+    }
+
+    @Test
+    fun `folder icon overrides persist independently, clean up on delete, and round-trip in backups`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = KioskPreferences(context)
+        val folder = KioskPreferences.KioskFolder(
+            id = "folder_work",
+            name = "Work",
+            packageNames = listOf("com.example.docs")
+        )
+        prefs.saveHomeFolders(listOf(folder))
+
+        val folderOverride = AppIconOverride(
+            presetId = 95,
+            styleMode = IconStyleMode.INVERTED,
+            shape = IconShape.ROUNDED,
+            customAccentId = LockAccent.TEAL.id
+        )
+        prefs.setFolderIconOverride(folder.id, folderOverride)
+        assertEquals(folderOverride, prefs.folderIconOverride(folder.id))
+
+        val backupWithFolders = KioskConfigBackup.exportJson(prefs)
+        prefs.clearAllFolderIconOverrides()
+        assertNull(prefs.folderIconOverride(folder.id))
+
+        val importResult = KioskConfigBackup.importJson(backupWithFolders, prefs)
+        assertTrue(importResult is KioskConfigBackup.ImportResult.Success)
+        assertEquals(folderOverride, prefs.folderIconOverride(folder.id))
+
+        // Older backup missing folderIconOverrides still imports cleanly without crashing
+        val legacyBackup = """{"format":"ironclax_kiosk_config","version":1,"minimalistIconsEnabled":true}"""
+        val legacyResult = KioskConfigBackup.importJson(legacyBackup, prefs)
+        assertTrue(legacyResult is KioskConfigBackup.ImportResult.Success)
+        assertEquals(folderOverride, prefs.folderIconOverride(folder.id))
+
+        // Deleting folder removes its custom icon override
+        prefs.deleteFolder(folder.id)
+        assertNull(prefs.folderIconOverride(folder.id))
     }
 }

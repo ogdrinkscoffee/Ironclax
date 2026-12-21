@@ -31,19 +31,62 @@ object InAppBrowserPolicy {
         "webappactivity",
         "browserlite",
         "inappbrowser",
+        "inappbrowsing",
+        "wainapp",
+        "wawebview",
+        "fbiab",
         "internalbrowser",
         "embeddedbrowser",
         "webviewactivity",
+        "simplewebview",
+        "webviewcontainer",
+        "webviewui",
         "oauthwebview",
         "articlewebview",
         "articlebrowser",
         "linkbrowser",
         "linkpreviewactivity",
         "iabactivity",
+        "iabwrapper",
         "miniwebview",
         "externalappbrowser",
         "browseroverlay",
-        ".browseractivity"
+        ".browseractivity",
+        ".webactivity"
+    )
+
+    private val EMBEDDED_WEBVIEW_CLASS_HINTS: List<String> = listOf(
+        "android.webkit.webview",
+        "webkit.webview",
+        "chromium.content",
+        "geckoview",
+        "browserlitewebview",
+        "securewebview"
+    )
+
+    private val IN_APP_BROWSER_NODE_ID_HINTS: List<String> = listOf(
+        "iab_toolbar",
+        "iab_header",
+        "iab_url",
+        "iab_webview",
+        "fb_iab",
+        "browser_lite",
+        "browserlite",
+        "in_app_browser",
+        "in_app_browsing",
+        "inappbrowser",
+        "inappbrowsing",
+        "wa_in_app",
+        "webview_url",
+        "webview_toolbar",
+        "webview_header",
+        "webview_title_url",
+        "toolbar_url",
+        "url_text",
+        "open_in_browser",
+        "browser_close_button",
+        "custom_tab_toolbar",
+        "chrome_custom_tab"
     )
 
     private val OAUTH_BANKING_HINTS: List<String> = listOf(
@@ -118,6 +161,26 @@ object InAppBrowserPolicy {
         return BROWSER_ADDRESS_BAR_IDS.any { id -> normalized.contains(id) }
     }
 
+    fun isEmbeddedWebViewClass(className: String?): Boolean {
+        if (className.isNullOrBlank()) return false
+        val normalized = className.trim().lowercase()
+        return EMBEDDED_WEBVIEW_CLASS_HINTS.any { hint -> normalized.contains(hint) }
+    }
+
+    fun isInAppBrowserNodeId(viewIdResourceName: String?): Boolean {
+        if (viewIdResourceName.isNullOrBlank()) return false
+        val normalized = viewIdResourceName.trim().lowercase()
+        return IN_APP_BROWSER_NODE_ID_HINTS.any { hint -> normalized.contains(hint) }
+    }
+
+    fun isExemptPackage(packageName: String, ownPackage: String): Boolean {
+        val pkg = packageName.trim()
+        return pkg.isEmpty() ||
+            pkg == ownPackage ||
+            pkg in PROTECTED_SYSTEM_PACKAGES ||
+            pkg.startsWith("com.android.systemui")
+    }
+
     fun shouldBlockWindow(
         blockAllInAppBrowsers: Boolean,
         packageName: String,
@@ -126,13 +189,23 @@ object InAppBrowserPolicy {
     ): Boolean {
         if (!blockAllInAppBrowsers) return false
         val pkg = packageName.trim()
-        if (pkg.isEmpty() || pkg == ownPackage) return false
-        if (pkg in PROTECTED_SYSTEM_PACKAGES || pkg.startsWith("com.android.systemui")) return false
+        if (isExemptPackage(pkg, ownPackage)) return false
 
         if (pkg in EXTERNAL_WEBVIEW_PACKAGES) return true
 
         val normalizedClass = className.trim().lowercase()
         if (normalizedClass.isEmpty()) return false
-        return IN_APP_BROWSER_CLASS_HINTS.any { hint -> normalizedClass.contains(hint) }
+        return IN_APP_BROWSER_CLASS_HINTS.any { hint -> normalizedClass.contains(hint) } ||
+            isEmbeddedWebViewClass(normalizedClass)
+    }
+
+    fun shouldBlockDetectedBrowserNode(
+        blockAllInAppBrowsers: Boolean,
+        packageName: String,
+        ownPackage: String,
+        detectedBrowserNode: Boolean
+    ): Boolean {
+        if (!blockAllInAppBrowsers || !detectedBrowserNode) return false
+        return !isExemptPackage(packageName, ownPackage)
     }
 }

@@ -50,6 +50,7 @@ object KioskConfigBackup {
             put("buttonStyle", prefs.buttonStyle)
             put("minimalistIconsEnabled", prefs.minimalistIconsEnabled)
             put("appIconOverrides", JSONObject(AppIconPresets.encodeOverrides(prefs.appIconOverrides())))
+            put("folderIconOverrides", JSONObject(AppIconPresets.encodeOverrides(prefs.folderIconOverrides())))
             put("customLockScreenEnabled", prefs.customLockScreenEnabled)
             put("lockTheme", prefs.lockTheme)
             put("lockAccent", prefs.lockAccent)
@@ -161,6 +162,10 @@ object KioskConfigBackup {
         applyBool("minimalistIconsEnabled") { prefs.minimalistIconsEnabled = it }
         obj.optJSONObject("appIconOverrides")?.let { mapObj ->
             prefs.setAppIconOverrides(AppIconPresets.decodeOverrides(mapObj.toString()))
+            count++
+        }
+        obj.optJSONObject("folderIconOverrides")?.let { mapObj ->
+            prefs.setFolderIconOverrides(AppIconPresets.decodeOverrides(mapObj.toString()))
             count++
         }
         if (obj.has("lockTheme")) {

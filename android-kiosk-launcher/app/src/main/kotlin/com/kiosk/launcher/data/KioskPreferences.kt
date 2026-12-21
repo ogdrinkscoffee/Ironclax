@@ -12,6 +12,7 @@ import com.kiosk.launcher.schedule.KioskWindow
 import com.kiosk.launcher.schedule.ScheduleParse
 import java.security.SecureRandom
 import java.util.Calendar
+import java.util.UUID
 
 data class PolicyEvent(val time: Long, val label: String)
 
@@ -288,6 +289,31 @@ class KioskPreferences(context: Context) {
         prefs.edit().remove(KEY_APP_ICON_OVERRIDES).apply()
     }
 
+    fun folderIconOverrides(): Map<String, AppIconPresets.AppIconOverride> =
+        AppIconPresets.decodeOverrides(prefs.getString(KEY_FOLDER_ICON_OVERRIDES, null))
+
+    fun folderIconOverride(folderId: String): AppIconPresets.AppIconOverride? =
+        folderIconOverrides()[folderId]
+
+    fun setFolderIconOverride(folderId: String, override: AppIconPresets.AppIconOverride?) {
+        if (folderId.isBlank()) return
+        val next = folderIconOverrides().toMutableMap()
+        if (override == null) {
+            next.remove(folderId)
+        } else {
+            next[folderId] = override.normalized()
+        }
+        putRaw(KEY_FOLDER_ICON_OVERRIDES, AppIconPresets.encodeOverrides(next))
+    }
+
+    fun setFolderIconOverrides(overrides: Map<String, AppIconPresets.AppIconOverride>) {
+        putRaw(KEY_FOLDER_ICON_OVERRIDES, AppIconPresets.encodeOverrides(overrides))
+    }
+
+    fun clearAllFolderIconOverrides() {
+        prefs.edit().remove(KEY_FOLDER_ICON_OVERRIDES).apply()
+    }
+
     // Toggleable strong UserManager restrictions (Device Owner)
     var disallowSafeBoot: Boolean
         get() = bool(KEY_DISALLOW_SAFE_BOOT, true)
@@ -408,6 +434,8 @@ class KioskPreferences(context: Context) {
             .remove(KEY_PARTNER_COSIGN_HASH)
             .apply()
     }
+
+    fun partnerCoSignHashRaw(): String = prefs.getString(KEY_PARTNER_COSIGN_HASH, "") ?: ""
 
     fun checkPartnerCoSignCode(code: String): Boolean {
         val clean = code.trim()
@@ -1432,6 +1460,7 @@ class KioskPreferences(context: Context) {
         val updated = homeFolders().filter { it.id != folderId }
         saveHomeFolders(updated)
         homeItemsOrder = homeItemsOrder.filter { it != "folder:$folderId" }
+        setFolderIconOverride(folderId, null)
     }
 
     var homeItemsOrder: List<String>
@@ -1534,27 +1563,34 @@ class KioskPreferences(context: Context) {
         prefs.edit().putString(key, encrypted).apply()
     }
 
-    var cloudDeviceId: String
+    // --------------------------------------------------- optional cloud sync
+    val cloudDeviceId: String
         get() {
-            val raw = prefs.getString(KEY_CLOUD_DEVICE_ID, null)
-            if (!raw.isNullOrBlank()) {
-                val decrypted = SecurePrefCipher.decrypt(raw)
-                if (!SecurePrefCipher.isEncrypted(raw)) {
-                    putSecure(KEY_CLOUD_DEVICE_ID, decrypted)
-                }
-                return decrypted
-            }
-            val generated = "android-" + java.util.UUID.randomUUID().toString().replace("-", "").take(16)
-            putSecure(KEY_CLOUD_DEVICE_ID, generated)
+            val existing = prefs.getString(KEY_CLOUD_DEVICE_ID, null).orEmpty()
+            val validExisting = sanitizeCloudDeviceId(existing)
+            if (validExisting != null) return validExisting
+            val generated = "android-" + UUID.randomUUID().toString()
+                .replace(Regex("[^a-zA-Z0-9_-]"), "")
+                .take(24)
+            prefs.edit().putString(KEY_CLOUD_DEVICE_ID, generated).apply()
             return generated
-        }
-        set(value) {
-            putSecure(KEY_CLOUD_DEVICE_ID, value.trim())
         }
 
     var cloudLastSyncedAtMs: Long
-        get() = prefs.getLong(KEY_CLOUD_LAST_SYNCED_AT, 0L)
-        set(value) { prefs.edit().putLong(KEY_CLOUD_LAST_SYNCED_AT, value).apply() }
+        get() = prefs.getLong(KEY_CLOUD_LAST_SYNCED_MS, 0L)
+        set(value) { prefs.edit().putLong(KEY_CLOUD_LAST_SYNCED_MS, value.coerceAtLeast(0L)).apply() }
+
+    var cloudLastPulledAtMs: Long
+        get() = prefs.getLong(KEY_CLOUD_LAST_PULLED_MS, 0L)
+        set(value) { prefs.edit().putLong(KEY_CLOUD_LAST_PULLED_MS, value.coerceAtLeast(0L)).apply() }
+
+    var cloudAccountEmail: String
+        get() = prefs.getString(KEY_CLOUD_ACCOUNT_EMAIL, "") ?: ""
+        set(value) { prefs.edit().putString(KEY_CLOUD_ACCOUNT_EMAIL, value.trim().take(254)).apply() }
+
+    var cloudLastError: String
+        get() = prefs.getString(KEY_CLOUD_LAST_ERROR, "") ?: ""
+        set(value) { prefs.edit().putString(KEY_CLOUD_LAST_ERROR, value.trim().take(240)).apply() }
 
     companion object {
         const val DEFAULT_PIN = "1234"
@@ -1710,11 +1746,10 @@ class KioskPreferences(context: Context) {
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_APP_LOCALE = "app_locale"
         private const val KEY_BUTTON_STYLE = "button_style"
-        private const val KEY_CLOUD_DEVICE_ID = "cloud_device_id"
-        private const val KEY_CLOUD_LAST_SYNCED_AT = "cloud_last_synced_at_ms"
         private const val KEY_MINDFUL_PAUSE_SECONDS = "mindful_pause_seconds_json"
         private const val KEY_MINIMALIST_ICONS = "minimalist_icons_enabled"
         private const val KEY_APP_ICON_OVERRIDES = "app_icon_overrides_json"
+        private const val KEY_FOLDER_ICON_OVERRIDES = "folder_icon_overrides_json"
         private const val KEY_UNKNOWN_SOURCES_LOCKED = "lock_unknown_sources_globally"
         private const val KEY_VPN_DNS_ENABLED = "vpn_dns_enabled"
         private const val KEY_ESSENTIAL_UTILITY_EXEMPTIONS = "essential_utility_exemptions"
@@ -1734,6 +1769,16 @@ class KioskPreferences(context: Context) {
         private const val KEY_V205_RESET_COMPLETED = "v205_emergency_reset_completed"
         private const val KEY_V205_PENDING_UNINSTALL = "v205_pending_uninstall_launch"
         private const val KEY_DAILY_USAGE_HISTORY = "daily_usage_history_json"
+        private const val KEY_CLOUD_DEVICE_ID = "cloud_device_id"
+        private const val KEY_CLOUD_LAST_SYNCED_MS = "cloud_last_synced_ms"
+        private const val KEY_CLOUD_LAST_PULLED_MS = "cloud_last_pulled_ms"
+        private const val KEY_CLOUD_ACCOUNT_EMAIL = "cloud_account_email"
+        private const val KEY_CLOUD_LAST_ERROR = "cloud_last_error"
+
+        fun sanitizeCloudDeviceId(raw: String?): String? {
+            val cleaned = raw?.trim().orEmpty().replace(Regex("[^a-zA-Z0-9_-]"), "-")
+            return if (cleaned.isNotEmpty()) cleaned.take(128) else null
+        }
 
         const val MAX_DAILY_USAGE_HISTORY_DAYS = 14
         const val MAX_DAILY_SCREEN_TIME_SECONDS = 86_400

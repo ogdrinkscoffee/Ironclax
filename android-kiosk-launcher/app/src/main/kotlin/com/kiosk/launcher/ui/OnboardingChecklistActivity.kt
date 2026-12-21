@@ -26,7 +26,6 @@ import com.kiosk.launcher.admin.KioskNetworkPolicy
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.service.KioskDnsVpnService
 import com.kiosk.launcher.service.KioskGuardAccessibilityService
-import com.kiosk.launcher.sync.CloudSyncManager
 
 /**
  * First-launch Welcome + 6-Step real device readiness checklist covering Device Owner
@@ -90,7 +89,6 @@ class OnboardingChecklistActivity : AppCompatActivity() {
         completeButton.setOnClickListener {
             prefs.hasCompletedOnboarding = true
             policy.applyPolicy()
-            CloudSyncManager.scheduleSyncIfSignedIn(this)
             Toast.makeText(this, R.string.checklist_applied_toast, Toast.LENGTH_SHORT).show()
             finish()
         }

@@ -12,7 +12,6 @@ import androidx.work.WorkerParameters
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.service.ScreenLockService
-import com.kiosk.launcher.sync.CloudSyncManager
 import com.kiosk.launcher.ui.KioskLauncherActivity
 import java.util.concurrent.TimeUnit
 
@@ -33,7 +32,7 @@ class KioskHealthWorker(
         runCatching { policy.applyPolicy() }
         runCatching { policy.syncPrivateDnsIfNeeded() }
         runCatching { ScreenLockService.sync(ctx) }
-        runCatching { CloudSyncManager.scheduleSyncIfSignedIn(ctx) }
+        runCatching { com.kiosk.launcher.sync.CloudSyncManager.syncIfSignedInBackground(ctx, "health_worker") }
 
         val action = RecoveryPolicy.decide(
             kioskEnabled = prefs.kioskEnabled,

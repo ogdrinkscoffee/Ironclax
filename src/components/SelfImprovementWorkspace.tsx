@@ -69,7 +69,7 @@ import {
   taskFormSchema,
 } from '../utils/validation';
 import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
-import { CloudDeviceSnapshot } from '../utils/cloudSyncEngine';
+import { LocalDeviceSnapshot } from '../utils/pinHash';
 import { KioskState, createInitialKioskState } from '../utils/kioskEngine';
 import { build7DayUsageAnalytics } from '../utils/usageAnalytics';
 import { DailyUsageAnalyticsChart } from './DailyUsageAnalyticsChart';
@@ -79,7 +79,7 @@ interface SelfImprovementWorkspaceProps {
   isDark?: boolean;
   blockedAttemptsToday?: number;
   localKioskState?: KioskState;
-  remoteDevice?: CloudDeviceSnapshot | null;
+  remoteDevice?: LocalDeviceSnapshot | null;
   devicesLoading?: boolean;
   onOpenPolicySimulator?: () => void;
   onLogCleanDay: () => void;

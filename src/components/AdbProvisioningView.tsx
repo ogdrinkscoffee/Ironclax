@@ -44,14 +44,14 @@ const STEPS: CommandStep[] = [
     id: 'device-owner',
     title: 'Set Device Owner',
     hint: 'Grants enterprise lock-task, DNS pinning, and anti-uninstall authority. Enforcement begins only once Ironclax OS becomes Default Home.',
-    command: 'adb shell dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver',
+    command: 'adb shell dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver',
   },
   {
     id: 'permissions',
     title: 'Grant Usage, Overlay & Accessibility Guard',
     hint: 'Eliminates manual System Settings hunting so short-form feed & keyword urge reset work immediately.',
     command:
-      'adb shell appops set com.kiosk.launcher GET_USAGE_STATS allow && adb shell settings put secure enabled_accessibility_services com.kiosk.launcher/.service.KioskGuardAccessibilityService',
+      'adb shell appops set com.slopstead.ironclax GET_USAGE_STATS allow && adb shell settings put secure enabled_accessibility_services com.slopstead.ironclax/com.kiosk.launcher.service.KioskGuardAccessibilityService',
   },
   {
     id: 'reboot',
@@ -72,7 +72,7 @@ const MATRIX: { requirement: string; implementation: string }[] = [
   },
   {
     requirement: 'Force-Stop & Data-Wipe Tamper Immunity',
-    implementation: 'setUserControlDisabledPackages([com.kiosk.launcher]) locks Force Stop & Clear Data in Settings',
+    implementation: 'setUserControlDisabledPackages([com.slopstead.ironclax]) locks Force Stop & Clear Data in Settings',
   },
   {
     requirement: 'Always-On Local DNS VPN + Private DNS',
@@ -231,7 +231,7 @@ export const AdbProvisioningView: React.FC = () => {
         </h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           {tr('Provision using only your phone (Wireless Debugging + LADB / Shizuku), 1-click browser WebUSB ADB, or the manual PC CLI steps below for')}{' '}
-          <span className="font-mono text-[13px] text-slate-800 dark:text-slate-200">com.kiosk.launcher</span>.
+          <span className="font-mono text-[13px] text-slate-800 dark:text-slate-200">com.slopstead.ironclax</span>.
         </p>
       </div>
 
@@ -251,7 +251,7 @@ export const AdbProvisioningView: React.FC = () => {
         <div className="flex items-center gap-2 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-white/10 dark:bg-black/40">
           <Terminal className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
           <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-[11px] text-slate-800 dark:text-slate-200">
-            dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver
+            dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver
           </code>
           <motion.button
             type="button"
@@ -260,7 +260,7 @@ export const AdbProvisioningView: React.FC = () => {
             onClick={() =>
               void handleCopy(
                 'phone-shell',
-                'dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver'
+                'dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver'
               )
             }
             aria-label={tr('Copy Phone-Only Device Owner shell command')}

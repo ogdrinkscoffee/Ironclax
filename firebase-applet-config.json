@@ -1,12 +1,9 @@
 {
-  "projectId": "golden-pottery-vk4jk",
-  "appId": "1:64908379811:web:9cc391f3e1a10d0a802116",
-  "apiKey": "AIzaSyBHEZjFVQmoXzAMePprnicNZuSK1ahBVc0",
-  "authDomain": "golden-pottery-vk4jk.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426",
-  "storageBucket": "golden-pottery-vk4jk.firebasestorage.app",
-  "messagingSenderId": "64908379811",
-  "measurementId": "",
-  "oAuthClientId": "64908379811-tg0pbcfq7rptd0vlat0uqhb9ifdm4j0q.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "apiKey": "PASTE_IN_CODE_TAB",
+  "authDomain": "ironclaxos.firebaseapp.com",
+  "projectId": "ironclaxos",
+  "storageBucket": "ironclaxos.firebasestorage.app",
+  "messagingSenderId": "948948664666",
+  "appId": "1:948948664666:web:46024aac325b13860fb363",
+  "firestoreDatabaseId": "(default)"
 }

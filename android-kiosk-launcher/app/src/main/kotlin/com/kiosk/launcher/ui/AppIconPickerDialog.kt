@@ -33,8 +33,9 @@ import com.kiosk.launcher.data.LockScreenConfig.LockAccent
 import java.util.Locale
 
 /**
- * Interactive editor for assigning any of the 50 minimalist icon presets, tile style, shape,
- * and optional per-app accent to an app, independent from the automatic minimalist toggle.
+ * Interactive editor for assigning any of the 100 minimalist icon presets, tile style, shape,
+ * and optional per-item accent to an app or folder, independent from the automatic minimalist
+ * toggle.
  */
 object AppIconPickerDialog {
 
@@ -42,6 +43,46 @@ object AppIconPickerDialog {
         context: Context,
         prefs: KioskPreferences,
         entry: AppEntry,
+        onUpdated: () -> Unit
+    ) {
+        showInternal(
+            context = context,
+            prefs = prefs,
+            displayName = entry.label,
+            existing = prefs.appIconOverride(entry.packageName),
+            savedToastRes = R.string.icon_picker_saved_toast,
+            resetToastRes = R.string.icon_picker_reset_toast,
+            onPersist = { override -> prefs.setAppIconOverride(entry.packageName, override) },
+            onUpdated = onUpdated
+        )
+    }
+
+    fun showForFolder(
+        context: Context,
+        prefs: KioskPreferences,
+        folder: KioskPreferences.KioskFolder,
+        onUpdated: () -> Unit
+    ) {
+        showInternal(
+            context = context,
+            prefs = prefs,
+            displayName = folder.name,
+            existing = prefs.folderIconOverride(folder.id),
+            savedToastRes = R.string.icon_picker_folder_saved_toast,
+            resetToastRes = R.string.icon_picker_folder_reset_toast,
+            onPersist = { override -> prefs.setFolderIconOverride(folder.id, override) },
+            onUpdated = onUpdated
+        )
+    }
+
+    private fun showInternal(
+        context: Context,
+        prefs: KioskPreferences,
+        displayName: String,
+        existing: AppIconOverride?,
+        savedToastRes: Int,
+        resetToastRes: Int,
+        onPersist: (AppIconOverride?) -> Unit,
         onUpdated: () -> Unit
     ) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_app_icon_picker, null)
@@ -55,7 +96,6 @@ object AppIconPickerDialog {
         val categoryChips = view.findViewById<ChipGroup>(R.id.pickerCategoryChips)
         val grid = view.findViewById<RecyclerView>(R.id.pickerPresetGrid)
 
-        val existing = prefs.appIconOverride(entry.packageName)
         var selectedPresetId = existing?.presetId ?: 1
         var selectedStyle = existing?.styleMode ?: IconStyleMode.THEME_AUTO
         var selectedShape = existing?.shape ?: IconShape.SQUIRCLE
@@ -64,7 +104,7 @@ object AppIconPickerDialog {
         var searchQuery = ""
 
         val palette = AppearanceController.palette(context, prefs)
-        previewAppName.text = entry.label
+        previewAppName.text = displayName
 
         lateinit var gridAdapter: PresetGridAdapter
 
@@ -77,7 +117,7 @@ object AppIconPickerDialog {
             )
             previewIcon.setImageDrawable(AppIconRenderer.renderOverride(context, prefs, override, context.dp(56)))
             val preset = AppIconPresets.byId(selectedPresetId)
-            previewPresetName.text = "${preset.id}/50 · ${preset.title}"
+            previewPresetName.text = "${preset.id}/${AppIconPresets.PRESETS.size} · ${preset.title}"
         }
 
         fun filterPresets(): List<AppIconPreset> {
@@ -245,13 +285,13 @@ object AppIconPickerDialog {
         updatePreview()
 
         val dialog = MaterialAlertDialogBuilder(context)
-            .setTitle(context.getString(R.string.icon_picker_title_fmt, entry.label))
+            .setTitle(context.getString(R.string.icon_picker_title_fmt, displayName))
             .setView(view)
             .setNegativeButton(R.string.cancel, null)
             .setNeutralButton(R.string.icon_picker_reset) { _, _ ->
-                prefs.setAppIconOverride(entry.packageName, null)
+                onPersist(null)
                 AppIconRenderer.clearCache()
-                Toast.makeText(context, R.string.icon_picker_reset_toast, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resetToastRes, Toast.LENGTH_SHORT).show()
                 onUpdated()
             }
             .setPositiveButton(R.string.icon_picker_apply) { _, _ ->
@@ -261,9 +301,9 @@ object AppIconPickerDialog {
                     shape = selectedShape,
                     customAccentId = selectedAccentId
                 )
-                prefs.setAppIconOverride(entry.packageName, override)
+                onPersist(override)
                 AppIconRenderer.clearCache()
-                Toast.makeText(context, R.string.icon_picker_saved_toast, Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, savedToastRes, Toast.LENGTH_SHORT).show()
                 onUpdated()
             }
             .create()

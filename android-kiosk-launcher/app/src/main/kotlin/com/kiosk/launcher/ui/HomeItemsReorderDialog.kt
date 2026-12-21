@@ -144,7 +144,14 @@ object HomeItemsReorderDialog {
                 }
                 is HomeItem.Folder -> {
                     holder.icon.setImageDrawable(
-                        AppIconRenderer.renderFolderIcon(ctx, prefs, item.entries.size, ctx.dp(36))
+                        AppIconRenderer.renderFolderIcon(
+                            ctx,
+                            prefs,
+                            item.entries.size,
+                            ctx.dp(36),
+                            isLocked = item.folder.isLocked,
+                            folderId = item.folder.id
+                        )
                     )
                     holder.title.text = item.folder.name
                     holder.subtitle.text = ctx.getString(R.string.reorder_folder_count_fmt, item.entries.size)

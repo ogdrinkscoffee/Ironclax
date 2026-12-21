@@ -5,9 +5,9 @@ import {
   AdbDaemonWebUsbDeviceManager,
 } from '@yume-chan/adb-daemon-webusb';
 
-export const IRONCLAX_PACKAGE = 'com.kiosk.launcher';
-export const IRONCLAX_ADMIN_COMPONENT = `${IRONCLAX_PACKAGE}/.admin.KioskDeviceAdminReceiver`;
-export const IRONCLAX_ACCESSIBILITY_COMPONENT = `${IRONCLAX_PACKAGE}/.service.KioskGuardAccessibilityService`;
+export const IRONCLAX_PACKAGE = 'com.slopstead.ironclax';
+export const IRONCLAX_ADMIN_COMPONENT = `${IRONCLAX_PACKAGE}/com.kiosk.launcher.admin.KioskDeviceAdminReceiver`;
+export const IRONCLAX_ACCESSIBILITY_COMPONENT = `${IRONCLAX_PACKAGE}/com.kiosk.launcher.service.KioskGuardAccessibilityService`;
 
 export interface AdbLogEntry {
   id: string;

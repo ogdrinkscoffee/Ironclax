@@ -17,13 +17,12 @@ import com.kiosk.launcher.recovery.KioskWatchdog
 import com.kiosk.launcher.schedule.ScheduleAlarm
 import com.kiosk.launcher.service.KioskDnsVpnService
 import com.kiosk.launcher.service.ScreenLockService
-import com.kiosk.launcher.sync.CloudSyncManager
 import com.kiosk.launcher.ui.AppearanceController
 
 /**
  * Legacy emergency reset helper from v2.0.5.
  * Automatic resets on app updates are disabled starting in v2.0.6 so upgrading
- * preserves all user preferences, kiosk settings, and signed-in cloud state.
+ * preserves all user preferences and kiosk settings.
  */
 object KioskEmergencyResetter {
 
@@ -135,8 +134,7 @@ object KioskEmergencyResetter {
             }
         }
 
-        // 7. Sign out and wipe all local caches, Direct Boot mirror, and prefs
-        runCatching { CloudSyncManager.getInstance(appContext).signOut() }
+        // 7. Wipe all local caches, Direct Boot mirror, and prefs
         KioskUpdateResetter.clearUpdateCaches(appContext)
         prefs.wipeAllData()
         prefs.kioskEnabled = false

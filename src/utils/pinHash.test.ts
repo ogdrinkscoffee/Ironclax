@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createHash } from 'node:crypto';
+import { createInitialKioskState } from './kioskEngine';
+import {
+  buildLocalDeviceSnapshot,
+  generatePinSalt,
+  hashPinWithSalt,
+  verifyAdminPasscodeHash,
+} from './pinHash';
+
+test('salted SHA-256 Admin Password hashing matches Android KioskPreferences format', async () => {
+  const salt = '0123456789abcdef0123456789abcdef';
+  const pin = 'KioskAdmin!2026#SafePassphrase';
+  const computed = await hashPinWithSalt(pin, salt);
+  const expected = createHash('sha256')
+    .update(Buffer.from(salt, 'hex'))
+    .update(pin, 'utf8')
+    .digest('hex');
+
+  assert.equal(computed, expected);
+  assert.equal(computed.length, 64);
+  assert.equal(await verifyAdminPasscodeHash(pin, salt, computed), true);
+  assert.equal(await verifyAdminPasscodeHash('wrong-pass', salt, computed), false);
+  assert.equal(await verifyAdminPasscodeHash('   ', salt, computed), false);
+});
+
+// Vector produced by KioskPreferences.digest(): SHA-256(saltBytes || utf8(pin)).
+test('hashing matches the Android digest byte-for-byte', async () => {
+  assert.equal(
+    await hashPinWithSalt('correct horse 1234', '00112233445566778899aabbccddeeff'),
+    '0362d8277f129f3c7e080dce1a04e3e3fecf61368f2168a046ffb3c7f525439b'
+  );
+  assert.equal(
+    await hashPinWithSalt('KioskAdmin!2026#SafePassphrase', '0123456789abcdef0123456789abcdef'),
+    '3611c14c4c3d86cc0cf13b047e2470c882443567a79b3e25061bfeecd730eef8'
+  );
+  // A colon-separated salt string would produce a different digest; the format must not drift back.
+  assert.notEqual(
+    await hashPinWithSalt('correct horse 1234', '00112233445566778899aabbccddeeff'),
+    createHash('sha256').update('00112233445566778899aabbccddeeff:correct horse 1234').digest('hex')
+  );
+});
+
+test('non-hex salts are rejected instead of hashed into an unverifiable value', async () => {
+  assert.equal(await verifyAdminPasscodeHash('1234', 'not-hex', 'a'.repeat(64)), false);
+});
+
+test('supports default 1234 and 50-character alphanumeric/symbol Admin Passwords', async () => {
+  const saltDefault = generatePinSalt();
+  const hashDefault = await hashPinWithSalt('1234', saltDefault);
+  assert.equal(await verifyAdminPasscodeHash('1234', saltDefault, hashDefault), true);
+
+  const fiftyCharPin = 'K!o$k#2026_LongPassphrase_Verification_50Chars_01!';
+  assert.equal(fiftyCharPin.length, 50);
+  const saltLong = generatePinSalt();
+  const hashLong = await hashPinWithSalt(fiftyCharPin, saltLong);
+  assert.equal(await verifyAdminPasscodeHash(fiftyCharPin, saltLong, hashLong), true);
+  assert.equal(await verifyAdminPasscodeHash(`${fiftyCharPin}x`, saltLong, hashLong), false);
+});
+
+test('buildLocalDeviceSnapshot excludes plaintext adminPin and bounds numeric metrics', async () => {
+  const state = createInitialKioskState();
+  state.adminPin = 'MySecret50CharPass!@#';
+  state.panicLockUntilMs = Date.now() + 15 * 60_000;
+  state.panicCount = 2;
+
+  const salt = generatePinSalt();
+  const hash = await hashPinWithSalt(state.adminPin, salt);
+
+  const payload = buildLocalDeviceSnapshot({
+    state,
+    deviceId: 'web-simulator-1',
+    platform: 'web_simulator',
+    adminPinSalt: salt,
+    adminPinHash: hash,
+    source: 'web_simulator',
+  });
+
+  assert.equal('adminPin' in (payload as unknown as Record<string, unknown>), false);
+  assert.equal(payload.adminPinSalt, salt);
+  assert.equal(payload.adminPinHash, hash);
+  assert.equal(payload.deviceId, 'web-simulator-1');
+  assert.equal(payload.panicCount, 2);
+});

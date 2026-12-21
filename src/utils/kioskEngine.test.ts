@@ -638,7 +638,7 @@ test('blockPasswordClipboard and blockAllInAppBrowsers default to false and enfo
   assert.equal(slackBlocked.allowed, false);
   assert.ok(slackBlocked.reason.includes('Disable All In-App Browsers is active'));
 
-  const ownAllowed = testInAppBrowserAccess(state, 'com.kiosk.launcher', '09:20:02');
+  const ownAllowed = testInAppBrowserAccess(state, 'com.slopstead.ironclax', '09:20:02');
   assert.equal(ownAllowed.allowed, true);
 
   // Toggling blockPasswordClipboard updates hardwareLocks state cleanly
@@ -716,7 +716,7 @@ test('Accountability Ally records uninstall, panic, and tamper alerts and format
   assert.equal(state.allyConfig.name, 'Sam');
 
   // Unauthorized uninstall attempt logs an Ally alert
-  state = attemptUninstallApp(state, 'com.kiosk.launcher', '11:00:00', nowMs);
+  state = attemptUninstallApp(state, 'com.slopstead.ironclax', '11:00:00', nowMs);
   assert.equal(state.allyAlertLog[0]?.category, 'uninstall');
   assert.equal(state.allyAlertLog[0]?.severity, 'high');
 

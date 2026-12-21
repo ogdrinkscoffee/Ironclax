@@ -4,9 +4,9 @@ import {
   AlertTriangle,
   Check,
   Cloud,
+  Home,
   Languages,
   LogOut,
-  MailCheck,
   Menu,
   Moon,
   QrCode,
@@ -19,7 +19,9 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
-import { User } from '../firebase';
+import type { User } from 'firebase/auth';
+import type { CloudSyncStatus } from '../features/cloud-sync/model/useCloudSync';
+import type { CloudDeviceDocument } from '../utils/cloudSyncEngine';
 import { APK_META, APK_META_VARS } from '../generated/apkMeta';
 import { Locale } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
@@ -39,7 +41,6 @@ import {
 import { PcRemoteWorkspace } from './PcRemoteWorkspace';
 import { PolicyInspectorPanel } from './PolicyInspectorPanel';
 import { SelfImprovementWorkspace } from './SelfImprovementWorkspace';
-import { CloudDeviceSnapshot } from '../utils/cloudSyncEngine';
 import {
   AllyConfig,
   BlockerShieldToggleKey,
@@ -65,39 +66,31 @@ import {
 export type DashboardSection = 'status' | 'growth' | 'policy' | 'adb';
 
 interface SignedInDashboardProps {
-  user: User;
   activeSection: DashboardSection;
   onSelectSection: (section: DashboardSection) => void;
+  onOpenOverview: () => void;
   isDark: boolean;
   onToggleTheme: () => void;
-  authBusy: boolean;
-  authError: string | null;
-  isOnline: boolean;
-  cloudConnected: boolean;
-  syncBusy: boolean;
-  devicesLoading: boolean;
-  lastSyncedAt: string | null;
-  pendingOfflineSync: boolean;
-  syncError: string | null;
-  syncedDevices: CloudDeviceSnapshot[];
-  hasMoreDevices: boolean;
-  loadingMoreDevices: boolean;
-  selectedDeviceId: string;
-  remoteDevice: CloudDeviceSnapshot | null;
   localKioskState: KioskState;
   selfImprovement: SelfImprovementState;
-  onSelectDeviceId: (deviceId: string) => void;
-  onLoadMoreDevices: () => void;
-  onRetrySync: () => void;
-  onSignOut: () => Promise<void>;
-  onDeleteAccount: () => Promise<{ ok: boolean; error?: string }>;
-  onResendVerification: () => Promise<boolean>;
-  onRefreshVerification: () => Promise<boolean>;
-  onSyncNow: () => Promise<void>;
-  onRemoteUpdateSettings: (
+  onLocalUpdateSettings: (
     updater: (current: KioskState) => KioskState,
     options?: { clearPinLockout?: boolean; newPlainPin?: string }
   ) => Promise<{ ok: boolean; error?: string }>;
+  onResetLocalWorkspace: () => void;
+  authUser?: User | null;
+  isFirebaseConfigured?: boolean;
+  cloudSyncStatus?: CloudSyncStatus;
+  cloudDevices?: CloudDeviceDocument[];
+  devicesLoading?: boolean;
+  selectedDevice?: CloudDeviceDocument | null;
+  onSelectDevice?: (deviceId: string) => void;
+  lastSyncedAtMs?: number | null;
+  syncError?: string | null;
+  onOpenAuth?: () => void;
+  onSignOut?: () => Promise<void>;
+  onSyncNow?: () => Promise<void>;
+  onWipeCloudData?: () => Promise<void>;
   onToggleDeviceOwner: () => { ok: boolean; error?: string; pending?: boolean };
   onApplyProtectionProfile: (profileId: ProtectionProfileId) => void;
   onSetCoolOffDelay: (minutes: CoolOffDelayMinutes) => { ok: boolean; error?: string };
@@ -162,36 +155,27 @@ interface SignedInDashboardProps {
 
 export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
   const {
-    user,
     activeSection,
     onSelectSection,
+    onOpenOverview,
     isDark,
     onToggleTheme,
-    authBusy,
-    authError,
-    isOnline,
-    cloudConnected,
-    syncBusy,
-    devicesLoading,
-    lastSyncedAt,
-    pendingOfflineSync,
-    syncError,
-    syncedDevices,
-    hasMoreDevices,
-    loadingMoreDevices,
-    selectedDeviceId,
-    remoteDevice,
     localKioskState,
     selfImprovement,
-    onSelectDeviceId,
-    onLoadMoreDevices,
-    onRetrySync,
+    onLocalUpdateSettings,
+    onResetLocalWorkspace,
+    authUser = null,
+    isFirebaseConfigured = false,
+    cloudSyncStatus = 'offline_local',
+    cloudDevices = [],
+    devicesLoading = false,
+    selectedDevice = null,
+    onSelectDevice,
+    syncError = null,
+    onOpenAuth,
     onSignOut,
-    onResendVerification,
-    onRefreshVerification,
     onSyncNow,
-    onDeleteAccount,
-    onRemoteUpdateSettings,
+    onWipeCloudData,
     onToggleHabitToday,
     onLogCleanDay,
     onLogUrgeVictory,
@@ -202,24 +186,17 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const langMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileHeaderRef = useRef<HTMLElement | null>(null);
-  const deleteDialogRef = useRef<HTMLDivElement | null>(null);
+  const resetDialogRef = useRef<HTMLDivElement | null>(null);
   const [appIconError, setAppIconError] = useState(false);
-  const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
-  const [verifyBusy, setVerifyBusy] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [wipeCloudToo, setWipeCloudToo] = useState(false);
 
-  const closeDeleteModal = useCallback(() => {
-    if (deleteBusy) return;
-    setDeleteModalOpen(false);
-    setDeleteConfirmText('');
-    setDeleteError(null);
-  }, [deleteBusy]);
+  const closeResetModal = useCallback(() => {
+    setResetModalOpen(false);
+  }, []);
 
-  useDialogFocusTrap(deleteModalOpen, deleteDialogRef, closeDeleteModal);
+  useDialogFocusTrap(resetModalOpen, resetDialogRef, closeResetModal);
 
   useEffect(() => {
     if (!langMenuOpen) return;
@@ -263,7 +240,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
     shortLabel: string;
     Icon: typeof Smartphone;
   }[] = [
-    { id: 'status', label: tr('Phone Status'), shortLabel: tr('Status'), Icon: Smartphone },
+    { id: 'status', label: tr('Device Status'), shortLabel: tr('Status'), Icon: Smartphone },
     { id: 'growth', label: tr('Growth & Notes'), shortLabel: tr('Growth'), Icon: TrendingUp },
     { id: 'policy', label: tr('Policy Simulator'), shortLabel: tr('Policy'), Icon: ShieldCheck },
     { id: 'adb', label: tr('ADB Setup'), shortLabel: tr('ADB'), Icon: Terminal },
@@ -276,45 +253,13 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
     setMobileNavOpen(false);
   };
 
-  const handleResend = async () => {
-    setVerifyBusy(true);
-    setVerifyFeedback(null);
-    const ok = await onResendVerification();
-    setVerifyBusy(false);
-    if (ok) {
-      setVerifyFeedback(tr('Verification email sent. Check your inbox and spam folder.'));
+  const handleConfirmResetData = async () => {
+    if (wipeCloudToo && authUser && onWipeCloudData) {
+      await onWipeCloudData();
     }
-  };
-
-  const handleRefreshVerified = async () => {
-    setVerifyBusy(true);
-    setVerifyFeedback(null);
-    const verified = await onRefreshVerification();
-    setVerifyBusy(false);
-    if (!verified) {
-      setVerifyFeedback(
-        tr('Still waiting for email verification. Click the link in your inbox, then refresh again.')
-      );
-    }
-  };
-
-  const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (deleteBusy) return;
-    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') {
-      setDeleteError(tr('Type DELETE in the confirmation box to proceed.'));
-      return;
-    }
-    setDeleteBusy(true);
-    setDeleteError(null);
-    const result = await onDeleteAccount();
-    setDeleteBusy(false);
-    if (result.ok) {
-      setDeleteModalOpen(false);
-      setDeleteConfirmText('');
-    } else {
-      setDeleteError(result.error ?? tr('Failed to delete account.'));
-    }
+    onResetLocalWorkspace();
+    setWipeCloudToo(false);
+    setResetModalOpen(false);
   };
 
   return (
@@ -356,7 +301,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
             <button
               type="button"
               data-no-keycap
-              onClick={() => handleSelectNav('status')}
+              onClick={onOpenOverview}
               className="font-display group inline-flex shrink items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-slate-900 sm:gap-2.5 sm:text-base dark:text-white min-w-0"
             >
               {!appIconError ? (
@@ -388,27 +333,11 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <div className="hidden items-center gap-1.5 text-xs text-slate-600 md:inline-flex dark:text-slate-300">
-              <Cloud
-                className={`h-3.5 w-3.5 shrink-0 ${
-                  !user.emailVerified
-                    ? 'text-amber-500'
-                    : cloudConnected
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-slate-400'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="max-w-[180px] truncate font-medium">{user.email}</span>
-            </div>
-
-            {/* Quick-Settings Menu (Appearance, Language, Low Battery Mode, Button Style) */}
             <QuickSettingsMenu
               isDark={isDark}
               onToggleTheme={onToggleTheme}
             />
 
-            {/* Tablet & Desktop Dedicated Toggles */}
             <div className="relative hidden sm:block" ref={langMenuRef}>
               <button
                 type="button"
@@ -487,6 +416,40 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               )}
             </button>
 
+            {onOpenAuth && (
+              <button
+                type="button"
+                data-testid="dashboard-auth-button"
+                onClick={() => {
+                  if (authUser) {
+                    void onSyncNow?.();
+                  } else {
+                    onOpenAuth();
+                  }
+                }}
+                title={authUser ? tr('Sync Cloud Workspace') : tr('Sign In for Cloud Sync')}
+                className="btn-quiet inline-flex min-h-9 px-2.5 sm:min-h-10 sm:px-3 items-center gap-1.5 text-xs"
+              >
+                <Cloud
+                  className={`h-4 w-4 shrink-0 ${
+                    cloudSyncStatus === 'synced'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : cloudSyncStatus === 'error'
+                      ? 'text-red-600 dark:text-red-400'
+                      : 'text-sky-600 dark:text-sky-400'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="hidden md:inline">
+                  {authUser
+                    ? cloudSyncStatus === 'syncing'
+                      ? tr('Syncing...')
+                      : tr('Synced')
+                    : tr('Sign In')}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setQrModalOpen(true)}
@@ -511,15 +474,14 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
 
             <button
               type="button"
-              data-testid="header-signout-button"
-              disabled={authBusy}
-              aria-label={tr('Sign Out')}
-              title={tr('Sign Out')}
-              onClick={() => void onSignOut()}
+              data-testid="header-overview-button"
+              aria-label={tr('Overview')}
+              title={tr('Overview')}
+              onClick={onOpenOverview}
               className="btn-quiet min-h-9 px-2 sm:min-h-10 sm:px-3 whitespace-nowrap text-xs sm:text-[13px] text-slate-700 dark:text-slate-200"
             >
-              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{tr('Sign Out')}</span>
+              <Home className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{tr('Overview')}</span>
             </button>
           </div>
         </div>
@@ -563,36 +525,57 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                 <div className="surface-muted space-y-2 p-3.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-slate-900 dark:text-white">
-                      {user.displayName || tr('Signed-In Account')}
+                      {authUser
+                        ? authUser.displayName || authUser.email || tr('Cloud Account')
+                        : tr('Local Browser Console')}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                      <Cloud
-                        className={`h-3.5 w-3.5 shrink-0 ${
-                          !user.emailVerified
-                            ? 'text-amber-500'
-                            : cloudConnected
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-slate-400'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span>{tr('Account & Sync Status')}</span>
+                    <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                      {authUser
+                        ? cloudSyncStatus === 'offline_paused'
+                          ? tr('Offline Fallback')
+                          : tr('Cloud Synced')
+                        : tr('Offline Ready')}
                     </span>
-                  </div>
-                  <div className="truncate font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                    {user.email}
-                  </div>
-                  <div className="border-t border-slate-200/80 pt-2 text-[11px] text-slate-600 tabular-nums dark:border-white/10 dark:text-slate-400">
-                    {remoteDevice
-                      ? `${remoteDevice.deviceLabel} · ${
-                          remoteDevice.platform === 'android' ? tr('Android APK') : tr('Web Console')
-                        }`
-                      : tr('No synced Android phone yet')}
-                    {lastSyncedAt ? ` · ${tr('Last synced {t}', { t: lastSyncedAt })}` : ''}
                   </div>
                   <div className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
                     {tr('Published APK: v{v} · {s} MB', { v: APK_META.version, s: APK_META.sizeMb })}
                   </div>
+                  {onOpenAuth && (
+                    <div className="flex gap-2 pt-1">
+                      {authUser ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void onSyncNow?.()}
+                            className="btn-quiet min-h-9 flex-1 text-xs"
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{tr('Sync Now')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void onSignOut?.()}
+                            className="btn-quiet min-h-9 px-3 text-xs"
+                          >
+                            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{tr('Sign Out')}</span>
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileNavOpen(false);
+                            onOpenAuth();
+                          }}
+                          className="btn-primary min-h-9 w-full text-xs"
+                        >
+                          <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{tr('Sign In for Cloud Sync')}</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 sm:hidden">
@@ -610,15 +593,15 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
 
                 <button
                   type="button"
-                  data-testid="mobile-delete-account-button"
+                  data-testid="mobile-reset-data-button"
                   onClick={() => {
                     setMobileNavOpen(false);
-                    setDeleteModalOpen(true);
+                    setResetModalOpen(true);
                   }}
                   className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/70 px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100/80 dark:border-red-900/60 dark:bg-red-950/35 dark:text-red-300 dark:hover:bg-red-950/60"
                 >
                   <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{tr('Delete Account & Cloud Data')}</span>
+                  <span>{tr('Reset Local Data')}</span>
                 </button>
               </div>
             </motion.div>
@@ -654,29 +637,98 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               })}
             </nav>
 
-            <div className="surface space-y-2.5 p-4 text-xs">
+            <div className="surface space-y-3 p-4 text-xs">
               <div className="min-w-0">
                 <div className="truncate font-semibold text-slate-900 dark:text-white">
-                  {user.displayName || tr('Signed-In Account')}
+                  {authUser
+                    ? authUser.displayName || authUser.email || tr('Cloud Account')
+                    : tr('Local Browser Console')}
                 </div>
-                <div className="truncate font-mono text-[11px] text-slate-600 dark:text-slate-400">
-                  {user.email}
+                <div
+                  className={`text-[11px] font-medium ${
+                    cloudSyncStatus === 'error'
+                      ? 'text-red-700 dark:text-red-400'
+                      : cloudSyncStatus === 'offline_paused'
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-emerald-700 dark:text-emerald-400'
+                  }`}
+                >
+                  {authUser
+                    ? cloudSyncStatus === 'syncing'
+                      ? tr('Syncing with ironclaxos...')
+                      : cloudSyncStatus === 'offline_paused'
+                      ? tr('Offline · Local Fallback Active')
+                      : cloudSyncStatus === 'error'
+                      ? tr('Sync paused · Check rules/config')
+                      : tr('Synced · ironclaxos')
+                    : isFirebaseConfigured
+                    ? tr('Local Only · Sign in to sync')
+                    : tr('Local Only · Offline Safe')}
                 </div>
               </div>
-              <div className="border-t border-slate-200/80 pt-2.5 text-[11px] text-slate-600 tabular-nums dark:border-white/10 dark:text-slate-400">
-                {remoteDevice
-                  ? `${remoteDevice.deviceLabel} · ${
-                      remoteDevice.platform === 'android' ? tr('Android APK') : tr('Web Console')
-                    }`
-                  : tr('No synced Android phone yet')}
-              </div>
-              {lastSyncedAt && (
-                <div className="font-mono text-[11px] text-slate-600 tabular-nums dark:text-slate-400">
-                  {tr('Last synced {t}', { t: lastSyncedAt })}
+
+              {syncError && (
+                <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                  {syncError}
+                </p>
+              )}
+
+              {authUser && cloudDevices.length > 0 && onSelectDevice && (
+                <div className="space-y-1 border-t border-slate-200/80 pt-2.5 dark:border-white/10">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                    {tr('Synced Device')}
+                  </label>
+                  <select
+                    value={selectedDevice?.deviceId ?? ''}
+                    onChange={(e) => onSelectDevice(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white"
+                  >
+                    {cloudDevices.map((d) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.deviceLabel} ({d.platform === 'android' ? 'Android' : 'Web'})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
+
+              {onOpenAuth && (
+                <div className="border-t border-slate-200/80 pt-2.5 dark:border-white/10">
+                  {authUser ? (
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void onSyncNow?.()}
+                        className="btn-quiet min-h-8 flex-1 text-[11px]"
+                      >
+                        <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                        <span>{tr('Sync')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void onSignOut?.()}
+                        className="btn-quiet min-h-8 px-2.5 text-[11px]"
+                        title={tr('Sign Out')}
+                      >
+                        <LogOut className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="sidebar-auth-button"
+                      onClick={onOpenAuth}
+                      className="btn-primary min-h-9 w-full text-[11px]"
+                    >
+                      <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{tr('Sign In / Cloud Sync')}</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
               <div
-                className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400"
+                className="border-t border-slate-200/80 pt-2.5 font-mono text-[11px] text-slate-500 tabular-nums dark:border-white/10 dark:text-slate-400"
                 data-testid="sidebar-apk-version"
               >
                 {tr('Published APK: v{v} · {s} MB', { v: APK_META.version, s: APK_META.sizeMb })}
@@ -684,12 +736,12 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               <div className="border-t border-slate-200/80 pt-2.5 dark:border-white/10">
                 <button
                   type="button"
-                  data-testid="sidebar-delete-account-button"
-                  onClick={() => setDeleteModalOpen(true)}
+                  data-testid="sidebar-reset-data-button"
+                  onClick={() => setResetModalOpen(true)}
                   className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50/70 px-2.5 text-[11px] font-semibold text-red-700 transition-colors hover:bg-red-100/80 dark:border-red-900/60 dark:bg-red-950/35 dark:text-red-300 dark:hover:bg-red-950/60"
                 >
                   <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{tr('Delete Account & Data')}</span>
+                  <span>{tr('Reset Local Data')}</span>
                 </button>
               </div>
             </div>
@@ -724,96 +776,21 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
             })}
           </nav>
 
-          {!user.emailVerified && (
-            <RevealSection
-              onMount
-              testId="email-verification-banner"
-              ariaLabel={tr('Email verification status')}
-              className="surface flex flex-col gap-4 border-amber-300/80 bg-amber-50/90 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-500/10"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <MailCheck
-                  className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0 space-y-1">
-                  <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">
-                    {tr('Verify your email to activate cloud sync')}
-                  </p>
-                  <p className="break-words text-xs leading-relaxed text-amber-900/90 dark:text-amber-200/85">
-                    {tr(
-                      'We sent a verification link to {email}. Open the link in your inbox, then click Refresh Status to connect your phone.',
-                      { email: user.email ?? '' }
-                    )}
-                  </p>
-                  {verifyFeedback && (
-                    <p className="text-xs font-medium text-amber-950 dark:text-amber-200">
-                      {verifyFeedback}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-                <button
-                  type="button"
-                  disabled={verifyBusy}
-                  onClick={() => void handleResend()}
-                  className="btn-quiet min-h-10 w-full whitespace-nowrap text-xs disabled:opacity-50 sm:w-auto"
-                >
-                  <span>{tr('Resend Verification Email')}</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="refresh-verification-button"
-                  disabled={verifyBusy}
-                  onClick={() => void handleRefreshVerified()}
-                  className="btn-primary min-h-10 w-full whitespace-nowrap text-xs disabled:opacity-50 sm:w-auto"
-                >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${verifyBusy ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>{tr("I've Verified — Refresh")}</span>
-                </button>
-              </div>
-            </RevealSection>
-          )}
-
           <ErrorBoundary
             resetKey={activeSection}
             sectionName={activeNav.label}
-            onReset={onRetrySync}
+            onReset={() => onSelectSection('status')}
           >
             <AnimatePresence mode="wait" initial={false}>
               <MotionWorkspacePanel key={activeSection}>
                 {activeSection === 'status' && (
                   <PcRemoteWorkspace
-                    user={user}
                     isDark={isDark}
-                    authLoading={false}
-                    authError={authError}
-                    isOnline={isOnline}
-                    cloudConnected={cloudConnected}
-                    syncBusy={syncBusy}
-                    devicesLoading={devicesLoading}
-                    lastSyncedAt={lastSyncedAt}
-                    pendingOfflineSync={pendingOfflineSync}
-                    syncError={syncError}
-                    syncedDevices={syncedDevices}
-                    hasMoreDevices={hasMoreDevices}
-                    loadingMoreDevices={loadingMoreDevices}
-                    selectedDeviceId={selectedDeviceId}
-                    remoteDevice={remoteDevice}
                     localKioskState={localKioskState}
                     selfImprovement={selfImprovement}
-                    onSelectDeviceId={onSelectDeviceId}
-                    onLoadMoreDevices={onLoadMoreDevices}
-                    onRetrySync={onRetrySync}
-                    onSignInGoogle={async () => false}
-                    onSignOutGoogle={onSignOut}
-                    onSyncNow={onSyncNow}
-                    onRemoteUpdateSettings={onRemoteUpdateSettings}
+                    remoteDevice={selectedDevice}
+                    devicesLoading={devicesLoading}
+                    onLocalUpdateSettings={onLocalUpdateSettings}
                     onToggleHabitToday={onToggleHabitToday}
                     onLogCleanDay={onLogCleanDay}
                     onLogUrgeVictory={onLogUrgeVictory}
@@ -828,7 +805,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     isDark={isDark}
                     blockedAttemptsToday={localKioskState.blockedAttemptsToday ?? 0}
                     localKioskState={localKioskState}
-                    remoteDevice={remoteDevice}
+                    remoteDevice={selectedDevice}
                     devicesLoading={devicesLoading}
                     onOpenPolicySimulator={() => onSelectSection('policy')}
                     onLogCleanDay={onLogCleanDay}
@@ -919,29 +896,28 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
       <DeviceQrModal
         open={qrModalOpen}
         onClose={() => setQrModalOpen(false)}
-        selectedDevice={remoteDevice || syncedDevices.find((d) => d.deviceId === selectedDeviceId) || null}
-        userUid={user.uid}
+        selectedDevice={selectedDevice}
       />
 
       <AnimatePresence>
-        {deleteModalOpen && (
+        {resetModalOpen && (
           <motion.div
-            key="delete-account-backdrop"
+            key="reset-local-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16, ease: EASE_SETTLE }}
-            onClick={closeDeleteModal}
+            onClick={closeResetModal}
             role="presentation"
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
           >
             <motion.div
-              ref={deleteDialogRef}
+              ref={resetDialogRef}
               tabIndex={-1}
               role="dialog"
               aria-modal="true"
-              aria-labelledby="delete-account-heading"
-              data-testid="delete-account-modal"
+              aria-labelledby="reset-local-heading"
+              data-testid="reset-local-modal"
               initial={{ opacity: 0, scale: 0.96, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
@@ -956,22 +932,21 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                   </span>
                   <div>
                     <h2
-                      id="delete-account-heading"
+                      id="reset-local-heading"
                       className="font-display text-base font-bold text-slate-900 dark:text-white"
                     >
-                      {tr('Delete account & cloud data')}
+                      {tr('Reset local browser data?')}
                     </h2>
                     <p className="text-xs text-slate-600 dark:text-slate-400">
-                      {tr('This action permanently erases your synced data.')}
+                      {tr('Clears local simulator rules, habits, notes, and PIN salt.')}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  disabled={deleteBusy}
-                  onClick={closeDeleteModal}
+                  onClick={closeResetModal}
                   aria-label={tr('Close dialog')}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/[0.08]"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.08]"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -979,61 +954,40 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
 
               <p className="mt-4 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
                 {tr(
-                  'Your Firebase user profile, paired device snapshots, Focus & Growth history, and local browser state will be permanently deleted. Local Android kiosk rules on your phone remain offline until uninstalled.'
+                  'All simulated kiosk policies, Focus & Growth history, and local notebooks in this browser will be reset to defaults. Rules running on your Android phone remain offline and untouched.'
                 )}
               </p>
 
-              <form onSubmit={(e) => void handleConfirmDeleteAccount(e)} className="mt-4 space-y-3">
-                <div>
-                  <label
-                    htmlFor="delete-confirm-input"
-                    className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                  >
-                    {tr('Type DELETE to confirm')}
-                  </label>
+              {authUser && onWipeCloudData && (
+                <label className="mt-3 flex items-center gap-2 rounded-xl border border-red-200/80 bg-red-50/60 p-3 text-xs text-red-900 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-200">
                   <input
-                    id="delete-confirm-input"
-                    type="text"
-                    autoComplete="off"
-                    value={deleteConfirmText}
-                    onChange={(e) => {
-                      setDeleteConfirmText(e.target.value);
-                      setDeleteError(null);
-                    }}
-                    placeholder="DELETE"
-                    className="mt-1.5 h-10 w-full rounded-xl border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:outline-2 focus:outline-red-600 dark:border-white/15 dark:bg-slate-950 dark:text-white"
+                    type="checkbox"
+                    checked={wipeCloudToo}
+                    onChange={(e) => setWipeCloudToo(e.target.checked)}
+                    className="h-4 w-4 rounded border-red-300 text-red-600 focus:ring-red-500"
                   />
-                </div>
+                  <span>{tr('Also delete my synced Cloud Firestore documents in ironclaxos')}</span>
+                </label>
+              )}
 
-                {deleteError && (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-900 dark:border-red-900/60 dark:bg-red-950/60 dark:text-red-200"
-                  >
-                    {deleteError}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    disabled={deleteBusy}
-                    onClick={closeDeleteModal}
-                    className="btn-quiet min-h-10 px-4 text-xs"
-                  >
-                    {tr('Cancel')}
-                  </button>
-                  <button
-                    type="submit"
-                    data-testid="confirm-delete-account-button"
-                    disabled={deleteBusy || deleteConfirmText.trim().toUpperCase() !== 'DELETE'}
-                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{deleteBusy ? tr('Deleting...') : tr('Permanently Delete')}</span>
-                  </button>
-                </div>
-              </form>
+              <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeResetModal}
+                  className="btn-quiet min-h-10 px-4 text-xs"
+                >
+                  {tr('Cancel')}
+                </button>
+                <button
+                  type="button"
+                  data-testid="confirm-reset-local-button"
+                  onClick={handleConfirmResetData}
+                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{tr('Reset Data')}</span>
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}

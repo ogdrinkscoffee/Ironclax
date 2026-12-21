@@ -30,7 +30,7 @@ Canonical visual, interaction, accessibility, and platform invariants for **Iron
 
 - **Navigation Bar Preserved:** Android never hides system navigation bars because under Lock Task mode that bar provides the SystemUI Home affordance (`LOCK_TASK_FEATURE_HOME` is always kept enabled; `LOCK_TASK_FEATURE_NONE` is never used).
 - **Single-Tap Accessibility (`WCAG 2.5.7`):** Drag-and-drop grid reordering on Android (`ItemTouchHelper`) is paired with both a one-tap `Reorder` dialog (`HomeItemsReorderDialog` via the Home apps header and Admin -> Home Layout) and TalkBack custom accessibility actions (`Move earlier` / `Move later`).
-- **Keyboard Focus & Escape (`Web Modals`):** All modal dialogs (`AuthModal`, `DeviceQrModal`, `LegalFooter` Privacy/Terms modal, and Account Deletion confirmation dialog) trap `Tab` / `Shift+Tab` inside the active dialog, close on `Escape`, and restore focus to the triggering element on close.
+- **Keyboard Focus & Escape (`Web Modals`):** All modal dialogs (`DeviceQrModal`, `LegalFooter` Privacy/Terms modal, and Reset Local Data confirmation dialog) trap `Tab` / `Shift+Tab` inside the active dialog, close on `Escape`, and restore focus to the triggering element on close.
 
 ---
 
@@ -43,7 +43,7 @@ Canonical visual, interaction, accessibility, and platform invariants for **Iron
 
 ## 6. Legal & AI Transparency Disclosures
 
-- **Privacy & Terms (`LegalFooter` & Android Admin):** Documents local-first operation, Firebase Auth & Firestore sync, Cloudflare Turnstile bot checks, Gemini Daily Prompt context boundaries, and self-service cloud/account purge available directly on web and in-app on Android.
+- **Privacy & Terms (`LegalFooter` & Android Admin):** Documents 100% local-first operation, Cloudflare Turnstile bot checks, Gemini Daily Prompt context boundaries, and self-service local workspace/data reset available directly on web and in-app on Android.
 - **EU AI Act Art. 50 Labeling (`RichNotesEditor`):** Gemini-suggested Daily Prompts render an explicit `AI-generated` badge and expandable transparency disclosure explaining that only aggregated streak, habit percentage, goal titles, and recent note titles are sent on request.
 
 ---
@@ -60,7 +60,15 @@ Canonical visual, interaction, accessibility, and platform invariants for **Iron
 
 ## 8. Android Keystore AES-256-GCM & Mindful Launch Friction
 
-- **Hardware-Backed Keystore Encryption (`SecurePrefCipher`):** Sensitive local tokens and identifiers (such as `cloudDeviceId`) are encrypted at rest with AES-256-GCM using keys stored in the Android Keystore (`AndroidKeyStore`), with seamless transparent backward-compatible migration for legacy plaintext records.
-- **Byte-for-Byte SHA-256 Cloud Parity (`PinHash`):** Salted admin passcode hashes remain pure hex-encoded SHA-256 digests identical between Android and the web console (`cloudSyncEngine.ts`).
+- **Hardware-Backed Keystore Encryption (`SecurePrefCipher`):** Sensitive local values and preferences are encrypted at rest with AES-256-GCM using keys stored in the Android Keystore (`AndroidKeyStore`), with seamless transparent backward-compatible migration for legacy plaintext records.
+- **Byte-for-Byte SHA-256 PIN Parity (`PinHash`):** Salted admin passcode hashes remain pure hex-encoded SHA-256 digests identical between Android and the web console (`src/utils/pinHash.ts`).
 - **Mindful Launch Pause (`MindfulLaunchPauseDialog`):** Allowed apps can optionally be configured in Admin Settings with an intentional 5s, 10s, or 15s pause before opening (`MindfulPausePolicy`). The dialog surfaces the user's personal recovery intention (`whyIStarted`), accompanied by mono countdown and tick haptics, preventing habituated reflex opening across both the home grid and lock screen quick dock.
-- **In-App Account & Data Deletion:** Android Admin includes a dedicated, self-service account deletion flow that purges all associated Firestore device and growth documents before deleting the Firebase Auth user record, cleanly handling re-authentication prompts without leaking raw errors.
+
+---
+
+## 9. Optional Client-Side Firebase Auth & Cloud Firestore Sync (`ironclaxos`)
+
+- **Local-First Offline Fallback:** Both the Web Console (`src/firebase.ts`) and Android launcher (`CloudSyncManager.kt`) run 100% offline with local storage / `SharedPreferences` whenever Firebase keys are unconfigured, signed out, or offline. No `firebase-admin` server dependency is used.
+- **Database Target & Ownership Security:** Client SDKs bind explicitly to project `ironclaxos` and its `(default)` Firestore database (`firebase-applet-config.json` on Web, `res/values/cloud_config.xml` on Android). Strict `firestore.rules` enforce `request.auth.uid == userId`, parent `/users/{userId}` document existence (`hasValidParentUser`), isolated PII (`/users/{userId}/private/profile`), and exact key allowlists for `/users/{userId}/devices/{deviceId}` and `/users/{userId}/selfImprovement/state`.
+- **Android Auth Methods:** Supports both Google Sign-In (AndroidX Credential Manager + `GoogleAuthProvider`) and Firebase Email/Password authentication directly from Admin → System → Account & Cloud Sync, plus 30-minute background synchronization in `KioskHealthWorker`.
+

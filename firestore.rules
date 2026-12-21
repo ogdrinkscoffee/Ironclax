@@ -1,26 +1,23 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global default-deny safety net
+
+    // Global safety net: deny everything unless explicitly matched below
     match /{document=**} {
       allow read, write: if false;
     }
 
+    // ------------------------------------------------------------------ Helpers
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isVerifiedOwner(userId) {
-      return isSignedIn()
-        && request.auth.token.email_verified == true
-        && request.auth.uid == userId;
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     function isValidId(id) {
-      return id is string
-        && id.size() >= 1
-        && id.size() <= 128
-        && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
     function incoming() {
@@ -31,402 +28,355 @@ service cloud.firestore {
       return resource.data;
     }
 
-    function isStringListBounded(arr, maxLen) {
-      return arr is list
-        && arr.size() <= maxLen
-        && (arr.size() == 0
-          || (arr[0] is string && arr[0].size() <= 160
-            && arr[arr.size() - 1] is string && arr[arr.size() - 1].size() <= 160));
+    function hasValidParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
     }
 
-    // Optional on purpose: a snapshot written before per-app passwords existed has
-    // no `protectedPackages`, and requiring it would reject that device's next
-    // write. Absence is valid; a present value must still be a bounded string list.
-    function isAbsentOrStringListBounded(data, field, maxLen) {
-      return !(field in data) || isStringListBounded(data[field], maxLen);
-    }
-
-    function isMapListBounded(arr, maxLen) {
-      return arr is list
-        && arr.size() <= maxLen
-        && (arr.size() == 0
-          || (arr[0] is map && arr[arr.size() - 1] is map));
-    }
-
-    function isAbsentOrBool(data, field) {
-      return !(field in data) || data[field] is bool;
-    }
-
-    function isAbsentOrNumberNonNeg(data, field, maxVal) {
-      return !(field in data)
-        || (data[field] is number && data[field] >= 0 && data[field] <= maxVal);
-    }
-
-    function isAbsentOrMapListBounded(data, field, maxLen) {
-      return !(field in data) || isMapListBounded(data[field], maxLen);
-    }
-
-    function isValidDailyUsageStat(entry) {
-      return entry is map
-        && entry.keys().hasAll(['date', 'screenTimeSeconds', 'blockedEvents'])
-        && entry.keys().hasOnly(['date', 'screenTimeSeconds', 'blockedEvents'])
-        && entry.date is string
-        && entry.date.size() == 10
-        && entry.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
-        && entry.screenTimeSeconds is number
-        && entry.screenTimeSeconds >= 0
-        && entry.screenTimeSeconds <= 86400
-        && entry.blockedEvents is number
-        && entry.blockedEvents >= 0
-        && entry.blockedEvents <= 100000;
-    }
-
-    function isAbsentOrDailyUsageHistoryBounded(data, field, maxLen) {
-      return !(field in data)
-        || (data[field] is list
-          && data[field].size() <= maxLen
-          && (data[field].size() == 0
-            || (isValidDailyUsageStat(data[field][0])
-              && isValidDailyUsageStat(data[field][data[field].size() - 1]))));
-    }
-
-    function isAbsentOrReleaseMode(data, field) {
-      return !(field in data)
-        || (data[field] is string
-          && data[field] in ['cooldown', 'ironclad', 'partner_cosign', 'schedule_wifi']);
-    }
-
-    function isAbsentOrPendingDisable(data, field) {
-      return !(field in data)
-        || data[field] == null
-        || (data[field] is map && data[field].keys().hasAll(['id', 'actionType', 'label', 'requestedAtMs', 'readyAtMs']));
-    }
-
-    function isAbsentOrHex64Empty(data, field) {
-      return !(field in data)
-        || (data[field] is string
-          && (data[field].size() == 0 || (data[field].size() == 64 && data[field].matches('^[a-f0-9]{64}$'))));
-    }
-
-    function isAbsentOrMilestoneList(data, field) {
-      return !(field in data)
-        || (data[field] is list
-          && data[field].size() <= 20
-          && (data[field].size() == 0
-            || (data[field][0] is number && data[field][data[field].size() - 1] is number)));
-    }
-
-    function isValidNoteEntry(entry) {
-      return entry is map
-        && entry.keys().hasAll(['id', 'title', 'htmlContent'])
-        && entry.id is string && entry.id.size() >= 1 && entry.id.size() <= 80
-        && entry.title is string && entry.title.size() <= 160
-        && entry.htmlContent is string && entry.htmlContent.size() <= 50000;
-    }
-
-    function isValidNotesList(arr) {
-      return arr is list
-        && arr.size() <= 100
-        && (arr.size() == 0
-          || (isValidNoteEntry(arr[0]) && isValidNoteEntry(arr[arr.size() - 1])));
+    function isStringListBounded(listVal, maxItems) {
+      return listVal is list
+        && listVal.size() <= maxItems
+        && (listVal.size() == 0 || listVal[0] is string);
     }
 
     function isValidUserAccount(data, userId) {
-      return data.keys().hasAll([
-          'uid', 'email', 'displayName', 'lastActiveDeviceId', 'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'uid', 'email', 'displayName', 'lastActiveDeviceId', 'createdAt', 'updatedAt'
-        ])
-        && isValidId(data.uid)
-        && data.uid == userId
-        && data.uid == request.auth.uid
-        && data.email is string && data.email.size() <= 254
-        && data.displayName is string && data.displayName.size() <= 100
-        && isValidId(data.lastActiveDeviceId)
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidAdminRestrictions(ar) {
-      return ar is map
-        && ar.keys().hasAll([
-          'DISALLOW_SAFE_BOOT', 'DISALLOW_FACTORY_RESET',
-          'DISALLOW_ADD_USER', 'DISALLOW_APPS_CONTROL'
-        ])
-        && ar.keys().hasOnly([
-          'DISALLOW_SAFE_BOOT', 'DISALLOW_FACTORY_RESET',
-          'DISALLOW_ADD_USER', 'DISALLOW_APPS_CONTROL'
-        ])
-        && ar.DISALLOW_SAFE_BOOT is bool
-        && ar.DISALLOW_FACTORY_RESET is bool
-        && ar.DISALLOW_ADD_USER is bool
-        && ar.DISALLOW_APPS_CONTROL is bool;
-    }
-
-    function isValidHardwareLocks(hw) {
-      return hw is map
-        && hw.keys().hasAll([
-          'statusBarDisabled', 'keyguardDisabled', 'cameraDisabled',
-          'usbTransferBlocked', 'dateTimeLocked', 'screenCaptureDisabled', 'keepScreenAwake'
-        ])
-        && hw.keys().hasOnly([
-          'statusBarDisabled', 'keyguardDisabled', 'cameraDisabled',
-          'usbTransferBlocked', 'dateTimeLocked', 'screenCaptureDisabled', 'keepScreenAwake',
-          'blockPasswordClipboard'
-        ])
-        && hw.statusBarDisabled is bool
-        && hw.keyguardDisabled is bool
-        && hw.cameraDisabled is bool
-        && hw.usbTransferBlocked is bool
-        && hw.dateTimeLocked is bool
-        && hw.screenCaptureDisabled is bool
-        && hw.keepScreenAwake is bool
-        && (!('blockPasswordClipboard' in hw) || hw.blockPasswordClipboard is bool);
-    }
-
-    function isValidBlockerShields(bs) {
-      return bs is map
-        && bs.keys().hasAll([
-          'disablePornOnBrowsers', 'blockInAppBrowsers', 'inAppBrowserWhitelist',
-          'blockUnsupportedBrowsers', 'blockShortFormFeeds', 'familyDnsMode',
-          'blockedKeywords', 'strictShieldLockUntilMs'
-        ])
-        && bs.keys().hasOnly([
-          'disablePornOnBrowsers', 'blockInAppBrowsers', 'blockAllInAppBrowsers', 'inAppBrowserWhitelist',
-          'blockUnsupportedBrowsers', 'blockShortFormFeeds', 'familyDnsMode',
-          'blockedKeywords', 'strictShieldLockUntilMs'
-        ])
-        && bs.disablePornOnBrowsers is bool
-        && bs.blockInAppBrowsers is bool
-        && (!('blockAllInAppBrowsers' in bs) || bs.blockAllInAppBrowsers is bool)
-        && isStringListBounded(bs.inAppBrowserWhitelist, 60)
-        && bs.blockUnsupportedBrowsers is bool
-        && bs.blockShortFormFeeds is bool
-        && bs.familyDnsMode is string && bs.familyDnsMode in ['cloudflare', 'cleanbrowsing', 'off']
-        && isStringListBounded(bs.blockedKeywords, 100)
-        && bs.strictShieldLockUntilMs is number && bs.strictShieldLockUntilMs >= 0;
-    }
-
-    function isValidDowntimeSchedule(ds) {
-      return ds is map
-        && ds.keys().hasAll(['enabled', 'startHour', 'endHour', 'simulateActiveNow'])
-        && ds.keys().hasOnly(['enabled', 'startHour', 'endHour', 'simulateActiveNow'])
-        && ds.enabled is bool
-        && ds.startHour is number && ds.startHour >= 0 && ds.startHour <= 23
-        && ds.endHour is number && ds.endHour >= 0 && ds.endHour <= 23
-        && ds.simulateActiveNow is bool;
-    }
-
-    function isValidDeviceSnapshot(data, userId, deviceId) {
-      return data.keys().hasAll([
-          'ownerId', 'deviceId', 'deviceLabel', 'platform', 'isOnline',
-          'isDeviceOwner', 'kioskMode', 'singleAppPackage', 'kioskTitle',
-          'activeScreen', 'lockTaskActive', 'adminPinSalt', 'adminPinHash',
-          'allowedPackages', 'allowedDomains', 'adminRestrictions', 'hardwareLocks',
-          'blockerShields', 'appTimeLimits', 'appUsageSeconds', 'downtimeSchedule',
-          'focusBlockUntilMs', 'panicLockUntilMs', 'panicCount',
-          'blockedAttemptsToday', 'tamperWarningsCount', 'tamperEscalationTier',
-          'pinLockedUntilMs', 'lastModifiedBy', 'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'ownerId', 'deviceId', 'deviceLabel', 'platform', 'isOnline',
-          'isDeviceOwner', 'kioskMode', 'singleAppPackage', 'kioskTitle',
-          'activeScreen', 'lockTaskActive', 'adminPinSalt', 'adminPinHash',
-          'allowedPackages', 'protectedPackages', 'allowedDomains', 'adminRestrictions', 'hardwareLocks',
-          'blockerShields', 'appTimeLimits', 'appUsageSeconds', 'downtimeSchedule',
-          'focusBlockUntilMs', 'panicLockUntilMs', 'panicCount',
-          'blockedAttemptsToday', 'tamperWarningsCount', 'tamperEscalationTier',
-          'pinLockedUntilMs', 'releaseMode', 'coolOffDelayMinutes', 'pendingProtectionDisable',
-          'vpnDnsEnabled', 'essentialUtilityExemptions', 'monochromeLauncher', 'trustedWifiSsids',
-          'partnerCoSignCodeHash', 'lastHeartbeatMs', 'auditEvents', 'dailyUsageHistory', 'buttonStyle',
-          'lastModifiedBy', 'createdAt', 'updatedAt'
-        ])
-        && isValidId(data.ownerId)
+      return data.keys().hasAll(['ownerId', 'displayName', 'updatedAtMs'])
+        && data.keys().hasOnly(['ownerId', 'displayName', 'updatedAtMs'])
+        && data.ownerId is string
+        && data.ownerId.size() <= 128
         && data.ownerId == userId
         && data.ownerId == request.auth.uid
-        && isValidId(data.deviceId)
+        && data.displayName is string
+        && data.displayName.size() <= 80
+        && data.updatedAtMs is int
+        && data.updatedAtMs >= 0;
+    }
+
+    function isValidPrivateProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'providerIds', 'updatedAtMs'])
+        && data.keys().hasOnly(['ownerId', 'email', 'providerIds', 'updatedAtMs'])
+        && data.ownerId is string
+        && data.ownerId.size() <= 128
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.email is string
+        && data.email.size() <= 254
+        && isStringListBounded(data.providerIds, 8)
+        && data.updatedAtMs is int
+        && data.updatedAtMs >= 0;
+    }
+
+    function isValidDevicePolicy(data, userId, deviceId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'deviceId',
+          'deviceLabel',
+          'platform',
+          'kioskMode',
+          'kioskTitle',
+          'allowedPackages',
+          'allowedDomains',
+          'lastModifiedBy',
+          'updatedAtMs'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'deviceId',
+          'deviceLabel',
+          'platform',
+          'isOnline',
+          'isDeviceOwner',
+          'kioskMode',
+          'singleAppPackage',
+          'kioskTitle',
+          'activeScreen',
+          'lockTaskActive',
+          'adminPinSalt',
+          'adminPinHash',
+          'allowedPackages',
+          'protectedPackages',
+          'allowedDomains',
+          'adminRestrictions',
+          'hardwareLocks',
+          'blockerShields',
+          'appTimeLimits',
+          'appUsageSeconds',
+          'downtimeSchedule',
+          'focusBlockUntilMs',
+          'panicLockUntilMs',
+          'panicCount',
+          'blockedAttemptsToday',
+          'tamperWarningsCount',
+          'tamperEscalationTier',
+          'pinLockedUntilMs',
+          'releaseMode',
+          'coolOffDelayMinutes',
+          'vpnDnsEnabled',
+          'essentialUtilityExemptions',
+          'monochromeLauncher',
+          'trustedWifiSsids',
+          'partnerCoSignCodeHash',
+          'lastHeartbeatMs',
+          'auditEvents',
+          'dailyUsageHistory',
+          'lastModifiedBy',
+          'updatedAtMs'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() <= 128
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.deviceId is string
+        && data.deviceId.size() <= 128
         && data.deviceId == deviceId
-        && data.deviceLabel is string && data.deviceLabel.size() >= 1 && data.deviceLabel.size() <= 80
-        && data.platform is string && data.platform in ['android', 'web_simulator']
-        && data.isOnline is bool
-        && data.isDeviceOwner is bool
-        && data.kioskMode is string && data.kioskMode in ['multi_app', 'single_app', 'kiosk_browser']
-        && data.singleAppPackage is string && data.singleAppPackage.size() <= 160
-        && data.kioskTitle is string && data.kioskTitle.size() >= 1 && data.kioskTitle.size() <= 80
-        && data.activeScreen is string && data.activeScreen.size() >= 1 && data.activeScreen.size() <= 40
-        && data.lockTaskActive is bool
-        && data.adminPinSalt is string && data.adminPinSalt.size() >= 16 && data.adminPinSalt.size() <= 64
-        && data.adminPinHash is string && data.adminPinHash.size() == 64 && data.adminPinHash.matches('^[a-f0-9]{64}$')
+        && data.deviceLabel is string
+        && data.deviceLabel.size() >= 1
+        && data.deviceLabel.size() <= 80
+        && data.platform is string
+        && data.platform.size() <= 32
+        && data.platform in ['android', 'web_simulator']
+        && data.kioskMode is string
+        && data.kioskMode.size() <= 32
+        && data.kioskMode in ['multi_app', 'single_app', 'kiosk_browser', 'disabled']
+        && data.kioskTitle is string
+        && data.kioskTitle.size() >= 1
+        && data.kioskTitle.size() <= 80
+        && (!('singleAppPackage' in data) || (data.singleAppPackage is string && data.singleAppPackage.size() <= 160))
+        && (!('activeScreen' in data) || (data.activeScreen is string && data.activeScreen.size() <= 40))
+        && (!('adminPinSalt' in data) || (data.adminPinSalt is string && data.adminPinSalt.size() <= 64))
+        && (!('adminPinHash' in data) || (data.adminPinHash is string && data.adminPinHash.size() <= 64))
+        && (!('releaseMode' in data) || (data.releaseMode is string && data.releaseMode.size() <= 32))
+        && (!('partnerCoSignCodeHash' in data) || (data.partnerCoSignCodeHash is string && data.partnerCoSignCodeHash.size() <= 64))
+        && (!('isOnline' in data) || data.isOnline is bool)
+        && (!('isDeviceOwner' in data) || data.isDeviceOwner is bool)
+        && (!('lockTaskActive' in data) || data.lockTaskActive is bool)
+        && (!('vpnDnsEnabled' in data) || data.vpnDnsEnabled is bool)
+        && (!('essentialUtilityExemptions' in data) || data.essentialUtilityExemptions is bool)
+        && (!('monochromeLauncher' in data) || data.monochromeLauncher is bool)
+        && (!('focusBlockUntilMs' in data) || (data.focusBlockUntilMs is int && data.focusBlockUntilMs >= 0))
+        && (!('panicLockUntilMs' in data) || (data.panicLockUntilMs is int && data.panicLockUntilMs >= 0))
+        && (!('panicCount' in data) || (data.panicCount is int && data.panicCount >= 0 && data.panicCount <= 100000))
+        && (!('blockedAttemptsToday' in data) || (data.blockedAttemptsToday is int && data.blockedAttemptsToday >= 0 && data.blockedAttemptsToday <= 100000))
+        && (!('tamperWarningsCount' in data) || (data.tamperWarningsCount is int && data.tamperWarningsCount >= 0 && data.tamperWarningsCount <= 100000))
+        && (!('tamperEscalationTier' in data) || (data.tamperEscalationTier is int && data.tamperEscalationTier >= 0 && data.tamperEscalationTier <= 2))
+        && (!('pinLockedUntilMs' in data) || (data.pinLockedUntilMs is int && data.pinLockedUntilMs >= 0))
+        && (!('coolOffDelayMinutes' in data) || (data.coolOffDelayMinutes is int && data.coolOffDelayMinutes >= 0 && data.coolOffDelayMinutes <= 43200))
+        && (!('lastHeartbeatMs' in data) || (data.lastHeartbeatMs is int && data.lastHeartbeatMs >= 0))
         && isStringListBounded(data.allowedPackages, 120)
-        && isAbsentOrStringListBounded(data, 'protectedPackages', 120)
         && isStringListBounded(data.allowedDomains, 120)
-        && isValidAdminRestrictions(data.adminRestrictions)
-        && isValidHardwareLocks(data.hardwareLocks)
-        && isValidBlockerShields(data.blockerShields)
-        && data.appTimeLimits is map && data.appTimeLimits.size() <= 100
-        && data.appUsageSeconds is map && data.appUsageSeconds.size() <= 100
-        && isValidDowntimeSchedule(data.downtimeSchedule)
-        && data.focusBlockUntilMs is number && data.focusBlockUntilMs >= 0
-        && data.panicLockUntilMs is number && data.panicLockUntilMs >= 0
-        && data.panicCount is number && data.panicCount >= 0 && data.panicCount <= 100000
-        && data.blockedAttemptsToday is number && data.blockedAttemptsToday >= 0 && data.blockedAttemptsToday <= 100000
-        && data.tamperWarningsCount is number && data.tamperWarningsCount >= 0 && data.tamperWarningsCount <= 100000
-        && data.tamperEscalationTier is number && data.tamperEscalationTier in [0, 1, 2]
-        && data.pinLockedUntilMs is number && data.pinLockedUntilMs >= 0
-        && isAbsentOrReleaseMode(data, 'releaseMode')
-        && isAbsentOrNumberNonNeg(data, 'coolOffDelayMinutes', 43200)
-        && isAbsentOrPendingDisable(data, 'pendingProtectionDisable')
-        && isAbsentOrBool(data, 'vpnDnsEnabled')
-        && isAbsentOrBool(data, 'essentialUtilityExemptions')
-        && isAbsentOrBool(data, 'monochromeLauncher')
-        && isAbsentOrStringListBounded(data, 'trustedWifiSsids', 20)
-        && isAbsentOrHex64Empty(data, 'partnerCoSignCodeHash')
-        && isAbsentOrNumberNonNeg(data, 'lastHeartbeatMs', 9999999999999)
-        && isAbsentOrMapListBounded(data, 'auditEvents', 60)
-        && isAbsentOrDailyUsageHistoryBounded(data, 'dailyUsageHistory', 14)
-        && (!('buttonStyle' in data) || (data.buttonStyle is string && data.buttonStyle.size() <= 40))
-        && data.lastModifiedBy is string && data.lastModifiedBy in ['mobile_app', 'web_simulator', 'pc_web']
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && (!('protectedPackages' in data) || isStringListBounded(data.protectedPackages, 120))
+        && (!('trustedWifiSsids' in data) || isStringListBounded(data.trustedWifiSsids, 20))
+        && (!('adminRestrictions' in data) || data.adminRestrictions is map)
+        && (!('hardwareLocks' in data) || data.hardwareLocks is map)
+        && (!('blockerShields' in data) || data.blockerShields is map)
+        && (!('appTimeLimits' in data) || data.appTimeLimits is map)
+        && (!('appUsageSeconds' in data) || data.appUsageSeconds is map)
+        && (!('downtimeSchedule' in data) || data.downtimeSchedule is map)
+        && (!('auditEvents' in data) || (data.auditEvents is list && data.auditEvents.size() <= 60))
+        && (!('dailyUsageHistory' in data) || (data.dailyUsageHistory is list && data.dailyUsageHistory.size() <= 35))
+        && data.lastModifiedBy is string
+        && data.lastModifiedBy.size() <= 32
+        && data.lastModifiedBy in ['mobile_app', 'web_simulator', 'pc_web']
+        && data.updatedAtMs is int
+        && data.updatedAtMs >= 0;
     }
 
-    function isValidGrowthProgress(data, userId, profileId) {
+    function isValidSelfImprovement(data, userId) {
       return data.keys().hasAll([
-          'ownerId', 'profileId', 'cleanStreakDays', 'longestCleanStreakDays',
-          'lastCleanCheckInDate', 'cleanCheckInDates', 'urgeVictories',
-          'whyIStarted', 'focusSessions', 'habits',
-          'tasks', 'goals', 'notes', 'lastUpdatedSource', 'createdAt', 'updatedAt'
+          'ownerId',
+          'cleanStreakDays',
+          'longestCleanStreakDays',
+          'urgeVictories',
+          'whyIStarted',
+          'habits',
+          'tasks',
+          'goals',
+          'notes',
+          'lastModifiedBy',
+          'updatedAtMs'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'profileId', 'cleanStreakDays', 'longestCleanStreakDays',
-          'lastCleanCheckInDate', 'cleanCheckInDates', 'urgeVictories',
-          'whyIStarted', 'focusSessions', 'habits',
-          'tasks', 'goals', 'notes', 'slipLogs', 'unlockedMilestones',
-          'lastUpdatedSource', 'createdAt', 'updatedAt'
+          'ownerId',
+          'cleanStreakDays',
+          'longestCleanStreakDays',
+          'lastCleanDateIso',
+          'cleanDaysHistory',
+          'urgeVictories',
+          'whyIStarted',
+          'focusMinutesToday',
+          'focusSessionsCount',
+          'habits',
+          'tasks',
+          'goals',
+          'notes',
+          'slipLogs',
+          'lastModifiedBy',
+          'updatedAtMs'
         ])
-        && isValidId(data.ownerId)
+        && data.ownerId is string
+        && data.ownerId.size() <= 128
         && data.ownerId == userId
         && data.ownerId == request.auth.uid
-        && isValidId(data.profileId)
-        && data.profileId == profileId
-        && data.cleanStreakDays is number && data.cleanStreakDays >= 0 && data.cleanStreakDays <= 36500
-        && data.longestCleanStreakDays is number && data.longestCleanStreakDays >= 0 && data.longestCleanStreakDays <= 36500
-        && data.lastCleanCheckInDate is string && data.lastCleanCheckInDate.size() <= 20
-        && isStringListBounded(data.cleanCheckInDates, 400)
-        && data.urgeVictories is number && data.urgeVictories >= 0 && data.urgeVictories <= 1000000
-        && data.whyIStarted is string && data.whyIStarted.size() <= 2000
-        && isMapListBounded(data.focusSessions, 200)
-        && isMapListBounded(data.habits, 80)
-        && isMapListBounded(data.tasks, 150)
-        && isMapListBounded(data.goals, 50)
-        && isValidNotesList(data.notes)
-        && isAbsentOrMapListBounded(data, 'slipLogs', 100)
-        && isAbsentOrMilestoneList(data, 'unlockedMilestones')
-        && data.lastUpdatedSource is string && data.lastUpdatedSource in ['mobile_app', 'web_simulator', 'pc_web']
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
+        && data.cleanStreakDays is int
+        && data.cleanStreakDays >= 0
+        && data.cleanStreakDays <= 36500
+        && data.longestCleanStreakDays is int
+        && data.longestCleanStreakDays >= 0
+        && data.longestCleanStreakDays <= 36500
+        && (!('lastCleanDateIso' in data) || (data.lastCleanDateIso is string && data.lastCleanDateIso.size() <= 16))
+        && (!('cleanDaysHistory' in data) || isStringListBounded(data.cleanDaysHistory, 366))
+        && data.urgeVictories is int
+        && data.urgeVictories >= 0
+        && data.urgeVictories <= 1000000
+        && data.whyIStarted is string
+        && data.whyIStarted.size() <= 2000
+        && (!('focusMinutesToday' in data) || (data.focusMinutesToday is int && data.focusMinutesToday >= 0 && data.focusMinutesToday <= 1440))
+        && (!('focusSessionsCount' in data) || (data.focusSessionsCount is int && data.focusSessionsCount >= 0 && data.focusSessionsCount <= 10000))
+        && data.habits is list
+        && data.habits.size() <= 50
+        && data.tasks is list
+        && data.tasks.size() <= 150
+        && data.goals is list
+        && data.goals.size() <= 40
+        && data.notes is list
+        && data.notes.size() <= 100
+        && (!('slipLogs' in data) || (data.slipLogs is list && data.slipLogs.size() <= 100))
+        && data.lastModifiedBy is string
+        && data.lastModifiedBy.size() <= 32
+        && data.lastModifiedBy in ['mobile_app', 'web_simulator', 'pc_web']
+        && data.updatedAtMs is int
+        && data.updatedAtMs >= 0;
     }
 
+    // --------------------------------------------------------- Users Collection
     match /users/{userId} {
-      allow get: if isValidId(userId) && isVerifiedOwner(userId);
-      allow list: if isVerifiedOwner(userId) && resource.data.uid == request.auth.uid;
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
       allow create: if isValidId(userId)
-        && isVerifiedOwner(userId)
-        && isValidUserAccount(incoming(), userId)
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId);
       allow update: if isValidId(userId)
-        && isVerifiedOwner(userId)
+        && isOwner(userId)
         && isValidUserAccount(incoming(), userId)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'email', 'displayName', 'lastActiveDeviceId', 'updatedAt'
-        ]);
-      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAtMs']);
+      allow delete: if isValidId(userId) && isOwner(userId);
 
-      match /devices/{deviceId} {
-        allow get: if isValidId(userId) && isValidId(deviceId) && isVerifiedOwner(userId);
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      // Isolated Private PII Profile (/users/{userId}/private/profile)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'profile' && isOwner(userId);
+        allow list: if false;
         allow create: if isValidId(userId)
-          && isValidId(deviceId)
-          && isVerifiedOwner(userId)
-          && isValidDeviceSnapshot(incoming(), userId, deviceId)
-          && exists(/databases/$(database)/documents/users/$(userId))
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidId(docId)
+          && docId == 'profile'
+          && isOwner(userId)
+          && hasValidParentUser(userId)
+          && isValidPrivateProfile(incoming(), userId);
         allow update: if isValidId(userId)
-          && isValidId(deviceId)
-          && isVerifiedOwner(userId)
-          && isValidDeviceSnapshot(incoming(), userId, deviceId)
-          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidId(docId)
+          && docId == 'profile'
+          && isOwner(userId)
+          && hasValidParentUser(userId)
+          && isValidPrivateProfile(incoming(), userId)
           && incoming().ownerId == existing().ownerId
-          && incoming().deviceId == existing().deviceId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && (
-            (
-              incoming().lastModifiedBy in ['mobile_app', 'web_simulator']
-              && incoming().diff(existing()).affectedKeys().hasOnly([
-                'deviceLabel', 'platform', 'isOnline', 'isDeviceOwner', 'kioskMode',
-                'singleAppPackage', 'kioskTitle', 'activeScreen', 'buttonStyle', 'lockTaskActive',
-                'adminPinSalt', 'adminPinHash', 'allowedPackages', 'protectedPackages', 'allowedDomains',
-                'adminRestrictions', 'hardwareLocks', 'blockerShields', 'appTimeLimits',
-                'appUsageSeconds', 'downtimeSchedule', 'focusBlockUntilMs', 'panicLockUntilMs',
-                'panicCount', 'blockedAttemptsToday', 'tamperWarningsCount',
-                'tamperEscalationTier', 'pinLockedUntilMs', 'releaseMode', 'coolOffDelayMinutes',
-                'pendingProtectionDisable', 'vpnDnsEnabled', 'essentialUtilityExemptions',
-                'monochromeLauncher', 'trustedWifiSsids', 'partnerCoSignCodeHash',
-                'lastHeartbeatMs', 'auditEvents', 'dailyUsageHistory', 'lastModifiedBy', 'updatedAt'
-              ])
-            )
-            ||
-            (
-              incoming().lastModifiedBy == 'pc_web'
-              && incoming().diff(existing()).affectedKeys().hasOnly([
-                'kioskMode', 'singleAppPackage', 'kioskTitle', 'allowedPackages', 'protectedPackages',
-                'allowedDomains', 'adminRestrictions', 'hardwareLocks', 'blockerShields',
-                'appTimeLimits', 'appUsageSeconds', 'downtimeSchedule', 'focusBlockUntilMs',
-                'panicLockUntilMs', 'blockedAttemptsToday', 'tamperWarningsCount',
-                'tamperEscalationTier', 'pinLockedUntilMs', 'adminPinSalt', 'adminPinHash',
-                'releaseMode', 'coolOffDelayMinutes', 'pendingProtectionDisable',
-                'vpnDnsEnabled', 'essentialUtilityExemptions', 'monochromeLauncher',
-                'trustedWifiSsids', 'partnerCoSignCodeHash', 'lastHeartbeatMs', 'auditEvents',
-                'dailyUsageHistory', 'lastModifiedBy', 'updatedAt'
-              ])
-            )
-          );
-        allow delete: if isValidId(userId) && isValidId(deviceId) && isVerifiedOwner(userId);
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'providerIds', 'updatedAtMs']);
+        allow delete: if isValidId(userId) && isValidId(docId) && docId == 'profile' && isOwner(userId);
       }
 
-      match /growth/{profileId} {
-        allow get: if isValidId(userId) && isValidId(profileId) && isVerifiedOwner(userId);
-        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+      // Synced Devices Collection (/users/{userId}/devices/{deviceId})
+      match /devices/{deviceId} {
+        allow get: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
         allow create: if isValidId(userId)
-          && isValidId(profileId)
-          && isVerifiedOwner(userId)
-          && isValidGrowthProgress(incoming(), userId, profileId)
-          && exists(/databases/$(database)/documents/users/$(userId))
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidId(deviceId)
+          && isOwner(userId)
+          && hasValidParentUser(userId)
+          && isValidDevicePolicy(incoming(), userId, deviceId);
         allow update: if isValidId(userId)
-          && isValidId(profileId)
-          && isVerifiedOwner(userId)
-          && isValidGrowthProgress(incoming(), userId, profileId)
-          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidId(deviceId)
+          && isOwner(userId)
+          && hasValidParentUser(userId)
+          && isValidDevicePolicy(incoming(), userId, deviceId)
           && incoming().ownerId == existing().ownerId
-          && incoming().profileId == existing().profileId
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
+          && incoming().deviceId == existing().deviceId
           && incoming().diff(existing()).affectedKeys().hasOnly([
-            'cleanStreakDays', 'longestCleanStreakDays', 'lastCleanCheckInDate',
-            'cleanCheckInDates', 'urgeVictories', 'whyIStarted', 'focusSessions',
-            'habits', 'tasks', 'goals', 'notes', 'slipLogs', 'unlockedMilestones',
-            'lastUpdatedSource', 'updatedAt'
+            'deviceLabel',
+            'platform',
+            'isOnline',
+            'isDeviceOwner',
+            'kioskMode',
+            'singleAppPackage',
+            'kioskTitle',
+            'activeScreen',
+            'lockTaskActive',
+            'adminPinSalt',
+            'adminPinHash',
+            'allowedPackages',
+            'protectedPackages',
+            'allowedDomains',
+            'adminRestrictions',
+            'hardwareLocks',
+            'blockerShields',
+            'appTimeLimits',
+            'appUsageSeconds',
+            'downtimeSchedule',
+            'focusBlockUntilMs',
+            'panicLockUntilMs',
+            'panicCount',
+            'blockedAttemptsToday',
+            'tamperWarningsCount',
+            'tamperEscalationTier',
+            'pinLockedUntilMs',
+            'releaseMode',
+            'coolOffDelayMinutes',
+            'vpnDnsEnabled',
+            'essentialUtilityExemptions',
+            'monochromeLauncher',
+            'trustedWifiSsids',
+            'partnerCoSignCodeHash',
+            'lastHeartbeatMs',
+            'auditEvents',
+            'dailyUsageHistory',
+            'lastModifiedBy',
+            'updatedAtMs'
           ]);
-        allow delete: if isValidId(userId) && isValidId(profileId) && isVerifiedOwner(userId);
+        allow delete: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
+      }
+
+      // Synced Self-Improvement State (/users/{userId}/selfImprovement/{docId})
+      match /selfImprovement/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'state' && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(docId)
+          && docId == 'state'
+          && isOwner(userId)
+          && hasValidParentUser(userId)
+          && isValidSelfImprovement(incoming(), userId);
+        allow update: if isValidId(userId)
+          && isValidId(docId)
+          && docId == 'state'
+          && isOwner(userId)
+          && hasValidParentUser(userId)
+          && isValidSelfImprovement(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'cleanStreakDays',
+            'longestCleanStreakDays',
+            'lastCleanDateIso',
+            'cleanDaysHistory',
+            'urgeVictories',
+            'whyIStarted',
+            'focusMinutesToday',
+            'focusSessionsCount',
+            'habits',
+            'tasks',
+            'goals',
+            'notes',
+            'slipLogs',
+            'lastModifiedBy',
+            'updatedAtMs'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(docId) && docId == 'state' && isOwner(userId);
       }
     }
   }

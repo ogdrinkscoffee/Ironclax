@@ -37,30 +37,26 @@ const LICENSING_SECTIONS: { heading: string; body: string }[] = [
   },
   {
     heading: 'Open-source dependencies',
-    body: 'The web console and Android launcher bundle third-party open-source libraries (including React, Motion, Tailwind CSS, QRCode, AndroidX, and Firebase SDKs) under their respective MIT and Apache-2.0 licences.',
+    body: 'The web console and Android launcher bundle third-party open-source libraries (including React, Motion, Tailwind CSS, QRCode, AndroidX, and Material Components) under their respective MIT and Apache-2.0 licences.',
   },
 ];
 
 const PRIVACY_SECTIONS: { heading: string; body: string }[] = [
   {
-    heading: 'Local-first storage & offline guarantee',
-    body: 'On Android and in this web console, your kiosk rules, clean-day streaks, habits, tasks, goals, and notes work locally on your device without requiring an account. Signing in is optional and only used when you enable cloud sync.',
-  },
-  {
-    heading: 'Firebase Authentication & Cloud Firestore sync',
-    body: 'When you sign in and verify your email, Ironclax OS uses Google Firebase Authentication and Cloud Firestore to store your account identifier, paired device telemetry/policies (protected with salted SHA-256 PIN verifiers—never plaintext Admin PINs), and your Focus & Growth notebooks.',
+    heading: 'Local-first storage & optional cloud sync',
+    body: 'On Android and in this web console, your kiosk rules, clean-day streaks, habits, tasks, goals, and notes work 100% locally offline without requiring any account. When you explicitly sign in with Google or Email/Password, data syncs to your private user-owned Cloud Firestore workspace in project ironclaxos.',
   },
   {
     heading: 'Bot protection (Cloudflare Turnstile)',
-    body: 'Anonymous AI Daily Prompt requests and authentication forms may be verified using Cloudflare Turnstile to prevent automated abuse. Turnstile evaluates browser integrity tokens without tracking your private journal notes.',
+    body: 'Optional AI Daily Prompt requests may be verified using Cloudflare Turnstile to prevent automated abuse. Turnstile evaluates browser integrity tokens without tracking your private journal notes.',
   },
   {
     heading: 'AI Daily Prompt processing (Gemini)',
     body: 'When you explicitly click Suggest Daily Prompt in Rich Notes, your clean-streak count, daily habit rate, active goal titles, and recent note titles are sent to our backend AI coach endpoint to generate one reflection question. Your full note contents are never sent or used for advertising.',
   },
   {
-    heading: 'Self-service data & account deletion',
-    body: 'You can permanently delete your cloud device records, Focus & Growth history, local browser cache, and Firebase Authentication account at any time from Account Settings inside the signed-in dashboard.',
+    heading: 'Self-service local data reset',
+    body: 'You can permanently clear all saved local simulator policies, Focus & Growth history, and browser storage at any time inside the web console or from Reset All App Data on Android.',
   },
 ];
 

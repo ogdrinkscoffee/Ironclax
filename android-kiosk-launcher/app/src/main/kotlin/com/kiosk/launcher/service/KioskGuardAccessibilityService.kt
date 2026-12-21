@@ -43,7 +43,8 @@ class KioskGuardAccessibilityService : AccessibilityService() {
     private data class TreeScanResult(
         val isOAuthOrBanking: Boolean = false,
         val hasShortFormFeed: Boolean = false,
-        val hasBlockedKeyword: Boolean = false
+        val hasBlockedKeyword: Boolean = false,
+        val hasInAppBrowserNode: Boolean = false
     )
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -92,23 +93,27 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         val scanResult = if (root != null) {
             scanTree(
                 root = root,
-                checkOAuth = store.essentialUtilityExemptions,
+                checkOAuth = store.essentialUtilityExemptions && !store.blockAllInAppBrowsers,
                 checkShortForm = store.blockShortFormFeeds,
+                checkInAppBrowser = store.blockAllInAppBrowsers,
                 matcher = ensureMatcher(store)
             )
         } else {
             TreeScanResult()
         }
 
-        val safeHarborFlow = store.essentialUtilityExemptions &&
-            (InAppBrowserPolicy.isOAuthOrBankingFlow(windowClassName) || scanResult.isOAuthOrBanking)
-
-        if (!safeHarborFlow &&
-            InAppBrowserPolicy.shouldBlockWindow(
+        // Strict mode: when "Disable all in-app browsing" is enabled, block all in-app browsers
+        // and embedded WebView screens (including Meta/WhatsApp) without OAuth exemptions.
+        if (InAppBrowserPolicy.shouldBlockWindow(
                 blockAllInAppBrowsers = store.blockAllInAppBrowsers,
                 packageName = packageName,
                 className = windowClassName,
                 ownPackage = this.packageName
+            ) || InAppBrowserPolicy.shouldBlockDetectedBrowserNode(
+                blockAllInAppBrowsers = store.blockAllInAppBrowsers,
+                packageName = packageName,
+                ownPackage = this.packageName,
+                detectedBrowserNode = scanResult.hasInAppBrowserNode
             )
         ) {
             performGlobalAction(GLOBAL_ACTION_HOME)
@@ -116,6 +121,9 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             recordBlockedEventDebounced(store, nowElapsed)
             return
         }
+
+        val safeHarborFlow = store.essentialUtilityExemptions &&
+            (InAppBrowserPolicy.isOAuthOrBankingFlow(windowClassName) || scanResult.isOAuthOrBanking)
 
         if (store.isPanicLocked()) {
             performGlobalAction(GLOBAL_ACTION_HOME)
@@ -192,10 +200,13 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         root: AccessibilityNodeInfo,
         checkOAuth: Boolean,
         checkShortForm: Boolean,
+        checkInAppBrowser: Boolean,
         matcher: AhoCorasickMatcher
     ): TreeScanResult {
         val checkKeywords = !matcher.isEmpty
-        if (!checkOAuth && !checkShortForm && !checkKeywords) return TreeScanResult()
+        if (!checkOAuth && !checkShortForm && !checkInAppBrowser && !checkKeywords) {
+            return TreeScanResult()
+        }
 
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.addLast(root)
@@ -203,13 +214,22 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         var isOAuth = false
         var hasShortForm = false
         var hasKeyword = false
+        var hasInAppBrowserNode = false
 
         while (queue.isNotEmpty() && visited < MAX_INSPECTED_NODES) {
             val node = queue.removeFirst()
             visited++
             val viewId = node.viewIdResourceName
+            val nodeClass = node.className?.toString()
             val isAddressBar = InAppBrowserPolicy.isBrowserAddressBarId(viewId)
 
+            if (checkInAppBrowser && !hasInAppBrowserNode && node.isVisibleToUser &&
+                (InAppBrowserPolicy.isEmbeddedWebViewClass(nodeClass) ||
+                    InAppBrowserPolicy.isInAppBrowserNodeId(viewId) ||
+                    isAddressBar)
+            ) {
+                hasInAppBrowserNode = true
+            }
             if (checkOAuth && !isOAuth && (isAddressBar || viewId == null)) {
                 val txt = node.text?.toString()
                 if (!txt.isNullOrBlank() && InAppBrowserPolicy.isOAuthOrBankingFlow(txt)) {
@@ -228,7 +248,7 @@ class KioskGuardAccessibilityService : AccessibilityService() {
                 }
             }
 
-            if (hasShortForm || (isOAuth && !checkKeywords)) {
+            if (hasInAppBrowserNode || hasShortForm || (isOAuth && !checkKeywords)) {
                 recycleRemaining(node, root, queue)
                 break
             }
@@ -242,7 +262,8 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         return TreeScanResult(
             isOAuthOrBanking = isOAuth,
             hasShortFormFeed = hasShortForm,
-            hasBlockedKeyword = hasKeyword
+            hasBlockedKeyword = hasKeyword,
+            hasInAppBrowserNode = hasInAppBrowserNode
         )
     }
 
@@ -306,7 +327,7 @@ class KioskGuardAccessibilityService : AccessibilityService() {
 
     private companion object {
         const val ANDROID_FRAMEWORK_PACKAGE = "android"
-        const val MAX_INSPECTED_NODES = 48
+        const val MAX_INSPECTED_NODES = 96
         const val CONTENT_SCAN_THROTTLE_MS = 400L
         const val OVERLAY_DEBOUNCE_MS = 1800L
         const val BLOCK_EVENT_DEBOUNCE_MS = 2_000L

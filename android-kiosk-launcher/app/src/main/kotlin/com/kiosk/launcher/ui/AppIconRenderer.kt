@@ -11,8 +11,10 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.RectF
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.util.LruCache
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -29,7 +31,7 @@ import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig
 
 /**
- * Renders minimalist auto-adjusted app/folder tiles and any of the 50 separate custom presets.
+ * Renders minimalist auto-adjusted app/folder tiles and any of the 100 separate custom presets.
  *
  * Minimalist auto-adjusted icons follow the 3-color palette:
  * - Light mode: `(white, black, themeColor)`
@@ -103,21 +105,35 @@ object AppIconRenderer {
         prefs: KioskPreferences,
         itemCount: Int = 0,
         sizePx: Int = context.dp(52),
-        isLocked: Boolean = false
+        isLocked: Boolean = false,
+        folderId: String? = null
     ): Drawable {
         val mono = prefs.monochromeLauncher
+        val override = folderId?.takeIf { it.isNotBlank() }?.let { prefs.folderIconOverride(it) }
+        if (override != null) {
+            val palette = AppearanceController.palette(context, prefs)
+            val clean = override.normalized()
+            val key = "folder_override|${clean.presetId}|${clean.styleMode.id}|${clean.shape.id}|" +
+                "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|" +
+                "$mono|$sizePx|$isLocked"
+            val cached = cache.get(key)
+            if (cached != null) {
+                return BitmapDrawable(context.resources, cached)
+            }
+            val base = buildOverrideBitmap(context, palette, clean, sizePx)
+            if (isLocked) {
+                drawLockBadge(context, Canvas(base), sizePx)
+            }
+            val bitmap = if (mono) applyGrayscale(base) else base
+            cache.put(key, bitmap)
+            return BitmapDrawable(context.resources, bitmap)
+        }
         if (!prefs.minimalistIconsEnabled) {
             val baseDrawable = ContextCompat.getDrawable(context, R.drawable.ic_folder)
                 ?: return BitmapDrawable(context.resources, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
             val baseBmp = drawableToBitmap(baseDrawable, sizePx)
-            val canvas = Canvas(baseBmp)
             if (isLocked) {
-                val lockDrawable = ContextCompat.getDrawable(context, R.drawable.ic_lock_badge)?.mutate()
-                if (lockDrawable != null) {
-                    val badgeSize = (sizePx * 0.32f).toInt()
-                    lockDrawable.setBounds(sizePx - badgeSize - context.dp(2), context.dp(2), sizePx - context.dp(2), badgeSize + context.dp(2))
-                    lockDrawable.draw(canvas)
-                }
+                drawLockBadge(context, Canvas(baseBmp), sizePx)
             }
             val finalBmp = if (mono) applyGrayscale(baseBmp) else baseBmp
             return BitmapDrawable(context.resources, finalBmp)
@@ -132,6 +148,14 @@ object AppIconRenderer {
         val bitmap = if (mono) applyGrayscale(base) else base
         cache.put(key, bitmap)
         return BitmapDrawable(context.resources, bitmap)
+    }
+
+    private fun drawLockBadge(context: Context, canvas: Canvas, sizePx: Int) {
+        val lockDrawable = ContextCompat.getDrawable(context, R.drawable.ic_lock_badge)?.mutate() ?: return
+        val badgeSize = (sizePx * 0.32f).toInt()
+        val pad = context.dp(2)
+        lockDrawable.setBounds(sizePx - badgeSize - pad, pad, sizePx - pad, badgeSize + pad)
+        lockDrawable.draw(canvas)
     }
 
     private fun drawableToBitmap(source: Drawable, sizePx: Int): Bitmap {
@@ -176,7 +200,7 @@ object AppIconRenderer {
             drawAccentIndicator = true
         )
 
-        val glyphSize = (size * 0.52f).toInt().coerceAtLeast(16)
+        val glyphSize = (size * 0.58f).toInt().coerceAtLeast(18)
         val glyphBmp = extractMonochromeGlyph(sourceDrawable, glyphSize, palette.iconTileInk)
         val left = (size - glyphSize) / 2f
         val top = (size - glyphSize) / 2f
@@ -217,12 +241,7 @@ object AppIconRenderer {
         }
 
         if (isLocked) {
-            val lockDrawable = ContextCompat.getDrawable(context, R.drawable.ic_lock_badge)?.mutate()
-            if (lockDrawable != null) {
-                val badgeSize = (size * 0.32f).toInt()
-                lockDrawable.setBounds(size - badgeSize - context.dp(2), context.dp(2), size - context.dp(2), badgeSize + context.dp(2))
-                lockDrawable.draw(canvas)
-            }
+            drawLockBadge(context, canvas, size)
         } else if (itemCount > 0) {
             val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = palette.iconTileAccent
@@ -379,14 +398,46 @@ object AppIconRenderer {
     }
 
     /**
-     * Converts any launcher icon (transparent vector, adaptive foreground, or opaque square
-     * bitmap) into a clean single-ink silhouette in [inkColor].
+     * Converts any launcher icon into a clean single-ink silhouette in [inkColor]:
+     * 1. On API 33+, uses `AdaptiveIconDrawable.monochrome` directly when provided by the app.
+     * 2. On API 26+, renders only `AdaptiveIconDrawable.foreground` (never its background plate)
+     *    scaled to match the adaptive safe zone, then runs silhouette cleanup.
+     * 3. For legacy drawables, samples outer/edge boundaries to carve away opaque square,
+     *    circular, or gradient icon plates while preserving transparent vector glyphs.
      */
     private fun extractMonochromeGlyph(source: Drawable, glyphSize: Int, inkColor: Int): Bitmap {
+        var layerToRender: Drawable = source
+        var monochromeSource = false
+        var adaptiveSafeZoneCrop = false
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && source is AdaptiveIconDrawable) {
+            val monoLayer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                source.monochrome
+            } else {
+                null
+            }
+            val fgLayer = source.foreground
+            if (monoLayer != null) {
+                layerToRender = monoLayer
+                monochromeSource = true
+                adaptiveSafeZoneCrop = true
+            } else if (fgLayer != null) {
+                layerToRender = fgLayer
+                adaptiveSafeZoneCrop = true
+            }
+        }
+
         val raw = Bitmap.createBitmap(glyphSize, glyphSize, Bitmap.Config.ARGB_8888)
         val rawCanvas = Canvas(raw)
-        val copy = source.constantState?.newDrawable()?.mutate() ?: source.mutate()
-        copy.setBounds(0, 0, glyphSize, glyphSize)
+        val copy = layerToRender.constantState?.newDrawable()?.mutate() ?: layerToRender.mutate()
+        if (adaptiveSafeZoneCrop) {
+            // Adaptive icon layers span 108dp around a 72dp safe zone; expand bounds slightly so
+            // the inner foreground vector fills the minimalist tile cleanly without clipping.
+            val bleed = (glyphSize * 0.20f).toInt()
+            copy.setBounds(-bleed, -bleed, glyphSize + bleed, glyphSize + bleed)
+        } else {
+            copy.setBounds(0, 0, glyphSize, glyphSize)
+        }
         copy.draw(rawCanvas)
 
         val count = glyphSize * glyphSize
@@ -394,59 +445,16 @@ object AppIconRenderer {
         raw.getPixels(pixels, 0, glyphSize, 0, 0, glyphSize, glyphSize)
         raw.recycle()
 
-        var opaqueCount = 0
-        var lumSum = 0.0
-        for (px in pixels) {
-            val a = Color.alpha(px)
-            if (a > 24) {
-                opaqueCount++
-                val luma = 0.299 * Color.red(px) + 0.587 * Color.green(px) + 0.114 * Color.blue(px)
-                lumSum += luma
-            }
-        }
-        val coverage = opaqueCount.toFloat() / count.toFloat().coerceAtLeast(1f)
-        val inkR = Color.red(inkColor)
-        val inkG = Color.green(inkColor)
-        val inkB = Color.blue(inkColor)
-
-        if (coverage > 0.78f && opaqueCount > 0) {
-            // Opaque square/rounded-rect legacy icon: keep higher-contrast foreground strokes as silhouette.
-            val cornerPx = pixels[0]
-            val cornerLuma = 0.299 * Color.red(cornerPx) + 0.587 * Color.green(cornerPx) + 0.114 * Color.blue(cornerPx)
-            val cornerAlpha = Color.alpha(cornerPx)
-            val cornerIsLight = cornerAlpha > 200 && cornerLuma > 185.0
-            for (i in pixels.indices) {
-                val px = pixels[i]
-                val a = Color.alpha(px)
-                if (a <= 20) {
-                    pixels[i] = Color.TRANSPARENT
-                    continue
-                }
-                val r = Color.red(px)
-                val g = Color.green(px)
-                val b = Color.blue(px)
-                val luma = 0.299 * r + 0.587 * g + 0.114 * b
-                val outAlpha = if (cornerIsLight) {
-                    ((240.0 - luma).coerceIn(0.0, 210.0) / 210.0 * a).toInt()
-                } else {
-                    val dist = kotlin.math.abs(luma - cornerLuma)
-                    if (dist > 28.0) {
-                        ((dist / 160.0).coerceIn(0.0, 1.0) * a).toInt()
-                    } else {
-                        0
-                    }
-                }
-                pixels[i] = Color.argb(outAlpha.coerceIn(0, 255), inkR, inkG, inkB)
-            }
-        } else {
-            for (i in pixels.indices) {
-                val a = Color.alpha(pixels[i])
-                pixels[i] = if (a <= 12) Color.TRANSPARENT else Color.argb(a, inkR, inkG, inkB)
-            }
-        }
+        val processed = MinimalistIconProcessor.extractSilhouettePixels(
+            pixels = pixels,
+            width = glyphSize,
+            height = glyphSize,
+            inkColor = inkColor,
+            monochromeSource = monochromeSource
+        )
 
         val out = Bitmap.createBitmap(glyphSize, glyphSize, Bitmap.Config.ARGB_8888)
-        out.setPixels(pixels, 0, glyphSize, 0, 0, glyphSize, glyphSize)
+        out.setPixels(processed, 0, glyphSize, 0, 0, glyphSize, glyphSize)
         return out
     }
 
@@ -502,6 +510,56 @@ object AppIconRenderer {
         48 -> R.drawable.ic_preset_48_star
         49 -> R.drawable.ic_preset_49_diamond
         50 -> R.drawable.ic_preset_50_bolt
+        51 -> R.drawable.ic_preset_51_group
+        52 -> R.drawable.ic_preset_52_broadcast
+        53 -> R.drawable.ic_preset_53_megaphone
+        54 -> R.drawable.ic_preset_54_voicemail
+        55 -> R.drawable.ic_preset_55_inbox
+        56 -> R.drawable.ic_preset_56_send
+        57 -> R.drawable.ic_preset_57_rss
+        58 -> R.drawable.ic_preset_58_headset
+        59 -> R.drawable.ic_preset_59_clipboard
+        60 -> R.drawable.ic_preset_60_pin
+        61 -> R.drawable.ic_preset_61_bookmark
+        62 -> R.drawable.ic_preset_62_edit
+        63 -> R.drawable.ic_preset_63_scissors
+        64 -> R.drawable.ic_preset_64_archive
+        65 -> R.drawable.ic_preset_65_printer
+        66 -> R.drawable.ic_preset_66_qr
+        67 -> R.drawable.ic_preset_67_film
+        68 -> R.drawable.ic_preset_68_podcast
+        69 -> R.drawable.ic_preset_69_radio
+        70 -> R.drawable.ic_preset_70_palette
+        71 -> R.drawable.ic_preset_71_image_stack
+        72 -> R.drawable.ic_preset_72_mic_off
+        73 -> R.drawable.ic_preset_73_library
+        74 -> R.drawable.ic_preset_74_link
+        75 -> R.drawable.ic_preset_75_wifi_off
+        76 -> R.drawable.ic_preset_76_satellite
+        77 -> R.drawable.ic_preset_77_car
+        78 -> R.drawable.ic_preset_78_bus
+        79 -> R.drawable.ic_preset_79_flight
+        80 -> R.drawable.ic_preset_80_location_pin
+        81 -> R.drawable.ic_preset_81_fingerprint
+        82 -> R.drawable.ic_preset_82_eye
+        83 -> R.drawable.ic_preset_83_firewall
+        84 -> R.drawable.ic_preset_84_bug
+        85 -> R.drawable.ic_preset_85_chip
+        86 -> R.drawable.ic_preset_86_storage
+        87 -> R.drawable.ic_preset_87_sliders
+        88 -> R.drawable.ic_preset_88_dumbbell
+        89 -> R.drawable.ic_preset_89_water
+        90 -> R.drawable.ic_preset_90_bed
+        91 -> R.drawable.ic_preset_91_meditation
+        92 -> R.drawable.ic_preset_92_pulse
+        93 -> R.drawable.ic_preset_93_nutrition
+        94 -> R.drawable.ic_preset_94_hourglass
+        95 -> R.drawable.ic_preset_95_bank
+        96 -> R.drawable.ic_preset_96_receipt
+        97 -> R.drawable.ic_preset_97_card
+        98 -> R.drawable.ic_preset_98_package_box
+        99 -> R.drawable.ic_preset_99_tag
+        100 -> R.drawable.ic_preset_100_flag
         else -> R.drawable.ic_preset_01_phone
     }
 

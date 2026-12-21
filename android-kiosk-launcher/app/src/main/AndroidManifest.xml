@@ -79,22 +79,7 @@
             <data android:scheme="package" />
         </intent>
         <intent>
-            <action android:name="com.google.android.gms.common.account.CHOOSE_ACCOUNT" />
-        </intent>
-        <intent>
-            <action android:name="com.google.android.gms.auth.GOOGLE_SIGN_IN" />
-        </intent>
-        <intent>
-            <action android:name="com.google.android.gms.auth.api.credentials.PICKER" />
-        </intent>
-        <intent>
             <action android:name="com.google.android.gms.location.settings.LOCATION_ACCURACY" />
-        </intent>
-        <intent>
-            <action android:name="androidx.credentials.ACTION_GET_CREDENTIAL" />
-        </intent>
-        <intent>
-            <action android:name="android.service.credentials.CredentialProviderService" />
         </intent>
         <intent>
             <action android:name="android.intent.action.OPEN_DOCUMENT" />
@@ -121,6 +106,10 @@
         <intent>
             <action android:name="android.content.pm.action.REQUEST_PERMISSIONS" />
         </intent>
+        <intent>
+            <action android:name="androidx.credentials.action.GET_CREDENTIAL" />
+        </intent>
+        <package android:name="com.google.android.gms" />
     </queries>
 
     <application

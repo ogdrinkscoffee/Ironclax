@@ -61,5 +61,9 @@ class AdminSectionPolicyTest {
             AdminSectionPolicy.AdminCategory.OWNER_MAINTENANCE,
             AdminSectionPolicy.categoryForSection(AdminSectionPolicy.SECTION_RESET_DATA)
         )
+        assertEquals(
+            AdminSectionPolicy.AdminCategory.OWNER_MAINTENANCE,
+            AdminSectionPolicy.categoryForSection(AdminSectionPolicy.SECTION_CLOUD_SYNC)
+        )
     }
 }

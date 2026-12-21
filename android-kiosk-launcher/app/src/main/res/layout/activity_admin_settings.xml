@@ -2299,7 +2299,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Cloud Account & PC Sync -->
+            <!-- Account & Optional Cloud Firestore Sync -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardCloudSync"
                 style="@style/Widget.IronclaxOS.Card.Spatial"
@@ -2323,10 +2323,10 @@
                         android:textAppearance="@style/TextAppearance.IronclaxOS.Eyebrow" />
 
                     <TextView
-                        android:id="@+id/cloudSyncStatus"
+                        android:id="@+id/cloudSyncStatusTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="8dp"
                         android:text="@string/cloud_status_signed_out"
                         android:textAlignment="viewStart"
                         android:textColor="@color/text_primary"
@@ -2334,202 +2334,65 @@
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/cloudSyncDetail"
+                        android:id="@+id/cloudSyncStatusDetail"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:lineSpacingExtra="3dp"
+                        android:text="@string/cloud_status_signed_out_desc"
                         android:textAlignment="viewStart"
                         android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/cloudSyncError"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:textAlignment="viewStart"
-                        android:textColor="@color/danger"
-                        android:textSize="11.5sp"
-                        android:visibility="gone" />
+                        android:textSize="12sp" />
 
                     <LinearLayout
-                        android:id="@+id/cloudAuthForm"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:orientation="vertical">
-
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="@string/cloud_email_hint">
-
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/cloudEmailInput"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:inputType="textEmailAddress"
-                                android:textDirection="ltr"
-                                android:textSize="13sp" />
-                        </com.google.android.material.textfield.TextInputLayout>
-
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:hint="@string/cloud_password_hint"
-                            app:endIconMode="password_toggle">
-
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/cloudPasswordInput"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:inputType="textPassword"
-                                android:textDirection="ltr"
-                                android:textSize="13sp" />
-                        </com.google.android.material.textfield.TextInputLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:baselineAligned="false"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/cloudSignInEmailButton"
-                                style="@style/Widget.IronclaxOS.Button"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/cloud_sign_in_email" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/cloudCreateAccountButton"
-                                style="@style/Widget.IronclaxOS.Button.Outlined"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
-                                android:layout_weight="1"
-                                android:text="@string/cloud_create_account" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/cloudForgotPasswordButton"
-                                style="@style/Widget.Material3.Button.TextButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:minWidth="0dp"
-                                android:paddingStart="4dp"
-                                android:paddingEnd="8dp"
-                                android:text="@string/cloud_forgot_password"
-                                android:textSize="12sp" />
-
-                            <Space
-                                android:layout_width="0dp"
-                                android:layout_height="0dp"
-                                android:layout_weight="1" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/cloudPrivacyButton"
-                                style="@style/Widget.Material3.Button.TextButton"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:minWidth="0dp"
-                                android:paddingStart="8dp"
-                                android:paddingEnd="4dp"
-                                android:text="@string/privacy_terms_action"
-                                android:textSize="12sp" />
-                        </LinearLayout>
+                        android:layout_marginTop="12dp"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/cloudGoogleSignInButton"
-                            style="@style/Widget.IronclaxOS.Button.Outlined"
-                            android:layout_width="match_parent"
+                            style="@style/Widget.IronclaxOS.Button"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="@string/cloud_sign_in_google" />
+                            android:layout_weight="1"
+                            android:text="@string/cloud_google_signin_btn" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/cloudEmailSignInButton"
+                            style="@style/Widget.IronclaxOS.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/cloud_email_signin_btn" />
                     </LinearLayout>
 
                     <LinearLayout
-                        android:id="@+id/cloudSignedInActions"
+                        android:id="@+id/cloudSignedInActionsRow"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:orientation="vertical"
+                        android:layout_marginTop="8dp"
+                        android:baselineAligned="false"
+                        android:orientation="horizontal"
                         android:visibility="gone">
 
-                        <LinearLayout
-                            android:id="@+id/cloudVerifyBanner"
-                            android:layout_width="match_parent"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/cloudSyncNowButton"
+                            style="@style/Widget.IronclaxOS.Button"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="8dp"
-                            android:baselineAligned="false"
-                            android:orientation="horizontal"
-                            android:visibility="gone">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/cloudResendVerifyButton"
-                                style="@style/Widget.IronclaxOS.Button.Outlined"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/cloud_resend_verify" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/cloudRefreshVerifyButton"
-                                style="@style/Widget.IronclaxOS.Button"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
-                                android:layout_weight="1"
-                                android:text="@string/cloud_refresh_verify" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:baselineAligned="false"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/cloudSyncNowButton"
-                                style="@style/Widget.IronclaxOS.Button"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/cloud_sync_now" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/cloudSignOutButton"
-                                style="@style/Widget.IronclaxOS.Button.Outlined"
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
-                                android:layout_weight="1"
-                                android:text="@string/cloud_sign_out" />
-                        </LinearLayout>
+                            android:layout_weight="1"
+                            android:text="@string/cloud_sync_now_btn" />
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/cloudDeleteAccountButton"
+                            android:id="@+id/cloudSignOutButton"
                             style="@style/Widget.IronclaxOS.Button.Outlined"
-                            android:layout_width="match_parent"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:text="@string/cloud_delete_account"
-                            android:textColor="@color/danger"
-                            app:strokeColor="@color/danger" />
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1"
+                            android:text="@string/cloud_signout_btn" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -2616,6 +2479,18 @@
                         android:text="@string/reset_app_data_button"
                         android:textColor="@color/danger"
                         app:strokeColor="@color/danger" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/privacyTermsButton"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="8dp"
+                        android:text="@string/privacy_terms_action"
+                        android:textSize="12sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

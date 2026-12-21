@@ -898,60 +898,6 @@
     <string name="log_locale_arabic">Switched language to Egyptian Arabic</string>
     <string name="log_locale_english">Switched language to English</string>
 
-    <!-- Cloud Account & PC Sync -->
-    <string name="eyebrow_cloud_sync">Cloud account &amp; PC sync</string>
-    <string name="cloud_sync_desc">Sign in with Email &amp; password or Google to monitor device status, shields, and Growth &amp; Notes live from the web dashboard. Everything still works offline without an account.</string>
-    <string name="cloud_status_signed_out">Offline only · Not signed in</string>
-    <string name="cloud_status_verified_fmt">Connected · %1$s</string>
-    <string name="cloud_status_unverified">Verify your email to start syncing</string>
-    <string name="cloud_detail_signed_out">Sign in with Email &amp; password or Google to link this device with the PC dashboard.</string>
-    <string name="cloud_detail_unverified_fmt">Verification email sent to %1$s. Open the link in your inbox, then tap Check verification.</string>
-    <string name="cloud_last_synced_fmt">Synced %1$s · ID: %2$s</string>
-    <string name="cloud_last_synced_never">Connected · Waiting for initial sync (ID: %1$s)</string>
-    <string name="cloud_syncing_now">Syncing with cloud…</string>
-    <string name="cloud_email_hint">Email address</string>
-    <string name="cloud_password_hint">Password (min 6 characters)</string>
-    <string name="cloud_sign_in_email">Sign in</string>
-    <string name="cloud_create_account">Create account</string>
-    <string name="cloud_forgot_password">Forgot password?</string>
-    <string name="cloud_sign_in_google">Continue with Google</string>
-    <string name="cloud_resend_verify">Resend email</string>
-    <string name="cloud_refresh_verify">Check verification</string>
-    <string name="cloud_sync_now">Sync now</string>
-    <string name="cloud_sign_out">Sign out</string>
-    <string name="cloud_reset_sent_toast">Password reset email sent. Check your inbox.</string>
-    <string name="cloud_account_created_verify_toast">Account created. Check your inbox to verify your email.</string>
-    <string name="cloud_verify_sent_toast">Verification email sent.</string>
-    <string name="cloud_synced_toast">Synced with cloud dashboard</string>
-    <string name="cloud_signed_in_toast">Signed in to cloud account</string>
-    <string name="cloud_signed_out_toast">Signed out of cloud account</string>
-    <string name="cloud_init_failed">Could not initialize cloud sync SDK</string>
-    <string name="cloud_invalid_credentials">Enter a valid email and a password of at least 6 characters.</string>
-    <string name="cloud_not_signed_in">Not signed in to any cloud account.</string>
-    <string name="cloud_verify_pending_toast">Email is still unverified. Click the link in your inbox first.</string>
-    <string name="cloud_enter_email">Enter your email address first.</string>
-    <string name="cloud_google_client_id_missing">Google Sign-In requires firebase_google_web_client_id in cloud_config.xml. Use Email &amp; password or configure the Web Client ID.</string>
-    <string name="cloud_google_signin_failed">Google sign-in failed on this device.</string>
-    <string name="cloud_google_no_account">No eligible Google account found on this device. Add a Google account in Android Settings or sign in with Email &amp; password.</string>
-    <string name="cloud_google_provider_unavailable">Google Credential Provider is unavailable or outdated on this device. Update Google Play Services or sign in with Email &amp; password.</string>
-    <string name="cloud_google_config_error">Google Sign-In is missing this app\'s Android SHA-1 certificate in Firebase Console (package com.kiosk.launcher).</string>
-    <string name="cloud_google_cancelled">Google sign-in was cancelled.</string>
-    <string name="cloud_verify_required_short">Email verification is required before cloud sync starts.</string>
-    <string name="cloud_sync_failed">Cloud sync failed. Check your internet connection and try again.</string>
-    <string name="cloud_log_remote_applied">Applied remote policy update from PC dashboard</string>
-    <string name="cloud_network_error">Network unavailable. Kiosk stays protected offline.</string>
-    <string name="cloud_error_invalid_email">That email address format is invalid.</string>
-    <string name="cloud_error_wrong_credentials">Incorrect email or password.</string>
-    <string name="cloud_error_email_exists">An account with this email already exists. Try signing in.</string>
-    <string name="cloud_error_different_provider">This email is already linked to another sign-in method. Sign in with the original method.</string>
-    <string name="cloud_error_user_disabled">This cloud account has been disabled.</string>
-    <string name="cloud_error_session_expired">Your session expired. Sign out and sign back in.</string>
-    <string name="cloud_error_permission_denied">Cloud permission denied. Confirm your email is verified and Firestore rules are deployed.</string>
-    <string name="cloud_error_weak_password">Password must be at least 6 characters long.</string>
-    <string name="cloud_error_too_many_requests">Too many attempts. Please wait a minute and try again.</string>
-    <string name="cloud_error_email_disabled">Email/Password sign-in is disabled in Firebase Authentication Console.</string>
-    <string name="cloud_auth_failed">Authentication failed. Please try again.</string>
-
     <!-- Single-tap home layout reordering (WCAG 2.5.7) -->
     <string name="action_reorder">Reorder</string>
     <string name="reorder_dialog_title">Reorder home icons</string>
@@ -973,24 +919,17 @@
     <string name="mindful_pause_ready">Ready</string>
     <string name="mindful_pause_open_now">Open App</string>
 
-    <!-- Privacy Policy &amp; Account Deletion -->
+    <!-- Privacy Policy &amp; Security -->
     <string name="privacy_terms_action">Privacy &amp; Terms</string>
     <string name="privacy_policy_title">Privacy Policy &amp; Security</string>
-    <string name="privacy_policy_body">Ironclax OS operates under a strict Local-First, Zero-Telemetry architecture:\n\n1. Device Ownership &amp; Local Enforcement: Your PINs, application rules, scheduled downtime, habits, tasks, and private notes are stored directly on your device. The launcher enforces kiosk mode and tamper protections entirely offline.\n\n2. Local Encryption: Sensitive identifiers and tokens are encrypted locally with AES-256-GCM using the hardware-backed Android Keystore.\n\n3. Cloud Sync: Connecting your account is completely optional. If signed in, policies and self-improvement logs are securely synchronized with Google Cloud Firestore solely to allow dashboard management from your personal computer.\n\n4. AI &amp; Privacy: Journal prompt suggestions on the web companion are generated on-demand without training on your personal entries.\n\n5. Self-Service Deletion: You have the right to permanently purge your cloud account and all synced devices at any time using the Delete Account option below.</string>
-    <string name="cloud_delete_account">Delete Account &amp; Data</string>
-    <string name="cloud_delete_account_confirm_title">Delete Account &amp; Cloud Data?</string>
-    <string name="cloud_delete_account_confirm_msg">This will permanently delete your account, synced device records, and cloud growth logs from the server. Local kiosk enforcement on this device will remain active.</string>
-    <string name="cloud_delete_account_confirm_action">Delete Everything</string>
-    <string name="cloud_delete_account_success">Your cloud account and all synced data have been permanently deleted.</string>
-    <string name="cloud_delete_account_failed">Could not delete account. Please check your connection and try again.</string>
-    <string name="cloud_delete_account_recent_login">For your security, please sign out and sign back in before deleting your account.</string>
+    <string name="privacy_policy_body">Ironclax OS operates under a strict Local-First, Zero-Telemetry architecture:\n\n1. Device Ownership &amp; Local Enforcement: Your PINs, application rules, scheduled downtime, habits, tasks, and private notes are stored directly on your device. The launcher enforces kiosk mode and tamper protections entirely offline.\n\n2. Local Encryption: Sensitive values are encrypted locally with AES-256-GCM using the hardware-backed Android Keystore.\n\n3. Zero Cloud Accounts: No account, login, or background cloud sync is required or active on your phone. Optional JSON configuration backups stay completely under your control.\n\n4. Local Reset: You can wipe all local Ironclax settings, PINs, and logs at any time using Reset All App Data.</string>
 
     <!-- Reset All App Data -->
     <string name="eyebrow_reset_data">Reset App Data</string>
-    <string name="reset_app_data_desc">Clear all PINs, allowed apps, folders, schedules, browser storage, custom lock screen settings, habits, and local sync state, and release kiosk restrictions and the Home launcher pin. Device Owner stays active so you can set everything up again without adb.</string>
+    <string name="reset_app_data_desc">Clear all PINs, allowed apps, folders, schedules, browser storage, custom lock screen settings, and habits, and release kiosk restrictions and the Home launcher pin. Device Owner stays active so you can set everything up again without adb.</string>
     <string name="reset_app_data_button">Reset All App Data</string>
     <string name="reset_app_data_confirm_title">Reset All App Data?</string>
-    <string name="reset_app_data_confirm_body">This erases every local setting, PIN, allowlist, schedule, folder, browser site data, and self-improvement log on this device, and signs you out locally.\n\nActive kiosk restrictions and the Home launcher pin will be released, while Device Owner remains saved.</string>
+    <string name="reset_app_data_confirm_body">This erases every local setting, PIN, allowlist, schedule, folder, browser site data, and self-improvement log on this device.\n\nActive kiosk restrictions and the Home launcher pin will be released, while Device Owner remains saved.</string>
     <string name="reset_app_data_confirm_action">Reset All Data</string>
     <string name="reset_app_data_done">All app data has been reset. Device Owner is preserved.</string>
 
@@ -1004,12 +943,15 @@
     <string name="display_minimalist_icons_title">Minimalist app icons</string>
     <string name="display_minimalist_icons_desc">Style app and folder icons into clean minimalist tiles using white, black, and your theme accent color</string>
 
-    <!-- 50-Preset App Icon Picker -->
+    <!-- 100-Preset App & Folder Icon Picker -->
     <string name="icon_picker_title_fmt">Customize icon · %1$s</string>
     <string name="icon_picker_row_btn">Edit icon</string>
-    <string name="icon_picker_edit_action">Change icon (50 presets)</string>
+    <string name="icon_picker_edit_action">Change icon (100 presets)</string>
+    <string name="icon_picker_folder_btn">Icon</string>
+    <string name="icon_picker_folder_saved_toast">Custom folder icon applied</string>
+    <string name="icon_picker_folder_reset_toast">Folder icon restored to default</string>
     <string name="icon_picker_open_action">Open app</string>
-    <string name="icon_picker_search_hint">Search 50 icon presets…</string>
+    <string name="icon_picker_search_hint">Search 100 icon presets…</string>
     <string name="icon_picker_style_label">Tile style</string>
     <string name="icon_picker_shape_label">Tile shape</string>
     <string name="icon_picker_accent_label">Accent tint</string>
@@ -1025,7 +967,7 @@
     <string name="icon_shape_squircle">Squircle</string>
     <string name="icon_shape_rounded">Rounded</string>
     <string name="icon_shape_circle">Circle</string>
-    <string name="icon_cat_all">All (50)</string>
+    <string name="icon_cat_all">All (100)</string>
     <string name="icon_cat_comm">Comms</string>
     <string name="icon_cat_prod">Work</string>
     <string name="icon_cat_media">Media</string>
@@ -1258,4 +1200,33 @@
     <string name="qc_err_dnd_permission_needed">Allow Do Not Disturb access once to toggle it directly.</string>
     <string name="qc_err_bluetooth_permission_needed">Allow Nearby devices permission to view or toggle Bluetooth.</string>
     <string name="qc_err_volume_blocked">System volume cannot be changed right now.</string>
+
+    <!-- Firebase Authentication & Cloud Firestore Sync -->
+    <string name="eyebrow_cloud_sync">ACCOUNT &amp; CLOUD SYNC (OPTIONAL)</string>
+    <string name="cloud_status_offline_unconfigured">Local-First Offline Mode Active</string>
+    <string name="cloud_status_offline_unconfigured_desc">Add your Firebase Web API Key to res/values/cloud_config.xml to enable optional ironclaxos sync. All kiosk locks and tracking keep working 100% offline.</string>
+    <string name="cloud_status_signed_out">Signed Out — Local Only</string>
+    <string name="cloud_status_signed_out_desc">Sign in with Google or Email &amp; Password to sync kiosk policies and Focus &amp; Growth data with ironclaxos. Works offline anytime.</string>
+    <string name="cloud_status_signed_in_fmt">Signed in as %1$s</string>
+    <string name="cloud_status_synced_detail_fmt">Device ID: %1$s · Last synced: %2$s</string>
+    <string name="cloud_status_never_synced">Never</string>
+    <string name="cloud_status_last_error_fmt">Device ID: %1$s · Note: %2$s</string>
+    <string name="cloud_google_signin_btn">Continue with Google</string>
+    <string name="cloud_email_signin_btn">Email &amp; Password</string>
+    <string name="cloud_sync_now_btn">Sync Now</string>
+    <string name="cloud_signout_btn">Sign Out</string>
+    <string name="cloud_syncing_progress">Syncing with ironclaxos…</string>
+    <string name="cloud_sync_success">Synced device policy &amp; recovery data to ironclaxos</string>
+    <string name="cloud_sync_success_pulled">Synced and applied newer policy from Web Console</string>
+    <string name="cloud_signed_out_toast">Signed out cleanly (local kiosk mode kept active)</string>
+    <string name="cloud_email_dialog_title">Firebase Email Sign-In</string>
+    <string name="cloud_email_hint">Email address</string>
+    <string name="cloud_password_hint">Password (min 6 chars)</string>
+    <string name="cloud_email_login_action">Sign In</string>
+    <string name="cloud_email_create_action">Create Account</string>
+    <string name="cloud_err_api_key_missing">Add your Firebase Web API key in res/values/cloud_config.xml first. Offline kiosk mode remains active.</string>
+    <string name="cloud_err_web_client_id_missing">Add your Google OAuth Web Client ID in res/values/cloud_config.xml (firebase_google_web_client_id) or use Email &amp; Password.</string>
+    <string name="cloud_err_google_token">Could not read Google ID token from Credential Manager.</string>
+    <string name="cloud_err_invalid_credentials">Enter a valid email and a password of at least 6 characters.</string>
+    <string name="cloud_err_signin_failed">Sign-in could not complete right now. Offline mode remains active.</string>
 </resources>

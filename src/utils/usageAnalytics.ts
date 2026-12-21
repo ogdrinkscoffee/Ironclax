@@ -1,4 +1,4 @@
-import type { CloudDeviceSnapshot } from './cloudSyncEngine';
+import type { LocalDeviceSnapshot } from './pinHash';
 import {
   DailyUsageStat,
   KioskState,
@@ -84,7 +84,7 @@ function mergeBucket(
 }
 
 export function build7DayUsageAnalytics(options: {
-  remoteDevice?: CloudDeviceSnapshot | null;
+  remoteDevice?: LocalDeviceSnapshot | null;
   localKioskState: KioskState;
   anchorDate?: Date;
   locale?: string;
@@ -107,8 +107,6 @@ export function build7DayUsageAnalytics(options: {
 
   if (remoteDevice) {
     seedFromHistory(remoteDevice.dailyUsageHistory);
-    // If the synced cloud doc is a simulator device whose dailyUsageHistory wasn't written yet,
-    // also merge local simulator history so existing multi-day local data stays visible.
     if (remoteDevice.platform !== 'android' && (!remoteDevice.dailyUsageHistory || remoteDevice.dailyUsageHistory.length === 0)) {
       seedFromHistory(localKioskState.dailyUsageHistory);
     }

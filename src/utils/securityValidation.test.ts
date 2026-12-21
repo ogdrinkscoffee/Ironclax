@@ -24,8 +24,7 @@ import {
   isUrlAllowedInKioskBrowser,
 } from './kioskEngine';
 import { createInitialSelfImprovementState, createNote, updateNote } from './selfImprovementEngine';
-import { buildGrowthSyncPayload, generatePinSalt } from './cloudSyncEngine';
-import { extractBearerToken } from './firebaseTokenAuth';
+import { generatePinSalt } from './pinHash';
 import {
   buildProblemDetails,
   extractApiErrorMessage,
@@ -155,7 +154,7 @@ test('Zod API and form schemas reject invalid payloads and normalize valid ones'
   assert.equal(quickDiaryFormSchema.safeParse({ title: 'Note', body: '   ' }).success, false);
 });
 
-test('parseStoredKioskPayload, parseSelfImprovementPayload, and buildGrowthSyncPayload sanitize corrupted or malicious data', () => {
+test('parseStoredKioskPayload and parseSelfImprovementPayload sanitize corrupted or malicious data', () => {
   const kioskFallback = createInitialKioskState();
   const parsedKiosk = parseStoredKioskPayload(
     {
@@ -205,14 +204,6 @@ test('parseStoredKioskPayload, parseSelfImprovementPayload, and buildGrowthSyncP
     growthFallback
   );
   assert.equal(parsedGrowth.notes[0].htmlContent, '<p>Clean</p>');
-
-  const cloudGrowth = buildGrowthSyncPayload({
-    growth: parsedGrowth,
-    ownerId: 'uid/../../evil',
-    source: 'pc_web',
-  });
-  assert.match(cloudGrowth.ownerId, /^[a-zA-Z0-9_\-]+$/);
-  assert.equal(cloudGrowth.notes[0].htmlContent, '<p>Clean</p>');
 });
 
 test('RFC 9457 Problem Details helpers build, detect, and extract clean API error messages', () => {
@@ -234,14 +225,7 @@ test('RFC 9457 Problem Details helpers build, detect, and extract clean API erro
   assert.equal(extractApiErrorMessage(null, 'Fallback'), 'Fallback');
 });
 
-test('extractBearerToken validates Bearer header syntax and token bounds', () => {
-  const validJwtLike = 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.sig';
-  assert.equal(extractBearerToken(`Bearer ${validJwtLike}`), validJwtLike);
-  assert.equal(extractBearerToken(`bearer ${validJwtLike}`), validJwtLike);
-  assert.equal(extractBearerToken('Basic dXNlcjpwYXNz'), null);
-  assert.equal(extractBearerToken('Bearer short'), null);
-  assert.equal(extractBearerToken(undefined), null);
-});
+
 
 test('sanitizeRichHtml blocks nested obfuscated script tags, comments, math, and form tags', () => {
   const obfuscated =

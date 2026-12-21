@@ -12,7 +12,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /**
  * Android Keystore AES-256-GCM cipher helper for encrypting sensitive local preferences
- * (e.g. cloud tokens and device IDs) while transparently supporting unencrypted legacy strings
+ * while transparently supporting unencrypted legacy strings
  * and falling back gracefully in non-keystore environments.
  */
 object SecurePrefCipher {

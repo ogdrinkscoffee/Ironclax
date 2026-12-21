@@ -1,5 +1,5 @@
 import { APK_META } from '../../generated/apkMeta';
-import { generatePinSalt } from '../../utils/cloudSyncEngine';
+import { generatePinSalt } from '../../utils/pinHash';
 import {
   KioskState,
   createInitialKioskState,
@@ -95,14 +95,14 @@ export function writeLocalJson(key: string, value: unknown): void {
   }
 }
 
-export function clearAccountLocalData(): void {
+export function clearLocalConsoleData(): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(STORAGE_KEY);
     window.localStorage.removeItem(SI_STORAGE_KEY);
     window.localStorage.removeItem(PIN_SALT_STORAGE_KEY);
   } catch (err) {
-    logRecoverableError('storage:clearAccountLocalData', err);
+    logRecoverableError('storage:clearLocalConsoleData', err);
   }
 }
 

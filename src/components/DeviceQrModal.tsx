@@ -6,20 +6,18 @@ import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
 import { buildQrMatrix } from '../utils/qrCode';
 import { logRecoverableError } from '../utils/safeLog';
 import { SPRING_MODAL } from './MotionPrimitives';
-import { CloudDeviceSnapshot } from '../utils/cloudSyncEngine';
+import { LocalDeviceSnapshot } from '../utils/pinHash';
 
 interface DeviceQrModalProps {
   open: boolean;
   onClose: () => void;
-  selectedDevice: CloudDeviceSnapshot | null;
-  userUid?: string;
+  selectedDevice: LocalDeviceSnapshot | null;
 }
 
 export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
   open,
   onClose,
   selectedDevice,
-  userUid,
 }) => {
   const { tr } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -28,10 +26,10 @@ export const DeviceQrModal: React.FC<DeviceQrModalProps> = ({
 
   useDialogFocusTrap(open, dialogRef, onClose);
 
-  const deviceId = selectedDevice?.deviceId || 'android-device';
+  const deviceId = selectedDevice?.deviceId || 'local-device';
   const deviceLabel = selectedDevice?.deviceLabel || 'Ironclax Kiosk';
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://ironclax-os.freecode.page';
-  const enrollmentUrl = `${origin}/#enroll=${encodeURIComponent(deviceId)}&uid=${encodeURIComponent(userUid || 'local')}`;
+  const enrollmentUrl = `${origin}/#setup=${encodeURIComponent(deviceId)}`;
 
   const qrResult = useMemo(() => {
     try {

@@ -1,427 +1,341 @@
 import {
-  AuditEventEntry,
-  BlockerShieldPolicies,
-  COOL_OFF_DELAY_OPTIONS,
-  CoolOffDelayMinutes,
   DEFAULT_ADMIN_RESTRICTIONS,
   DEFAULT_BLOCKER_SHIELDS,
   DEFAULT_DOWNTIME_SCHEDULE,
   DEFAULT_HARDWARE_LOCKS,
-  DailyUsageStat,
-  DowntimeSchedule,
-  HardwareLockPolicies,
-  KioskOperationMode,
   KioskState,
-  MAX_DAILY_APP_LIMIT_MINUTES,
-  PendingProtectionDisable,
-  ReleaseFrictionMode,
-  RestrictionKey,
-  getLocalDateIso,
   normalizeDailyUsageHistory,
-  sumAppUsageSeconds,
-  upsertDailyUsageHistory,
 } from './kioskEngine';
 import {
-  FocusSessionLog,
+  ConsoleSourceTag,
+  LocalDeviceSnapshot,
+  buildLocalDeviceSnapshot,
+} from './pinHash';
+import {
   GoalItem,
   HabitItem,
   RichNote,
   SelfImprovementState,
   SlipLogEntry,
   TaskItem,
-  computeUnlockedMilestones,
   createInitialSelfImprovementState,
 } from './selfImprovementEngine';
-import {
-  parseSelfImprovementPayload,
-  parseStoredKioskPayload,
-  sanitizeRichHtml,
-  stripControlChars,
-} from './validation';
+import { sanitizeRichHtml, stripControlChars } from './validation';
 
-export type SyncSourceTag = 'mobile_app' | 'web_simulator' | 'pc_web';
-
-export interface CloudDeviceSnapshot {
+export interface CloudDeviceDocument extends LocalDeviceSnapshot {
   ownerId: string;
-  deviceId: string;
-  deviceLabel: string;
-  platform: 'android' | 'web_simulator';
-  isOnline: boolean;
-  isDeviceOwner: boolean;
-  kioskMode: KioskOperationMode;
-  singleAppPackage: string;
-  kioskTitle: string;
-  activeScreen: string;
-  lockTaskActive: boolean;
-  adminPinSalt: string;
-  adminPinHash: string;
-  allowedPackages: string[];
-  /**
-   * Per-app password flags keyed by package name; a key present means "protected".
-   * Optional because snapshots written before the feature existed omit it and must
-   * still apply (as "nothing protected") instead of being treated as corrupt.
-   */
-  protectedPackages?: string[];
-  allowedDomains: string[];
-  adminRestrictions?: Record<RestrictionKey, boolean>;
-  hardwareLocks: HardwareLockPolicies;
-  blockerShields: BlockerShieldPolicies;
-  appTimeLimits: Record<string, number>;
-  appUsageSeconds: Record<string, number>;
-  downtimeSchedule: DowntimeSchedule;
-  focusBlockUntilMs: number;
-  panicLockUntilMs: number;
-  panicCount: number;
-  blockedAttemptsToday: number;
-  tamperWarningsCount: number;
-  tamperEscalationTier: 0 | 1 | 2;
-  pinLockedUntilMs: number;
-  releaseMode?: ReleaseFrictionMode;
-  coolOffDelayMinutes?: CoolOffDelayMinutes;
-  pendingProtectionDisable?: PendingProtectionDisable | null;
-  vpnDnsEnabled?: boolean;
-  essentialUtilityExemptions?: boolean;
-  monochromeLauncher?: boolean;
-  trustedWifiSsids?: string[];
-  partnerCoSignCodeHash?: string;
-  lastHeartbeatMs?: number;
-  auditEvents?: AuditEventEntry[];
-  dailyUsageHistory?: DailyUsageStat[];
-  lastModifiedBy: SyncSourceTag;
-  createdAt?: unknown;
-  updatedAt?: unknown;
+  updatedAtMs: number;
 }
 
-export interface CloudGrowthSnapshot {
+export interface CloudSelfImprovementDocument {
   ownerId: string;
-  profileId: string;
   cleanStreakDays: number;
   longestCleanStreakDays: number;
-  lastCleanCheckInDate: string;
-  cleanCheckInDates: string[];
+  lastCleanDateIso: string;
+  cleanDaysHistory: string[];
   urgeVictories: number;
   whyIStarted: string;
-  focusSessions: FocusSessionLog[];
+  focusMinutesToday: number;
+  focusSessionsCount: number;
   habits: HabitItem[];
   tasks: TaskItem[];
   goals: GoalItem[];
   notes: RichNote[];
-  slipLogs?: SlipLogEntry[];
-  unlockedMilestones?: number[];
-  lastUpdatedSource: SyncSourceTag;
-  createdAt?: unknown;
-  updatedAt?: unknown;
+  slipLogs: SlipLogEntry[];
+  lastModifiedBy: ConsoleSourceTag;
+  updatedAtMs: number;
 }
 
-const VALID_ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
-const VALID_HEX64_REGEX = /^[a-f0-9]{64}$/;
+export const WEB_CONSOLE_DEVICE_ID = 'web-console';
 
-export function sanitizeFirestoreId(raw: string, fallback = 'primary-device'): string {
-  const cleaned = raw.trim().replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 128);
-  return cleaned.length > 0 && VALID_ID_REGEX.test(cleaned) ? cleaned : fallback;
+export function normalizeCloudDeviceId(rawId: string | undefined): string {
+  const cleaned = (rawId ?? '')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '-')
+    .slice(0, 128);
+  return cleaned || WEB_CONSOLE_DEVICE_ID;
 }
 
-export function generatePinSalt(byteLength = 16): string {
-  const bytes = new Uint8Array(byteLength);
-  if (typeof globalThis.crypto?.getRandomValues !== 'function') {
-    throw new Error('Cryptographically secure random number generator is unavailable.');
-  }
-  globalThis.crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/**
- * Android's stored salt is hex text; hashing uses the raw 16 bytes it encodes.
- * Mirrors KioskPreferences.hexToBytes(): invalid chunks are skipped, not thrown.
- */
-function saltHexToBytes(salt: string): Uint8Array {
-  const chunks = salt.trim().match(/.{1,2}/g) ?? [];
-  const bytes: number[] = [];
-  for (const chunk of chunks) {
-    if (!/^[0-9a-fA-F]{1,2}$/.test(chunk)) continue;
-    bytes.push(Number.parseInt(chunk, 16) & 0xff);
-  }
-  return new Uint8Array(bytes);
-}
-
-/**
- * Matches Android KioskPreferences: SHA-256 over the raw salt bytes followed by
- * the UTF-8 PIN bytes (no separator). A PIN set on one side therefore verifies
- * on the other.
- */
-export async function hashPinWithSalt(pin: string, salt: string): Promise<string> {
-  const saltBytes = saltHexToBytes(salt);
-  const pinBytes = new TextEncoder().encode(pin);
-  const input = new Uint8Array(saltBytes.length + pinBytes.length);
-  input.set(saltBytes, 0);
-  input.set(pinBytes, saltBytes.length);
-
-  if (typeof globalThis.crypto?.subtle?.digest === 'function') {
-    const digest = await globalThis.crypto.subtle.digest('SHA-256', input);
-    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-  }
-  const { createHash } = await import('node:crypto');
-  return createHash('sha256').update(input).digest('hex');
-}
-
-export async function verifyAdminPasscodeHash(
-  candidatePin: string,
-  salt: string,
-  expectedHashHex: string
-): Promise<boolean> {
-  if (!candidatePin || candidatePin.trim().length === 0) return false;
-  if (!salt || !/^[0-9a-fA-F]+$/.test(salt) || !VALID_HEX64_REGEX.test(expectedHashHex)) return false;
-  const computed = await hashPinWithSalt(candidatePin, salt);
-  if (computed.length !== expectedHashHex.length) return false;
-  let diff = 0;
-  for (let i = 0; i < computed.length; i += 1) {
-    diff |= computed.charCodeAt(i) ^ expectedHashHex.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
-function clampStringList(items: string[], maxItems: number, maxLen = 160): string[] {
-  return Array.from(
-    new Set(
-      items
-        .filter((s): s is string => typeof s === 'string')
-        .map((s) => s.trim().slice(0, maxLen))
-        .filter((s) => s.length > 0)
-    )
-  ).slice(0, maxItems);
-}
-
-function sanitizeNumberMap(
-  source: Record<string, number> | undefined,
-  maxValue: number,
-  maxKeys = 100
-): Record<string, number> {
-  const out: Record<string, number> = {};
-  if (!source) return out;
-  for (const [k, v] of Object.entries(source)) {
-    if (Object.keys(out).length >= maxKeys) break;
-    if (typeof k === 'string' && k.trim().length > 0 && k.length <= 160 && Number.isFinite(v) && v > 0) {
-      out[k] = Math.min(maxValue, Math.max(0, Math.round(v)));
-    }
-  }
-  return out;
-}
-
-export function buildDeviceSyncPayload(params: {
-  state: KioskState;
+export function buildCloudDeviceDocument(params: {
   ownerId: string;
-  deviceId: string;
+  state: KioskState;
+  deviceId?: string;
   deviceLabel?: string;
-  platform?: 'android' | 'web_simulator';
-  isOnline?: boolean;
   adminPinSalt: string;
   adminPinHash: string;
-  source: SyncSourceTag;
-}): CloudDeviceSnapshot {
-  const {
-    state,
-    ownerId,
-    deviceId,
-    deviceLabel = 'Pixel Kiosk Mobile',
-    platform = 'web_simulator',
-    isOnline = true,
-    adminPinSalt,
-    adminPinHash,
-    source,
-  } = params;
+  source?: ConsoleSourceTag;
+  nowMs?: number;
+}): CloudDeviceDocument {
+  const snapshot = buildLocalDeviceSnapshot({
+    state: params.state,
+    deviceId: normalizeCloudDeviceId(params.deviceId ?? WEB_CONSOLE_DEVICE_ID),
+    deviceLabel: params.deviceLabel ?? 'Web Browser Console',
+    platform: 'web_simulator',
+    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    adminPinSalt: params.adminPinSalt,
+    adminPinHash: params.adminPinHash,
+    source: params.source ?? 'web_simulator',
+  });
 
-  const ar = state.adminRestrictions ?? DEFAULT_ADMIN_RESTRICTIONS;
-  const hw = state.hardwareLocks ?? DEFAULT_HARDWARE_LOCKS;
-  const bs = state.blockerShields ?? DEFAULT_BLOCKER_SHIELDS;
-  const ds = state.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE;
+  // Strip pendingProtectionDisable (kept local cooldown state) & undefined values so
+  // Firestore keys match firestore.rules isValidDevicePolicy strict hasOnly() allowlist.
+  const { pendingProtectionDisable: _omitPending, updatedAt: _omitTs, ...cleanSnapshot } = snapshot;
 
   return {
-    ownerId: sanitizeFirestoreId(ownerId, 'user'),
-    deviceId: sanitizeFirestoreId(deviceId, 'primary-device'),
-    deviceLabel: deviceLabel.trim().slice(0, 80) || 'Pixel Kiosk Mobile',
+    ...cleanSnapshot,
+    ownerId: params.ownerId.trim().slice(0, 128),
+    updatedAtMs: Math.max(0, Math.floor(params.nowMs ?? Date.now())),
+  };
+}
+
+export function parseCloudDeviceDocument(raw: Record<string, unknown>, docId: string): CloudDeviceDocument | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const ownerId = typeof raw.ownerId === 'string' ? raw.ownerId.trim() : '';
+  if (!ownerId) return null;
+
+  const kioskMode =
+    raw.kioskMode === 'multi_app' ||
+    raw.kioskMode === 'single_app' ||
+    raw.kioskMode === 'kiosk_browser'
+      ? raw.kioskMode
+      : 'multi_app';
+
+  const platform = raw.platform === 'android' ? 'android' : 'web_simulator';
+  const lastModifiedBy: ConsoleSourceTag =
+    raw.lastModifiedBy === 'mobile_app' || raw.lastModifiedBy === 'pc_web'
+      ? raw.lastModifiedBy
+      : 'web_simulator';
+
+  const arRaw = (raw.adminRestrictions && typeof raw.adminRestrictions === 'object'
+    ? raw.adminRestrictions
+    : {}) as Record<string, unknown>;
+  const hwRaw = (raw.hardwareLocks && typeof raw.hardwareLocks === 'object'
+    ? raw.hardwareLocks
+    : {}) as Record<string, unknown>;
+  const bsRaw = (raw.blockerShields && typeof raw.blockerShields === 'object'
+    ? raw.blockerShields
+    : {}) as Record<string, unknown>;
+  const dsRaw = (raw.downtimeSchedule && typeof raw.downtimeSchedule === 'object'
+    ? raw.downtimeSchedule
+    : {}) as Record<string, unknown>;
+
+  const safeStringArray = (val: unknown, max: number): string[] =>
+    Array.isArray(val)
+      ? val.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).slice(0, max)
+      : [];
+
+  const safeNumberMap = (val: unknown): Record<string, number> => {
+    const out: Record<string, number> = {};
+    if (!val || typeof val !== 'object') return out;
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+        out[k] = Math.round(v);
+      }
+    }
+    return out;
+  };
+
+  return {
+    ownerId,
+    deviceId: normalizeCloudDeviceId(typeof raw.deviceId === 'string' ? raw.deviceId : docId),
+    deviceLabel:
+      typeof raw.deviceLabel === 'string' && raw.deviceLabel.trim()
+        ? raw.deviceLabel.trim().slice(0, 80)
+        : 'Ironclax Device',
     platform,
-    isOnline: Boolean(isOnline),
-    isDeviceOwner: Boolean(state.isDeviceOwner),
-    kioskMode: state.kioskMode,
-    singleAppPackage: (state.singleAppPackage ?? '').slice(0, 160),
-    kioskTitle: (state.kioskTitle.trim() || 'Kiosk Home').slice(0, 80),
-    activeScreen: state.activeScreen.slice(0, 40),
-    lockTaskActive: Boolean(state.lockTaskActive),
-    adminPinSalt: adminPinSalt.slice(0, 64),
-    adminPinHash: adminPinHash.slice(0, 64).toLowerCase(),
-    allowedPackages: clampStringList(state.allowedPackages, 120),
-    // Only allowlisted packages can carry the flag, so a stale entry for an app
-    // that was later removed cannot follow the device around.
-    protectedPackages: clampStringList(
-      state.allowedPackages.filter((pkg) => state.allowedApps?.[pkg]?.passwordProtected === true),
-      120
-    ),
-    allowedDomains: clampStringList(state.allowedDomains, 120),
+    isOnline: Boolean(raw.isOnline),
+    isDeviceOwner: Boolean(raw.isDeviceOwner),
+    kioskMode,
+    singleAppPackage: typeof raw.singleAppPackage === 'string' ? raw.singleAppPackage.slice(0, 160) : '',
+    kioskTitle:
+      typeof raw.kioskTitle === 'string' && raw.kioskTitle.trim()
+        ? raw.kioskTitle.trim().slice(0, 80)
+        : 'Kiosk Home',
+    activeScreen: typeof raw.activeScreen === 'string' ? raw.activeScreen.slice(0, 40) : 'kiosk_grid',
+    lockTaskActive: Boolean(raw.lockTaskActive),
+    adminPinSalt: typeof raw.adminPinSalt === 'string' ? raw.adminPinSalt.slice(0, 64) : '',
+    adminPinHash: typeof raw.adminPinHash === 'string' ? raw.adminPinHash.slice(0, 64) : '',
+    allowedPackages: safeStringArray(raw.allowedPackages, 120),
+    protectedPackages: safeStringArray(raw.protectedPackages, 120),
+    allowedDomains: safeStringArray(raw.allowedDomains, 120),
     adminRestrictions: {
-      DISALLOW_SAFE_BOOT: Boolean(ar.DISALLOW_SAFE_BOOT),
-      DISALLOW_FACTORY_RESET: Boolean(ar.DISALLOW_FACTORY_RESET),
-      DISALLOW_ADD_USER: Boolean(ar.DISALLOW_ADD_USER),
-      DISALLOW_APPS_CONTROL: Boolean(ar.DISALLOW_APPS_CONTROL),
+      DISALLOW_SAFE_BOOT: Boolean(arRaw.DISALLOW_SAFE_BOOT ?? DEFAULT_ADMIN_RESTRICTIONS.DISALLOW_SAFE_BOOT),
+      DISALLOW_FACTORY_RESET: Boolean(arRaw.DISALLOW_FACTORY_RESET ?? DEFAULT_ADMIN_RESTRICTIONS.DISALLOW_FACTORY_RESET),
+      DISALLOW_ADD_USER: Boolean(arRaw.DISALLOW_ADD_USER ?? DEFAULT_ADMIN_RESTRICTIONS.DISALLOW_ADD_USER),
+      DISALLOW_APPS_CONTROL: Boolean(arRaw.DISALLOW_APPS_CONTROL ?? DEFAULT_ADMIN_RESTRICTIONS.DISALLOW_APPS_CONTROL),
     },
     hardwareLocks: {
-      statusBarDisabled: Boolean(hw.statusBarDisabled),
-      keyguardDisabled: Boolean(hw.keyguardDisabled),
-      cameraDisabled: Boolean(hw.cameraDisabled),
-      usbTransferBlocked: Boolean(hw.usbTransferBlocked),
-      dateTimeLocked: Boolean(hw.dateTimeLocked),
-      screenCaptureDisabled: Boolean(hw.screenCaptureDisabled),
-      keepScreenAwake: Boolean(hw.keepScreenAwake),
-      blockPasswordClipboard: Boolean(hw.blockPasswordClipboard),
+      statusBarDisabled: Boolean(hwRaw.statusBarDisabled ?? DEFAULT_HARDWARE_LOCKS.statusBarDisabled),
+      keyguardDisabled: Boolean(hwRaw.keyguardDisabled ?? DEFAULT_HARDWARE_LOCKS.keyguardDisabled),
+      cameraDisabled: Boolean(hwRaw.cameraDisabled ?? DEFAULT_HARDWARE_LOCKS.cameraDisabled),
+      usbTransferBlocked: Boolean(hwRaw.usbTransferBlocked ?? DEFAULT_HARDWARE_LOCKS.usbTransferBlocked),
+      dateTimeLocked: Boolean(hwRaw.dateTimeLocked ?? DEFAULT_HARDWARE_LOCKS.dateTimeLocked),
+      screenCaptureDisabled: Boolean(hwRaw.screenCaptureDisabled ?? DEFAULT_HARDWARE_LOCKS.screenCaptureDisabled),
+      keepScreenAwake: Boolean(hwRaw.keepScreenAwake ?? DEFAULT_HARDWARE_LOCKS.keepScreenAwake),
+      blockPasswordClipboard: Boolean(hwRaw.blockPasswordClipboard ?? DEFAULT_HARDWARE_LOCKS.blockPasswordClipboard),
     },
     blockerShields: {
-      disablePornOnBrowsers: Boolean(bs.disablePornOnBrowsers),
-      blockInAppBrowsers: Boolean(bs.blockInAppBrowsers),
-      blockAllInAppBrowsers: Boolean(bs.blockAllInAppBrowsers),
-      inAppBrowserWhitelist: clampStringList(bs.inAppBrowserWhitelist, 60),
-      blockUnsupportedBrowsers: Boolean(bs.blockUnsupportedBrowsers),
-      blockShortFormFeeds: Boolean(bs.blockShortFormFeeds),
-      familyDnsMode: bs.familyDnsMode,
-      blockedKeywords: clampStringList(bs.blockedKeywords, 100),
-      strictShieldLockUntilMs: Math.max(0, Math.floor(bs.strictShieldLockUntilMs ?? 0)),
+      disablePornOnBrowsers: Boolean(bsRaw.disablePornOnBrowsers ?? DEFAULT_BLOCKER_SHIELDS.disablePornOnBrowsers),
+      blockInAppBrowsers: Boolean(bsRaw.blockInAppBrowsers ?? DEFAULT_BLOCKER_SHIELDS.blockInAppBrowsers),
+      blockAllInAppBrowsers: Boolean(bsRaw.blockAllInAppBrowsers ?? DEFAULT_BLOCKER_SHIELDS.blockAllInAppBrowsers),
+      inAppBrowserWhitelist: safeStringArray(bsRaw.inAppBrowserWhitelist, 60),
+      blockUnsupportedBrowsers: Boolean(bsRaw.blockUnsupportedBrowsers ?? DEFAULT_BLOCKER_SHIELDS.blockUnsupportedBrowsers),
+      blockShortFormFeeds: Boolean(bsRaw.blockShortFormFeeds ?? DEFAULT_BLOCKER_SHIELDS.blockShortFormFeeds),
+      familyDnsMode:
+        bsRaw.familyDnsMode === 'cleanbrowsing' ||
+        bsRaw.familyDnsMode === 'cloudflare' ||
+        bsRaw.familyDnsMode === 'off'
+          ? bsRaw.familyDnsMode
+          : DEFAULT_BLOCKER_SHIELDS.familyDnsMode,
+      blockedKeywords: safeStringArray(bsRaw.blockedKeywords, 100),
+      strictShieldLockUntilMs:
+        typeof bsRaw.strictShieldLockUntilMs === 'number' ? Math.max(0, Math.floor(bsRaw.strictShieldLockUntilMs)) : 0,
     },
-    appTimeLimits: sanitizeNumberMap(state.appTimeLimits, MAX_DAILY_APP_LIMIT_MINUTES, 100),
-    appUsageSeconds: sanitizeNumberMap(state.appUsageSeconds, 86400, 100),
+    appTimeLimits: safeNumberMap(raw.appTimeLimits),
+    appUsageSeconds: safeNumberMap(raw.appUsageSeconds),
     downtimeSchedule: {
-      enabled: Boolean(ds.enabled),
-      startHour: Math.max(0, Math.min(23, Math.floor(ds.startHour))),
-      endHour: Math.max(0, Math.min(23, Math.floor(ds.endHour))),
-      simulateActiveNow: Boolean(ds.simulateActiveNow),
+      enabled: Boolean(dsRaw.enabled ?? DEFAULT_DOWNTIME_SCHEDULE.enabled),
+      startHour: typeof dsRaw.startHour === 'number' ? Math.max(0, Math.min(23, Math.floor(dsRaw.startHour))) : DEFAULT_DOWNTIME_SCHEDULE.startHour,
+      endHour: typeof dsRaw.endHour === 'number' ? Math.max(0, Math.min(23, Math.floor(dsRaw.endHour))) : DEFAULT_DOWNTIME_SCHEDULE.endHour,
+      simulateActiveNow: Boolean(dsRaw.simulateActiveNow),
     },
-    focusBlockUntilMs: Math.max(0, Math.floor(state.focusBlockUntilMs ?? 0)),
-    panicLockUntilMs: Math.max(0, Math.floor(state.panicLockUntilMs ?? 0)),
-    panicCount: Math.max(0, Math.min(100000, Math.floor(state.panicCount ?? 0))),
-    blockedAttemptsToday: Math.max(0, Math.min(100000, Math.floor(state.blockedAttemptsToday ?? 0))),
-    tamperWarningsCount: Math.max(0, Math.min(100000, Math.floor(state.tamperWarningsCount ?? 0))),
+    focusBlockUntilMs: typeof raw.focusBlockUntilMs === 'number' ? Math.max(0, Math.floor(raw.focusBlockUntilMs)) : 0,
+    panicLockUntilMs: typeof raw.panicLockUntilMs === 'number' ? Math.max(0, Math.floor(raw.panicLockUntilMs)) : 0,
+    panicCount: typeof raw.panicCount === 'number' ? Math.max(0, Math.floor(raw.panicCount)) : 0,
+    blockedAttemptsToday: typeof raw.blockedAttemptsToday === 'number' ? Math.max(0, Math.floor(raw.blockedAttemptsToday)) : 0,
+    tamperWarningsCount: typeof raw.tamperWarningsCount === 'number' ? Math.max(0, Math.floor(raw.tamperWarningsCount)) : 0,
     tamperEscalationTier:
-      state.tamperEscalationTier === 1 || state.tamperEscalationTier === 2
-        ? state.tamperEscalationTier
-        : 0,
-    pinLockedUntilMs: Math.max(0, Math.floor(state.pinLockedUntilMs ?? 0)),
-    releaseMode: state.releaseMode ?? 'cooldown',
-    coolOffDelayMinutes: (COOL_OFF_DELAY_OPTIONS as readonly number[]).includes(
-      state.coolOffDelayMinutes ?? 1440
-    )
-      ? state.coolOffDelayMinutes
-      : 1440,
-    pendingProtectionDisable: state.pendingProtectionDisable ?? null,
-    vpnDnsEnabled: Boolean(state.vpnDnsEnabled ?? true),
-    essentialUtilityExemptions: Boolean(state.essentialUtilityExemptions ?? true),
-    monochromeLauncher: Boolean(state.monochromeLauncher ?? false),
-    trustedWifiSsids: clampStringList(state.trustedWifiSsids ?? [], 20, 64),
+      raw.tamperEscalationTier === 1 || raw.tamperEscalationTier === 2 ? raw.tamperEscalationTier : 0,
+    pinLockedUntilMs: typeof raw.pinLockedUntilMs === 'number' ? Math.max(0, Math.floor(raw.pinLockedUntilMs)) : 0,
+    releaseMode:
+      raw.releaseMode === 'ironclad' ||
+      raw.releaseMode === 'partner_cosign' ||
+      raw.releaseMode === 'schedule_wifi'
+        ? raw.releaseMode
+        : 'cooldown',
+    coolOffDelayMinutes:
+      typeof raw.coolOffDelayMinutes === 'number'
+        ? (raw.coolOffDelayMinutes as LocalDeviceSnapshot['coolOffDelayMinutes'])
+        : 1440,
+    vpnDnsEnabled: raw.vpnDnsEnabled !== false,
+    essentialUtilityExemptions: raw.essentialUtilityExemptions !== false,
+    monochromeLauncher: Boolean(raw.monochromeLauncher),
+    trustedWifiSsids: safeStringArray(raw.trustedWifiSsids, 20),
     partnerCoSignCodeHash:
-      typeof state.partnerCoSignCodeHash === 'string' &&
-      /^[a-f0-9]{64}$/.test(state.partnerCoSignCodeHash)
-        ? state.partnerCoSignCodeHash
-        : '',
-    lastHeartbeatMs: Math.max(0, Math.floor(state.lastHeartbeatMs ?? 0)),
-    auditEvents: (state.auditEvents ?? []).slice(0, 60),
-    dailyUsageHistory: (() => {
-      const base = normalizeDailyUsageHistory(state.dailyUsageHistory);
-      const usageSecs = sumAppUsageSeconds(state.appUsageSeconds);
-      const blockedToday = Math.max(0, Math.min(100000, Math.floor(state.blockedAttemptsToday ?? 0)));
-      const dateIso = /^\d{4}-\d{2}-\d{2}$/.test(state.usageDateIso)
-        ? state.usageDateIso
-        : getLocalDateIso();
-      if (usageSecs > 0 || blockedToday > 0) {
-        return upsertDailyUsageHistory(base, dateIso, usageSecs, blockedToday);
-      }
-      return base;
-    })(),
-    lastModifiedBy: source,
+      typeof raw.partnerCoSignCodeHash === 'string' ? raw.partnerCoSignCodeHash.slice(0, 64) : '',
+    lastHeartbeatMs: typeof raw.lastHeartbeatMs === 'number' ? Math.max(0, Math.floor(raw.lastHeartbeatMs)) : 0,
+    auditEvents: Array.isArray(raw.auditEvents) ? (raw.auditEvents.slice(0, 60) as LocalDeviceSnapshot['auditEvents']) : [],
+    dailyUsageHistory: normalizeDailyUsageHistory(
+      Array.isArray(raw.dailyUsageHistory) ? (raw.dailyUsageHistory as KioskState['dailyUsageHistory']) : undefined
+    ),
+    lastModifiedBy,
+    updatedAtMs: typeof raw.updatedAtMs === 'number' ? Math.max(0, Math.floor(raw.updatedAtMs)) : 0,
   };
 }
 
-export function buildGrowthSyncPayload(params: {
-  growth: SelfImprovementState;
+export function buildCloudSelfImprovementDocument(params: {
   ownerId: string;
-  profileId?: string;
-  source: SyncSourceTag;
-}): CloudGrowthSnapshot {
-  const { growth, ownerId, profileId = 'main', source } = params;
-  const validated = parseSelfImprovementPayload(growth, createInitialSelfImprovementState());
+  state: SelfImprovementState;
+  source?: ConsoleSourceTag;
+  nowMs?: number;
+}): CloudSelfImprovementDocument {
+  const { ownerId, state, source = 'web_simulator', nowMs = Date.now() } = params;
+  const todayFocusMins = state.focusSessions.reduce((acc, s) => acc + Math.max(0, Math.floor(s.minutes)), 0);
+
   return {
-    ownerId: sanitizeFirestoreId(ownerId, 'user'),
-    profileId: sanitizeFirestoreId(profileId, 'main'),
-    cleanStreakDays: Math.max(0, Math.min(36500, Math.floor(validated.cleanStreakDays))),
-    longestCleanStreakDays: Math.max(0, Math.min(36500, Math.floor(validated.longestCleanStreakDays))),
-    lastCleanCheckInDate: (validated.lastCleanCheckInDate ?? '').slice(0, 20),
-    cleanCheckInDates: clampStringList(validated.cleanCheckInDates, 400, 20),
-    urgeVictories: Math.max(0, Math.min(1_000_000, Math.floor(validated.urgeVictories))),
-    whyIStarted: stripControlChars(validated.whyIStarted).slice(0, 2000),
-    focusSessions: validated.focusSessions.slice(0, 200),
-    habits: validated.habits.slice(0, 80),
-    tasks: validated.tasks.slice(0, 150),
-    goals: validated.goals.slice(0, 50),
-    notes: validated.notes.slice(0, 100).map((n) => ({
-      ...n,
-      htmlContent: sanitizeRichHtml(n.htmlContent),
+    ownerId: ownerId.trim().slice(0, 128),
+    cleanStreakDays: Math.max(0, Math.min(36500, Math.floor(state.cleanStreakDays))),
+    longestCleanStreakDays: Math.max(0, Math.min(36500, Math.floor(state.longestCleanStreakDays))),
+    lastCleanDateIso: (state.lastCleanCheckInDate ?? '').slice(0, 16),
+    cleanDaysHistory: (state.cleanCheckInDates ?? []).slice(-366).map((d) => String(d).slice(0, 16)),
+    urgeVictories: Math.max(0, Math.min(1_000_000, Math.floor(state.urgeVictories))),
+    whyIStarted: stripControlChars(state.whyIStarted ?? '').slice(0, 2000),
+    focusMinutesToday: Math.max(0, Math.min(1440, todayFocusMins)),
+    focusSessionsCount: Math.max(0, Math.min(10000, state.focusSessions.length)),
+    habits: (state.habits ?? []).slice(0, 50).map((h) => ({
+      id: h.id.slice(0, 80),
+      title: stripControlChars(h.title).slice(0, 120),
+      category: h.category,
+      completedDates: (h.completedDates ?? []).slice(-180),
     })),
-    slipLogs: (validated.slipLogs ?? []).slice(0, 100),
-    unlockedMilestones:
-      validated.unlockedMilestones && validated.unlockedMilestones.length > 0
-        ? validated.unlockedMilestones
-        : computeUnlockedMilestones(validated.longestCleanStreakDays),
-    lastUpdatedSource: source,
+    tasks: (state.tasks ?? []).slice(0, 150).map((t) => ({
+      id: t.id.slice(0, 80),
+      title: stripControlChars(t.title).slice(0, 160),
+      priority: t.priority,
+      category: stripControlChars(t.category).slice(0, 40),
+      dueTime: t.dueTime.slice(0, 16),
+      completed: Boolean(t.completed),
+    })),
+    goals: (state.goals ?? []).slice(0, 40).map((g) => ({
+      id: g.id.slice(0, 80),
+      title: stripControlChars(g.title).slice(0, 140),
+      category: g.category,
+      targetDate: g.targetDate.slice(0, 20),
+      whyItMatters: stripControlChars(g.whyItMatters).slice(0, 400),
+      milestones: (g.milestones ?? []).slice(0, 30).map((m) => ({
+        id: m.id.slice(0, 80),
+        title: stripControlChars(m.title).slice(0, 120),
+        done: Boolean(m.done),
+      })),
+    })),
+    notes: (state.notes ?? []).slice(0, 100).map((n) => ({
+      id: n.id.slice(0, 80),
+      title: stripControlChars(n.title).slice(0, 160),
+      notebook: n.notebook,
+      fontFamily: n.fontFamily,
+      fontSize: n.fontSize,
+      htmlContent: sanitizeRichHtml(n.htmlContent).slice(0, 16000),
+      pinned: Boolean(n.pinned),
+      updatedAt: n.updatedAt.slice(0, 40),
+    })),
+    slipLogs: (state.slipLogs ?? []).slice(0, 100).map((s) => ({
+      id: s.id.slice(0, 80),
+      date: s.date.slice(0, 32),
+      trigger: stripControlChars(s.trigger).slice(0, 120),
+      reflection: stripControlChars(s.reflection).slice(0, 600),
+      keptBestStreak: Math.max(0, Math.floor(s.keptBestStreak)),
+    })),
+    lastModifiedBy: source,
+    updatedAtMs: Math.max(0, Math.floor(nowMs)),
   };
 }
 
-export function applyRemoteDeviceToKioskState(
-  localState: KioskState,
-  remote: CloudDeviceSnapshot,
-  optionalNewPlainPin?: string
-): KioskState {
-  const validatedRemote = parseStoredKioskPayload(
-    {
-      ...localState,
-      ...remote,
-      adminPin: optionalNewPlainPin ? optionalNewPlainPin : localState.adminPin,
-      singleAppPackage: remote.singleAppPackage ? remote.singleAppPackage : null,
-      activeScreen: localState.activeScreen,
-      lockTaskActive: localState.lockTaskActive,
-      adminUnlocked: localState.adminUnlocked,
-      isDeviceOwner: localState.isDeviceOwner,
-      events: localState.events,
-      customApps: localState.customApps,
-      browserCurrentUrl: localState.browserCurrentUrl,
-      browserBlockedUrl: localState.browserBlockedUrl,
-      pinGateTarget: localState.pinGateTarget,
-      // The wire format is a flat list, but the state model keys the flag per app.
-      // Expanding it into a *complete* map with explicit `false` values matters:
-      // a partial map makes the validator fall back to local flags, so an empty
-      // list (admin removed every password) would not clear anything. A snapshot
-      // with no field at all keeps whatever this device already had.
-      allowedApps: remote.protectedPackages
-        ? Object.fromEntries(
-            (remote.allowedPackages ?? localState.allowedPackages).map((pkg) => [
-              pkg,
-              { passwordProtected: remote.protectedPackages!.includes(pkg) },
-            ])
-          )
-        : localState.allowedApps,
-      dailyUsageHistory: normalizeDailyUsageHistory(
-        remote.dailyUsageHistory ?? localState.dailyUsageHistory
-      ),
-    },
-    localState
-  );
-
-  return {
-    ...validatedRemote,
-    blockedNotice:
-      remote.lastModifiedBy === 'pc_web'
-        ? 'Applied password-authorized Admin Settings update from PC Web Remote.'
-        : localState.blockedNotice,
-  };
-}
-
-export function applyRemoteGrowthToLocalState(
-  localGrowth: SelfImprovementState,
-  remote: CloudGrowthSnapshot
+export function applyCloudSelfImprovementToLocal(
+  cloud: Record<string, unknown>,
+  fallback: SelfImprovementState = createInitialSelfImprovementState()
 ): SelfImprovementState {
-  return parseSelfImprovementPayload(remote, localGrowth);
+  if (!cloud || typeof cloud !== 'object') return fallback;
+  return {
+    ...fallback,
+    cleanStreakDays:
+      typeof cloud.cleanStreakDays === 'number'
+        ? Math.max(0, Math.floor(cloud.cleanStreakDays))
+        : fallback.cleanStreakDays,
+    longestCleanStreakDays:
+      typeof cloud.longestCleanStreakDays === 'number'
+        ? Math.max(0, Math.floor(cloud.longestCleanStreakDays))
+        : fallback.longestCleanStreakDays,
+    lastCleanCheckInDate:
+      typeof cloud.lastCleanDateIso === 'string' && cloud.lastCleanDateIso.trim()
+        ? cloud.lastCleanDateIso.trim()
+        : fallback.lastCleanCheckInDate,
+    cleanCheckInDates: Array.isArray(cloud.cleanDaysHistory)
+      ? cloud.cleanDaysHistory.filter((d): d is string => typeof d === 'string').slice(-366)
+      : fallback.cleanCheckInDates,
+    urgeVictories:
+      typeof cloud.urgeVictories === 'number'
+        ? Math.max(0, Math.floor(cloud.urgeVictories))
+        : fallback.urgeVictories,
+    whyIStarted:
+      typeof cloud.whyIStarted === 'string'
+        ? stripControlChars(cloud.whyIStarted).slice(0, 2000)
+        : fallback.whyIStarted,
+    habits: Array.isArray(cloud.habits) ? (cloud.habits as HabitItem[]).slice(0, 50) : fallback.habits,
+    tasks: Array.isArray(cloud.tasks) ? (cloud.tasks as TaskItem[]).slice(0, 150) : fallback.tasks,
+    goals: Array.isArray(cloud.goals) ? (cloud.goals as GoalItem[]).slice(0, 40) : fallback.goals,
+    notes: Array.isArray(cloud.notes) ? (cloud.notes as RichNote[]).slice(0, 100) : fallback.notes,
+    slipLogs: Array.isArray(cloud.slipLogs)
+      ? (cloud.slipLogs as SlipLogEntry[]).slice(0, 100)
+      : fallback.slipLogs,
+  };
 }

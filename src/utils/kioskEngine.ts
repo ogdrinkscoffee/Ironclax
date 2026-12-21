@@ -241,13 +241,13 @@ export const MAX_DAILY_APP_LIMIT_MINUTES = 480;
 export const PANIC_RECOVERY_MINUTES = 15;
 
 export const ESSENTIAL_FOCUS_PACKAGES = new Set([
-  'com.kiosk.launcher',
+  'com.slopstead.ironclax',
   SELF_IMPROVEMENT_PACKAGE,
   'com.android.calculator2',
 ]);
 
 export const PANIC_EXEMPT_PACKAGES = new Set([
-  'com.kiosk.launcher',
+  'com.slopstead.ironclax',
   SELF_IMPROVEMENT_PACKAGE,
 ]);
 
@@ -306,7 +306,7 @@ export const DEFAULT_BLOCKED_KEYWORDS = [
 ];
 
 export const DEFAULT_IN_APP_BROWSER_WHITELIST = [
-  'com.kiosk.launcher',
+  'com.slopstead.ironclax',
   'com.google.android.apps.docs',
   'com.Slack',
 ];
@@ -599,7 +599,7 @@ export function createInitialKioskState(): KioskState {
       {
         id: 'init-1',
         timestamp: '08:30:00',
-        apiCall: 'dpm.isDeviceOwnerApp("com.kiosk.launcher") -> true',
+        apiCall: 'dpm.isDeviceOwnerApp("com.slopstead.ironclax") -> true',
         detail:
           'Enforced DISALLOW_SAFE_BOOT, DISALLOW_FACTORY_RESET, DISALLOW_ADD_USER, DISALLOW_APPS_CONTROL, USB block, Family DNS 1.1.1.3 & SafeSearch/Incognito lock.',
         outcome: 'enforced',
@@ -847,7 +847,7 @@ export function getAppScheduleOrLimitBlockReason(
 
 export function getLockTaskWhitelist(state: KioskState, nowMs = Date.now()): string[] {
   const shields = state.blockerShields ?? DEFAULT_BLOCKER_SHIELDS;
-  const whitelist = new Set<string>(['com.kiosk.launcher']);
+  const whitelist = new Set<string>(['com.slopstead.ironclax']);
   for (const pkg of state.allowedPackages) {
     const blockedBrowser =
       !state.adminUnlocked &&
@@ -1288,7 +1288,7 @@ export function addCustomApp(
       nextState: state,
     };
   }
-  if (RESTRICTED_SYSTEM_PACKAGES.has(trimmedPkg) || trimmedPkg === 'com.kiosk.launcher') {
+  if (RESTRICTED_SYSTEM_PACKAGES.has(trimmedPkg) || trimmedPkg === 'com.slopstead.ironclax') {
     return {
       ok: false,
       error: `${trimmedPkg} is protected by Kiosk policy and cannot be added to Kiosk Home.`,
@@ -1516,7 +1516,7 @@ export function attemptUninstallApp(
   const app = getAllInstalledApps(state).find((item) => item.packageName === packageName);
   const label = app?.label ?? packageName;
 
-  if (packageName === 'com.kiosk.launcher') {
+  if (packageName === 'com.slopstead.ironclax') {
     const blocked: KioskState = {
       ...state,
       blockedNotice:
@@ -1531,7 +1531,7 @@ export function attemptUninstallApp(
       ),
       events: appendEvent(
         state.events,
-        'dpm.isUninstallBlocked("com.kiosk.launcher") -> true',
+        'dpm.isUninstallBlocked("com.slopstead.ironclax") -> true',
         'Prevented uninstallation of Device Owner kiosk launcher.',
         'blocked',
         timestamp
@@ -2151,7 +2151,7 @@ export function updateInAppBrowserWhitelist(
 ): KioskState {
   const current = state.blockerShields ?? DEFAULT_BLOCKER_SHIELDS;
   const cleaned = Array.from(
-    new Set(['com.kiosk.launcher', ...packages.map((p) => p.trim()).filter((p) => p.length > 0)])
+    new Set(['com.slopstead.ironclax', ...packages.map((p) => p.trim()).filter((p) => p.length > 0)])
   );
   return {
     ...state,
@@ -2225,7 +2225,7 @@ export function testInAppBrowserAccess(
   nowMs = Date.now()
 ): { nextState: KioskState; allowed: boolean; reason: string } {
   const shields = state.blockerShields ?? DEFAULT_BLOCKER_SHIELDS;
-  const isOwnLauncher = packageName === 'com.kiosk.launcher';
+  const isOwnLauncher = packageName === 'com.slopstead.ironclax';
   const whitelisted =
     isOwnLauncher ||
     shields.inAppBrowserWhitelist.some(
@@ -2446,8 +2446,8 @@ export function toggleDeviceOwnerMode(
     events: appendEvent(
       state.events,
       isDeviceOwner
-        ? 'dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver'
-        : 'dpm remove-active-admin com.kiosk.launcher/.admin.KioskDeviceAdminReceiver',
+        ? 'dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver'
+        : 'dpm remove-active-admin com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver',
       isDeviceOwner
         ? 'Device Owner enabled: enforced DISALLOW_SAFE_BOOT, DISALLOW_FACTORY_RESET, DISALLOW_ADD_USER, DISALLOW_APPS_CONTROL, Family DNS & hardware policies.'
         : 'Device Owner disabled: UserManager restrictions cleared (standard launcher fallback).',
@@ -3016,7 +3016,7 @@ export function toggleVpnDns(
     auditEvents: appendAuditEntry(state.auditEvents, 'vpn_dns', detail, nowMs),
     events: appendEvent(
       state.events,
-      `dpm.setAlwaysOnVpnPackage("com.kiosk.launcher", ${next})`,
+      `dpm.setAlwaysOnVpnPackage("com.slopstead.ironclax", ${next})`,
       detail,
       next ? 'enforced' : 'info',
       timestamp

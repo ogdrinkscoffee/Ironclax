@@ -142,5 +142,99 @@ class InAppBrowserPolicyTest {
         assertTrue(InAppBrowserPolicy.isBrowserAddressBarId("org.mozilla.firefox:id/mozac_browser_toolbar_url_view"))
         assertFalse(InAppBrowserPolicy.isBrowserAddressBarId("com.android.chrome:id/tab_switcher_button"))
     }
-}
 
+    @Test
+    fun blocksMetaAndWhatsAppInAppBrowsingAndEmbeddedWebViews() {
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.whatsapp",
+                className = "com.whatsapp.inappbrowsing.WaInAppBrowsingActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.whatsapp",
+                className = "com.whatsapp.WaWebViewActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.facebook.katana",
+                className = "com.facebook.fbiab.SimpleWebViewActivity",
+                ownPackage = ownPkg
+            )
+        )
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.whatsapp",
+                className = "android.webkit.WebView",
+                ownPackage = ownPkg
+            )
+        )
+        assertTrue(InAppBrowserPolicy.isEmbeddedWebViewClass("android.webkit.WebView"))
+        assertTrue(InAppBrowserPolicy.isEmbeddedWebViewClass("com.facebook.browser.lite.BrowserLiteWebView"))
+        assertFalse(InAppBrowserPolicy.isEmbeddedWebViewClass("androidx.recyclerview.widget.RecyclerView"))
+
+        assertTrue(InAppBrowserPolicy.isInAppBrowserNodeId("com.whatsapp:id/wa_in_app_toolbar"))
+        assertTrue(InAppBrowserPolicy.isInAppBrowserNodeId("com.instagram.android:id/browser_lite_header"))
+        assertFalse(InAppBrowserPolicy.isInAppBrowserNodeId("com.whatsapp:id/entry"))
+    }
+
+    @Test
+    fun strictBrowserNodeBlockingRespectsToggleAndSystemExemptions() {
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockDetectedBrowserNode(
+                blockAllInAppBrowsers = true,
+                packageName = "com.whatsapp",
+                ownPackage = ownPkg,
+                detectedBrowserNode = true
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockDetectedBrowserNode(
+                blockAllInAppBrowsers = false,
+                packageName = "com.whatsapp",
+                ownPackage = ownPkg,
+                detectedBrowserNode = true
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockDetectedBrowserNode(
+                blockAllInAppBrowsers = true,
+                packageName = "com.whatsapp",
+                ownPackage = ownPkg,
+                detectedBrowserNode = false
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockDetectedBrowserNode(
+                blockAllInAppBrowsers = true,
+                packageName = ownPkg,
+                ownPackage = ownPkg,
+                detectedBrowserNode = true
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockDetectedBrowserNode(
+                blockAllInAppBrowsers = true,
+                packageName = "com.android.systemui",
+                ownPackage = ownPkg,
+                detectedBrowserNode = true
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockDetectedBrowserNode(
+                blockAllInAppBrowsers = true,
+                packageName = "com.android.settings",
+                ownPackage = ownPkg,
+                detectedBrowserNode = true
+            )
+        )
+    }
+}

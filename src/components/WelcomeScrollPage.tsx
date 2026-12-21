@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Ban,
   Check,
-  Cloud,
   Copy,
   Download,
   Fingerprint,
@@ -14,21 +13,21 @@ import {
   Languages,
   ListChecks,
   Lock,
-  LogIn,
   Moon,
   RotateCcw,
   ShieldCheck,
   Smartphone,
   Sun,
   Terminal,
+  TrendingUp,
   ZapOff,
 } from 'lucide-react';
 import { APK_META_VARS } from '../generated/apkMeta';
 import { Locale } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
-import { AuthModalMode } from './AuthModal';
 import { LegalFooter } from './LegalFooter';
 import { QuickSettingsMenu } from './QuickSettingsMenu';
+import type { User } from 'firebase/auth';
 import {
   EASE_SETTLE,
   HeroSecurityCanvas,
@@ -42,7 +41,10 @@ import {
 interface WelcomeScrollPageProps {
   isDark: boolean;
   onToggleTheme: () => void;
-  onOpenAuthModal: (mode: AuthModalMode) => void;
+  onOpenConsole: () => void;
+  authUser?: User | null;
+  onOpenAuth?: () => void;
+  onSignOut?: () => Promise<void>;
 }
 
 const CORE_LOCKS = [
@@ -65,7 +67,9 @@ const slideUpRowVariants = createSlideUpItemVariants(12, 0.34);
 export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
   isDark,
   onToggleTheme,
-  onOpenAuthModal,
+  onOpenConsole,
+  authUser = null,
+  onOpenAuth,
 }) => {
   const { t, locale, setLocale, tr } = useI18n();
   const shouldReduceMotion = useReducedMotion();
@@ -117,8 +121,8 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
     };
   }, []);
 
-  const shellOwnerCommand = 'dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver';
-  const pcOwnerCommand = 'adb shell dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver';
+  const shellOwnerCommand = 'dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver';
+  const pcOwnerCommand = 'adb shell dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver';
 
   const handleCopySetupCommand = async (kind: 'shell' | 'pc', command: string) => {
     setSetupCopyError(null);
@@ -263,14 +267,26 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               )}
             </button>
 
+            {onOpenAuth && (
+              <button
+                type="button"
+                data-testid="welcome-auth-button"
+                onClick={authUser ? onOpenConsole : onOpenAuth}
+                className="btn-quiet hidden min-h-9 px-2.5 sm:inline-flex sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                <span>{authUser ? (authUser.displayName || authUser.email?.split('@')[0] || tr('Synced')) : tr('Cloud Sign In')}</span>
+              </button>
+            )}
+
             <button
               type="button"
-              data-testid="header-signin-button"
-              onClick={() => onOpenAuthModal('signin')}
+              data-testid="header-console-button"
+              onClick={onOpenConsole}
               className="btn-quiet min-h-9 px-2.5 sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
             >
-              <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{tr('Sign In')}</span>
+              <Terminal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{tr('Web Console')}</span>
             </button>
 
             <a
@@ -345,12 +361,12 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               </div>
               <button
                 type="button"
-                data-testid="hero-signin-button"
-                onClick={() => onOpenAuthModal('signin')}
+                data-testid="hero-console-button"
+                onClick={onOpenConsole}
                 className="btn-quiet min-h-11 w-full px-5 text-sm sm:w-auto"
               >
-                <Cloud className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                <span>{tr('Sign in to Sync Phone')}</span>
+                <Terminal className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                <span>{tr('Open Web Console')}</span>
               </button>
             </motion.div>
 
@@ -735,7 +751,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               </h2>
               <p className="mt-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
                 {tr(
-                  'Blockers alone leave empty time. Ironclax OS builds clean-day streaks, a 60-second urge-reset timer, daily habits, goal milestones, and rich notebooks directly into your launcher—and syncs them to your PC dashboard.'
+                  'Blockers alone leave empty time. Ironclax OS builds clean-day streaks, a 60-second urge-reset timer, daily habits, goal milestones, and rich notebooks directly into your launcher—stored locally with zero accounts.'
                 )}
               </p>
             </motion.div>
@@ -831,7 +847,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                     ]
                   : [
                       tr('Enable USB debugging & connect to PC.'),
-                      tr('Use WebUSB after sign-in or platform-tools.'),
+                      tr('Use WebUSB in the Web Console or platform-tools.'),
                       tr('Approve RSA prompt and run below:'),
                     ]
                 ).map((stepText, idx) => (
@@ -1075,7 +1091,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           </div>
         </section>
 
-        {/* Chapter 04: PC-to-Phone Sync via Email or Google */}
+        {/* Chapter 04: Local Web Console & Provisioning */}
         <section
           aria-labelledby="chapter-sync-heading"
           className="border-t border-slate-200/80 py-12 sm:py-16 lg:py-20 dark:border-white/10"
@@ -1091,39 +1107,41 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
                 <motion.div variants={slideUpBlockVariants} className="min-w-0 lg:col-span-7">
                   <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-700 rtl:font-sans rtl:text-xs rtl:tracking-normal dark:text-sky-400">
-                    04 · {tr('Email & Google Cloud Sync')}
+                    04 · {tr('Local Web Console & Provisioning')}
                   </p>
                   <h2
                     id="chapter-sync-heading"
                     className="font-display mt-3 text-[26px] font-bold tracking-tight text-slate-900 dark:text-white sm:text-[34px]"
                   >
-                    {tr('Check your phone status from any PC browser')}
+                    {tr('Provision via USB, simulate policies, and journal locally')}
                   </h2>
                   <p className="mt-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
                     {tr(
-                      'Sign in with your email and password or Google account on both your Android device and this website. View live lock status, shields, app limits, and recovery streaks—and make remote admin changes only after entering your phone Admin PIN.'
+                      'Open the local Web Console with no sign-up required. Test Device Owner rules in the policy simulator, activate your phone directly in Chrome over WebUSB ADB, generate setup QR codes, and manage habits and reflection notes stored in your browser.'
                     )}
                   </p>
 
                   <div className="mt-6 flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      data-testid="bottom-signin-button"
-                      onClick={() => onOpenAuthModal('signin')}
+                      data-testid="bottom-console-button"
+                      onClick={onOpenConsole}
                       className="btn-primary min-h-11 w-full px-5 text-sm sm:w-auto"
                     >
-                      <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{tr('Sign In with Email or Google')}</span>
+                      <Terminal className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{tr('Open Web Console')}</span>
                       <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
                     </button>
-                    <button
-                      type="button"
-                      data-testid="bottom-signup-button"
-                      onClick={() => onOpenAuthModal('signup')}
+                    <a
+                      href="/downloads/IronclaxOS.apk"
+                      download="Ironclax-OS.apk"
+                      aria-label={t('download.apkAria')}
+                      title={t('download.apkTitle', APK_META_VARS)}
                       className="btn-quiet min-h-11 w-full px-5 text-sm sm:w-auto"
                     >
-                      <span>{tr('Create Account')}</span>
-                    </button>
+                      <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{t('download.apk')}</span>
+                    </a>
                   </div>
                 </motion.div>
 
@@ -1133,24 +1151,24 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 >
                   {[
                     {
-                      Icon: Smartphone,
-                      title: tr('Live Phone Status'),
-                      body: tr('Device Owner lock state, active mode, tamper alerts, and app caps at a glance.'),
+                      Icon: Terminal,
+                      title: tr('WebUSB ADB Setup'),
+                      body: tr('Grant Device Owner directly from Chrome over USB without installing platform-tools.'),
                     },
                     {
                       Icon: KeyRound,
-                      title: tr('PIN-Gated Remote Controls'),
-                      body: tr('Salted SHA-256 Admin Password check required before modifying any rule from PC.'),
+                      title: tr('PIN-Gated Policy Controls'),
+                      body: tr('Test rules, cooldown timers, and salted SHA-256 Admin Password flows locally.'),
                     },
                     {
                       Icon: Lock,
-                      title: tr('100% Offline Safe'),
-                      body: tr('Your phone never needs internet or an account to enforce kiosk locks locally.'),
+                      title: tr('Zero Accounts or Cloud'),
+                      body: tr('Everything stays strictly on your phone and local browser with zero tracking or sync servers.'),
                     },
                     {
-                      Icon: Cloud,
-                      title: tr('Two-Way Growth Sync'),
-                      body: tr('Log clean days, check off habits, and edit reflection notes from PC or phone.'),
+                      Icon: TrendingUp,
+                      title: tr('Growth & Reflection Studio'),
+                      body: tr('Track clean streaks, habits, goals, and private rich-text reflection journals locally.'),
                     },
                   ].map(({ Icon, title, body }) => (
                     <motion.div

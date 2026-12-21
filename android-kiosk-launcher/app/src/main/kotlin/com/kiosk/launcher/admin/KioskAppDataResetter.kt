@@ -7,7 +7,6 @@ import android.webkit.WebStorage
 import com.kiosk.launcher.data.DirectBootPolicyMirror
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.service.ScreenLockService
-import com.kiosk.launcher.sync.CloudSyncManager
 import com.kiosk.launcher.ui.AppearanceController
 
 /**
@@ -33,7 +32,6 @@ object KioskAppDataResetter {
         policy.resetEnforcedStateBeforePrefsWipe()
         policy.clearHomeLauncher()
 
-        runCatching { CloudSyncManager.getInstance(context).signOut() }
         runCatching { WebStorage.getInstance().deleteAllData() }
         runCatching {
             CookieManager.getInstance().apply {
@@ -43,6 +41,7 @@ object KioskAppDataResetter {
         }
         KioskUpdateResetter.clearUpdateCaches(context)
 
+        runCatching { com.kiosk.launcher.sync.CloudSyncManager.signOut(context) }
         prefs.wipeAllData()
         // Explicitly keep kiosk mode off so KioskActivation never re-enables automatically
         // if another launcher isn't immediately chosen.

@@ -1,338 +1,262 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  collection,
-  doc,
-  getDocs,
-  limit,
-  query,
-  writeBatch,
-} from 'firebase/firestore';
-import { AuthModalMode } from '../../../components/AuthModal';
-import { TURNSTILE_SITE_KEY } from '../../../components/TurnstileChallenge';
+import { useCallback, useEffect, useState } from 'react';
 import {
   User,
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import {
+  OperationType,
   auth,
   db,
-  deleteCurrentUserAccount,
-  formatFirebaseAuthError,
-  onAuthStateChanged,
-  refreshCurrentUser,
-  resendVerificationEmail,
-  sendPasswordReset,
-  signInWithEmailAccount,
-  signInWithGoogleAccount,
-  signOutAccount,
-  signUpWithEmailAccount,
+  googleProvider,
+  handleFirestoreError,
+  isFirebaseConfigured,
 } from '../../../firebase';
-import { extractApiErrorMessage } from '../../../shared/api/problemDetails';
-import { clearAccountLocalData } from '../../../shared/lib/storage';
+import { isNetworkUnavailableError } from '../../../shared/lib/storage';
+import { logRecoverableError } from '../../../utils/safeLog';
 
-interface UseAuthControllerOptions {
-  tr: (msg: string, vars?: Record<string, string | number>) => string;
-  onAuthenticated?: () => void;
-  onSignedOut?: () => void;
-  onAfterDeleteLocalReset?: () => void;
+export interface AuthControllerState {
+  authReady: boolean;
+  user: User | null;
+  userBootstrapReady: boolean;
+  authBusy: boolean;
+  authError: string | null;
+  isFirebaseConfigured: boolean;
+  clearAuthError: () => void;
+  signInWithGoogle: () => Promise<boolean>;
+  signInWithEmail: (email: string, password: string) => Promise<boolean>;
+  signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<boolean>;
+  signOutUser: () => Promise<void>;
 }
 
-export function useAuthController({
-  tr,
-  onAuthenticated,
-  onSignedOut,
-  onAfterDeleteLocalReset,
-}: UseAuthControllerOptions) {
+function mapFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+      return 'Sign-in popup was closed before completing.';
+    case 'auth/popup-blocked':
+      return 'Popup was blocked by the browser. Allow popups for this site and try again.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Invalid email address or password.';
+    case 'auth/email-already-in-use':
+      return 'An account already exists with this email. Sign in with your existing method or link providers in Firebase Console.';
+    case 'auth/weak-password':
+      return 'Password must be at least 6 characters.';
+    case 'auth/invalid-email':
+      return 'Enter a valid email address.';
+    case 'auth/operation-not-allowed':
+      return 'This sign-in provider is not enabled yet in Firebase Console for ironclaxos.';
+    case 'auth/unauthorized-domain':
+      return 'Add this domain to Firebase Console -> Authentication -> Settings -> Authorized domains.';
+    case 'auth/network-request-failed':
+      return 'Network unavailable. Local offline kiosk mode remains active.';
+    default:
+      return err instanceof Error ? err.message : 'Unable to authenticate right now.';
+  }
+}
+
+async function ensureUserDocuments(user: User): Promise<boolean> {
+  if (!db) return false;
+  const uid = user.uid;
+  const nowMs = Date.now();
+  const displayName = (user.displayName || user.email?.split('@')[0] || 'Ironclax User')
+    .trim()
+    .slice(0, 80);
+
+  const userPath = `users/${uid}`;
+  const userRef = doc(db, 'users', uid);
+  try {
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) {
+      await setDoc(userRef, {
+        ownerId: uid,
+        displayName,
+        updatedAtMs: nowMs,
+      });
+    } else {
+      await updateDoc(userRef, {
+        displayName,
+        updatedAtMs: nowMs,
+      });
+    }
+  } catch (err) {
+    if (isNetworkUnavailableError(err)) {
+      logRecoverableError('auth:ensureUserRootOffline', err);
+      return false;
+    }
+    handleFirestoreError(err, OperationType.WRITE, userPath);
+  }
+
+  const profilePath = `users/${uid}/private/profile`;
+  const profileRef = doc(db, 'users', uid, 'private', 'profile');
+  const providerIds = Array.from(
+    new Set(
+      (user.providerData ?? [])
+        .map((p) => p?.providerId)
+        .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    )
+  ).slice(0, 8);
+
+  try {
+    const profSnap = await getDoc(profileRef);
+    const email = (user.email ?? '').trim().slice(0, 254);
+    if (!profSnap.exists()) {
+      await setDoc(profileRef, {
+        ownerId: uid,
+        email,
+        providerIds: providerIds.length > 0 ? providerIds : ['password'],
+        updatedAtMs: nowMs,
+      });
+    } else {
+      await updateDoc(profileRef, {
+        email,
+        providerIds: providerIds.length > 0 ? providerIds : ['password'],
+        updatedAtMs: nowMs,
+      });
+    }
+  } catch (err) {
+    if (isNetworkUnavailableError(err)) {
+      logRecoverableError('auth:ensurePrivateProfileOffline', err);
+      return false;
+    }
+    handleFirestoreError(err, OperationType.WRITE, profilePath);
+  }
+
+  return true;
+}
+
+export function useAuthController(): AuthControllerState {
+  const [authReady, setAuthReady] = useState(!isFirebaseConfigured || !auth);
   const [user, setUser] = useState<User | null>(null);
-  const [authInitializing, setAuthInitializing] = useState(true);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signin');
+  const [userBootstrapReady, setUserBootstrapReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [authRefreshNonce, setAuthRefreshNonce] = useState(0);
-
-  const authActionBusyRef = useRef(false);
-  const authFailuresRef = useRef(0);
-  const authCooldownUntilRef = useRef(0);
-  const onAuthenticatedRef = useRef(onAuthenticated);
-  const onSignedOutRef = useRef(onSignedOut);
-  onAuthenticatedRef.current = onAuthenticated;
-  onSignedOutRef.current = onSignedOut;
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(
-      auth,
-      (nextUser) => {
-        setUser(nextUser);
-        setAuthInitializing(false);
-        if (nextUser) {
-          setAuthModalOpen(false);
-          onAuthenticatedRef.current?.();
-        } else {
-          onSignedOutRef.current?.();
-        }
-      },
-      (err) => {
-        setAuthInitializing(false);
-        setAuthError(err instanceof Error ? err.message : tr('Authentication listener failed.'));
+    if (!isFirebaseConfigured || !auth) {
+      setAuthReady(true);
+      setUser(null);
+      setUserBootstrapReady(false);
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (!nextUser) {
+        setUserBootstrapReady(false);
+        return;
       }
-    );
-    return () => unsub();
-  }, [tr]);
+      try {
+        const ready = await ensureUserDocuments(nextUser);
+        setUserBootstrapReady(ready);
+      } catch (err) {
+        logRecoverableError('auth:bootstrapUserDocs', err);
+        setUserBootstrapReady(false);
+        setAuthError(err instanceof Error ? err.message : 'Unable to prepare cloud profile.');
+      }
+    });
 
-  const runAuthChallengeAction = async (
-    challenge: { captchaToken: string; website: string },
-    action: () => Promise<unknown>,
-    fallbackError: string
-  ): Promise<boolean> => {
-    if (authActionBusyRef.current) return false;
-    if (challenge.website.trim().length > 0) {
-      setAuthError(tr('Automated submission rejected.'));
-      return false;
-    }
-    const turnstileEnabled = Boolean(TURNSTILE_SITE_KEY);
-    if (turnstileEnabled && !challenge.captchaToken) {
-      setAuthError(tr('Please complete the Turnstile verification challenge first.'));
-      return false;
-    }
-    const now = Date.now();
-    if (now < authCooldownUntilRef.current) {
-      const waitSecs = Math.max(1, Math.ceil((authCooldownUntilRef.current - now) / 1000));
-      setAuthError(tr('Too many sign-in attempts. Wait {s}s and try again.', { s: waitSecs }));
-      return false;
-    }
+    return () => unsubscribe();
+  }, []);
 
-    authActionBusyRef.current = true;
+  const clearAuthError = useCallback(() => setAuthError(null), []);
+
+  const signInWithGoogle = useCallback(async (): Promise<boolean> => {
+    if (!auth || !isFirebaseConfigured) {
+      setAuthError('Firebase API key is not configured yet in firebase-applet-config.json.');
+      return false;
+    }
     setAuthBusy(true);
     setAuthError(null);
     try {
-      if (turnstileEnabled) {
-        const verifyResponse = await fetch('/api/auth/verify-turnstile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            captchaToken: challenge.captchaToken,
-            website: challenge.website,
-          }),
-        });
-        const rawText = await verifyResponse.text();
-        let verifyData: Record<string, unknown> = {};
-        if (rawText) {
-          try {
-            verifyData = JSON.parse(rawText) as Record<string, unknown>;
-          } catch (parseErr) {
-            console.warn(
-              '[useAuthController:verifyTurnstileJson]',
-              parseErr instanceof Error ? parseErr.message : String(parseErr)
-            );
-            verifyData = {};
-          }
-        }
-        if (!verifyResponse.ok || !verifyData.ok) {
-          setAuthError(
-            extractApiErrorMessage(
-              verifyData,
-              tr('Bot verification failed ({status}). Please try again.', {
-                status: verifyResponse.status,
-              })
-            )
-          );
-          return false;
-        }
-      }
-
-      await action();
-      authFailuresRef.current = 0;
-      authCooldownUntilRef.current = 0;
+      await signInWithPopup(auth, googleProvider);
       return true;
     } catch (err) {
-      const errorCode =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code ?? '')
-          : '';
-      const nonBruteForceError =
-        errorCode === 'auth/popup-closed-by-user' ||
-        errorCode === 'auth/cancelled-popup-request' ||
-        errorCode === 'auth/popup-blocked' ||
-        errorCode === 'auth/unauthorized-domain';
-      if (!nonBruteForceError) {
-        const nextFails = authFailuresRef.current + 1;
-        authFailuresRef.current = nextFails;
-        if (nextFails >= 3) {
-          authCooldownUntilRef.current = Date.now() + Math.min(60_000, 5_000 * 2 ** (nextFails - 3));
-        }
-      }
-      setAuthError(err ? formatFirebaseAuthError(err) : fallbackError);
+      setAuthError(mapFirebaseAuthError(err));
       return false;
     } finally {
-      authActionBusyRef.current = false;
-      setAuthBusy(false);
-    }
-  };
-
-  const handleSignInGoogle = useCallback(
-    (challenge: { captchaToken: string; website: string }) =>
-      runAuthChallengeAction(
-        challenge,
-        () => signInWithGoogleAccount(),
-        tr('Google Sign-In cancelled or blocked.')
-      ),
-    [tr]
-  );
-
-  const handleSignInEmail = useCallback(
-    (params: { email: string; password: string; captchaToken: string; website: string }) =>
-      runAuthChallengeAction(
-        { captchaToken: params.captchaToken, website: params.website },
-        () => signInWithEmailAccount(params.email, params.password),
-        tr('Unable to sign in with email.')
-      ),
-    [tr]
-  );
-
-  const handleSignUpEmail = useCallback(
-    (params: {
-      email: string;
-      password: string;
-      displayName: string;
-      captchaToken: string;
-      website: string;
-    }) =>
-      runAuthChallengeAction(
-        { captchaToken: params.captchaToken, website: params.website },
-        () => signUpWithEmailAccount(params.email, params.password, params.displayName),
-        tr('Unable to create account.')
-      ),
-    [tr]
-  );
-
-  const handlePasswordReset = useCallback(async (email: string): Promise<boolean> => {
-    if (authActionBusyRef.current) return false;
-    authActionBusyRef.current = true;
-    setAuthBusy(true);
-    setAuthError(null);
-    try {
-      await sendPasswordReset(email);
-      return true;
-    } catch (err) {
-      setAuthError(formatFirebaseAuthError(err));
-      return false;
-    } finally {
-      authActionBusyRef.current = false;
       setAuthBusy(false);
     }
   }, []);
 
-  const handleResendVerification = useCallback(async (): Promise<boolean> => {
+  const signInWithEmail = useCallback(async (email: string, password: string): Promise<boolean> => {
+    if (!auth || !isFirebaseConfigured) {
+      setAuthError('Firebase API key is not configured yet in firebase-applet-config.json.');
+      return false;
+    }
+    setAuthBusy(true);
+    setAuthError(null);
     try {
-      await resendVerificationEmail();
+      await signInWithEmailAndPassword(auth, email.trim(), password);
       return true;
     } catch (err) {
-      setAuthError(formatFirebaseAuthError(err));
+      setAuthError(mapFirebaseAuthError(err));
       return false;
+    } finally {
+      setAuthBusy(false);
     }
   }, []);
 
-  const handleRefreshVerification = useCallback(async (): Promise<boolean> => {
-    try {
-      const reloaded = await refreshCurrentUser();
-      if (reloaded) {
-        setUser(reloaded);
-        setAuthRefreshNonce((n) => n + 1);
+  const signUpWithEmail = useCallback(
+    async (email: string, password: string, displayName?: string): Promise<boolean> => {
+      if (!auth || !isFirebaseConfigured) {
+        setAuthError('Firebase API key is not configured yet in firebase-applet-config.json.');
+        return false;
       }
-      return Boolean(reloaded?.emailVerified);
+      setAuthBusy(true);
+      setAuthError(null);
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const cleanName = displayName?.trim();
+        if (cleanName) {
+          await updateProfile(cred.user, { displayName: cleanName.slice(0, 80) });
+        }
+        return true;
+      } catch (err) {
+        setAuthError(mapFirebaseAuthError(err));
+        return false;
+      } finally {
+        setAuthBusy(false);
+      }
+    },
+    []
+  );
+
+  const signOutUser = useCallback(async (): Promise<void> => {
+    if (!auth) return;
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await signOut(auth);
     } catch (err) {
-      setAuthError(formatFirebaseAuthError(err));
-      return false;
+      setAuthError(mapFirebaseAuthError(err));
+    } finally {
+      setAuthBusy(false);
     }
   }, []);
-
-  const handleSignOut = useCallback(async () => {
-    if (authActionBusyRef.current) return;
-    authActionBusyRef.current = true;
-    setAuthBusy(true);
-    setAuthError(null);
-    try {
-      await signOutAccount();
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : tr('Failed to sign out.'));
-    } finally {
-      authActionBusyRef.current = false;
-      setAuthBusy(false);
-    }
-  }, [tr]);
-
-  const handleDeleteAccountAndData = useCallback(async (): Promise<{
-    ok: boolean;
-    error?: string;
-  }> => {
-    const activeUser = auth.currentUser;
-    if (!activeUser) {
-      return { ok: false, error: tr('Sign in first.') };
-    }
-    if (authActionBusyRef.current) {
-      return { ok: false, error: tr('An account action is already in progress.') };
-    }
-
-    authActionBusyRef.current = true;
-    setAuthBusy(true);
-    setAuthError(null);
-    try {
-      // Only verified sessions hold Firestore read/delete permission under security rules.
-      if (activeUser.emailVerified) {
-        const uid = activeUser.uid;
-        const deleteSubcollection = async (subcollection: 'devices' | 'growth') => {
-          while (true) {
-            const snap = await getDocs(
-              query(collection(db, 'users', uid, subcollection), limit(50))
-            );
-            if (snap.empty) break;
-            const batch = writeBatch(db);
-            for (const docSnap of snap.docs) {
-              batch.delete(docSnap.ref);
-            }
-            await batch.commit();
-          }
-        };
-
-        await deleteSubcollection('devices');
-        await deleteSubcollection('growth');
-
-        const rootBatch = writeBatch(db);
-        rootBatch.delete(doc(db, 'users', uid));
-        await rootBatch.commit();
-      }
-
-      await deleteCurrentUserAccount();
-      clearAccountLocalData();
-      onAfterDeleteLocalReset?.();
-      onSignedOutRef.current?.();
-      return { ok: true };
-    } catch (err) {
-      const msg = formatFirebaseAuthError(err);
-      setAuthError(msg);
-      return { ok: false, error: msg };
-    } finally {
-      authActionBusyRef.current = false;
-      setAuthBusy(false);
-    }
-  }, [onAfterDeleteLocalReset, tr]);
 
   return {
+    authReady,
     user,
-    authInitializing,
-    authModalOpen,
-    setAuthModalOpen,
-    authModalMode,
-    setAuthModalMode,
+    userBootstrapReady,
     authBusy,
     authError,
-    setAuthError,
-    authRefreshNonce,
-    handleSignInGoogle,
-    handleSignInEmail,
-    handleSignUpEmail,
-    handlePasswordReset,
-    handleResendVerification,
-    handleRefreshVerification,
-    handleSignOut,
-    handleDeleteAccountAndData,
+    isFirebaseConfigured,
+    clearAuthError,
+    signInWithGoogle,
+    signInWithEmail,
+    signUpWithEmail,
+    signOutUser,
   };
 }

@@ -38,7 +38,6 @@ import { useI18n } from '../i18n/LocaleProvider';
 import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
 import { TURNSTILE_SITE_KEY, TurnstileChallenge } from './TurnstileChallenge';
 import { escapeHtml, sanitizeRichHtml } from '../utils/validation';
-import { auth, onAuthStateChanged } from '../firebase';
 import { extractApiErrorMessage } from '../shared/api/problemDetails';
 import { logRecoverableError } from '../utils/safeLog';
 import { SkeletonPromptCard } from './ui/Skeleton';
@@ -113,7 +112,6 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [honeypot, setHoneypot] = useState('');
   const [turnstileResetKey, setTurnstileResetKey] = useState(0);
-  const [hasFirebaseSession, setHasFirebaseSession] = useState<boolean>(() => Boolean(auth.currentUser));
   const [aiDisclosureOpen, setAiDisclosureOpen] = useState(false);
   const [notesPage, setNotesPage] = useState(1);
   const editorRef = useRef<HTMLDivElement | null>(null);
@@ -123,14 +121,8 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
 
   useEffect(() => {
     isMountedRef.current = true;
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (isMountedRef.current) {
-        setHasFirebaseSession(Boolean(user));
-      }
-    });
     return () => {
       isMountedRef.current = false;
-      unsubscribe();
       aiAbortRef.current?.abort();
     };
   }, []);
@@ -264,7 +256,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
       setTurnstileResetKey((k) => k + 1);
       return;
     }
-    if (TURNSTILE_SITE_KEY && !captchaToken && !hasFirebaseSession) {
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
       setAiError(tr('Please complete the Turnstile verification challenge first.'));
       return;
     }
@@ -284,12 +276,6 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
     setAiError(null);
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (auth.currentUser) {
-        const idToken = await auth.currentUser.getIdToken().catch(() => null);
-        if (idToken) {
-          headers.Authorization = `Bearer ${idToken}`;
-        }
-      }
       const response = await fetch('/api/notes/daily-prompt', {
         method: 'POST',
         headers,
@@ -414,18 +400,16 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            {!hasFirebaseSession && (
-              <TurnstileChallenge
-                honeypot={honeypot}
-                onHoneypotChange={setHoneypot}
-                onTokenChange={setCaptchaToken}
-                resetCounter={turnstileResetKey}
-                compact
-              />
-            )}
+            <TurnstileChallenge
+              honeypot={honeypot}
+              onHoneypotChange={setHoneypot}
+              onTokenChange={setCaptchaToken}
+              resetCounter={turnstileResetKey}
+              compact
+            />
             <motion.button
               type="submit"
-              disabled={aiLoading || (Boolean(TURNSTILE_SITE_KEY) && !captchaToken && !hasFirebaseSession)}
+              disabled={aiLoading || (Boolean(TURNSTILE_SITE_KEY) && !captchaToken)}
               whileTap={{ scale: 0.96 }}
               transition={{ duration: 0.12, ease: EASE_SETTLE }}
               className="min-h-10 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"

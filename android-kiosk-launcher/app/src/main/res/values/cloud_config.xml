@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="firebase_project_id" translatable="false">golden-pottery-vk4jk</string>
-    <string name="firebase_api_key" translatable="false">AIzaSyBHEZjFVQmoXzAMePprnicNZuSK1ahBVc0</string>
-    <string name="firebase_app_id" translatable="false">1:64908379811:web:9cc391f3e1a10d0a802116</string>
-    <string name="firebase_storage_bucket" translatable="false">golden-pottery-vk4jk.firebasestorage.app</string>
-    <string name="firebase_sender_id" translatable="false">64908379811</string>
-    <string name="firestore_database_id" translatable="false">ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426</string>
-    <string name="firebase_google_web_client_id" translatable="false">64908379811-tg0pbcfq7rptd0vlat0uqhb9ifdm4j0q.apps.googleusercontent.com</string>
+    <string name="firebase_project_id" translatable="false">ironclaxos</string>
+    <string name="firebase_database_id" translatable="false">(default)</string>
+    <string name="firebase_api_key" translatable="false">PASTE_IN_CODE_TAB</string>
+    <string name="firebase_app_id" translatable="false">1:948948664666:web:46024aac325b13860fb363</string>
+    <string name="firebase_storage_bucket" translatable="false">ironclaxos.firebasestorage.app</string>
+    <string name="firebase_google_web_client_id" translatable="false">PASTE_WEB_CLIENT_ID_IN_CODE_TAB</string>
 </resources>
-

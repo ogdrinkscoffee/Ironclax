@@ -2,56 +2,70 @@
   "entities": {
     "UserAccount": {
       "title": "UserAccount",
-      "description": "Authenticated account owner profile linking PC Web Remote and Android Kiosk devices.",
-      "type": "object",
-      "properties": {
-        "uid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "email": {
-          "type": "string",
-          "maxLength": 254
-        },
-        "displayName": {
-          "type": "string",
-          "maxLength": 100
-        },
-        "lastActiveDeviceId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": ["uid", "email", "displayName", "lastActiveDeviceId", "createdAt", "updatedAt"]
-    },
-    "DeviceSyncSnapshot": {
-      "title": "DeviceSyncSnapshot",
-      "description": "Synced kiosk status telemetry, BlockP/AppBlock policies, and salted SHA-256 admin passcode verifier.",
+      "description": "Root account marker and display settings for an authenticated Ironclax OS user.",
       "type": "object",
       "properties": {
         "ownerId": {
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "description": "Authenticated Firebase UID owning this root user document."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Display label shown inside the user's own workspace."
+        },
+        "updatedAtMs": {
+          "type": "number",
+          "description": "Client timestamp in epoch milliseconds when the root doc was last updated."
+        }
+      },
+      "required": ["ownerId", "displayName", "updatedAtMs"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Isolated PII profile storing the user's email and authentication provider metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Authenticated Firebase UID owning this private profile."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "User email address from Google Sign-In or Email/Password auth."
+        },
+        "providerIds": {
+          "type": "array",
+          "description": "Bound auth provider identifiers (up to 8 entries)."
+        },
+        "updatedAtMs": {
+          "type": "number",
+          "description": "Last update timestamp in epoch milliseconds."
+        }
+      },
+      "required": ["ownerId", "email", "providerIds", "updatedAtMs"]
+    },
+    "DeviceKioskPolicy": {
+      "title": "DeviceKioskPolicy",
+      "description": "Cross-device synced kiosk policy state, hardware restrictions, shields, and usage snapshot.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
         },
         "deviceId": {
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "pattern": "^[a-zA-Z0-9_-]+$"
         },
         "deviceLabel": {
           "type": "string",
@@ -70,7 +84,7 @@
         },
         "kioskMode": {
           "type": "string",
-          "enum": ["multi_app", "single_app", "kiosk_browser"]
+          "enum": ["multi_app", "single_app", "kiosk_browser", "disabled"]
         },
         "singleAppPackage": {
           "type": "string",
@@ -83,6 +97,7 @@
         },
         "activeScreen": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 40
         },
         "lockTaskActive": {
@@ -90,21 +105,17 @@
         },
         "adminPinSalt": {
           "type": "string",
-          "minLength": 16,
           "maxLength": 64
         },
         "adminPinHash": {
           "type": "string",
-          "minLength": 64,
-          "maxLength": 64,
-          "pattern": "^[a-f0-9]{64}$"
+          "maxLength": 64
         },
         "allowedPackages": {
           "type": "array"
         },
         "protectedPackages": {
-          "type": "array",
-          "description": "Package names that require the App Access PIN before launch."
+          "type": "array"
         },
         "allowedDomains": {
           "type": "array"
@@ -113,12 +124,10 @@
           "type": "object"
         },
         "hardwareLocks": {
-          "type": "object",
-          "description": "Hardware and unlock-input lock flags including optional blockPasswordClipboard (default false)."
+          "type": "object"
         },
         "blockerShields": {
-          "type": "object",
-          "description": "Browser, DNS, and in-app WebView protection shields including optional blockAllInAppBrowsers (default false)."
+          "type": "object"
         },
         "appTimeLimits": {
           "type": "object"
@@ -152,13 +161,10 @@
         },
         "releaseMode": {
           "type": "string",
-          "enum": ["cooldown", "ironclad", "partner_cosign", "schedule_wifi"]
+          "maxLength": 32
         },
         "coolOffDelayMinutes": {
           "type": "number"
-        },
-        "pendingProtectionDisable": {
-          "type": "object"
         },
         "vpnDnsEnabled": {
           "type": "boolean"
@@ -183,24 +189,14 @@
           "type": "array"
         },
         "dailyUsageHistory": {
-          "type": "array",
-          "description": "Trailing 14-day daily screen time (seconds) and app block event counts."
-        },
-        "buttonStyle": {
-          "type": "string",
-          "maxLength": 40
+          "type": "array"
         },
         "lastModifiedBy": {
           "type": "string",
           "enum": ["mobile_app", "web_simulator", "pc_web"]
         },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
+        "updatedAtMs": {
+          "type": "number"
         }
       },
       "required": [
@@ -208,51 +204,23 @@
         "deviceId",
         "deviceLabel",
         "platform",
-        "isOnline",
-        "isDeviceOwner",
         "kioskMode",
-        "singleAppPackage",
         "kioskTitle",
-        "activeScreen",
-        "lockTaskActive",
-        "adminPinSalt",
-        "adminPinHash",
         "allowedPackages",
         "allowedDomains",
-        "adminRestrictions",
-        "hardwareLocks",
-        "blockerShields",
-        "appTimeLimits",
-        "appUsageSeconds",
-        "downtimeSchedule",
-        "focusBlockUntilMs",
-        "panicLockUntilMs",
-        "panicCount",
-        "blockedAttemptsToday",
-        "tamperWarningsCount",
-        "tamperEscalationTier",
-        "pinLockedUntilMs",
         "lastModifiedBy",
-        "createdAt",
-        "updatedAt"
+        "updatedAtMs"
       ]
     },
-    "GrowthProgress": {
-      "title": "GrowthProgress",
-      "description": "Synced self-improvement state including clean streak, habits, tasks, goals, focus sessions, and notes.",
+    "SelfImprovementDoc": {
+      "title": "SelfImprovementDoc",
+      "description": "Synced clean-streak, urge victories, habits, tasks, goals, slip reflections, and notes.",
       "type": "object",
       "properties": {
         "ownerId": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "profileId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "maxLength": 128
         },
         "cleanStreakDays": {
           "type": "number"
@@ -260,11 +228,11 @@
         "longestCleanStreakDays": {
           "type": "number"
         },
-        "lastCleanCheckInDate": {
+        "lastCleanDateIso": {
           "type": "string",
-          "maxLength": 20
+          "maxLength": 16
         },
-        "cleanCheckInDates": {
+        "cleanDaysHistory": {
           "type": "array"
         },
         "urgeVictories": {
@@ -274,8 +242,11 @@
           "type": "string",
           "maxLength": 2000
         },
-        "focusSessions": {
-          "type": "array"
+        "focusMinutesToday": {
+          "type": "number"
+        },
+        "focusSessionsCount": {
+          "type": "number"
         },
         "habits": {
           "type": "array"
@@ -292,54 +263,45 @@
         "slipLogs": {
           "type": "array"
         },
-        "unlockedMilestones": {
-          "type": "array"
-        },
-        "lastUpdatedSource": {
+        "lastModifiedBy": {
           "type": "string",
           "enum": ["mobile_app", "web_simulator", "pc_web"]
         },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
+        "updatedAtMs": {
+          "type": "number"
         }
       },
       "required": [
         "ownerId",
-        "profileId",
         "cleanStreakDays",
         "longestCleanStreakDays",
-        "lastCleanCheckInDate",
-        "cleanCheckInDates",
         "urgeVictories",
         "whyIStarted",
-        "focusSessions",
         "habits",
         "tasks",
         "goals",
         "notes",
-        "lastUpdatedSource",
-        "createdAt",
-        "updatedAt"
+        "lastModifiedBy",
+        "updatedAtMs"
       ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserAccount" },
-      "description": "Account profile storing verified owner identity and active paired device ID."
+      "description": "Root ownership anchor document for each authenticated user."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Isolated PII profile document ('profile') accessible strictly to the owning user."
     },
     "/users/{userId}/devices/{deviceId}": {
-      "schema": { "$ref": "#/entities/DeviceSyncSnapshot" },
-      "description": "Synced mobile kiosk telemetry, security settings, and salted admin password verifier."
+      "schema": { "$ref": "#/entities/DeviceKioskPolicy" },
+      "description": "Synced Android device and web console policy snapshots owned by the user."
     },
-    "/users/{userId}/growth/{profileId}": {
-      "schema": { "$ref": "#/entities/GrowthProgress" },
-      "description": "Synced self-improvement clean streak, habits, tasks, goals, notes, and focus logs."
+    "/users/{userId}/selfImprovement/{docId}": {
+      "schema": { "$ref": "#/entities/SelfImprovementDoc" },
+      "description": "Synced Focus, Habits, Goals, Slip Reflections, and Rich Notes state ('state') owned by the user."
     }
   }
 }

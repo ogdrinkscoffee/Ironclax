@@ -529,7 +529,6 @@ object AppearanceController {
         R.id.browserPanicButton,
         R.id.releaseOwnerButton,
         R.id.securityOwnerActionButton,
-        R.id.cloudDeleteAccountButton,
         R.id.resetAppDataButton,
         R.id.siResetStreak,
         R.id.timerReset
@@ -558,8 +557,7 @@ object AppearanceController {
         R.id.mindfulPauseButton,
         R.id.editAppIconButton,
         R.id.updateCustomSourceToggle,
-        R.id.cloudForgotPasswordButton,
-        R.id.cloudPrivacyButton
+        R.id.privacyTermsButton
     )
 
     private val PRIMARY_BUTTON_IDS = setOf(
@@ -579,8 +577,6 @@ object AppearanceController {
         R.id.siLogVictory,
         R.id.siWhySave,
         R.id.dnsApplyButton,
-        R.id.cloudSignInEmailButton,
-        R.id.cloudSyncNowButton,
         R.id.diagnosticsCopy,
         R.id.browserGoButton,
         R.id.updateInstallButton
@@ -611,11 +607,6 @@ object AppearanceController {
         R.id.updateCheckButton,
         R.id.openSystemSettingsButton,
         R.id.relockSystemAccessButton,
-        R.id.cloudCreateAccountButton,
-        R.id.cloudGoogleSignInButton,
-        R.id.cloudSignOutButton,
-        R.id.cloudResendVerifyButton,
-        R.id.cloudRefreshVerifyButton,
         R.id.diagnosticsRefresh,
         R.id.diagnosticsExport,
         R.id.browserBackButton,

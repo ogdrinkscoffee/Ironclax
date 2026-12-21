@@ -26,7 +26,6 @@ import com.kiosk.launcher.data.AppThemePalette
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
-import com.kiosk.launcher.sync.CloudSyncManager
 
 /**
  * 60-second mindful urge-reset intervention displayed when AccessibilityGuard intercepts
@@ -147,7 +146,6 @@ class UrgeResetOverlayActivity : AppCompatActivity() {
             it.hapticConfirm()
             growthRepo.logUrgeVictory()
             prefs.appendAuditEvent("urge_victory", "Chose recovery after $triggerReason")
-            CloudSyncManager.scheduleSyncIfSignedIn(this)
             Toast.makeText(
                 this,
                 getString(R.string.urge_reset_victory_toast_fmt, growthRepo.urgeVictories),

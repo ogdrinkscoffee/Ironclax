@@ -23,7 +23,7 @@ This audit and hardening pass inspected credential entry flows, clipboard guard 
 ## PoC Verification
 
 ### 1. Password Verification & 50-Character Boundaries
-- Validated salted SHA-256 password hashing matches byte-for-byte across Android (`PinHash.kt`) and web (`cloudSyncEngine.ts`).
+- Validated salted SHA-256 password hashing matches byte-for-byte across Android (`PinHash.kt`) and web (`pinHash.ts`).
 - Tested `adminPinValueSchema` and `LockUnlockPolicy.isValidSecret` against 4-character minimums, whitespace rejections, 50-character alphanumeric/symbol strings, and 51-character over-length rejections.
 - Tested `PinEditTextTest.kt` under Robolectric (SDK 35) to verify:
   - Setup dialogs accept pasting full 50-character passcodes.

@@ -84,8 +84,8 @@ class KioskApplication : Application() {
         policy.applyPolicy()
         com.kiosk.launcher.data.DirectBootPolicyMirror.syncFromPrefs(this, prefs)
         com.kiosk.launcher.recovery.KioskHealthWorker.schedule(this)
-        runCatching { com.kiosk.launcher.sync.CloudSyncManager.getInstance(this).startIfSignedIn() }
         ScreenLockService.sync(this)
+        com.kiosk.launcher.sync.CloudSyncManager.syncIfSignedInBackground(this, "app_start")
         registerPackageUpdates()
         registerWatchdogSignals()
         installCrashHandler()

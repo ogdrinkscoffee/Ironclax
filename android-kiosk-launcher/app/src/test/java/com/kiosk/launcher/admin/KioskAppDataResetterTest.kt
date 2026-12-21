@@ -59,7 +59,6 @@ class KioskAppDataResetterTest {
         prefs.startDigitalDetox(durationMinutes = 60, nowMs = System.currentTimeMillis())
         prefs.privateDnsMode = KioskNetworkPolicy.DNS_MODE_CUSTOM
         prefs.privateDnsHost = "dns.custom.example"
-        prefs.cloudLastSyncAtMs = 999_999L
 
         val repo = SelfImprovementRepository(context)
         repo.addHabit("Focus Sprint")
@@ -96,7 +95,6 @@ class KioskAppDataResetterTest {
         assertFalse(prefs.scheduleEnabled)
         assertFalse(prefs.customLockScreenEnabled)
         assertFalse(prefs.isDigitalDetoxActive())
-        assertEquals(0L, prefs.cloudLastSyncAtMs)
         assertEquals(17, prefs.lastAppliedVersionCode)
 
         // Self-improvement logs & stale update artifacts are erased

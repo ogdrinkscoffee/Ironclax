@@ -14,8 +14,8 @@ import {
   formatAxisMinutes,
   formatDurationCompact,
 } from './usageAnalytics';
-import { buildDeviceSyncPayload, generatePinSalt, hashPinWithSalt } from './cloudSyncEngine';
-import type { CloudDeviceSnapshot } from './cloudSyncEngine';
+import { buildLocalDeviceSnapshot, generatePinSalt, hashPinWithSalt } from './pinHash';
+import type { LocalDeviceSnapshot } from './pinHash';
 
 test('rollover preserves yesterday screen time and blocked attempts into dailyUsageHistory', () => {
   const dayOneMs = new Date(2026, 4, 10, 14, 0, 0).getTime();
@@ -86,16 +86,15 @@ test('build7DayUsageAnalytics produces exact 7 local days and totals from local 
   // Verify Android remote snapshot prefers remote telemetry and preserves 7-day breakdown
   const salt = generatePinSalt();
   const hash = await hashPinWithSalt('1234', salt);
-  const payload = buildDeviceSyncPayload({
+  const payload = buildLocalDeviceSnapshot({
     state: localState,
-    ownerId: 'uid_1',
     deviceId: 'android-pixel',
     platform: 'android',
     adminPinSalt: salt,
     adminPinHash: hash,
     source: 'mobile_app',
   });
-  const androidSnap: CloudDeviceSnapshot = {
+  const androidSnap: LocalDeviceSnapshot = {
     ...payload,
     dailyUsageHistory: [
       { date: '2026-05-11', screenTimeSeconds: 7200, blockedEvents: 5 },

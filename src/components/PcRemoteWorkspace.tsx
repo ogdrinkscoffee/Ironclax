@@ -1,22 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Check,
-  Cloud,
-  CloudOff,
-  Copy,
   Eye,
   EyeOff,
   Flame,
   KeyRound,
   Laptop,
   Lock,
-  RefreshCw,
-  ShieldAlert,
   ShieldCheck,
   Smartphone,
   Unlock,
-  Wifi,
-  WifiOff,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { EASE_SETTLE } from './MotionPrimitives';
@@ -50,8 +42,8 @@ import {
   formatIsoDate,
   getTodayFocusSummary,
 } from '../utils/selfImprovementEngine';
-import { CloudDeviceSnapshot, verifyAdminPasscodeHash } from '../utils/cloudSyncEngine';
-import { User, firebaseConfig } from '../firebase';
+import { LocalDeviceSnapshot, hashPinWithSalt, verifyAdminPasscodeHash } from '../utils/pinHash';
+import { getOrCreatePinSalt } from '../shared/lib/storage';
 import { useI18n } from '../i18n/LocaleProvider';
 import {
   adminPinValueSchema,
@@ -63,34 +55,14 @@ import { usePowerMode } from '../shared/context/PowerModeContext';
 import { logRecoverableError } from '../utils/safeLog';
 import { build7DayUsageAnalytics } from '../utils/usageAnalytics';
 import { DailyUsageAnalyticsChart } from './DailyUsageAnalyticsChart';
-import { SkeletonTelemetryGrid } from './ui/Skeleton';
 
 interface PcRemoteWorkspaceProps {
-  user: User | null;
   isDark?: boolean;
-  authLoading: boolean;
-  authError: string | null;
-  isOnline: boolean;
-  cloudConnected: boolean;
-  syncBusy: boolean;
-  devicesLoading?: boolean;
-  lastSyncedAt: string | null;
-  pendingOfflineSync: boolean;
-  syncError: string | null;
-  syncedDevices: CloudDeviceSnapshot[];
-  hasMoreDevices?: boolean;
-  loadingMoreDevices?: boolean;
-  onLoadMoreDevices?: () => void;
-  onRetrySync?: () => void;
-  selectedDeviceId: string;
-  remoteDevice: CloudDeviceSnapshot | null;
   localKioskState: KioskState;
   selfImprovement: SelfImprovementState;
-  onSelectDeviceId: (deviceId: string) => void;
-  onSignInGoogle: (challenge: { captchaToken: string; website: string }) => Promise<boolean>;
-  onSignOutGoogle: () => Promise<void>;
-  onSyncNow: () => Promise<void>;
-  onRemoteUpdateSettings: (
+  remoteDevice?: LocalDeviceSnapshot | null;
+  devicesLoading?: boolean;
+  onLocalUpdateSettings: (
     updater: (current: KioskState) => KioskState,
     options?: { clearPinLockout?: boolean; newPlainPin?: string }
   ) => Promise<{ ok: boolean; error?: string }>;
@@ -194,28 +166,12 @@ function formatHeartbeatStatus(
 }
 
 export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
-  user,
   isDark = false,
-  authError,
-  isOnline,
-  cloudConnected,
-  syncBusy,
-  devicesLoading = false,
-  lastSyncedAt,
-  pendingOfflineSync,
-  syncError,
-  syncedDevices,
-  hasMoreDevices = false,
-  loadingMoreDevices = false,
-  onLoadMoreDevices,
-  onRetrySync,
-  selectedDeviceId,
-  remoteDevice,
   localKioskState,
   selfImprovement,
-  onSelectDeviceId,
-  onSyncNow,
-  onRemoteUpdateSettings,
+  remoteDevice = null,
+  devicesLoading = false,
+  onLocalUpdateSettings,
   onToggleHabitToday,
   onLogCleanDay,
   onLogUrgeVictory,
@@ -232,9 +188,6 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   const [remoteVerifyCooldownUntil, setRemoteVerifyCooldownUntil] = useState(0);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [copyError, setCopyError] = useState<string | null>(null);
-  const copyTimerRef = useRef<number | null>(null);
   const remoteSavingRef = useRef(false);
   const remoteUnlockBusyRef = useRef(false);
   const [appsPage, setAppsPage] = useState(1);
@@ -244,87 +197,30 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   const [showAdminPasswordInput, setShowAdminPasswordInput] = useState(false);
   const [showNewPinDraft, setShowNewPinDraft] = useState(false);
   const [showConfirmPinDraft, setShowConfirmPinDraft] = useState(false);
-  const [titleDraft, setTitleDraft] = useState(remoteDevice?.kioskTitle ?? localKioskState.kioskTitle);
+  const [titleDraft, setTitleDraft] = useState(localKioskState.kioskTitle);
   const [downtimeStartDraft, setDowntimeStartDraft] = useState(
-    String((remoteDevice?.downtimeSchedule ?? localKioskState.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE).startHour)
+    String((localKioskState.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE).startHour)
   );
   const [downtimeEndDraft, setDowntimeEndDraft] = useState(
-    String((remoteDevice?.downtimeSchedule ?? localKioskState.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE).endHour)
+    String((localKioskState.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE).endHour)
   );
   const [allowedDomainsDraft, setAllowedDomainsDraft] = useState(
-    (remoteDevice?.allowedDomains ?? localKioskState.allowedDomains).join(', ')
+    localKioskState.allowedDomains.join(', ')
   );
   const [blockedKeywordsDraft, setBlockedKeywordsDraft] = useState(
-    (remoteDevice?.blockerShields ?? localKioskState.blockerShields).blockedKeywords.join(', ')
+    localKioskState.blockerShields.blockedKeywords.join(', ')
   );
   const [inAppWhitelistDraft, setInAppWhitelistDraft] = useState(
-    (remoteDevice?.blockerShields ?? localKioskState.blockerShields).inAppBrowserWhitelist.join(', ')
+    localKioskState.blockerShields.inAppBrowserWhitelist.join(', ')
   );
   const [trustedSsidsDraft, setTrustedSsidsDraft] = useState(
-    (remoteDevice?.trustedWifiSsids ?? localKioskState.trustedWifiSsids ?? []).join(', ')
+    (localKioskState.trustedWifiSsids ?? []).join(', ')
   );
   const [nowTickMs, setNowTickMs] = useState(() => Date.now());
 
   const today = formatIsoDate();
   const focusSummary = getTodayFocusSummary(selfImprovement, today);
-
-  // Use live synced device telemetry if signed in and available; otherwise show clean status preview notice
-  const activeStatusSource = remoteDevice;
-  const effectiveKioskForReadout: KioskState = activeStatusSource
-    ? {
-        ...localKioskState,
-        isDeviceOwner: activeStatusSource.isDeviceOwner,
-        kioskMode: activeStatusSource.kioskMode,
-        singleAppPackage: activeStatusSource.singleAppPackage || null,
-        kioskTitle: activeStatusSource.kioskTitle,
-        activeScreen: (activeStatusSource.activeScreen as KioskState['activeScreen']) || 'home',
-        lockTaskActive: activeStatusSource.lockTaskActive,
-        allowedPackages: activeStatusSource.allowedPackages,
-        allowedApps: activeStatusSource.protectedPackages
-          ? Object.fromEntries(
-              (activeStatusSource.allowedPackages ?? localKioskState.allowedPackages).map((pkg) => [
-                pkg,
-                { passwordProtected: activeStatusSource.protectedPackages!.includes(pkg) },
-              ])
-            )
-          : localKioskState.allowedApps,
-        allowedDomains: activeStatusSource.allowedDomains,
-        adminRestrictions: activeStatusSource.adminRestrictions ?? localKioskState.adminRestrictions,
-        hardwareLocks: activeStatusSource.hardwareLocks ?? localKioskState.hardwareLocks,
-        blockerShields: activeStatusSource.blockerShields,
-        appTimeLimits: activeStatusSource.appTimeLimits,
-        appUsageSeconds: activeStatusSource.appUsageSeconds,
-        downtimeSchedule: activeStatusSource.downtimeSchedule ?? localKioskState.downtimeSchedule,
-        focusBlockUntilMs: activeStatusSource.focusBlockUntilMs,
-        panicLockUntilMs: activeStatusSource.panicLockUntilMs,
-        panicCount: activeStatusSource.panicCount,
-        blockedAttemptsToday: activeStatusSource.blockedAttemptsToday,
-        tamperWarningsCount: activeStatusSource.tamperWarningsCount,
-        tamperEscalationTier: activeStatusSource.tamperEscalationTier,
-        pinLockedUntilMs: activeStatusSource.pinLockedUntilMs,
-        releaseMode: activeStatusSource.releaseMode ?? localKioskState.releaseMode ?? 'cooldown',
-        coolOffDelayMinutes:
-          activeStatusSource.coolOffDelayMinutes ?? localKioskState.coolOffDelayMinutes ?? 1440,
-        pendingProtectionDisable:
-          activeStatusSource.pendingProtectionDisable !== undefined
-            ? activeStatusSource.pendingProtectionDisable
-            : localKioskState.pendingProtectionDisable ?? null,
-        vpnDnsEnabled: activeStatusSource.vpnDnsEnabled ?? localKioskState.vpnDnsEnabled ?? true,
-        essentialUtilityExemptions:
-          activeStatusSource.essentialUtilityExemptions ??
-          localKioskState.essentialUtilityExemptions ??
-          true,
-        monochromeLauncher:
-          activeStatusSource.monochromeLauncher ?? localKioskState.monochromeLauncher ?? true,
-        trustedWifiSsids:
-          activeStatusSource.trustedWifiSsids ?? localKioskState.trustedWifiSsids ?? [],
-        lastHeartbeatMs:
-          activeStatusSource.lastHeartbeatMs ?? localKioskState.lastHeartbeatMs ?? 0,
-        auditEvents: activeStatusSource.auditEvents ?? localKioskState.auditEvents ?? [],
-        dailyUsageHistory:
-          activeStatusSource.dailyUsageHistory ?? localKioskState.dailyUsageHistory ?? [],
-      }
-    : localKioskState;
+  const effectiveKioskForReadout: KioskState = localKioskState;
 
   useEffect(() => {
     if (isLowBattery) return;
@@ -353,25 +249,15 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   }, [isLowBattery]);
 
   useEffect(() => {
-    setTitleDraft(remoteDevice?.kioskTitle ?? localKioskState.kioskTitle);
-    const sched = remoteDevice?.downtimeSchedule ?? localKioskState.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE;
+    setTitleDraft(localKioskState.kioskTitle);
+    const sched = localKioskState.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE;
     setDowntimeStartDraft(String(sched.startHour));
     setDowntimeEndDraft(String(sched.endHour));
-    setAllowedDomainsDraft((remoteDevice?.allowedDomains ?? localKioskState.allowedDomains).join(', '));
-    const bs = remoteDevice?.blockerShields ?? localKioskState.blockerShields;
-    setBlockedKeywordsDraft(bs.blockedKeywords.join(', '));
-    setInAppWhitelistDraft(bs.inAppBrowserWhitelist.join(', '));
-    setTrustedSsidsDraft(
-      (remoteDevice?.trustedWifiSsids ?? localKioskState.trustedWifiSsids ?? []).join(', ')
-    );
+    setAllowedDomainsDraft(localKioskState.allowedDomains.join(', '));
+    setBlockedKeywordsDraft(localKioskState.blockerShields.blockedKeywords.join(', '));
+    setInAppWhitelistDraft(localKioskState.blockerShields.inAppBrowserWhitelist.join(', '));
+    setTrustedSsidsDraft((localKioskState.trustedWifiSsids ?? []).join(', '));
   }, [
-    remoteDevice?.deviceId,
-    remoteDevice?.kioskTitle,
-    remoteDevice?.downtimeSchedule?.startHour,
-    remoteDevice?.downtimeSchedule?.endHour,
-    remoteDevice?.allowedDomains,
-    remoteDevice?.blockerShields,
-    remoteDevice?.trustedWifiSsids,
     localKioskState.kioskTitle,
     localKioskState.downtimeSchedule.startHour,
     localKioskState.downtimeSchedule.endHour,
@@ -386,11 +272,6 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
   const pinLockoutSecs = getPinLockoutRemainingSeconds(effectiveKioskForReadout);
   const pendingDisable = effectiveKioskForReadout.pendingProtectionDisable ?? null;
   const pendingCoolOffSecs = getPendingCoolOffRemainingSeconds(effectiveKioskForReadout, nowTickMs);
-  const heartbeatInfo = formatHeartbeatStatus(
-    effectiveKioskForReadout.lastHeartbeatMs,
-    nowTickMs,
-    tr
-  );
   const auditEvents: AuditEventEntry[] = effectiveKioskForReadout.auditEvents ?? [];
   const shieldsCount = SHIELD_TOGGLES.filter(
     (s) => effectiveKioskForReadout.blockerShields[s.key]
@@ -404,34 +285,6 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
     [allInstalledApps, appsPage]
   );
 
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
-
-  const copyText = (key: string, value: string) => {
-    setCopyError(null);
-    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-      setCopyError(tr('Clipboard access unavailable. Copy the credential manually.'));
-      return;
-    }
-    void navigator.clipboard
-      .writeText(value)
-      .then(() => {
-        setCopiedKey(key);
-        if (copyTimerRef.current !== null) {
-          window.clearTimeout(copyTimerRef.current);
-        }
-        copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1800);
-      })
-      .catch(() => {
-        setCopyError(tr('Clipboard permission denied. Copy the credential manually.'));
-      });
-  };
-
   const handleUnlockRemoteAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (remoteUnlockBusyRef.current) return;
@@ -442,31 +295,26 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
       return;
     }
 
-    if (!remoteDevice) {
-      setPasswordError(tr('No synced mobile device record found yet. Click Sync Now first.'));
-      return;
-    }
-
     remoteUnlockBusyRef.current = true;
     setRemoteUnlockBusy(true);
     try {
+      const salt = getOrCreatePinSalt();
+      const expectedHash = await hashPinWithSalt(localKioskState.adminPin, salt);
       let verified = false;
       let handledByServer = false;
 
-      if (isOnline && user && typeof user.getIdToken === 'function') {
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
         try {
-          const idToken = await user.getIdToken();
           const response = await fetch('/api/admin/verify-pin', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              Authorization: `Bearer ${idToken}`,
             },
             body: JSON.stringify({
-              deviceId: remoteDevice.deviceId,
+              deviceId: 'local-console',
               candidatePin: adminPasswordInput,
-              adminPinSalt: remoteDevice.adminPinSalt,
-              adminPinHash: remoteDevice.adminPinHash,
+              adminPinSalt: salt,
+              adminPinHash: expectedHash,
             }),
           });
 
@@ -510,11 +358,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
       }
 
       if (!handledByServer) {
-        verified = await verifyAdminPasscodeHash(
-          adminPasswordInput,
-          remoteDevice.adminPinSalt,
-          remoteDevice.adminPinHash
-        );
+        verified = await verifyAdminPasscodeHash(adminPasswordInput, salt, expectedHash);
       }
 
       if (verified) {
@@ -523,17 +367,17 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
         setRemoteVerifyCooldownUntil(0);
         setPasswordError(null);
         setAdminPasswordInput('');
-        setTitleDraft(remoteDevice.kioskTitle);
+        setTitleDraft(localKioskState.kioskTitle);
         setActionFeedback({
           type: 'ok',
-          text: tr('Admin Password verified. Remote settings unlocked for troubleshooting.'),
+          text: tr('Admin Password verified. Local admin settings unlocked.'),
         });
       } else {
         const nextFails = failedVerifyCount + 1;
         if (nextFails >= 5) {
           setFailedVerifyCount(0);
           setRemoteVerifyCooldownUntil(now + 30_000);
-          setPasswordError(tr('Too many failed attempts. Remote Admin Gate locked for 30s.'));
+          setPasswordError(tr('Too many failed attempts. Admin Gate locked for 30s.'));
         } else {
           setFailedVerifyCount(nextFails);
           setPasswordError(tr('Incorrect Admin Password ({n}/5 attempts).', { n: nextFails }));
@@ -558,16 +402,16 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
     remoteSavingRef.current = true;
     setRemoteSavingBusy(true);
     try {
-      const res = await onRemoteUpdateSettings(updater, options);
+      const res = await onLocalUpdateSettings(updater, options);
       if (res.ok) {
         setActionFeedback({ type: 'ok', text: successMsg });
       } else {
-        setActionFeedback({ type: 'error', text: res.error ?? tr("Failed to apply remote update.") });
+        setActionFeedback({ type: 'error', text: res.error ?? tr("Failed to apply update.") });
       }
     } catch (err) {
       setActionFeedback({
         type: 'error',
-        text: err instanceof Error ? err.message : tr("Failed to apply remote update."),
+        text: err instanceof Error ? err.message : tr("Failed to apply update."),
       });
     } finally {
       remoteSavingRef.current = false;
@@ -586,17 +430,15 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
     let readyAtMs = now + delayMinutes * 60_000;
     let cooldownToken: string | undefined;
 
-    if (remoteDevice && isOnline && user && typeof user.getIdToken === 'function') {
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
       try {
-        const idToken = await user.getIdToken();
         const res = await fetch('/api/policy/cooldown/request', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
           },
           body: JSON.stringify({
-            deviceId: remoteDevice.deviceId,
+            deviceId: 'local-console',
             actionType,
             shieldKey,
             label,
@@ -637,7 +479,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
         auditEvents: appendAuditEntry(
           curr.auditEvents,
           'cool_off',
-          `Queued server cooldown (${formatCoolOffOption(delayMinutes)}) for "${label}".`,
+          `Queued cooldown (${formatCoolOffOption(delayMinutes)}) for "${label}".`,
           requestedAtMs
         ),
       }),
@@ -652,21 +494,16 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
     if (!pendingDisable) return;
     if (
       pendingDisable.cooldownToken &&
-      remoteDevice &&
-      isOnline &&
-      user &&
-      typeof user.getIdToken === 'function'
+      (typeof navigator === 'undefined' || navigator.onLine !== false)
     ) {
       try {
-        const idToken = await user.getIdToken();
         const res = await fetch('/api/policy/cooldown/complete', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
           },
           body: JSON.stringify({
-            deviceId: remoteDevice.deviceId,
+            deviceId: 'local-console',
             cooldownToken: pendingDisable.cooldownToken,
           }),
         });
@@ -674,13 +511,12 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
           const problem = (await res.json().catch(() => ({}))) as { detail?: string };
           setActionFeedback({
             type: 'error',
-            text: problem.detail ?? tr('Server cooldown timer has not finished yet.'),
+            text: problem.detail ?? tr('Cooldown timer has not finished yet.'),
           });
           return;
         }
       } catch (err) {
         logRecoverableError('PcRemoteWorkspace.handleCompleteRemoteCooldown', err);
-        // Check local ready timestamp if server unreachable.
         if (Date.now() < pendingDisable.readyAtMs) {
           setActionFeedback({
             type: 'error',
@@ -763,351 +599,143 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Top Account & Offline-First Guarantee Header */}
+      {/* Top Offline-First Guarantee Header */}
       <section className="surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 max-w-2xl">
             <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
               <Laptop className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
               <h2 className="text-base font-semibold tracking-tight">
-                {tr("Phone Status & Cross-Device Sync")}
+                {tr("Device Status & Local Admin Console")}
               </h2>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
-              {tr("Monitor your phone lock status, shields, app time limits, and self-improvement streaks in real time. Mobile kiosk locks stay")}{" "}
-              <strong>{tr("100% functional offline")}</strong>.
+              {tr("Configure kiosk locks, shields, app time limits, and self-improvement streaks locally in your browser. Mobile kiosk enforcement runs")}{" "}
+              <strong>{tr("100% offline on your Android device")}</strong>.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-            <span className="inline-flex min-h-10 items-center justify-center sm:justify-start gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 w-full sm:w-auto shrink-0">
-              {isOnline ? (
-                <>
-                  <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  <span>{tr("Online")}</span>
-                </>
-              ) : (
-                <>
-                  <WifiOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                  <span>{tr("Offline (Local Safe)")}</span>
-                </>
-              )}
-            </span>
-
-            {user && (
-              <button
-                type="button"
-                onClick={() => void onSyncNow()}
-                disabled={syncBusy || !isOnline || !user.emailVerified}
-                className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 ${syncBusy ? 'animate-spin' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>{syncBusy ? tr("Syncing...") : tr("Sync Now")}</span>
-              </button>
-            )}
-          </div>
+          <span className="inline-flex min-h-10 items-center justify-center sm:justify-start gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/40 text-xs font-medium text-emerald-800 dark:text-emerald-300 w-full sm:w-auto shrink-0">
+            <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{tr("Local-First Storage")}</span>
+          </span>
         </div>
-
-        {/* Account & Sync Bar */}
-        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 text-xs">
-          {user ? (
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-slate-700 dark:text-slate-300 min-w-0">
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-900 dark:text-slate-100 min-w-0">
-                <Cloud
-                  className={`w-4 h-4 shrink-0 ${cloudConnected ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}
-                  aria-hidden="true"
-                />
-                <span className="truncate max-w-full">{user.email}</span>
-              </span>
-              <span className="hidden sm:inline text-slate-400 dark:text-slate-600" aria-hidden="true">·</span>
-              <span className="tabular-nums text-slate-600 dark:text-slate-400">
-                {pendingOfflineSync
-                  ? tr("Offline changes queued — will sync automatically when online")
-                  : lastSyncedAt
-                  ? tr("Last synced {t}", { t: lastSyncedAt })
-                  : tr("Connected to Cloud Sync")}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-start sm:items-center gap-2 text-slate-600 dark:text-slate-400">
-              <CloudOff className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-              <span>{tr("Standalone Offline Mode active — sign in with Google above to sync with your PC and access remote recovery.")}</span>
-            </div>
-          )}
-
-          {user && syncedDevices.length > 0 && (
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto min-w-0">
-              <label htmlFor="pc-device-select" className="text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">
-                {tr("Device:")}
-              </label>
-              <select
-                id="pc-device-select"
-                value={selectedDeviceId}
-                onChange={(e) => {
-                  setRemoteAdminUnlocked(false);
-                  onSelectDeviceId(e.target.value);
-                }}
-                className="h-10 w-full sm:w-auto max-w-full min-w-0 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-medium text-slate-800 dark:text-slate-100"
-              >
-                {syncedDevices.map((d) => (
-                  <option key={d.deviceId} value={d.deviceId}>
-                    {d.deviceLabel} ({d.platform === 'android' ? tr("Android APK") : tr("Web Console")})
-                  </option>
-                ))}
-              </select>
-              {hasMoreDevices && onLoadMoreDevices && (
-                <button
-                  type="button"
-                  disabled={loadingMoreDevices || !isOnline}
-                  onClick={onLoadMoreDevices}
-                  className="min-h-10 w-full sm:w-auto px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap"
-                >
-                  {loadingMoreDevices ? tr("Loading...") : tr("Load More")}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {(authError || syncError) && (
-          <div
-            role="alert"
-            className="mt-3 p-3 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs text-red-900 dark:text-red-200 flex flex-wrap items-center justify-between gap-2"
-          >
-            <div className="flex items-start gap-2 min-w-0">
-              <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" aria-hidden="true" />
-              <span className="break-words">{authError ?? syncError}</span>
-            </div>
-            {syncError && onRetrySync && isOnline && (
-              <button
-                type="button"
-                disabled={syncBusy || devicesLoading}
-                onClick={onRetrySync}
-                className="min-h-10 px-3 py-2 rounded-lg border border-red-300 dark:border-red-700 bg-white dark:bg-red-950 hover:bg-red-100 dark:hover:bg-red-900 text-xs font-semibold text-red-800 dark:text-red-200 whitespace-nowrap disabled:opacity-50"
-              >
-                {tr("Retry Sync")}
-              </button>
-            )}
-          </div>
-        )}
       </section>
 
-      {!user ? (
-        /* Signed-Out / Local Preview Card */
-        <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <div className="surface p-5 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+      {/* Section 1: Local Kiosk Status Telemetry */}
+      <section className="surface p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
               <Smartphone className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-              <span>{tr("Local Mobile Status (Offline-Ready Preview)")}</span>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              {tr("Sign in with Email/Password or Google to view and manage this phone remotely from any PC.")}
+              <span>{tr("Local Kiosk Status")}</span>
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              {tr("View-only kiosk telemetry stored locally in this browser. Modifying controls below requires your Admin Password.")}
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">{tr("Kiosk Mode")}</div>
-                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 mt-1">
-                  {localKioskState.kioskMode === 'single_app'
-                    ? tr("Single-App")
-                    : localKioskState.kioskMode === 'kiosk_browser'
-                    ? tr("Locked Browser")
-                    : tr("Multi-App HOME")}
-                </div>
-              </div>
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">{tr("Protection Shields")}</div>
-                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
-                  {shieldsCount}/{SHIELD_TOGGLES.length} {tr('Enforced')}
-                </div>
-              </div>
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">{tr("Clean Streak")}</div>
-                <div className="text-xs font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
-                  <AnimatedCountUp value={selfImprovement.cleanStreakDays} />{" "}{pluralDays(selfImprovement.cleanStreakDays)}
-                </div>
-              </div>
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
-                <div className="text-[11px] text-slate-600 dark:text-slate-400">{tr("Offline Guarantee")}</div>
-                <div className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-1">{tr("100% Local Ready")}</div>
-              </div>
+          </div>
+          <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+            {tr("Browser Local State")}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
+            <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("Device Owner & Mode")}</div>
+            <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              {effectiveKioskForReadout.isDeviceOwner ? tr("DO Enforced") : tr("Standard Mode")}
+            </div>
+            <div className="text-xs text-slate-600 dark:text-slate-400 break-words">
+              {effectiveKioskForReadout.kioskMode === 'single_app'
+                ? tr("Single-App Lock")
+                : effectiveKioskForReadout.kioskMode === 'kiosk_browser'
+                ? tr("Locked Kiosk Browser")
+                : tr("Multi-App Kiosk HOME")}
             </div>
           </div>
 
-          <div className="surface p-5 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
-              <Lock className="w-4 h-4 text-slate-700 dark:text-slate-300" aria-hidden="true" />
-              <span>{tr("How PC Web Remote + Password Lock Works")}</span>
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
+            <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("BlockP & DNS Shields")}</div>
+            <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+              {tr('{n} / {total} Active', { n: shieldsCount, total: SHIELD_TOGGLES.length })}
             </div>
-            <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-300">
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
-                  <strong>{tr("Account Sync:")}</strong>{" "}{tr("Sign in with Email or Google on PC Web (and inside your Android APK Admin Settings → System → Cloud Account & Sync) to sync progress and phone telemetry.")}</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
-                  <strong>{tr("No Password Required to Check Progress:")}</strong>{" "}{tr("View phone lock state, blocked attempts, clean streak, focus sessions, and daily habits right from your PC.")}{"\n                "}</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
-                  <strong>{tr("Admin Password Gate for Settings:")}</strong>{" "}{tr("Modifying apps, DNS shields, time limits, or clearing emergency lockouts on PC requires your phone's salted Admin Password.")}{"\n                "}</span>
-              </li>
-            </ul>
+            <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums break-words">
+              {tr("DNS:")}{" "}{effectiveKioskForReadout.blockerShields.familyDnsMode}
+              {strictMinsLeft > 0 ? ` · ${tr('Strict {m}m', { m: strictMinsLeft })}` : ''}
+            </div>
           </div>
-        </section>
-      ) : (
-        <>
-          {/* Section 1: Live Phone Status Telemetry */}
-          <section className="surface p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                  <span>
-                    {tr("Phone Status:")}{" "}{remoteDevice?.deviceLabel ?? tr("Local Device")}
-                  </span>
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  {tr("Live Device Owner telemetry synced under your account. View-only status requires no Admin Password.")}
-                </p>
-              </div>
-              <div className="flex flex-col sm:items-end gap-0.5 text-xs font-mono tabular-nums">
-                <span className={heartbeatInfo.toneClass}>{heartbeatInfo.label}</span>
-                <span className="text-slate-500 dark:text-slate-400">
-                  {remoteDevice
-                    ? tr('Last write: {src}', { src: remoteDevice.lastModifiedBy })
-                    : devicesLoading
-                    ? tr("Loading cloud telemetry...")
-                    : tr("Showing local device preview")}
-                </span>
-              </div>
+
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
+            <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("Emergency Panic & Focus")}</div>
+            <div
+              className={`text-sm font-bold tabular-nums ${
+                panicMinsLeft > 0 ? 'text-red-700 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'
+              }`}
+            >
+              {panicMinsLeft > 0
+                ? tr('Panic Lock ({m}m)', { m: panicMinsLeft })
+                : focusMinsLeft > 0
+                ? tr('Focus Lock ({m}m)', { m: focusMinsLeft })
+                : tr("Normal Dashboard")}
             </div>
-
-            {devicesLoading && !remoteDevice ? (
-              <SkeletonTelemetryGrid label={tr("Loading cloud device telemetry")} />
-            ) : !remoteDevice ? (
-              <div className="p-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                    {tr("No cloud snapshot found for this device yet")}
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    {tr("Local settings remain active below. Push your current device snapshot to unlock remote editing.")}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  disabled={syncBusy || !isOnline}
-                  onClick={() => void onSyncNow()}
-                  className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0"
-                >
-                  {syncBusy ? tr("Syncing...") : tr("Sync This Device Now")}
-                </button>
-              </div>
-            ) : null}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
-                <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("Device Owner & Mode")}</div>
-                <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {effectiveKioskForReadout.isDeviceOwner ? tr("DO Enforced") : tr("Standard Mode")}
-                </div>
-                <div className="text-xs text-slate-600 dark:text-slate-400 break-words">
-                  {effectiveKioskForReadout.kioskMode === 'single_app'
-                    ? tr("Single-App Lock")
-                    : effectiveKioskForReadout.kioskMode === 'kiosk_browser'
-                    ? tr("Locked Kiosk Browser")
-                    : tr("Multi-App Kiosk HOME")}
-                </div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
-                <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("BlockP & DNS Shields")}</div>
-                <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
-                  {tr('{n} / {total} Active', { n: shieldsCount, total: SHIELD_TOGGLES.length })}
-                </div>
-                <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums break-words">
-                  {tr("DNS:")}{" "}{effectiveKioskForReadout.blockerShields.familyDnsMode}
-                  {strictMinsLeft > 0 ? ` · ${tr('Strict {m}m', { m: strictMinsLeft })}` : ''}
-                </div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
-                <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("Emergency Panic & Focus")}</div>
-                <div
-                  className={`text-sm font-bold tabular-nums ${
-                    panicMinsLeft > 0 ? 'text-red-700 dark:text-red-400' : 'text-slate-900 dark:text-slate-100'
-                  }`}
-                >
-                  {panicMinsLeft > 0
-                    ? tr('Panic Lock ({m}m)', { m: panicMinsLeft })
-                    : focusMinsLeft > 0
-                    ? tr('Focus Lock ({m}m)', { m: focusMinsLeft })
-                    : tr("Normal Dashboard")}
-                </div>
-                <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                  {tr("Panic count:")}{" "}{effectiveKioskForReadout.panicCount}{" "}{tr("· Apps:")}{' '}
-                  {effectiveKioskForReadout.allowedPackages.length}
-                </div>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
-                <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("Security & Tamper")}</div>
-                <div
-                  className={`text-sm font-bold tabular-nums ${
-                    effectiveKioskForReadout.tamperWarningsCount > 0 || pinLockoutSecs > 0
-                      ? 'text-red-700 dark:text-red-400'
-                      : 'text-slate-900 dark:text-slate-100'
-                  }`}
-                >
-                  {pinLockoutSecs > 0
-                    ? tr('PIN Locked ({s}s)', { s: pinLockoutSecs })
-                    : tr('{n} Warnings', { n: effectiveKioskForReadout.tamperWarningsCount })}
-                </div>
-                <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                  {tr("Blocked today:")}{" "}{effectiveKioskForReadout.blockedAttemptsToday}{" "}{tr("· Tier")}{' '}
-                  {effectiveKioskForReadout.tamperEscalationTier}
-                </div>
-              </div>
+            <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+              {tr("Panic count:")}{" "}{effectiveKioskForReadout.panicCount}{" "}{tr("· Apps:")}{' '}
+              {effectiveKioskForReadout.allowedPackages.length}
             </div>
-          </section>
+          </div>
 
-          <DailyUsageAnalyticsChart
-            summary={build7DayUsageAnalytics({
-              remoteDevice,
-              localKioskState: effectiveKioskForReadout,
-            })}
-            isDark={isDark}
-            loading={devicesLoading && !remoteDevice}
-            deviceLabel={remoteDevice?.deviceLabel}
-            onOpenPolicySimulator={onOpenPolicySimulator}
-          />
-
-          {/* Section 2: Synced Self-Improvement Tracker */}
-          <section className="surface p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
-                  <Flame className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                  <span>{tr("Self-Improvement Sync (PC ↔ Mobile)")}</span>
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  {tr("Log clean days, urge victories, and habit completions from PC — synced automatically with mobile.")}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenSelfImprovementTab}
-                className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0"
-              >
-                {tr("Open Full Analytics & Notes")}
-              </button>
+          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
+            <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{tr("Security & Tamper")}</div>
+            <div
+              className={`text-sm font-bold tabular-nums ${
+                effectiveKioskForReadout.tamperWarningsCount > 0 || pinLockoutSecs > 0
+                  ? 'text-red-700 dark:text-red-400'
+                  : 'text-slate-900 dark:text-slate-100'
+              }`}
+            >
+              {pinLockoutSecs > 0
+                ? tr('PIN Locked ({s}s)', { s: pinLockoutSecs })
+                : tr('{n} Warnings', { n: effectiveKioskForReadout.tamperWarningsCount })}
             </div>
+            <div className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+              {tr("Blocked today:")}{" "}{effectiveKioskForReadout.blockedAttemptsToday}{" "}{tr("· Tier")}{' '}
+              {effectiveKioskForReadout.tamperEscalationTier}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <DailyUsageAnalyticsChart
+        summary={build7DayUsageAnalytics({
+          remoteDevice,
+          localKioskState: effectiveKioskForReadout,
+        })}
+        isDark={isDark}
+        loading={devicesLoading && !remoteDevice}
+        deviceLabel={remoteDevice?.deviceLabel ?? tr("Local Kiosk Console")}
+        onOpenPolicySimulator={onOpenPolicySimulator}
+      />
+
+      {/* Section 2: Local Self-Improvement Tracker */}
+      <section className="surface p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
+              <Flame className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+              <span>{tr("Self-Improvement & Daily Momentum")}</span>
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              {tr("Log clean days, urge victories, and habit completions right in your local workspace.")}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenSelfImprovementTab}
+            className="min-h-10 w-full sm:w-auto px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0"
+          >
+            {tr("Open Full Analytics & Notes")}
+          </button>
+        </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-col justify-between gap-3">
@@ -1187,10 +815,10 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                   ) : (
                     <Lock className="w-4 h-4 text-slate-700 dark:text-slate-300" aria-hidden="true" />
                   )}
-                  <span>{tr("Remote Admin Settings (Password Protected)")}</span>
+                  <span>{tr("Local Admin Settings (Password Protected)")}</span>
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  {tr("Change kiosk modes, unblock apps, troubleshoot mobile lockouts, or update shields — ONLY with your device Admin Password.")}
+                  {tr("Change kiosk modes, allowlists, lockouts, or content shields — requires your Admin Password.")}
                 </p>
               </div>
               {remoteAdminUnlocked && (
@@ -1220,8 +848,8 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                 className="max-w-lg space-y-3"
               >
                 <p className="text-xs text-slate-700 dark:text-slate-300">
-                  {tr("Enter the device's Admin Password (default")}{" "}<code className="font-mono font-semibold">1234</code>{' '}
-                  {tr("unless changed on phone) verified via salted SHA-256 hash:")}
+                  {tr("Enter your Admin Password (default")}{" "}<code className="font-mono font-semibold">1234</code>{' '}
+                  {tr("unless changed) verified via salted SHA-256 hash:")}
                 </p>
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-end">
@@ -1237,7 +865,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                       />
                       <input
                         type={showAdminPasswordInput ? 'text' : 'password'}
-                        aria-label={tr("Remote Admin Password")}
+                        aria-label={tr("Admin Password")}
                         data-testid="pc-admin-password-input"
                         maxLength={MAX_ADMIN_PIN_LENGTH}
                         value={adminPasswordInput}
@@ -1263,7 +891,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                     </div>
                     <button
                       type="submit"
-                      disabled={remoteUnlockBusy || !remoteDevice}
+                      disabled={remoteUnlockBusy}
                       data-testid="pc-admin-unlock-button"
                       className="h-11 sm:h-10 w-full sm:w-auto px-4 rounded-lg bg-slate-900 dark:bg-sky-600 hover:bg-slate-800 dark:hover:bg-sky-500 disabled:opacity-50 text-white text-xs font-semibold whitespace-nowrap shrink-0"
                     >
@@ -2531,81 +2159,6 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
               </div>
             </section>
           )}
-
-          {/* Section 4: Pair Physical Android APK */}
-          <section className="surface p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-sm font-bold text-slate-900 dark:text-slate-100 inline-flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                <span>{tr("Link Your Android Phone with Email or Google")}</span>
-              </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400">{tr("Real-Time Cloud Sync")}</span>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              {tr("On your Android phone, open")}{" "}<strong>{tr("Admin Settings → System → Cloud Account & Sync")}</strong>{" "}{tr("and sign in with the exact same Email/Password or Google account ({email}). Your phone stays 100% functional offline and syncs whenever internet is available.", { email: user.email ?? '' })}
-            </p>
-            {copyError && (
-              <p role="alert" className="text-xs font-medium text-amber-800 dark:text-amber-300">
-                {copyError}
-              </p>
-            )}
-            <div aria-live="polite" className="sr-only">
-              {copiedKey ? tr("Copied credential to clipboard") : ''}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
-              {[
-                { key: 'uid', label: 'Account UID', val: user.uid, display: user.uid },
-                {
-                  key: 'token',
-                  label: 'Sync Refresh Token (Secret)',
-                  val: user.refreshToken || '',
-                  display: user.refreshToken ? '••••••••••••••••••••' : tr("Unavailable"),
-                },
-                {
-                  key: 'proj',
-                  label: 'Firebase Project ID',
-                  val: firebaseConfig.projectId,
-                  display: firebaseConfig.projectId,
-                },
-                {
-                  key: 'db',
-                  label: 'Firestore Database ID',
-                  val: firebaseConfig.firestoreDatabaseId,
-                  display: firebaseConfig.firestoreDatabaseId,
-                },
-              ].map((item) => (
-                <div
-                  key={item.key}
-                  className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2.5"
-                >
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{tr(item.label)}</div>
-                    <div className="font-mono text-[11px] text-slate-900 dark:text-slate-100 truncate mt-0.5">
-                      {item.display}
-                    </div>
-                  </div>
-                  <motion.button
-                    type="button"
-                    disabled={!item.val}
-                    whileTap={{ scale: 0.94 }}
-                    transition={{ duration: 0.12, ease: EASE_SETTLE }}
-                    aria-label={tr('Copy {label}', { label: tr(item.label) })}
-                    onClick={() => copyText(item.key, item.val)}
-                    className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 text-[11px] font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 shrink-0"
-                  >
-                    {copiedKey === item.key ? (
-                      <Check className="w-3 h-3 text-emerald-500" aria-hidden="true" />
-                    ) : (
-                      <Copy className="w-3 h-3" aria-hidden="true" />
-                    )}
-                    <span>{copiedKey === item.key ? tr("Copied") : tr("Copy")}</span>
-                  </motion.button>
-                </div>
-              ))}
-            </div>
-          </section>
-        </>
-      )}
     </div>
   );
 };

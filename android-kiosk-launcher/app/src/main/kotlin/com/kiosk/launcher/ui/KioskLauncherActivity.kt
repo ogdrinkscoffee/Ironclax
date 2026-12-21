@@ -67,7 +67,13 @@ class KioskLauncherActivity : AppCompatActivity() {
         onMoveStep = { pos, delta -> moveHomeTileByStep(pos, delta) },
         appIconProvider = { entry -> AppIconRenderer.renderAppIcon(this, prefs, entry) },
         folderIconProvider = { folderItem ->
-            AppIconRenderer.renderFolderIcon(this, prefs, folderItem.entries.size, isLocked = folderItem.folder.isLocked)
+            AppIconRenderer.renderFolderIcon(
+                this,
+                prefs,
+                folderItem.entries.size,
+                isLocked = folderItem.folder.isLocked,
+                folderId = folderItem.folder.id
+            )
         }
     )
 
@@ -1062,12 +1068,21 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     private fun showFolderContentsDialog(folderItem: HomeItem.Folder) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_folder_contents, null)
+        val headerRow = dialogView.findViewById<View>(R.id.folderHeaderRow)
         val titleView = dialogView.findViewById<TextView>(R.id.folderTitle)
+        val editIconButton = dialogView.findViewById<MaterialButton>(R.id.folderEditIconButton)
         val folderHoldBanner = dialogView.findViewById<View>(R.id.folderHoldRemoveBanner)
         val folderHoldText = dialogView.findViewById<TextView>(R.id.folderHoldRemoveText)
         val folderHoldProgress = dialogView.findViewById<LinearProgressIndicator>(R.id.folderHoldRemoveProgress)
         val gridView = dialogView.findViewById<RecyclerView>(R.id.folderAppGrid)
         titleView.text = folderItem.folder.name
+        editIconButton.setOnClickListener {
+            val latestFolder = prefs.homeFolders().firstOrNull { it.id == folderItem.folder.id }
+                ?: folderItem.folder
+            AppIconPickerDialog.showForFolder(this, prefs, latestFolder) {
+                renderAppGrid(lastLoadedApps)
+            }
+        }
         val folderDialog = MaterialAlertDialogBuilder(this)
             .setView(dialogView)
             .setPositiveButton(R.string.done, null)
@@ -1097,7 +1112,7 @@ class KioskLauncherActivity : AppCompatActivity() {
             folderHoldIntercepted = false
             folderHoldBanner.visibility = View.GONE
             folderHoldProgress.progress = 0
-            titleView.visibility = View.VISIBLE
+            headerRow.visibility = View.VISIBLE
         }
         activeFolderHoldCancel = cancelFolderHold
 
@@ -1136,7 +1151,7 @@ class KioskLauncherActivity : AppCompatActivity() {
                     }
                     val remaining = HoldToRemovePolicy.remainingSeconds(elapsed)
                     val progress = HoldToRemovePolicy.progressPercent(elapsed)
-                    titleView.visibility = View.INVISIBLE
+                    headerRow.visibility = View.INVISIBLE
                     folderHoldBanner.visibility = View.VISIBLE
                     folderHoldText.text = getString(R.string.hold_remove_countdown_fmt, target.label, remaining)
                     folderHoldProgress.progress = progress

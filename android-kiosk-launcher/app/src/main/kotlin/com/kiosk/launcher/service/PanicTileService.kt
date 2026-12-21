@@ -11,7 +11,6 @@ import androidx.annotation.RequiresApi
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.data.KioskPreferences
-import com.kiosk.launcher.sync.CloudSyncManager
 import com.kiosk.launcher.ui.KioskLauncherActivity
 
 /**
@@ -41,7 +40,6 @@ class PanicTileService : TileService() {
         }
 
         DevicePolicyHelper(this).applyPolicy()
-        CloudSyncManager.scheduleSyncIfSignedIn(this)
         syncTileState()
 
         val homeIntent = Intent(this, KioskLauncherActivity::class.java).apply {

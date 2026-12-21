@@ -404,114 +404,6 @@ class SelfImprovementRepository(
         }
     }
 
-    // ------------------------------------------------------------------ cloud sync
-    fun focusSessionsRaw(): List<JSONObject> = objects(KEY_FOCUS_SESSIONS)
-
-    fun replaceCleanDaysFromCloud(
-        epochDays: Set<Long>,
-        streak: Int,
-        bestStreak: Int,
-        lastCleanDay: Long
-    ) {
-        putLongArray(KEY_CLEAN_DAYS, epochDays)
-        prefs.streak = streak.coerceAtLeast(0)
-        prefs.bestStreak = bestStreak.coerceAtLeast(prefs.streak)
-        prefs.lastCleanDay = lastCleanDay.coerceAtLeast(0L)
-    }
-
-    fun replaceFocusSessionsFromCloud(sessions: List<JSONObject>) {
-        val array = JSONArray()
-        sessions.take(200).forEach { array.put(it) }
-        prefs.putRaw(KEY_FOCUS_SESSIONS, array.toString())
-    }
-
-    fun replaceHabitsFromCloud(habits: List<Habit>) {
-        val array = JSONArray()
-        habits.take(80).forEach { habit ->
-            val daysArray = JSONArray()
-            habit.days.distinct().sorted().forEach { daysArray.put(it) }
-            array.put(
-                JSONObject()
-                    .put("id", habit.id)
-                    .put("title", habit.title)
-                    .put("category", habit.category)
-                    .put("days", daysArray)
-            )
-        }
-        prefs.putRaw(KEY_HABITS, array.toString())
-    }
-
-    fun replaceTasksFromCloud(tasks: List<Task>) {
-        val array = JSONArray()
-        tasks.take(150).forEach { task ->
-            array.put(
-                JSONObject()
-                    .put("id", task.id)
-                    .put("title", task.title)
-                    .put("priority", task.priority)
-                    .put("dueTime", task.dueTime)
-                    .put("done", task.done)
-            )
-        }
-        prefs.putRaw(KEY_TASKS, array.toString())
-    }
-
-    fun replaceGoalsFromCloud(goals: List<Goal>) {
-        val array = JSONArray()
-        goals.take(50).forEach { goal ->
-            val msArray = JSONArray()
-            goal.milestones.forEach { ms ->
-                msArray.put(
-                    JSONObject()
-                        .put("id", ms.id)
-                        .put("title", ms.title)
-                        .put("done", ms.done)
-                )
-            }
-            array.put(
-                JSONObject()
-                    .put("id", goal.id)
-                    .put("title", goal.title)
-                    .put("category", goal.category)
-                    .put("targetDate", goal.targetDate)
-                    .put("why", goal.why)
-                    .put("milestones", msArray)
-            )
-        }
-        prefs.putRaw(KEY_GOALS, array.toString())
-    }
-
-    fun replaceNotesFromCloud(notes: List<Note>) {
-        val array = JSONArray()
-        notes.take(100).forEach { note ->
-            array.put(
-                JSONObject()
-                    .put("id", note.id)
-                    .put("title", note.title)
-                    .put("body", note.body)
-                    .put("notebook", note.notebook)
-                    .put("pinned", note.pinned)
-                    .put("updatedDay", note.updatedDay)
-            )
-        }
-        prefs.putRaw(KEY_NOTES, array.toString())
-    }
-
-    fun replaceSlipLogsFromCloud(logs: List<SlipLog>) {
-        val array = JSONArray()
-        logs.take(100).forEach { log ->
-            array.put(
-                JSONObject()
-                    .put("id", log.id.ifBlank { UUID.randomUUID().toString() }.take(80))
-                    .put("atMs", log.atMs.coerceAtLeast(0L))
-                    .put("trigger", log.trigger.take(120))
-                    .put("reflection", log.reflection.take(600))
-                    .put("previousStreakDays", log.previousStreakDays.coerceAtLeast(0))
-            )
-        }
-        prefs.putRaw(KEY_SLIP_LOGS, array.toString())
-    }
-
     // ------------------------------------------------------------------ storage
     private fun objects(key: String): List<JSONObject> {
         val raw = prefs.raw(key) ?: return emptyList()
@@ -554,6 +446,104 @@ class SelfImprovementRepository(
 
     private fun remove(key: String, id: String) {
         mutate(key) { list -> list.removeAll { it.optString("id") == id } }
+    }
+
+    fun replaceStateFromCloud(
+        cleanStreakDays: Int,
+        longestCleanStreakDays: Int,
+        lastCleanDay: Long,
+        cleanDays: List<Long>,
+        urgeVictoriesCount: Int,
+        whyText: String,
+        habits: List<Habit>,
+        tasks: List<Task>,
+        goals: List<Goal>,
+        notes: List<Note>,
+        slipLogs: List<SlipLog>
+    ) {
+        prefs.streak = cleanStreakDays.coerceIn(0, 36_500)
+        prefs.bestStreak = maxOf(longestCleanStreakDays.coerceIn(0, 36_500), prefs.streak)
+        prefs.lastCleanDay = lastCleanDay.coerceAtLeast(0L)
+        putLongArray(KEY_CLEAN_DAYS, cleanDays.filter { it > 0L }.distinct().takeLast(366))
+        urgeVictories = urgeVictoriesCount.coerceIn(0, 1_000_000)
+        whyIStarted = whyText.trim().take(2000)
+
+        val habitsArr = JSONArray()
+        habits.take(50).forEach { h ->
+            val daysArr = JSONArray()
+            h.days.distinct().sorted().takeLast(180).forEach { daysArr.put(it) }
+            habitsArr.put(
+                JSONObject()
+                    .put("id", h.id.ifBlank { UUID.randomUUID().toString() })
+                    .put("title", h.title.trim().take(120))
+                    .put("category", h.category.ifBlank { HabitCategories.RECOVERY })
+                    .put("days", daysArr)
+            )
+        }
+        prefs.putRaw(KEY_HABITS, habitsArr.toString())
+
+        val tasksArr = JSONArray()
+        tasks.take(150).forEach { t ->
+            tasksArr.put(
+                JSONObject()
+                    .put("id", t.id.ifBlank { UUID.randomUUID().toString() })
+                    .put("title", t.title.trim().take(160))
+                    .put("priority", t.priority.ifBlank { TaskPriorities.MEDIUM })
+                    .put("dueTime", t.dueTime.trim().take(16))
+                    .put("done", t.done)
+            )
+        }
+        prefs.putRaw(KEY_TASKS, tasksArr.toString())
+
+        val goalsArr = JSONArray()
+        goals.take(40).forEach { g ->
+            val msArr = JSONArray()
+            g.milestones.take(30).forEach { m ->
+                msArr.put(
+                    JSONObject()
+                        .put("id", m.id.ifBlank { UUID.randomUUID().toString() })
+                        .put("title", m.title.trim().take(120))
+                        .put("done", m.done)
+                )
+            }
+            goalsArr.put(
+                JSONObject()
+                    .put("id", g.id.ifBlank { UUID.randomUUID().toString() })
+                    .put("title", g.title.trim().take(140))
+                    .put("category", g.category.ifBlank { GoalCategories.RECOVERY })
+                    .put("targetDate", g.targetDate.trim().take(20))
+                    .put("why", g.why.trim().take(400))
+                    .put("milestones", msArr)
+            )
+        }
+        prefs.putRaw(KEY_GOALS, goalsArr.toString())
+
+        val notesArr = JSONArray()
+        notes.take(100).forEach { n ->
+            notesArr.put(
+                JSONObject()
+                    .put("id", n.id.ifBlank { UUID.randomUUID().toString() })
+                    .put("title", n.title.trim().take(160))
+                    .put("body", n.body.take(16000))
+                    .put("notebook", n.notebook.ifBlank { Notebooks.NOTES })
+                    .put("pinned", n.pinned)
+                    .put("updatedDay", n.updatedDay.coerceAtLeast(0L))
+            )
+        }
+        prefs.putRaw(KEY_NOTES, notesArr.toString())
+
+        val slipsArr = JSONArray()
+        slipLogs.take(100).forEach { s ->
+            slipsArr.put(
+                JSONObject()
+                    .put("id", s.id.ifBlank { UUID.randomUUID().toString() })
+                    .put("atMs", s.atMs.coerceAtLeast(0L))
+                    .put("trigger", s.trigger.trim().take(120))
+                    .put("reflection", s.reflection.trim().take(600))
+                    .put("previousStreakDays", s.previousStreakDays.coerceAtLeast(0))
+            )
+        }
+        prefs.putRaw(KEY_SLIP_LOGS, slipsArr.toString())
     }
 
     companion object {

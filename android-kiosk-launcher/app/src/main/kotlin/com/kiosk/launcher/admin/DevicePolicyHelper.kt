@@ -755,11 +755,11 @@ class DevicePolicyHelper(context: Context) {
         private const val ANDROID_RESOLVER_PACKAGE = "android"
 
         const val PROVISION_COMMAND =
-            "adb shell dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver"
+            "adb shell dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver"
 
         /** Local shell command (for LADB / Shizuku / Termux where `adb shell` must be omitted). */
         const val SHELL_PROVISION_COMMAND =
-            "dpm set-device-owner com.kiosk.launcher/.admin.KioskDeviceAdminReceiver"
+            "dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver"
 
         const val PLAY_STORE_PACKAGE = "com.android.vending"
 

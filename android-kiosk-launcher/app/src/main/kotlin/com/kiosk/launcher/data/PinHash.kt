@@ -4,7 +4,7 @@ import java.security.MessageDigest
 
 /**
  * Salted PIN hashing. The web app recomputes the same digest in
- * src/utils/cloudSyncEngine.ts, so the two must stay byte-for-byte identical:
+ * src/utils/pinHash.ts, so the two must stay byte-for-byte identical:
  * SHA-256 over the raw 16 salt bytes followed by the UTF-8 PIN bytes, with no
  * separator. A PIN set on the phone therefore verifies in the panel and back.
  */
