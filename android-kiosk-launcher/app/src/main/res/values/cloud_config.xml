@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="firebase_project_id" translatable="false">ironclaxos</string>
-    <string name="firebase_database_id" translatable="false">(default)</string>
+    <string name="firebase_database_id" translatable="false">ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426</string>
     <string name="firebase_api_key" translatable="false">AIzaSyBhxGDnknVLH_Lf1JaJYjFoMwKKn-d7Fs0</string>
     <string name="firebase_app_id" translatable="false">1:948948664666:web:46024aac325b13860fb363</string>
     <string name="firebase_storage_bucket" translatable="false">ironclaxos.firebasestorage.app</string>

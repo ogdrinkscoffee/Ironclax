@@ -121,7 +121,7 @@ class AppIconPresetsTest {
     fun `folder icon overrides persist independently, clean up on delete, and round-trip in backups`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = KioskPreferences(context)
-        val folder = KioskPreferences.KioskFolder(
+        val folder = KioskFolder(
             id = "folder_work",
             name = "Work",
             packageNames = listOf("com.example.docs")

@@ -34,7 +34,7 @@ import java.util.concurrent.Executors
  * Client-side Firebase Authentication (Google Sign-In via Credential Manager + Email/Password)
  * and Cloud Firestore synchronization for Ironclax OS.
  *
- * Strictly uses project `ironclaxos` and database `(default)` from `res/values/cloud_config.xml`.
+ * Strictly uses project `ironclaxos` and database `ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426` from `res/values/cloud_config.xml`.
  * When unconfigured (placeholder API key), signed out, or offline, every operation no-ops cleanly
  * so the local-first kiosk mode keeps working with zero interruptions.
  */
@@ -98,7 +98,8 @@ object CloudSyncManager {
 
     fun getFirestore(context: Context): FirebaseFirestore? {
         val app = getFirebaseApp(context) ?: return null
-        val databaseId = context.getString(R.string.firebase_database_id).trim().ifEmpty { "(default)" }
+        val databaseId = context.getString(R.string.firebase_database_id).trim()
+            .ifEmpty { "ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426" }
         return runCatching { FirebaseFirestore.getInstance(app, databaseId) }.getOrNull()
     }
 
@@ -345,7 +346,7 @@ object CloudSyncManager {
                     )
                 }
 
-                val policy = DevicePolicyHelper(appCtx, prefs)
+                val policy = DevicePolicyHelper(appCtx)
                 val repo = SelfImprovementRepository(appCtx)
                 var pulledRemote = false
 

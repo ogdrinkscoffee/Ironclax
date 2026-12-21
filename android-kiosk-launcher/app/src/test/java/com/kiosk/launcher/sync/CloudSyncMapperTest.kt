@@ -31,7 +31,7 @@ class CloudSyncMapperTest {
         context = ApplicationProvider.getApplicationContext()
         context.getSharedPreferences("kiosk_prefs", Context.MODE_PRIVATE).edit().clear().commit()
         prefs = KioskPreferences(context)
-        policy = DevicePolicyHelper(context, prefs)
+        policy = DevicePolicyHelper(context)
         repo = SelfImprovementRepository(context)
     }
 

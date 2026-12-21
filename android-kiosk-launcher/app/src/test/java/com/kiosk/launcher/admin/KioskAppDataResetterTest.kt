@@ -52,7 +52,7 @@ class KioskAppDataResetterTest {
         prefs.kioskMode = KioskPreferences.MODE_SINGLE
         prefs.allowAllApps = true
         prefs.setAppAllowed("com.example.allowed", true)
-        prefs.saveFolders(listOf(com.kiosk.launcher.data.KioskFolder("f1", "Tools", listOf("com.example.allowed"))))
+        prefs.saveHomeFolders(listOf(com.kiosk.launcher.data.KioskFolder("f1", "Tools", listOf("com.example.allowed"))))
         prefs.scheduleEnabled = true
         prefs.scheduleWindows = "09:00-17:00"
         prefs.customLockScreenEnabled = true
@@ -65,7 +65,7 @@ class KioskAppDataResetterTest {
         repo.addTask("Inbox zero")
 
         val staleApk = File(context.cacheDir, "IronclaxOS-17.apk").apply { writeText("apk-bytes") }
-        val policy = DevicePolicyHelper(context, prefs)
+        val policy = DevicePolicyHelper(context)
 
         KioskAppDataResetter.resetAllPreservingDeviceOwner(
             context = context,
@@ -91,7 +91,7 @@ class KioskAppDataResetterTest {
         assertEquals(KioskPreferences.MODE_MULTI, prefs.kioskMode)
         assertFalse(prefs.allowAllApps)
         assertTrue(prefs.allowedPackages().isEmpty())
-        assertTrue(prefs.folders().isEmpty())
+        assertTrue(prefs.homeFolders().isEmpty())
         assertFalse(prefs.scheduleEnabled)
         assertFalse(prefs.customLockScreenEnabled)
         assertFalse(prefs.isDigitalDetoxActive())

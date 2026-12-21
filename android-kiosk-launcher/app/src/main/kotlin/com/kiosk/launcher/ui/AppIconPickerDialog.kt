@@ -28,6 +28,7 @@ import com.kiosk.launcher.data.AppIconPresets.IconShape
 import com.kiosk.launcher.data.AppIconPresets.IconStyleMode
 import com.kiosk.launcher.data.AppIconPresets.PresetCategory
 import com.kiosk.launcher.data.AppThemePalette
+import com.kiosk.launcher.data.KioskFolder
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig.LockAccent
 import java.util.Locale
@@ -60,7 +61,7 @@ object AppIconPickerDialog {
     fun showForFolder(
         context: Context,
         prefs: KioskPreferences,
-        folder: KioskPreferences.KioskFolder,
+        folder: KioskFolder,
         onUpdated: () -> Unit
     ) {
         showInternal(
