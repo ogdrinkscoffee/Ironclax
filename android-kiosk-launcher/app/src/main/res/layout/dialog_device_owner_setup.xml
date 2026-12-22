@@ -106,6 +106,20 @@
                     android:textAlignment="viewStart"
                     android:textColor="@color/text_secondary"
                     android:textSize="11.5sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/doSetupRefreshStatusButton"
+                    style="@style/Widget.IronclaxOS.Button.Text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:minWidth="0dp"
+                    android:minHeight="34dp"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="8dp"
+                    android:text="@string/do_setup_refresh_status_btn"
+                    android:textAllCaps="false"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <!-- Method Picker (Phone-Only vs PC) -->

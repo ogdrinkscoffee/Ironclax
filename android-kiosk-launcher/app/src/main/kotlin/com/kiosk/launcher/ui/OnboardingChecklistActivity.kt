@@ -221,6 +221,7 @@ class OnboardingChecklistActivity : AppCompatActivity() {
                         vpnConsentLauncher.launch(prep)
                     } else {
                         prefs.vpnDnsEnabled = true
+                        runCatching { startService(Intent(this, KioskDnsVpnService::class.java)) }
                         policy.applyPolicy()
                         renderChecklist()
                     }
@@ -323,8 +324,11 @@ class OnboardingChecklistActivity : AppCompatActivity() {
         if (!enabled) return false
         val services = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?: return false
-        val expected = ComponentName(this, KioskGuardAccessibilityService::class.java).flattenToString()
-        return services.contains(expected, ignoreCase = true)
+        val expected = ComponentName(this, KioskGuardAccessibilityService::class.java)
+        return services
+            .split(':')
+            .mapNotNull { ComponentName.unflattenFromString(it.trim()) }
+            .any { it == expected }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

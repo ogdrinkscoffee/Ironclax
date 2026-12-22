@@ -960,6 +960,10 @@
     <string name="icon_picker_apply">Apply icon</string>
     <string name="icon_picker_saved_toast">Custom app icon applied</string>
     <string name="icon_picker_reset_toast">App icon restored to default</string>
+    <string name="icon_picker_minimalize_btn">Minimalize</string>
+    <string name="icon_picker_minimalized_btn">Minimalized</string>
+    <string name="icon_picker_minimalized_label">Auto-minimalized icon</string>
+    <string name="do_setup_refresh_status_btn">Refresh status</string>
     <string name="icon_style_auto">Auto</string>
     <string name="icon_style_mono">Mono</string>
     <string name="icon_style_solid">Solid</string>

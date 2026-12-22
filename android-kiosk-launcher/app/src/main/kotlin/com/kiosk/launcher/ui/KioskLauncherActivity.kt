@@ -250,6 +250,7 @@ class KioskLauncherActivity : AppCompatActivity() {
             0
         ) {
             private var hoveredMergeTargetPos = RecyclerView.NO_POSITION
+            private var hoveredMergeTargetId: String? = null
             private var dragMoved = false
             private var dragStartTimeMs = 0L
             private var dragCandidate: HomeItem.App? = null
@@ -259,10 +260,11 @@ class KioskLauncherActivity : AppCompatActivity() {
             override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
                 super.onSelectedChanged(viewHolder, actionState)
                 if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
+                    val pos = viewHolder.bindingAdapterPosition
+                    if (pos == RecyclerView.NO_POSITION) return
                     if (!isReducedMotionEnabled()) {
                         viewHolder.itemView.animate().scaleX(1.08f).scaleY(1.08f).alpha(0.92f).setDuration(90L).start()
                     }
-                    val pos = viewHolder.bindingAdapterPosition
                     val dragged = adapter.getItem(pos) as? HomeItem.App
                     val candidate = holdCandidate
                     dragMoved = false
@@ -293,14 +295,15 @@ class KioskLauncherActivity : AppCompatActivity() {
 
                 if (HoldToRemovePolicy.shouldCancelForMovement(dX, dY, maxHoldDriftPx)) {
                     dragMoved = true
-                    cancelHoldToRemove()
+                    if (holdActiveEntry != null || holdCandidate != null) cancelHoldToRemove()
                 }
 
                 val fromPos = viewHolder.bindingAdapterPosition
-                val dragged = adapter.getItem(fromPos)
+                val dragged = if (fromPos != RecyclerView.NO_POSITION) adapter.getItem(fromPos) else null
                 if (dragged !is HomeItem.App) {
                     hoveredMergeTargetPos = RecyclerView.NO_POSITION
-                    adapter.setMergeTarget(RecyclerView.NO_POSITION)
+                    hoveredMergeTargetId = null
+                    adapter.setMergeTargetVisual(recyclerView, RecyclerView.NO_POSITION)
                     return
                 }
 
@@ -308,6 +311,7 @@ class KioskLauncherActivity : AppCompatActivity() {
                 val draggedCy = viewHolder.itemView.top + viewHolder.itemView.translationY + viewHolder.itemView.height / 2f
 
                 var bestTargetPos = RecyclerView.NO_POSITION
+                var bestTargetId: String? = null
                 var bestDist = Float.MAX_VALUE
                 for (i in 0 until recyclerView.childCount) {
                     val child = recyclerView.getChildAt(i)
@@ -325,13 +329,15 @@ class KioskLauncherActivity : AppCompatActivity() {
                     if (dist <= threshold && dist < bestDist) {
                         bestDist = dist
                         bestTargetPos = targetPos
+                        bestTargetId = targetItem.id
                     }
                 }
                 hoveredMergeTargetPos = bestTargetPos
-                if (bestTargetPos != RecyclerView.NO_POSITION) {
+                hoveredMergeTargetId = bestTargetId
+                if (bestTargetPos != RecyclerView.NO_POSITION && (holdActiveEntry != null || holdCandidate != null)) {
                     cancelHoldToRemove()
                 }
-                adapter.setMergeTarget(bestTargetPos)
+                adapter.setMergeTargetVisual(recyclerView, bestTargetPos)
             }
 
             override fun onMove(
@@ -354,7 +360,8 @@ class KioskLauncherActivity : AppCompatActivity() {
                     val dist = hypot(draggedCx - targetCx, draggedCy - targetCy)
                     if (dist <= target.itemView.width * 0.42f || hoveredMergeTargetPos == toPos) {
                         hoveredMergeTargetPos = toPos
-                        adapter.setMergeTarget(toPos)
+                        hoveredMergeTargetId = targetItem.id
+                        adapter.setMergeTargetVisual(recyclerView, toPos)
                         cancelHoldToRemove()
                         return false
                     }
@@ -362,7 +369,8 @@ class KioskLauncherActivity : AppCompatActivity() {
 
                 dragMoved = true
                 hoveredMergeTargetPos = RecyclerView.NO_POSITION
-                adapter.setMergeTarget(RecyclerView.NO_POSITION)
+                hoveredMergeTargetId = null
+                adapter.setMergeTargetVisual(recyclerView, RecyclerView.NO_POSITION)
                 cancelHoldToRemove()
                 adapter.moveItem(fromPos, toPos)
                 prefs.homeItemsOrder = adapter.getCurrentItemIds()
@@ -383,24 +391,43 @@ class KioskLauncherActivity : AppCompatActivity() {
                 if (holdRemovedThisGesture) {
                     holdRemovedThisGesture = false
                     hoveredMergeTargetPos = RecyclerView.NO_POSITION
+                    hoveredMergeTargetId = null
                     dragCandidate = null
-                    adapter.setMergeTarget(RecyclerView.NO_POSITION)
+                    adapter.setMergeTargetVisual(recyclerView, RecyclerView.NO_POSITION)
                     return
                 }
 
-                val mergePos = hoveredMergeTargetPos
+                val mergeId = hoveredMergeTargetId
+                val fallbackMergePos = hoveredMergeTargetPos
                 val fromPos = viewHolder.bindingAdapterPosition
-                val releasedEntry = dragCandidate?.entry
+                val releasedApp = dragCandidate
+                val releasedEntry = releasedApp?.entry
                 val wasMoved = dragMoved
                 val elapsedMs = (SystemClock.uptimeMillis() - dragStartTimeMs).coerceAtLeast(0L)
                 dragCandidate = null
                 dragMoved = false
                 hoveredMergeTargetPos = RecyclerView.NO_POSITION
-                adapter.setMergeTarget(RecyclerView.NO_POSITION)
+                hoveredMergeTargetId = null
+                adapter.setMergeTargetVisual(recyclerView, RecyclerView.NO_POSITION)
 
-                if (mergePos != RecyclerView.NO_POSITION && mergePos != fromPos && fromPos != RecyclerView.NO_POSITION) {
-                    val dragged = adapter.getItem(fromPos) as? HomeItem.App
-                    val target = adapter.getItem(mergePos)
+                val resolvedFromPos = if (releasedApp != null) {
+                    val byId = adapter.indexOfId(releasedApp.id)
+                    if (byId != RecyclerView.NO_POSITION) byId else fromPos
+                } else {
+                    fromPos
+                }
+                val resolvedMergePos = if (mergeId != null) {
+                    adapter.indexOfId(mergeId)
+                } else {
+                    fallbackMergePos
+                }
+
+                if (resolvedMergePos != RecyclerView.NO_POSITION &&
+                    resolvedMergePos != resolvedFromPos &&
+                    resolvedFromPos != RecyclerView.NO_POSITION
+                ) {
+                    val dragged = adapter.getItem(resolvedFromPos) as? HomeItem.App
+                    val target = adapter.getItem(resolvedMergePos)
                     if (dragged != null && target != null) {
                         val currentOrder = adapter.getCurrentItemIds().toMutableList()
                         when (target) {
@@ -416,7 +443,9 @@ class KioskLauncherActivity : AppCompatActivity() {
                                 currentOrder.remove(dragged.id)
                                 prefs.homeItemsOrder = currentOrder
                                 toast(getString(R.string.folder_created_toast))
-                                renderAppGrid(lastLoadedApps)
+                                recyclerView.post {
+                                    if (!isFinishing && !isDestroyed) renderAppGrid(lastLoadedApps)
+                                }
                                 return
                             }
                             is HomeItem.Folder -> {
@@ -436,7 +465,9 @@ class KioskLauncherActivity : AppCompatActivity() {
                                         target.folder.name
                                     )
                                 )
-                                renderAppGrid(lastLoadedApps)
+                                recyclerView.post {
+                                    if (!isFinishing && !isDestroyed) renderAppGrid(lastLoadedApps)
+                                }
                                 return
                             }
                         }
@@ -445,7 +476,9 @@ class KioskLauncherActivity : AppCompatActivity() {
                     releasedEntry != null &&
                     (!prefs.holdToRemoveApps || !HoldToRemovePolicy.shouldRevealCountdown(true, elapsedMs))
                 ) {
-                    showAppLongPressMenu(releasedEntry)
+                    recyclerView.post {
+                        if (!isFinishing && !isDestroyed) showAppLongPressMenu(releasedEntry)
+                    }
                     return
                 }
                 prefs.homeItemsOrder = adapter.getCurrentItemIds()
@@ -1036,10 +1069,12 @@ class KioskLauncherActivity : AppCompatActivity() {
             if (HoldToRemovePolicy.shouldRevealCountdown(prefs.holdToRemoveApps, elapsed)) {
                 val remaining = HoldToRemovePolicy.remainingSeconds(elapsed)
                 val progress = HoldToRemovePolicy.progressPercent(elapsed)
-                appsHeaderRow.visibility = View.INVISIBLE
-                holdRemoveBanner.visibility = View.VISIBLE
-                holdRemoveText.text = getString(R.string.hold_remove_countdown_fmt, entry.label, remaining)
-                holdRemoveProgress.progress = progress
+                if (::appsHeaderRow.isInitialized) appsHeaderRow.visibility = View.INVISIBLE
+                if (::holdRemoveBanner.isInitialized) {
+                    holdRemoveBanner.visibility = View.VISIBLE
+                    holdRemoveText.text = getString(R.string.hold_remove_countdown_fmt, entry.label, remaining)
+                    holdRemoveProgress.progress = progress
+                }
             }
             handler.postDelayed(this, HOLD_TICK_MS)
         }
@@ -1053,7 +1088,9 @@ class KioskLauncherActivity : AppCompatActivity() {
         prefs.logPolicy(getString(R.string.log_app_removed_hold_fmt, entry.label))
         policy.applyPolicy()
         toast(getString(R.string.app_removed_hold_toast_fmt, entry.label))
-        renderAppGrid(lastLoadedApps)
+        grid.post {
+            if (!isFinishing && !isDestroyed) renderAppGrid(lastLoadedApps)
+        }
     }
 
     private fun openFolder(folderItem: HomeItem.Folder) {

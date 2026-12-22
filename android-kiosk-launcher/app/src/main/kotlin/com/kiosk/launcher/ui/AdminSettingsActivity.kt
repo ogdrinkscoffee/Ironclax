@@ -930,16 +930,6 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
         addToggle(
             displayTogglesContainer,
-            getString(R.string.display_minimalist_icons_title),
-            getString(R.string.display_minimalist_icons_desc),
-            prefs.minimalistIconsEnabled
-        ) { enabled ->
-            prefs.minimalistIconsEnabled = enabled
-            AppIconRenderer.clearCache()
-            if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
-        }
-        addToggle(
-            displayTogglesContainer,
             getString(R.string.monochrome_launcher_title),
             getString(R.string.monochrome_launcher_desc),
             prefs.monochromeLauncher
@@ -2352,8 +2342,11 @@ class AdminSettingsActivity : AppCompatActivity() {
         val enabled = Settings.Secure.getInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 0) == 1
         if (!enabled) return false
         val services = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
-        val expectedComponent = ComponentName(this, KioskGuardAccessibilityService::class.java).flattenToString()
-        return services.contains(expectedComponent, ignoreCase = true)
+        val expectedComponent = ComponentName(this, KioskGuardAccessibilityService::class.java)
+        return services
+            .split(':')
+            .mapNotNull { ComponentName.unflattenFromString(it.trim()) }
+            .any { it == expectedComponent }
     }
 
     private fun isUsageStatsGranted(): Boolean {

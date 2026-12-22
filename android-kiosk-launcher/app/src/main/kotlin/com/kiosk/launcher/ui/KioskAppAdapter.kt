@@ -70,29 +70,48 @@ class KioskAppAdapter(
         }
     }
 
+    /**
+     * Updates the merge-target ring directly on visible ViewHolders so dragging never calls
+     * notifyItemChanged() during RecyclerView layout/onChildDraw passes.
+     */
+    fun setMergeTargetVisual(recyclerView: RecyclerView, position: Int) {
+        if (mergeTargetPosition == position) return
+        val prev = mergeTargetPosition
+        mergeTargetPosition = position
+        if (prev != RecyclerView.NO_POSITION) {
+            (recyclerView.findViewHolderForAdapterPosition(prev) as? AppViewHolder)?.let {
+                applyMergeHighlight(it, false)
+            }
+        }
+        if (position != RecyclerView.NO_POSITION && position < items.size) {
+            (recyclerView.findViewHolderForAdapterPosition(position) as? AppViewHolder)?.let {
+                applyMergeHighlight(it, true)
+            }
+        }
+    }
+
+    fun indexOfId(id: String?): Int =
+        if (id == null) RecyclerView.NO_POSITION else items.indexOfFirst { it.id == id }
+
     fun moveItem(fromPos: Int, toPos: Int) {
-        if (fromPos < 0 || toPos < 0 || fromPos >= items.size || toPos >= items.size) return
-        Collections.swap(items, fromPos, toPos)
+        if (fromPos == toPos || fromPos < 0 || toPos < 0 || fromPos >= items.size || toPos >= items.size) return
+        if (fromPos < toPos) {
+            for (i in fromPos until toPos) {
+                Collections.swap(items, i, i + 1)
+            }
+        } else {
+            for (i in fromPos downTo toPos + 1) {
+                Collections.swap(items, i, i - 1)
+            }
+        }
         notifyItemMoved(fromPos, toPos)
     }
 
     fun getCurrentItemIds(): List<String> = items.map { it.id }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.item_kiosk_app, parent, false)
-        return AppViewHolder(view)
-    }
-
-    override fun getItemCount(): Int = items.size
-
-    override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
-        holder.itemView.animate().cancel()
-        holder.itemView.scaleX = 1f
-        holder.itemView.scaleY = 1f
-        holder.itemView.alpha = 1f
-        val isMergeTarget = position == mergeTargetPosition
+    private fun applyMergeHighlight(holder: AppViewHolder, isMergeTarget: Boolean) {
         val ctx = holder.itemView.context
+        holder.iconFrame.animate().cancel()
         if (isMergeTarget) {
             val p = AppearanceController.palette(ctx, com.kiosk.launcher.data.KioskPreferences(ctx))
             holder.iconFrame.background = GradientDrawable().apply {
@@ -116,6 +135,23 @@ class KioskAppAdapter(
                 holder.iconFrame.animate().scaleX(1f).scaleY(1f).setDuration(100L).start()
             }
         }
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppViewHolder {
+        val view = LayoutInflater.from(parent.context)
+            .inflate(R.layout.item_kiosk_app, parent, false)
+        return AppViewHolder(view)
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
+        holder.itemView.animate().cancel()
+        holder.itemView.scaleX = 1f
+        holder.itemView.scaleY = 1f
+        holder.itemView.alpha = 1f
+        val ctx = holder.itemView.context
+        applyMergeHighlight(holder, position == mergeTargetPosition)
 
         when (val item = items[position]) {
             is HomeItem.App -> {

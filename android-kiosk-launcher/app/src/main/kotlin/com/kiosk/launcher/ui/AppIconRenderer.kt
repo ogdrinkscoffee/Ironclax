@@ -54,7 +54,11 @@ object AppIconRenderer {
         val mono = prefs.monochromeLauncher
         val override = prefs.appIconOverride(entry.packageName)
         if (override != null) {
-            return renderOverride(context, prefs, override, sizePx)
+            return if (override.autoMinimal) {
+                renderAutoMinimalApp(context, prefs, entry.packageName, entry.icon, override, sizePx)
+            } else {
+                renderOverride(context, prefs, override, sizePx)
+            }
         }
         if (!prefs.minimalistIconsEnabled) {
             if (!mono) return entry.icon
@@ -111,6 +115,9 @@ object AppIconRenderer {
         val mono = prefs.monochromeLauncher
         val override = folderId?.takeIf { it.isNotBlank() }?.let { prefs.folderIconOverride(it) }
         if (override != null) {
+            if (override.autoMinimal) {
+                return renderAutoMinimalFolder(context, prefs, override, itemCount, sizePx, isLocked)
+            }
             val palette = AppearanceController.palette(context, prefs)
             val clean = override.normalized()
             val key = "folder_override|${clean.presetId}|${clean.styleMode.id}|${clean.shape.id}|" +
@@ -260,6 +267,203 @@ object AppIconRenderer {
         return out
     }
 
+    private data class TileStyleColors(
+        val bgColor: Int,
+        val glyphColor: Int,
+        val strokeColor: Int,
+        val accentColor: Int,
+        val showAccentIndicator: Boolean
+    )
+
+    private fun resolveTileStyleColors(
+        palette: AppThemePalette.ResolvedPalette,
+        styleMode: IconStyleMode,
+        customAccentId: String?
+    ): TileStyleColors {
+        val resolvedAccent = resolveOverrideAccent(palette, customAccentId)
+        return when (styleMode) {
+            IconStyleMode.THEME_AUTO -> TileStyleColors(
+                bgColor = palette.iconTileBg,
+                glyphColor = palette.iconTileInk,
+                strokeColor = AppThemePalette.blend(palette.iconTileStroke, resolvedAccent, 0.35f),
+                accentColor = resolvedAccent,
+                showAccentIndicator = true
+            )
+            IconStyleMode.MONOCHROME -> TileStyleColors(
+                bgColor = palette.iconTileBg,
+                glyphColor = palette.iconTileInk,
+                strokeColor = if (palette.isDark) 0xFF2D3A4E.toInt() else 0xFFCBD5E1.toInt(),
+                accentColor = resolvedAccent,
+                showAccentIndicator = false
+            )
+            IconStyleMode.ACCENT_SOLID -> {
+                val ink = LockScreenConfig.contrastingInkFor(resolvedAccent)
+                TileStyleColors(
+                    bgColor = resolvedAccent,
+                    glyphColor = ink,
+                    strokeColor = AppThemePalette.blend(resolvedAccent, ink, 0.25f),
+                    accentColor = resolvedAccent,
+                    showAccentIndicator = false
+                )
+            }
+            IconStyleMode.INVERTED -> TileStyleColors(
+                bgColor = palette.iconTileInk,
+                glyphColor = palette.iconTileBg,
+                strokeColor = AppThemePalette.blend(palette.iconTileInk, resolvedAccent, 0.45f),
+                accentColor = resolvedAccent,
+                showAccentIndicator = true
+            )
+        }
+    }
+
+    fun renderAutoMinimalPreview(
+        context: Context,
+        prefs: KioskPreferences,
+        sourceDrawable: Drawable?,
+        override: AppIconOverride,
+        isFolder: Boolean,
+        sizePx: Int = context.dp(56)
+    ): Drawable {
+        val palette = AppearanceController.palette(context, prefs)
+        val clean = override.normalized()
+        val bmp = if (isFolder || sourceDrawable == null) {
+            buildStyledMinimalistFolderBitmap(context, palette, clean, 0, sizePx, false)
+        } else {
+            buildStyledMinimalistAppBitmap(sourceDrawable, palette, clean, sizePx)
+        }
+        val finalBmp = if (prefs.monochromeLauncher) applyGrayscale(bmp) else bmp
+        return BitmapDrawable(context.resources, finalBmp)
+    }
+
+    private fun renderAutoMinimalApp(
+        context: Context,
+        prefs: KioskPreferences,
+        packageName: String,
+        sourceDrawable: Drawable,
+        override: AppIconOverride,
+        sizePx: Int
+    ): Drawable {
+        val mono = prefs.monochromeLauncher
+        val palette = AppearanceController.palette(context, prefs)
+        val clean = override.normalized()
+        val key = "auto_ov|$packageName|${clean.styleMode.id}|${clean.shape.id}|" +
+            "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+        val cached = cache.get(key)
+        if (cached != null) {
+            return BitmapDrawable(context.resources, cached)
+        }
+        val base = buildStyledMinimalistAppBitmap(sourceDrawable, palette, clean, sizePx)
+        val bitmap = if (mono) applyGrayscale(base) else base
+        cache.put(key, bitmap)
+        return BitmapDrawable(context.resources, bitmap)
+    }
+
+    private fun renderAutoMinimalFolder(
+        context: Context,
+        prefs: KioskPreferences,
+        override: AppIconOverride,
+        itemCount: Int,
+        sizePx: Int,
+        isLocked: Boolean
+    ): Drawable {
+        val mono = prefs.monochromeLauncher
+        val palette = AppearanceController.palette(context, prefs)
+        val clean = override.normalized()
+        val key = "folder_auto_ov|${clean.styleMode.id}|${clean.shape.id}|" +
+            "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|" +
+            "$mono|${itemCount.coerceAtMost(4)}|$sizePx|$isLocked"
+        val cached = cache.get(key)
+        if (cached != null) {
+            return BitmapDrawable(context.resources, cached)
+        }
+        val base = buildStyledMinimalistFolderBitmap(context, palette, clean, itemCount, sizePx, isLocked)
+        val bitmap = if (mono) applyGrayscale(base) else base
+        cache.put(key, bitmap)
+        return BitmapDrawable(context.resources, bitmap)
+    }
+
+    private fun buildStyledMinimalistAppBitmap(
+        sourceDrawable: Drawable,
+        palette: AppThemePalette.ResolvedPalette,
+        override: AppIconOverride,
+        sizePx: Int
+    ): Bitmap {
+        val size = sizePx.coerceAtLeast(32)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val colors = resolveTileStyleColors(palette, override.styleMode, override.customAccentId)
+
+        drawTileBase(
+            canvas = canvas,
+            size = size,
+            shape = override.shape,
+            bgColor = colors.bgColor,
+            strokeColor = colors.strokeColor,
+            accentColor = colors.accentColor,
+            drawAccentIndicator = colors.showAccentIndicator
+        )
+
+        val glyphSize = (size * 0.58f).toInt().coerceAtLeast(18)
+        val glyphBmp = extractMonochromeGlyph(sourceDrawable, glyphSize, colors.glyphColor)
+        val left = (size - glyphSize) / 2f
+        val top = (size - glyphSize) / 2f
+        val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(glyphBmp, left, top, bmpPaint)
+        glyphBmp.recycle()
+        return out
+    }
+
+    private fun buildStyledMinimalistFolderBitmap(
+        context: Context,
+        palette: AppThemePalette.ResolvedPalette,
+        override: AppIconOverride,
+        itemCount: Int,
+        sizePx: Int,
+        isLocked: Boolean
+    ): Bitmap {
+        val size = sizePx.coerceAtLeast(32)
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val colors = resolveTileStyleColors(palette, override.styleMode, override.customAccentId)
+
+        drawTileBase(
+            canvas = canvas,
+            size = size,
+            shape = override.shape,
+            bgColor = colors.bgColor,
+            strokeColor = colors.strokeColor,
+            accentColor = colors.accentColor,
+            drawAccentIndicator = colors.showAccentIndicator
+        )
+
+        val vector = ContextCompat.getDrawable(context, R.drawable.ic_preset_15_folder)?.mutate()
+        if (vector != null) {
+            val inset = (size * 0.24f).toInt()
+            vector.setBounds(inset, inset, size - inset, size - inset)
+            vector.colorFilter = PorterDuffColorFilter(colors.glyphColor, PorterDuff.Mode.SRC_IN)
+            vector.draw(canvas)
+        }
+
+        if (isLocked) {
+            drawLockBadge(context, canvas, size)
+        } else if (itemCount > 0) {
+            val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = colors.accentColor
+                style = Paint.Style.FILL
+            }
+            val dotR = (size * 0.055f).coerceAtLeast(2f)
+            val dots = itemCount.coerceIn(1, 3)
+            val spacing = dotR * 2.8f
+            val totalW = (dots - 1) * spacing
+            val startX = (size / 2f) - (totalW / 2f)
+            val cy = size * 0.62f
+            for (i in 0 until dots) {
+                canvas.drawCircle(startX + i * spacing, cy, dotR, badgePaint)
+            }
+        }
+        return out
+    }
+
     private fun buildOverrideBitmap(
         context: Context,
         palette: AppThemePalette.ResolvedPalette,
@@ -270,55 +474,23 @@ object AppIconRenderer {
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
 
-        val resolvedAccent = resolveOverrideAccent(palette, override.customAccentId)
-
-        val bgColor: Int
-        val glyphColor: Int
-        val strokeColor: Int
-        val showAccentIndicator: Boolean
-
-        when (override.styleMode) {
-            IconStyleMode.THEME_AUTO -> {
-                bgColor = palette.iconTileBg
-                glyphColor = palette.iconTileInk
-                strokeColor = AppThemePalette.blend(palette.iconTileStroke, resolvedAccent, 0.35f)
-                showAccentIndicator = true
-            }
-            IconStyleMode.MONOCHROME -> {
-                bgColor = palette.iconTileBg
-                glyphColor = palette.iconTileInk
-                strokeColor = if (palette.isDark) 0xFF2D3A4E.toInt() else 0xFFCBD5E1.toInt()
-                showAccentIndicator = false
-            }
-            IconStyleMode.ACCENT_SOLID -> {
-                bgColor = resolvedAccent
-                glyphColor = LockScreenConfig.contrastingInkFor(resolvedAccent)
-                strokeColor = AppThemePalette.blend(resolvedAccent, glyphColor, 0.25f)
-                showAccentIndicator = false
-            }
-            IconStyleMode.INVERTED -> {
-                bgColor = palette.iconTileInk
-                glyphColor = palette.iconTileBg
-                strokeColor = AppThemePalette.blend(palette.iconTileInk, resolvedAccent, 0.45f)
-                showAccentIndicator = true
-            }
-        }
+        val colors = resolveTileStyleColors(palette, override.styleMode, override.customAccentId)
 
         drawTileBase(
             canvas = canvas,
             size = size,
             shape = override.shape,
-            bgColor = bgColor,
-            strokeColor = strokeColor,
-            accentColor = resolvedAccent,
-            drawAccentIndicator = showAccentIndicator
+            bgColor = colors.bgColor,
+            strokeColor = colors.strokeColor,
+            accentColor = colors.accentColor,
+            drawAccentIndicator = colors.showAccentIndicator
         )
 
         val vector = ContextCompat.getDrawable(context, presetDrawableRes(override.presetId))?.mutate()
         if (vector != null) {
             val inset = (size * 0.23f).toInt()
             vector.setBounds(inset, inset, size - inset, size - inset)
-            vector.colorFilter = PorterDuffColorFilter(glyphColor, PorterDuff.Mode.SRC_IN)
+            vector.colorFilter = PorterDuffColorFilter(colors.glyphColor, PorterDuff.Mode.SRC_IN)
             vector.draw(canvas)
         }
 

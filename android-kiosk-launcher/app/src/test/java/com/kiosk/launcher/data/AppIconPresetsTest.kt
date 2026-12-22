@@ -155,4 +155,29 @@ class AppIconPresetsTest {
         prefs.deleteFolder(folder.id)
         assertNull(prefs.folderIconOverride(folder.id))
     }
+
+    @Test
+    fun `autoMinimal override encodes and decodes cleanly including missing presetId`() {
+        val original = mapOf(
+            "com.example.auto" to AppIconOverride(
+                presetId = 1,
+                styleMode = IconStyleMode.MONOCHROME,
+                shape = IconShape.CIRCLE,
+                customAccentId = LockAccent.TEAL.id,
+                autoMinimal = true
+            )
+        )
+        val encoded = AppIconPresets.encodeOverrides(original)
+        val decoded = AppIconPresets.decodeOverrides(encoded)
+        assertEquals(original["com.example.auto"], decoded["com.example.auto"])
+
+        val withoutPreset = AppIconPresets.decodeOverrides(
+            """{"com.example.minimal":{"autoMinimal":true,"styleMode":"inverted","shape":"rounded"}}"""
+        )
+        val entry = withoutPreset["com.example.minimal"]
+        assertNotNull(entry)
+        assertTrue(entry!!.autoMinimal)
+        assertEquals(IconStyleMode.INVERTED, entry.styleMode)
+        assertEquals(IconShape.ROUNDED, entry.shape)
+    }
 }

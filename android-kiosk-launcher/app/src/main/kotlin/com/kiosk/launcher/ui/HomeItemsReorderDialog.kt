@@ -188,6 +188,7 @@ object HomeItemsReorderDialog {
         }
 
         private fun swapItems(from: Int, to: Int) {
+            if (from == to || from < 0 || to < 0 || from >= items.size || to >= items.size) return
             Collections.swap(items, from, to)
             notifyItemMoved(from, to)
             val start = minOf(from, to)

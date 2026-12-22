@@ -57,7 +57,8 @@ object AppIconPresets {
         val presetId: Int,
         val styleMode: IconStyleMode = IconStyleMode.THEME_AUTO,
         val shape: IconShape = IconShape.SQUIRCLE,
-        val customAccentId: String? = null
+        val customAccentId: String? = null,
+        val autoMinimal: Boolean = false
     ) {
         fun normalized(): AppIconOverride = copy(
             presetId = presetId.coerceIn(1, PRESETS.size),
@@ -212,6 +213,9 @@ object AppIconPresets {
             if (!clean.customAccentId.isNullOrBlank()) {
                 obj.put("customAccentId", clean.customAccentId)
             }
+            if (clean.autoMinimal) {
+                obj.put("autoMinimal", true)
+            }
             root.put(pkg, obj)
         }
         return root.toString()
@@ -227,8 +231,10 @@ object AppIconPresets {
                 val pkg = keys.next()
                 if (pkg.isBlank()) continue
                 val obj = root.optJSONObject(pkg) ?: continue
-                val presetId = obj.optInt("presetId", 0)
-                if (presetId !in 1..PRESETS.size) continue
+                val autoMinimal = obj.optBoolean("autoMinimal", false)
+                val rawPresetId = obj.optInt("presetId", if (autoMinimal) 1 else 0)
+                if (!autoMinimal && rawPresetId !in 1..PRESETS.size) continue
+                val presetId = rawPresetId.coerceIn(1, PRESETS.size)
                 val styleMode = IconStyleMode.fromId(obj.optString("styleMode"))
                 val shape = IconShape.fromId(obj.optString("shape"))
                 val accentRaw = obj.optString("customAccentId").takeIf { it.isNotBlank() }
@@ -236,7 +242,8 @@ object AppIconPresets {
                     presetId = presetId,
                     styleMode = styleMode,
                     shape = shape,
-                    customAccentId = accentRaw
+                    customAccentId = accentRaw,
+                    autoMinimal = autoMinimal
                 ).normalized()
             }
             result.toMap()

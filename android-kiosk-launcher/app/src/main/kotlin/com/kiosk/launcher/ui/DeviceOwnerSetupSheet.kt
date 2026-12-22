@@ -1,5 +1,6 @@
 package com.kiosk.launcher.ui
 
+import android.app.Activity
 import android.app.admin.DevicePolicyManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -18,6 +19,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
@@ -41,6 +45,7 @@ class DeviceOwnerSetupSheet(
 ) {
 
     fun show() {
+        if (context is Activity && (context.isFinishing || context.isDestroyed)) return
         val dialog = BottomSheetDialog(context)
         val root = LayoutInflater.from(context).inflate(R.layout.dialog_device_owner_setup, null)
         dialog.setContentView(root)
@@ -110,6 +115,7 @@ class DeviceOwnerSetupSheet(
         val statusBanner = root.findViewById<View>(R.id.doSetupStatusBanner)
         val statusTitle = root.findViewById<TextView>(R.id.doSetupStatusTitle)
         val statusDetail = root.findViewById<TextView>(R.id.doSetupStatusDetail)
+        val refreshStatusBtn = root.findViewById<MaterialButton>(R.id.doSetupRefreshStatusButton)
         val methodGroup = root.findViewById<MaterialButtonToggleGroup>(R.id.doSetupMethodGroup)
         val panelLadb = root.findViewById<View>(R.id.doSetupPanelLadb)
         val panelShizuku = root.findViewById<View>(R.id.doSetupPanelShizuku)
@@ -146,7 +152,8 @@ class DeviceOwnerSetupSheet(
                 is MaterialButtonToggleGroup -> AppearanceController.styleSegmentedGroup(view, palette)
                 is MaterialButton -> {
                     when (view.id) {
-                        R.id.doSetupDoneButton -> view.setTextColor(palette.uiAccent)
+                        R.id.doSetupDoneButton,
+                        R.id.doSetupRefreshStatusButton -> view.setTextColor(palette.uiAccent)
                         R.id.doSetupCopyShellLadbButton,
                         R.id.doSetupCopyShellShizukuButton,
                         R.id.doSetupCopyPcButton -> {
@@ -168,30 +175,51 @@ class DeviceOwnerSetupSheet(
         }
         styleCardHierarchy(root)
 
-        fun renderStatus() {
+        var wasOwner = policy.isDeviceOwner
+
+        fun renderStatus(notifyHost: Boolean = false) {
+            val isOwnerNow = policy.isDeviceOwner
             when {
-                policy.isDeviceOwner -> {
+                isOwnerNow -> {
                     statusTitle.setText(R.string.do_status_owner_active_title)
                     statusTitle.setTextColor(palette.uiAccent)
                     statusDetail.setText(R.string.do_status_owner_active_desc)
+                    basicAdminBtn.visibility = View.GONE
+                    if (!wasOwner) {
+                        wasOwner = true
+                        policy.applyPolicy()
+                        Toast.makeText(context, R.string.do_status_owner_active_title, Toast.LENGTH_SHORT).show()
+                    }
                 }
                 policy.isAdminActive -> {
+                    wasOwner = false
                     statusTitle.setText(R.string.do_status_admin_only_title)
                     statusTitle.setTextColor(palette.primaryText)
                     statusDetail.setText(R.string.do_status_admin_only_desc)
+                    basicAdminBtn.visibility = View.VISIBLE
                 }
                 else -> {
+                    wasOwner = false
                     statusTitle.setText(R.string.do_status_preview_title)
                     statusTitle.setTextColor(palette.primaryText)
                     statusDetail.setText(R.string.do_status_preview_desc)
+                    basicAdminBtn.visibility = View.VISIBLE
                 }
             }
             basicAdminBtn.setText(
                 if (policy.isAdminActive) R.string.do_setup_manage_basic_admin
                 else R.string.activate_admin
             )
+            if (notifyHost) onUpdated()
         }
-        renderStatus()
+        renderStatus(notifyHost = false)
+
+        refreshStatusBtn.setOnClickListener {
+            if (policy.isDeviceOwner) {
+                policy.applyPolicy()
+            }
+            renderStatus(notifyHost = true)
+        }
 
         methodGroup.check(R.id.doSetupTabLadb)
         AppearanceController.styleSegmentedGroup(methodGroup, palette)
@@ -276,7 +304,16 @@ class DeviceOwnerSetupSheet(
             dialog.dismiss()
         }
 
+        val lifecycleOwner = context as? LifecycleOwner
+        val resumeObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && dialog.isShowing) {
+                renderStatus(notifyHost = true)
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(resumeObserver)
+
         dialog.setOnDismissListener {
+            lifecycleOwner?.lifecycle?.removeObserver(resumeObserver)
             onUpdated()
         }
 

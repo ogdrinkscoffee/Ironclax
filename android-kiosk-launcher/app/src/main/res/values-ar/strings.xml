@@ -960,6 +960,10 @@
     <string name="icon_picker_apply">تطبيق الأيقونة</string>
     <string name="icon_picker_saved_toast">تم تطبيق الأيقونة المخصصة</string>
     <string name="icon_picker_reset_toast">تمت استعادة الأيقونة الافتراضية</string>
+    <string name="icon_picker_minimalize_btn">تبسيط</string>
+    <string name="icon_picker_minimalized_btn">مبسّطة</string>
+    <string name="icon_picker_minimalized_label">أيقونة مبسّطة تلقائياً</string>
+    <string name="do_setup_refresh_status_btn">تحديث الحالة</string>
     <string name="icon_style_auto">تلقائي</string>
     <string name="icon_style_mono">أحادي</string>
     <string name="icon_style_solid">ممتلئ</string>

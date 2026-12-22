@@ -1,6 +1,9 @@
 package com.kiosk.launcher.ui
 
+import android.app.Activity
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.Editable
 import android.text.TextWatcher
@@ -14,6 +17,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -34,9 +38,8 @@ import com.kiosk.launcher.data.LockScreenConfig.LockAccent
 import java.util.Locale
 
 /**
- * Interactive editor for assigning any of the 100 minimalist icon presets, tile style, shape,
- * and optional per-item accent to an app or folder, independent from the automatic minimalist
- * toggle.
+ * Interactive editor for auto-minimalizing an app/folder's own icon or assigning any of the
+ * 100 minimalist icon presets, tile style, shape, and optional per-item accent.
  */
 object AppIconPickerDialog {
 
@@ -50,6 +53,8 @@ object AppIconPickerDialog {
             context = context,
             prefs = prefs,
             displayName = entry.label,
+            sourceDrawable = entry.icon,
+            isFolder = false,
             existing = prefs.appIconOverride(entry.packageName),
             savedToastRes = R.string.icon_picker_saved_toast,
             resetToastRes = R.string.icon_picker_reset_toast,
@@ -68,6 +73,8 @@ object AppIconPickerDialog {
             context = context,
             prefs = prefs,
             displayName = folder.name,
+            sourceDrawable = null,
+            isFolder = true,
             existing = prefs.folderIconOverride(folder.id),
             savedToastRes = R.string.icon_picker_folder_saved_toast,
             resetToastRes = R.string.icon_picker_folder_reset_toast,
@@ -80,16 +87,20 @@ object AppIconPickerDialog {
         context: Context,
         prefs: KioskPreferences,
         displayName: String,
+        sourceDrawable: Drawable?,
+        isFolder: Boolean,
         existing: AppIconOverride?,
         savedToastRes: Int,
         resetToastRes: Int,
         onPersist: (AppIconOverride?) -> Unit,
         onUpdated: () -> Unit
     ) {
+        if (context is Activity && (context.isFinishing || context.isDestroyed)) return
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_app_icon_picker, null)
         val previewIcon = view.findViewById<ImageView>(R.id.pickerPreviewIcon)
         val previewAppName = view.findViewById<TextView>(R.id.pickerPreviewAppName)
         val previewPresetName = view.findViewById<TextView>(R.id.pickerPreviewPresetName)
+        val minimalizeButton = view.findViewById<MaterialButton>(R.id.pickerMinimalizeButton)
         val styleGroup = view.findViewById<MaterialButtonToggleGroup>(R.id.pickerStyleGroup)
         val shapeGroup = view.findViewById<MaterialButtonToggleGroup>(R.id.pickerShapeGroup)
         val accentContainer = view.findViewById<LinearLayout>(R.id.pickerAccentContainer)
@@ -101,6 +112,7 @@ object AppIconPickerDialog {
         var selectedStyle = existing?.styleMode ?: IconStyleMode.THEME_AUTO
         var selectedShape = existing?.shape ?: IconShape.SQUIRCLE
         var selectedAccentId: String? = existing?.customAccentId
+        var useAutoMinimal = existing?.autoMinimal ?: false
         var activeCategory: PresetCategory? = null
         var searchQuery = ""
 
@@ -109,16 +121,54 @@ object AppIconPickerDialog {
 
         lateinit var gridAdapter: PresetGridAdapter
 
+        fun updateMinimalizeButtonStyle() {
+            if (useAutoMinimal) {
+                minimalizeButton.backgroundTintList = ColorStateList.valueOf(palette.accentSoft)
+                minimalizeButton.strokeColor = ColorStateList.valueOf(palette.uiAccent)
+                minimalizeButton.strokeWidth = context.dp(2)
+                minimalizeButton.setTextColor(palette.uiAccent)
+                minimalizeButton.setText(R.string.icon_picker_minimalized_btn)
+            } else {
+                minimalizeButton.backgroundTintList = ColorStateList.valueOf(palette.secondaryButtonBg)
+                minimalizeButton.strokeColor = ColorStateList.valueOf(palette.cardStroke)
+                minimalizeButton.strokeWidth = context.dp(1)
+                minimalizeButton.setTextColor(palette.secondaryButtonFg)
+                minimalizeButton.setText(R.string.icon_picker_minimalize_btn)
+            }
+        }
+
         fun updatePreview() {
             val override = AppIconOverride(
                 presetId = selectedPresetId,
                 styleMode = selectedStyle,
                 shape = selectedShape,
-                customAccentId = selectedAccentId
+                customAccentId = selectedAccentId,
+                autoMinimal = useAutoMinimal
             )
-            previewIcon.setImageDrawable(AppIconRenderer.renderOverride(context, prefs, override, context.dp(56)))
-            val preset = AppIconPresets.byId(selectedPresetId)
-            previewPresetName.text = "${preset.id}/${AppIconPresets.PRESETS.size} · ${preset.title}"
+            if (useAutoMinimal) {
+                previewIcon.setImageDrawable(
+                    AppIconRenderer.renderAutoMinimalPreview(
+                        context = context,
+                        prefs = prefs,
+                        sourceDrawable = sourceDrawable,
+                        override = override,
+                        isFolder = isFolder,
+                        sizePx = context.dp(56)
+                    )
+                )
+                previewPresetName.setText(R.string.icon_picker_minimalized_label)
+            } else {
+                previewIcon.setImageDrawable(AppIconRenderer.renderOverride(context, prefs, override, context.dp(56)))
+                val preset = AppIconPresets.byId(selectedPresetId)
+                previewPresetName.text = "${preset.id}/${AppIconPresets.PRESETS.size} · ${preset.title}"
+            }
+            updateMinimalizeButtonStyle()
+        }
+
+        minimalizeButton.setOnClickListener {
+            useAutoMinimal = !useAutoMinimal
+            updatePreview()
+            gridAdapter.notifyDataSetChanged()
         }
 
         fun filterPresets(): List<AppIconPreset> {
@@ -213,11 +263,12 @@ object AppIconPickerDialog {
         gridAdapter = PresetGridAdapter(
             context = context,
             palette = palette,
-            selectedPresetProvider = { selectedPresetId },
+            selectedPresetProvider = { if (useAutoMinimal) -1 else selectedPresetId },
             styleProvider = { selectedStyle },
             shapeProvider = { selectedShape },
             accentProvider = { selectedAccentId },
             onSelect = { preset ->
+                useAutoMinimal = false
                 selectedPresetId = preset.id
                 updatePreview()
                 gridAdapter.notifyDataSetChanged()
@@ -300,7 +351,8 @@ object AppIconPickerDialog {
                     presetId = selectedPresetId,
                     styleMode = selectedStyle,
                     shape = selectedShape,
-                    customAccentId = selectedAccentId
+                    customAccentId = selectedAccentId,
+                    autoMinimal = useAutoMinimal
                 )
                 onPersist(override)
                 AppIconRenderer.clearCache()
@@ -311,6 +363,7 @@ object AppIconPickerDialog {
 
         dialog.setOnShowListener {
             AppearanceController.applyToDialog(dialog, prefs)
+            updateMinimalizeButtonStyle()
         }
         dialog.show()
     }
