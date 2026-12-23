@@ -625,18 +625,22 @@ class AdminSettingsActivity : AppCompatActivity() {
         findViewById<View>(R.id.lockNoteSave).setOnClickListener { saveLockNote() }
         lockQuickAppsButton.setOnClickListener { editQuickLaunchApps() }
         lockCustomizeSheetButton.setOnClickListener {
-            LockScreenCustomizerSheet(this, prefs) {
-                AppIconRenderer.clearCache()
-                AppearanceController.applyGlobalTheme(this, prefs)
-                selectSection(activeSectionIndex, animate = false)
-                renderGlobalThemeAndAccentSelectors()
-                renderCustomLockScreenSummary()
-                renderInlineClockSelector()
-                renderLockSecurityState()
-                renderDigitalDetox()
-                renderPolicyLog()
-                if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
-            }.show()
+            LockScreenCustomizerSheet(
+                context = this,
+                prefs = prefs,
+                onChanged = {
+                    AppIconRenderer.clearCache()
+                    AppearanceController.applyGlobalTheme(this, prefs)
+                    selectSection(activeSectionIndex, animate = false)
+                    renderGlobalThemeAndAccentSelectors()
+                    renderCustomLockScreenSummary()
+                    renderInlineClockSelector()
+                    renderLockSecurityState()
+                    renderDigitalDetox()
+                    renderPolicyLog()
+                    if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
+                }
+            ).show()
         }
         findViewById<View>(R.id.lockPreviewButton).setOnClickListener {
             KioskLockScreenActivity.launch(this, preview = true)

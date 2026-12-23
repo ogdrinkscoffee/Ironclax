@@ -31,7 +31,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.telecom.TelecomManager
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -2027,18 +2026,9 @@ class KioskLockScreenActivity : AppCompatActivity() {
 
     private fun openEmergencyDialer() {
         val launched = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val tm = getSystemService(TelecomManager::class.java)
-                val intent = tm?.createLaunchEmergencyDialerIntent(null)
-                if (intent != null) {
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    startActivity(intent)
-                    return
-                }
-            }
-            val legacy = Intent("com.android.phone.EmergencyDialer.DIAL")
+            val emergencyIntent = Intent("com.android.phone.EmergencyDialer.DIAL")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(legacy)
+            startActivity(emergencyIntent)
             true
         }.getOrDefault(false)
         if (!launched) {
