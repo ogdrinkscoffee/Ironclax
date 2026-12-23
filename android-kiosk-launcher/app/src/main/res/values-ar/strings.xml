@@ -1318,4 +1318,5 @@
     <string name="wallpaper_pick_failed">تعذر تحميل الصورة المختارة.</string>
     <string name="wallpaper_saved">تم تحديث خلفية الشاشة الرئيسية</string>
     <string name="wallpaper_cleared">تمت إزالة خلفية الشاشة الرئيسية</string>
+    <string name="lock_notif_listener_label">إشعارات شاشة قفل Ironclax</string>
 </resources>

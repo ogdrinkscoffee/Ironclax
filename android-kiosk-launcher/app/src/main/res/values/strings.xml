@@ -1318,4 +1318,5 @@
     <string name="wallpaper_pick_failed">Could not load selected image.</string>
     <string name="wallpaper_saved">Home wallpaper updated</string>
     <string name="wallpaper_cleared">Home wallpaper cleared</string>
+    <string name="lock_notif_listener_label">Ironclax lock screen notifications</string>
 </resources>
