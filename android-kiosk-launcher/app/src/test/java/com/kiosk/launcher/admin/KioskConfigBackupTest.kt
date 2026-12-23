@@ -35,6 +35,7 @@ class KioskConfigBackupTest {
         assertFalse(source.blockPasswordClipboard)
         source.blockAllInAppBrowsers = true
         source.blockPasswordClipboard = true
+        source.setInAppBrowserWhitelist(listOf("com.Slack", "org.wikipedia"))
         source.themeMode = AppearancePolicy.THEME_LIGHT
         source.appLocale = AppearancePolicy.LOCALE_AR
         source.buttonStyle = AppearancePolicy.BUTTON_STYLE_2D
@@ -53,6 +54,7 @@ class KioskConfigBackupTest {
         source.holdToRemoveApps = true
         source.blockAllInAppBrowsers = false
         source.blockPasswordClipboard = false
+        source.setInAppBrowserWhitelist(emptySet())
         source.themeMode = AppearancePolicy.THEME_DARK
         source.appLocale = AppearancePolicy.LOCALE_EN
         source.buttonStyle = AppearancePolicy.BUTTON_STYLE_3D
@@ -70,6 +72,7 @@ class KioskConfigBackupTest {
         assertFalse(source.holdToRemoveApps)
         assertTrue(source.blockAllInAppBrowsers)
         assertTrue(source.blockPasswordClipboard)
+        assertEquals(setOf("com.Slack", "org.wikipedia"), source.inAppBrowserWhitelist())
         assertEquals(AppearancePolicy.THEME_LIGHT, source.themeMode)
         assertEquals(AppearancePolicy.LOCALE_AR, source.appLocale)
         assertEquals(AppearancePolicy.BUTTON_STYLE_2D, source.buttonStyle)

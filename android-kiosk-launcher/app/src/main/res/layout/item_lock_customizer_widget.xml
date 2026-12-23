@@ -149,4 +149,80 @@
             android:src="@drawable/ic_chevron_down"
             app:tint="#E2E8F0" />
     </LinearLayout>
+
+    <!-- Third-party widget configuration (shown only for THIRD_PARTY_1 / THIRD_PARTY_2) -->
+    <LinearLayout
+        android:id="@+id/custExternalWidgetSection"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/custExternalWidgetName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAlignment="viewStart"
+            android:textColor="#CBD5E1"
+            android:textSize="11sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/custExternalWidgetPickBtn"
+                style="@style/Widget.IronclaxOS.Button.Outlined"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minHeight="40dp"
+                android:text="@string/lock_ext_widget_pick"
+                android:textColor="#E2E8F0"
+                android:textSize="11sp"
+                app:strokeColor="#38FFFFFF" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/custExternalWidgetRemoveBtn"
+                style="@style/Widget.IronclaxOS.Button.Text"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:minHeight="40dp"
+                android:text="@string/lock_ext_widget_remove"
+                android:textColor="#FCA5A5"
+                android:textSize="11sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/custExternalRequireUnlockRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical"
+            android:minHeight="42dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/lock_ext_widget_require_unlock"
+                android:textAlignment="viewStart"
+                android:textColor="#CBD5E1"
+                android:textSize="12sp" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/custExternalRequireUnlockSwitch"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

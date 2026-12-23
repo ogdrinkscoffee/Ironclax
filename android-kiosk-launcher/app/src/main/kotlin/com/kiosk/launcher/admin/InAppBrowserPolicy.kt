@@ -3,11 +3,15 @@ package com.kiosk.launcher.admin
 /**
  * Identifies embedded in-app browsers (Custom Tabs, Trusted Web Activities, and in-app WebView
  * browser screens launched inside external apps) so [KioskGuardAccessibilityService] can close
- * all of them whenever `blockAllInAppBrowsers` is enabled in Admin Settings.
+ * them whenever `blockAllInAppBrowsers` is enabled in Admin Settings, while exempting system
+ * packages and any admin-whitelisted apps to prevent false positives.
  *
  * Kept pure Kotlin (zero Android framework dependencies) so detection rules are unit-testable.
  */
 object InAppBrowserPolicy {
+
+    const val MAX_WHITELIST_PACKAGES = 60
+    private const val MAX_PACKAGE_LENGTH = 160
 
     private val EXTERNAL_WEBVIEW_PACKAGES: Set<String> = setOf(
         "com.google.android.webview",
@@ -173,6 +177,28 @@ object InAppBrowserPolicy {
         return IN_APP_BROWSER_NODE_ID_HINTS.any { hint -> normalized.contains(hint) }
     }
 
+    fun normalizeWhitelist(packages: Collection<String>): Set<String> {
+        val seenLower = LinkedHashSet<String>()
+        val result = LinkedHashSet<String>()
+        for (raw in packages) {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) continue
+            val key = trimmed.lowercase()
+            if (seenLower.add(key)) {
+                result.add(trimmed.take(MAX_PACKAGE_LENGTH))
+                if (result.size >= MAX_WHITELIST_PACKAGES) break
+            }
+        }
+        return result
+    }
+
+    fun isWhitelistedPackage(packageName: String, whitelistedPackages: Set<String>): Boolean {
+        if (whitelistedPackages.isEmpty()) return false
+        val pkg = packageName.trim().lowercase()
+        if (pkg.isEmpty()) return false
+        return whitelistedPackages.any { it.trim().lowercase() == pkg }
+    }
+
     fun isExemptPackage(packageName: String, ownPackage: String): Boolean {
         val pkg = packageName.trim()
         return pkg.isEmpty() ||
@@ -185,11 +211,13 @@ object InAppBrowserPolicy {
         blockAllInAppBrowsers: Boolean,
         packageName: String,
         className: String,
-        ownPackage: String
+        ownPackage: String,
+        whitelistedPackages: Set<String> = emptySet()
     ): Boolean {
         if (!blockAllInAppBrowsers) return false
         val pkg = packageName.trim()
         if (isExemptPackage(pkg, ownPackage)) return false
+        if (isWhitelistedPackage(pkg, whitelistedPackages)) return false
 
         if (pkg in EXTERNAL_WEBVIEW_PACKAGES) return true
 
@@ -203,9 +231,11 @@ object InAppBrowserPolicy {
         blockAllInAppBrowsers: Boolean,
         packageName: String,
         ownPackage: String,
-        detectedBrowserNode: Boolean
+        detectedBrowserNode: Boolean,
+        whitelistedPackages: Set<String> = emptySet()
     ): Boolean {
         if (!blockAllInAppBrowsers || !detectedBrowserNode) return false
-        return !isExemptPackage(packageName, ownPackage)
+        if (isExemptPackage(packageName, ownPackage)) return false
+        return !isWhitelistedPackage(packageName, whitelistedPackages)
     }
 }

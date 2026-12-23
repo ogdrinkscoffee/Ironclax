@@ -1,8 +1,11 @@
 package com.kiosk.launcher.ui
 
 import android.animation.ObjectAnimator
+import android.app.AlarmManager
 import android.app.KeyguardManager
+import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -16,23 +19,34 @@ import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.telecom.TelecomManager
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -42,12 +56,14 @@ import android.widget.Space
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.widget.TextViewCompat
 import com.google.android.material.button.MaterialButton
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.AppPasswordPolicy
@@ -72,6 +88,7 @@ import com.kiosk.launcher.schedule.KioskSchedule
 import com.kiosk.launcher.schedule.ScheduleParse
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.selfimprovement.TaskPriorities
+import com.kiosk.launcher.service.LockScreenNotificationService
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -91,6 +108,9 @@ class KioskLockScreenActivity : AppCompatActivity() {
     private lateinit var lockStatusPillContainer: View
     private lateinit var lockStatusDot: View
     private lateinit var lockStatusPill: TextView
+    private lateinit var lockNotificationBadge: TextView
+    private lateinit var lockEmergencyButton: ImageButton
+    private lateinit var lockFlashlightButton: ImageButton
     private lateinit var lockCustomizeButton: ImageButton
     private lateinit var lockClockSection: LinearLayout
     private var lockClockRow: View? = null
@@ -136,6 +156,52 @@ class KioskLockScreenActivity : AppCompatActivity() {
     private var swipeThresholdPx = 0f
     private var swipeStartSlopPx = 0f
 
+    private var torchEnabled = false
+    private var torchCameraId: String? = null
+    private var torchCallback: CameraManager.TorchCallback? = null
+    private var pendingExternalSlotIndex = -1
+    private var pendingExternalWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var pendingExternalProvider: ComponentName? = null
+    private var activeCustomizerSheet: LockScreenCustomizerSheet? = null
+
+    private val notificationCountListener: (Int) -> Unit = { count ->
+        runOnUiThread {
+            if (!isFinishing && !isDestroyed && ::lockNotificationBadge.isInitialized) {
+                renderNotificationBadge(count)
+            }
+        }
+    }
+
+    private val bindExternalWidgetLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val widgetId = pendingExternalWidgetId
+            val slotIdx = pendingExternalSlotIndex
+            val provider = pendingExternalProvider
+            if (result.resultCode == RESULT_OK && widgetId != AppWidgetManager.INVALID_APPWIDGET_ID && slotIdx in 0..1 && provider != null) {
+                continueExternalWidgetConfigure(slotIdx, widgetId, provider)
+            } else {
+                if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    ExternalWidgetHostController.deleteWidgetId(this, widgetId)
+                }
+                clearPendingExternalWidget()
+            }
+        }
+
+    private val configureExternalWidgetLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val widgetId = pendingExternalWidgetId
+            val slotIdx = pendingExternalSlotIndex
+            val provider = pendingExternalProvider
+            if (result.resultCode == RESULT_OK && widgetId != AppWidgetManager.INVALID_APPWIDGET_ID && slotIdx in 0..1 && provider != null) {
+                commitExternalWidget(slotIdx, widgetId, provider)
+            } else {
+                if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    ExternalWidgetHostController.deleteWidgetId(this, widgetId)
+                }
+                clearPendingExternalWidget()
+            }
+        }
+
     private val handler = Handler(Looper.getMainLooper())
     private val secondTick = object : Runnable {
         override fun run() {
@@ -172,6 +238,9 @@ class KioskLockScreenActivity : AppCompatActivity() {
         lockStatusPillContainer = findViewById(R.id.lockStatusPillContainer)
         lockStatusDot = findViewById(R.id.lockStatusDot)
         lockStatusPill = findViewById(R.id.lockStatusPill)
+        lockNotificationBadge = findViewById(R.id.lockNotificationBadge)
+        lockEmergencyButton = findViewById(R.id.lockEmergencyButton)
+        lockFlashlightButton = findViewById(R.id.lockFlashlightButton)
         lockCustomizeButton = findViewById(R.id.lockCustomizeButton)
         lockClockSection = findViewById(R.id.lockClockSection)
         lockClockRow = findViewById(R.id.lockClockRow)
@@ -212,9 +281,19 @@ class KioskLockScreenActivity : AppCompatActivity() {
             unlockToLauncher()
         }
 
+        lockEmergencyButton.setOnClickListener {
+            openEmergencyDialer()
+        }
+
+        lockFlashlightButton.setOnClickListener {
+            toggleFlashlight()
+        }
+
         lockCustomizeButton.setOnClickListener {
             openCustomizer()
         }
+
+        initFlashlight()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -238,6 +317,11 @@ class KioskLockScreenActivity : AppCompatActivity() {
         super.onStart()
         isShowing = true
         registerReceivers()
+        ExternalWidgetHostController.startListening(this)
+        LockScreenNotificationService.addCountListener(notificationCountListener)
+        if (::lockNotificationBadge.isInitialized) {
+            renderNotificationBadge(LockScreenNotificationService.currentCount())
+        }
     }
 
     override fun onResume() {
@@ -308,6 +392,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
         hasAnimatedLockEntrance = false
         handler.removeCallbacks(secondTick)
         unregisterReceivers()
+        LockScreenNotificationService.removeCountListener(notificationCountListener)
+        ExternalWidgetHostController.stopListening(this)
     }
 
     override fun onDestroy() {
@@ -315,6 +401,11 @@ class KioskLockScreenActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && ::lockContent.isInitialized) {
             lockContent.setRenderEffect(null)
         }
+        torchCallback?.let { cb ->
+            runCatching { getSystemService(CameraManager::class.java)?.unregisterTorchCallback(cb) }
+        }
+        torchCallback = null
+        activeCustomizerSheet = null
         isShowing = false
         handler.removeCallbacks(secondTick)
         unregisterReceivers()
@@ -388,10 +479,19 @@ class KioskLockScreenActivity : AppCompatActivity() {
 
     private fun openCustomizer() {
         val launchSheet = {
-            LockScreenCustomizerSheet(this, prefs) {
-                renderLockScreen()
-                restartSecondTicker()
-            }.show()
+            val sheet = LockScreenCustomizerSheet(
+                context = this,
+                prefs = prefs,
+                onChanged = {
+                    renderLockScreen()
+                    restartSecondTicker()
+                },
+                onPickExternalWidget = { slotIndex, provider ->
+                    beginExternalWidgetBind(slotIndex, provider)
+                }
+            )
+            activeCustomizerSheet = sheet
+            sheet.show()
         }
         if (isPreviewMode) {
             launchSheet()
@@ -528,6 +628,13 @@ class KioskLockScreenActivity : AppCompatActivity() {
             setStroke(dp(1), withAlpha(dotColor, 0x66))
         }
 
+        lockEmergencyButton.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(0x1EFFFFFF)
+            setStroke(dp(1), 0x45FCA5A5)
+        }
+        renderFlashlightButton()
+
         lockCustomizeButton.visibility =
             if (prefs.lockShowCustomizeButton || isPreviewMode) View.VISIBLE else View.GONE
         lockCustomizeButton.background = GradientDrawable().apply {
@@ -535,6 +642,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
             setColor(0x1EFFFFFF)
             setStroke(dp(1), 0x3DFFFFFF)
         }
+        renderNotificationBadge(LockScreenNotificationService.currentCount())
 
         val unlockBg = withAlpha(accent.colorArgb, 0x26)
         val unlockInk = LockScreenConfig.contrastingInkFor(
@@ -577,9 +685,17 @@ class KioskLockScreenActivity : AppCompatActivity() {
         val style = LockClockStyle.fromId(prefs.lockClockStyle)
         val use24 = prefs.lockClock24Hour
         val showSeconds = prefs.lockShowSeconds
-        val timePattern = if (use24) "HH:mm" else "hh:mm"
+        val timePattern = when {
+            use24 && showSeconds -> "HH:mm:ss"
+            use24 -> "HH:mm"
+            showSeconds -> "hh:mm:ss"
+            else -> "hh:mm"
+        }
 
-        val secText = formatNow(":ss", now)
+        // Always keep the small detached seconds tags hidden; seconds are rendered inline at matching size.
+        lockSecondsTag.visibility = View.GONE
+        lockSecondsTagStacked?.visibility = View.GONE
+
         if (style == LockClockStyle.STACKED) {
             lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
             lockClockRow?.visibility = View.GONE
@@ -587,76 +703,66 @@ class KioskLockScreenActivity : AppCompatActivity() {
             UiTypography.applyClockStyle(lockClockHours, LockClockStyle.STACKED)
             UiTypography.applyClockStyle(lockClockMinutes, LockClockStyle.STACKED)
             lockClockHours.text = formatNow(if (use24) "HH" else "hh", now)
-            lockClockMinutes.text = formatNow("mm", now)
+            lockClockMinutes.text = formatNow(if (showSeconds) "mm:ss" else "mm", now)
             lockClockMinutes.setTextColor(accent.colorArgb)
-            if (showSeconds) {
-                lockSecondsTag.visibility = View.GONE
-                lockSecondsTagStacked?.visibility = View.VISIBLE
-                lockSecondsTagStacked?.text = secText
-                lockSecondsTagStacked?.applyMonoTypography(bold = true)
-                lockSecondsTagStacked?.setTextColor(accent.colorArgb)
-            } else {
-                lockSecondsTagStacked?.visibility = View.GONE
-            }
+            applyClockAutoSize(lockClockHours, maxSp = 58)
+            applyClockAutoSize(lockClockMinutes, maxSp = 58)
         } else {
             lockClockStacked.visibility = View.GONE
             lockClockRow?.visibility = View.VISIBLE
             lockClock.visibility = View.VISIBLE
-            lockSecondsTagStacked?.visibility = View.GONE
 
+            val baseTime = formatNow(timePattern, now)
+            UiTypography.applyClockStyle(lockClock, style)
             if (style == LockClockStyle.COMPACT) {
                 lockClockSection.gravity = Gravity.START
-                (lockClockRow as? LinearLayout)?.gravity = Gravity.BOTTOM or Gravity.START
-                UiTypography.applyClockStyle(lockClock, style)
-                lockClock.textSize = 46f
+                (lockClockRow as? LinearLayout)?.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                lockClock.gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 lockClock.setTextColor(Color.WHITE)
-                lockClock.text = formatNow(timePattern, now)
-                if (showSeconds) {
-                    lockSecondsTag.textSize = 16f
-                }
+                lockClock.text = baseTime
+                applyClockAutoSize(lockClock, maxSp = 46)
             } else {
                 lockClockSection.gravity = Gravity.CENTER_HORIZONTAL
-                (lockClockRow as? LinearLayout)?.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                UiTypography.applyClockStyle(lockClock, style)
-                when (style) {
+                (lockClockRow as? LinearLayout)?.gravity = Gravity.CENTER
+                lockClock.gravity = Gravity.CENTER
+                val maxSp = when (style) {
                     LockClockStyle.RETRO -> {
-                        lockClock.textSize = 56f
                         lockClock.setTextColor(accent.colorArgb)
-                        lockClock.text = formatNow(timePattern, now)
+                        lockClock.text = baseTime
+                        56
                     }
                     LockClockStyle.TECH_MONO -> {
-                        lockClock.textSize = 54f
                         lockClock.setTextColor(Color.WHITE)
-                        val baseTime = formatNow(timePattern, now)
                         lockClock.text = "[$baseTime]"
+                        54
                     }
                     LockClockStyle.SERIF, LockClockStyle.GEOMETRIC, LockClockStyle.BOLD -> {
-                        lockClock.textSize = 62f
                         lockClock.setTextColor(Color.WHITE)
-                        lockClock.text = formatNow(timePattern, now)
+                        lockClock.text = baseTime
+                        62
                     }
                     else -> { // EDITORIAL
-                        lockClock.textSize = 66f
                         lockClock.setTextColor(Color.WHITE)
-                        lockClock.text = formatNow(timePattern, now)
+                        lockClock.text = baseTime
+                        66
                     }
                 }
-                if (showSeconds) {
-                    lockSecondsTag.textSize = 20f
-                }
-            }
-
-            if (showSeconds) {
-                lockSecondsTag.visibility = View.VISIBLE
-                lockSecondsTag.text = secText
-                lockSecondsTag.applyMonoTypography(bold = true)
-                lockSecondsTag.setTextColor(accent.colorArgb)
-            } else {
-                lockSecondsTag.visibility = View.GONE
+                applyClockAutoSize(lockClock, maxSp = maxSp)
             }
         }
 
         lockDate.text = formatNow("EEEE, d MMMM", now)
+    }
+
+    private fun applyClockAutoSize(view: TextView, maxSp: Int) {
+        view.maxLines = 1
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+            view,
+            24,
+            maxSp,
+            2,
+            TypedValue.COMPLEX_UNIT_SP
+        )
     }
 
     private fun renderWidgets() {
@@ -771,6 +877,19 @@ class KioskLockScreenActivity : AppCompatActivity() {
             LockWidgetSize.LARGE -> 3
         }
 
+        val mediaControls = card.findViewById<View>(R.id.widgetMediaControls)
+        val mediaPrev = card.findViewById<ImageButton>(R.id.widgetMediaPrev)
+        val mediaPlayPause = card.findViewById<ImageButton>(R.id.widgetMediaPlayPause)
+        val mediaNext = card.findViewById<ImageButton>(R.id.widgetMediaNext)
+        val externalContainer = card.findViewById<FrameLayout>(R.id.widgetExternalContainer)
+        val bottomSpacer = card.findViewById<View>(R.id.widgetBottomSpacer)
+
+        value.visibility = View.VISIBLE
+        detail.visibility = View.VISIBLE
+        mediaControls.visibility = View.GONE
+        externalContainer.visibility = View.GONE
+        externalContainer.removeAllViews()
+        bottomSpacer.visibility = View.VISIBLE
         badge.visibility = View.GONE
         progress.visibility = View.GONE
         footer.visibility = View.GONE
@@ -798,6 +917,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
             footer.text = text
         }
 
+        var customClickHandler: (() -> Unit)? = null
+
         when (slot.type) {
             LockWidgetType.BATTERY -> bindBatteryWidget(slot.size, value, detail, ::showBadge, ::showProgress, ::showFooter)
             LockWidgetType.STREAK -> bindStreakWidget(slot.size, value, detail, ::showBadge, ::showProgress, ::showFooter)
@@ -809,6 +930,34 @@ class KioskLockScreenActivity : AppCompatActivity() {
             LockWidgetType.SHIELD -> bindShieldWidget(slot.size, value, detail, ::showBadge, ::showFooter)
             LockWidgetType.NOTE -> bindNoteWidget(slot.size, value, detail, ::showFooter)
             LockWidgetType.DETOX -> bindDetoxWidget(slot.size, value, detail, ::showBadge, ::showProgress, ::showFooter)
+            LockWidgetType.ALARM_SCHEDULE -> bindAlarmScheduleWidget(slot.size, value, detail, ::showBadge, ::showFooter)
+            LockWidgetType.MEDIA -> {
+                customClickHandler = bindMediaWidget(
+                    value, detail, mediaControls, mediaPrev, mediaPlayPause, mediaNext, ::showBadge
+                )
+            }
+            LockWidgetType.THIRD_PARTY_1 -> {
+                customClickHandler = bindExternalWidget(
+                    slotIndex = 0,
+                    size = slot.size,
+                    value = value,
+                    detail = detail,
+                    externalContainer = externalContainer,
+                    bottomSpacer = bottomSpacer,
+                    showBadge = ::showBadge
+                )
+            }
+            LockWidgetType.THIRD_PARTY_2 -> {
+                customClickHandler = bindExternalWidget(
+                    slotIndex = 1,
+                    size = slot.size,
+                    value = value,
+                    detail = detail,
+                    externalContainer = externalContainer,
+                    bottomSpacer = bottomSpacer,
+                    showBadge = ::showBadge
+                )
+            }
         }
 
         root.setOnClickListener { view ->
@@ -822,7 +971,10 @@ class KioskLockScreenActivity : AppCompatActivity() {
                     }
                     .start()
             }
-            if (isPreviewMode) {
+            val custom = customClickHandler
+            if (custom != null) {
+                custom()
+            } else if (isPreviewMode) {
                 openCustomizer()
             }
         }
@@ -1128,6 +1280,204 @@ class KioskLockScreenActivity : AppCompatActivity() {
         }
     }
 
+    private fun bindAlarmScheduleWidget(
+        size: LockWidgetSize,
+        value: TextView,
+        detail: TextView,
+        showBadge: (String) -> Unit,
+        showFooter: (String) -> Unit
+    ) {
+        val now = System.currentTimeMillis()
+        val alarmManager = getSystemService(AlarmManager::class.java)
+        val nextAlarm = runCatching { alarmManager?.nextAlarmClock }.getOrNull()
+        val pattern = if (prefs.lockClock24Hour) "EEE HH:mm" else "EEE h:mm a"
+
+        if (nextAlarm != null && nextAlarm.triggerTime > now) {
+            value.text = formatNow(pattern, Date(nextAlarm.triggerTime))
+            val deltaMin = ((nextAlarm.triggerTime - now) / 60_000L).coerceAtLeast(1L)
+            showBadge(formatCompactCountdown(deltaMin))
+        } else {
+            value.setText(R.string.lock_alarm_none_value)
+            showBadge(getString(R.string.lock_badge_ready))
+        }
+
+        if (prefs.scheduleEnabled) {
+            val parsed = prefs.scheduleWindowsParsed() as? ScheduleParse.Parsed
+            val nextFlip = parsed?.let { KioskSchedule.nextChangeAt(it.windows, now) }
+            if (nextFlip != null && nextFlip > now) {
+                val flipMin = ((nextFlip - now) / 60_000L).coerceAtLeast(1L)
+                val label = formatNow(if (prefs.lockClock24Hour) "HH:mm" else "h:mm a", Date(nextFlip))
+                detail.text = getString(R.string.lock_alarm_schedule_flip_fmt, label, formatCompactCountdown(flipMin))
+            } else {
+                detail.setText(R.string.lock_schedule_no_flip)
+            }
+        } else {
+            detail.setText(R.string.lock_schedule_always_on)
+        }
+
+        if (size == LockWidgetSize.LARGE && prefs.scheduleEnabled) {
+            showFooter(getString(R.string.lock_schedule_apps_fmt, prefs.allowedPackagesNow(now).size))
+        }
+    }
+
+    private fun formatCompactCountdown(totalMinutes: Long): String {
+        val days = totalMinutes / (24L * 60L)
+        val hours = (totalMinutes % (24L * 60L)) / 60L
+        val mins = totalMinutes % 60L
+        return when {
+            days > 0L -> getString(R.string.lock_countdown_d_h_fmt, days, hours)
+            hours > 0L -> getString(R.string.lock_countdown_h_m_fmt, hours, mins)
+            else -> getString(R.string.lock_countdown_m_fmt, mins)
+        }
+    }
+
+    private fun bindMediaWidget(
+        value: TextView,
+        detail: TextView,
+        controlsRow: View,
+        prevBtn: ImageButton,
+        playPauseBtn: ImageButton,
+        nextBtn: ImageButton,
+        showBadge: (String) -> Unit
+    ): (() -> Unit)? {
+        if (!LockScreenNotificationService.isAccessGranted(this)) {
+            value.setText(R.string.lock_media_access_needed_title)
+            detail.setText(R.string.lock_media_access_needed_desc)
+            showBadge(getString(R.string.lock_media_badge_setup))
+            return {
+                runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            }
+        }
+        val controller = findActiveMediaController()
+        if (controller == null) {
+            value.setText(R.string.lock_media_idle_title)
+            detail.setText(R.string.lock_media_idle_desc)
+            showBadge(getString(R.string.lock_badge_ready))
+            return null
+        }
+
+        val metadata = runCatching { controller.metadata }.getOrNull()
+        val trackTitle = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+            ?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.lock_media_playing_fallback)
+        val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+            ?.takeIf { it.isNotBlank() }
+            ?: metadata?.getString(MediaMetadata.METADATA_KEY_ALBUM)
+            ?.takeIf { it.isNotBlank() }
+            ?: controller.packageName.substringAfterLast('.')
+        val state = runCatching { controller.playbackState?.state }.getOrNull()
+        val isPlaying = state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
+
+        value.text = trackTitle
+        detail.text = artist
+        showBadge(getString(if (isPlaying) R.string.lock_media_badge_playing else R.string.lock_badge_paused))
+        controlsRow.visibility = View.VISIBLE
+        playPauseBtn.setImageResource(if (isPlaying) R.drawable.ic_media_pause else R.drawable.ic_media_play)
+
+        val transport = controller.transportControls
+        prevBtn.setOnClickListener {
+            runCatching { transport.skipToPrevious() }
+            handler.postDelayed({ if (isShowing) renderWidgets() }, 250L)
+        }
+        playPauseBtn.setOnClickListener {
+            runCatching {
+                if (isPlaying) transport.pause() else transport.play()
+            }
+            handler.postDelayed({ if (isShowing) renderWidgets() }, 250L)
+        }
+        nextBtn.setOnClickListener {
+            runCatching { transport.skipToNext() }
+            handler.postDelayed({ if (isShowing) renderWidgets() }, 250L)
+        }
+        return null
+    }
+
+    private fun findActiveMediaController(): MediaController? {
+        val msm = getSystemService(MediaSessionManager::class.java) ?: return null
+        val list = runCatching {
+            msm.getActiveSessions(LockScreenNotificationService.componentName(this))
+        }.getOrDefault(emptyList())
+        if (list.isEmpty()) return null
+        return list.firstOrNull {
+            val s = runCatching { it.playbackState?.state }.getOrNull()
+            s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING
+        } ?: list.first()
+    }
+
+    private fun bindExternalWidget(
+        slotIndex: Int,
+        size: LockWidgetSize,
+        value: TextView,
+        detail: TextView,
+        externalContainer: FrameLayout,
+        bottomSpacer: View,
+        showBadge: (String) -> Unit
+    ): (() -> Unit)? {
+        val appWidgetId = prefs.externalWidgetId(slotIndex)
+        val requireUnlock = prefs.externalWidgetRequireUnlock(slotIndex)
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            value.setText(R.string.lock_ext_widget_empty_title)
+            detail.setText(R.string.lock_ext_widget_empty_desc)
+            showBadge(getString(R.string.lock_ext_widget_slot_fmt, slotIndex + 1))
+            return { openCustomizer() }
+        }
+
+        val screenDpW = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+        val widthDp = if (size.spanColumns == 1) ((screenDpW - 50) / 2).coerceAtLeast(140) else (screenDpW - 40).coerceAtLeast(240)
+        val heightDp = when (size) {
+            LockWidgetSize.SMALL -> 112
+            LockWidgetSize.MEDIUM -> 128
+            LockWidgetSize.LARGE -> 196
+        }
+
+        val widgetView = ExternalWidgetHostController.createWidgetView(this, appWidgetId, widthDp, heightDp)
+        if (widgetView == null) {
+            value.setText(R.string.lock_ext_widget_unavailable_title)
+            detail.setText(R.string.lock_ext_widget_unavailable_desc)
+            showBadge(getString(R.string.lock_ext_widget_slot_fmt, slotIndex + 1))
+            return { openCustomizer() }
+        }
+
+        value.visibility = View.GONE
+        detail.visibility = View.GONE
+        bottomSpacer.visibility = View.GONE
+        externalContainer.visibility = View.VISIBLE
+        if (requireUnlock) {
+            showBadge(getString(R.string.lock_ext_widget_locked_badge))
+        }
+
+        externalContainer.addView(
+            widgetView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(heightDp)
+            )
+        )
+        if (requireUnlock) {
+            val shieldOverlay = View(this).apply {
+                isClickable = true
+                isFocusable = true
+                contentDescription = getString(R.string.lock_ext_widget_unlock_to_interact)
+                setOnClickListener {
+                    Toast.makeText(
+                        this@KioskLockScreenActivity,
+                        R.string.lock_ext_widget_unlock_to_interact,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    unlockToLauncher()
+                }
+            }
+            externalContainer.addView(
+                shieldOverlay,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+        return null
+    }
+
     private fun buildCardDrawable(): Drawable {
         val cardStyle = LockCardStyle.fromId(prefs.lockCardStyle)
         val cornerStyle = LockCornerStyle.fromId(prefs.lockCornerStyle)
@@ -1255,7 +1605,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
 
             val protectedSet = prefs.passwordProtectedPackages()
             val inflater = LayoutInflater.from(this)
-            val gapPx = dp(6)
+            val gapPx = dp(8)
             val widthSpec = View.MeasureSpec.makeMeasureSpec(availableWidth, View.MeasureSpec.AT_MOST)
             val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
 
@@ -1264,7 +1614,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
                     tile.measure(widthSpec, heightSpec)
                 }
             }
-            val widths = tiles.map { it.measuredWidth.coerceAtLeast(dp(56)) }
+            val widths = tiles.map { it.measuredWidth.coerceAtLeast(dp(44)) }
             val topToBottomRows = LockUnlockPolicy.packHorizontalRowsBottomUp(
                 items = tiles,
                 itemWidthsPx = widths,
@@ -1288,8 +1638,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
                 }
                 rowTiles.forEachIndexed { colIndex, tile ->
                     tile.layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
+                        dp(44),
+                        dp(44)
                     ).apply {
                         if (colIndex > 0) marginStart = gapPx
                     }
@@ -1323,8 +1673,8 @@ class KioskLockScreenActivity : AppCompatActivity() {
         val label = tile.findViewById<TextView>(R.id.quickAppLabel)
 
         tile.background = buildCardDrawable()
-        icon.setImageDrawable(AppIconRenderer.renderAppIcon(this, prefs, entry, dp(34)))
-        label.text = entry.label
+        icon.setImageDrawable(AppIconRenderer.renderAppIcon(this, prefs, entry, dp(26)))
+        label.visibility = View.GONE
         val needsPassword = AppPasswordPolicy.requiresPassword(entry.packageName, protectedSet)
         lockBadge.visibility = if (needsPassword) View.VISIBLE else View.GONE
         tile.contentDescription = if (needsPassword) {
@@ -1591,7 +1941,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
     private fun unlockAndLaunch(entry: AppEntry) {
         if (unlocking) return
         unlocking = true
-        prefs.lockScreenPending = false
+        // Keep lockScreenPending true so pressing Home inside a Quick Launch app returns to the lock screen.
         dismissSystemKeyguardIfPossible()
         if (!isPreviewMode) {
             policy.setTemporaryStatusBarDisabled(false)
@@ -1656,6 +2006,172 @@ class KioskLockScreenActivity : AppCompatActivity() {
         timeReceiver = null
         batteryReceiver?.let { receiver -> runCatching { unregisterReceiver(receiver) } }
         batteryReceiver = null
+    }
+
+    private fun renderNotificationBadge(count: Int) {
+        if (count > 0 && LockScreenNotificationService.isAccessGranted(this)) {
+            lockNotificationBadge.visibility = View.VISIBLE
+            lockNotificationBadge.text = if (count > 99) "99+" else count.toString()
+            lockNotificationBadge.contentDescription =
+                getString(R.string.lock_notification_count_desc_fmt, count)
+            val accent = LockAccent.fromId(prefs.lockAccent)
+            lockNotificationBadge.background = GradientDrawable().apply {
+                cornerRadius = dp(999).toFloat()
+                setColor(withAlpha(accent.colorArgb, 0x33))
+                setStroke(dp(1), withAlpha(accent.colorArgb, 0x80))
+            }
+        } else {
+            lockNotificationBadge.visibility = View.GONE
+        }
+    }
+
+    private fun openEmergencyDialer() {
+        val launched = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val tm = getSystemService(TelecomManager::class.java)
+                val intent = tm?.createLaunchEmergencyDialerIntent(null)
+                if (intent != null) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(intent)
+                    return
+                }
+            }
+            val legacy = Intent("com.android.phone.EmergencyDialer.DIAL")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(legacy)
+            true
+        }.getOrDefault(false)
+        if (!launched) {
+            val dialFallback = runCatching {
+                startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                true
+            }.getOrDefault(false)
+            if (!dialFallback) {
+                Toast.makeText(this, R.string.lock_emergency_call_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun initFlashlight() {
+        val cm = getSystemService(CameraManager::class.java) ?: return
+        torchCameraId = runCatching {
+            cm.cameraIdList.firstOrNull { id ->
+                val chars = cm.getCameraCharacteristics(id)
+                val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+                val isBack = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+                hasFlash && isBack
+            } ?: cm.cameraIdList.firstOrNull { id ->
+                cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+        }.getOrNull()
+
+        if (torchCameraId == null) {
+            lockFlashlightButton.visibility = View.GONE
+            return
+        }
+        val callback = object : CameraManager.TorchCallback() {
+            override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                if (cameraId == torchCameraId) {
+                    torchEnabled = enabled
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) renderFlashlightButton()
+                    }
+                }
+            }
+        }
+        torchCallback = callback
+        runCatching { cm.registerTorchCallback(callback, handler) }
+        renderFlashlightButton()
+    }
+
+    private fun toggleFlashlight() {
+        val cm = getSystemService(CameraManager::class.java)
+        val id = torchCameraId
+        if (cm == null || id == null) {
+            Toast.makeText(this, R.string.lock_flashlight_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val next = !torchEnabled
+        val ok = runCatching {
+            cm.setTorchMode(id, next)
+            true
+        }.getOrDefault(false)
+        if (ok) {
+            torchEnabled = next
+            renderFlashlightButton()
+            lockFlashlightButton.hapticConfirm()
+        } else {
+            Toast.makeText(this, R.string.lock_flashlight_unavailable, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun renderFlashlightButton() {
+        if (!::lockFlashlightButton.isInitialized) return
+        val accent = LockAccent.fromId(prefs.lockAccent)
+        lockFlashlightButton.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (torchEnabled) withAlpha(accent.colorArgb, 0x45) else 0x1EFFFFFF)
+            setStroke(dp(1), if (torchEnabled) accent.colorArgb else 0x3DFFFFFF)
+        }
+        lockFlashlightButton.imageTintList =
+            ColorStateList.valueOf(if (torchEnabled) Color.WHITE else 0xFFE2E8F0.toInt())
+    }
+
+    private fun beginExternalWidgetBind(slotIndex: Int, provider: ComponentName) {
+        val oldId = prefs.externalWidgetId(slotIndex)
+        val newId = ExternalWidgetHostController.allocateWidgetId(this)
+        pendingExternalSlotIndex = slotIndex
+        pendingExternalWidgetId = newId
+        pendingExternalProvider = provider
+        if (oldId != AppWidgetManager.INVALID_APPWIDGET_ID && oldId != newId) {
+            ExternalWidgetHostController.deleteWidgetId(this, oldId)
+        }
+        val bindIntent = ExternalWidgetHostController.bindOrRequestIntent(this, newId, provider)
+        if (bindIntent != null) {
+            runCatching { bindExternalWidgetLauncher.launch(bindIntent) }.onFailure {
+                ExternalWidgetHostController.deleteWidgetId(this, newId)
+                clearPendingExternalWidget()
+                Toast.makeText(this, R.string.lock_ext_widget_bind_failed, Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            continueExternalWidgetConfigure(slotIndex, newId, provider)
+        }
+    }
+
+    private fun continueExternalWidgetConfigure(
+        slotIndex: Int,
+        appWidgetId: Int,
+        provider: ComponentName
+    ) {
+        val configureIntent = ExternalWidgetHostController.configureIntentIfNeeded(this, appWidgetId)
+        if (configureIntent != null) {
+            runCatching { configureExternalWidgetLauncher.launch(configureIntent) }.onFailure {
+                commitExternalWidget(slotIndex, appWidgetId, provider)
+            }
+        } else {
+            commitExternalWidget(slotIndex, appWidgetId, provider)
+        }
+    }
+
+    private fun commitExternalWidget(
+        slotIndex: Int,
+        appWidgetId: Int,
+        provider: ComponentName
+    ) {
+        prefs.setExternalWidgetId(slotIndex, appWidgetId)
+        prefs.setExternalWidgetProvider(slotIndex, provider.flattenToString())
+        val targetType = if (slotIndex == 0) LockWidgetType.THIRD_PARTY_1 else LockWidgetType.THIRD_PARTY_2
+        prefs.setLockWidgetSlots(LockScreenConfig.setSlotEnabled(prefs.lockWidgetSlots(), targetType, true))
+        clearPendingExternalWidget()
+        activeCustomizerSheet?.refreshWidgets()
+        renderLockScreen()
+        Toast.makeText(this, R.string.lock_ext_widget_added, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun clearPendingExternalWidget() {
+        pendingExternalSlotIndex = -1
+        pendingExternalWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+        pendingExternalProvider = null
     }
 
     private fun withAlpha(color: Int, alphaByte: Int): Int =

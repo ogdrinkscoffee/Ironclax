@@ -36,6 +36,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -46,10 +47,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.button.MaterialButton
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.QuickControlsPolicy
 import com.kiosk.launcher.admin.QuickControlsPolicy.ActionKind
+import com.kiosk.launcher.admin.RamCleanerPolicy
 import com.kiosk.launcher.data.AppThemePalette
 import com.kiosk.launcher.data.KioskPreferences
 
@@ -66,7 +69,11 @@ class QuickControlsSheet(
     private val prefs: KioskPreferences,
     private val policy: DevicePolicyHelper,
     private val onRequestBluetoothPermission: () -> Unit,
-    private val onDismissed: () -> Unit = {}
+    private val onDismissed: () -> Unit = {},
+    private val onClearRam: (() -> Unit)? = null,
+    private val onLockScreenNow: (() -> Unit)? = null,
+    private val onPickWallpaper: (() -> Unit)? = null,
+    private val onClearWallpaper: (() -> Unit)? = null
 ) {
 
     private val appContext = activity.applicationContext
@@ -128,6 +135,15 @@ class QuickControlsSheet(
     private lateinit var volumeSeek: SeekBar
     private lateinit var muteBtn: FrameLayout
     private lateinit var muteIcon: ImageView
+
+    private lateinit var ramCard: View
+    private lateinit var ramTitle: TextView
+    private lateinit var ramValue: TextView
+    private lateinit var ramProgress: ProgressBar
+    private lateinit var ramClearBtn: MaterialButton
+    private lateinit var lockScreenBtn: MaterialButton
+    private lateinit var wallpaperBtn: MaterialButton
+    private lateinit var wallpaperClearBtn: MaterialButton
 
     private data class TileViews(
         val container: LinearLayout,
@@ -236,6 +252,15 @@ class QuickControlsSheet(
         volumeSeek = root.findViewById(R.id.qcVolumeSeek)
         muteBtn = root.findViewById(R.id.qcMuteBtn)
         muteIcon = root.findViewById(R.id.qcMuteIcon)
+
+        ramCard = root.findViewById(R.id.qcRamCard)
+        ramTitle = root.findViewById(R.id.qcRamTitle)
+        ramValue = root.findViewById(R.id.qcRamValue)
+        ramProgress = root.findViewById(R.id.qcRamProgress)
+        ramClearBtn = root.findViewById(R.id.qcRamClearBtn)
+        lockScreenBtn = root.findViewById(R.id.qcLockScreenBtn)
+        wallpaperBtn = root.findViewById(R.id.qcWallpaperBtn)
+        wallpaperClearBtn = root.findViewById(R.id.qcWallpaperClearBtn)
     }
 
     private fun applyBasePalette(root: View) {
@@ -266,12 +291,27 @@ class QuickControlsSheet(
         gridCard.background = roundedCardDrawable(p.cardBg, p.cardStroke, radiusDp = 24)
         brightnessCard.background = roundedCardDrawable(p.cardBg, p.cardStroke, radiusDp = 26)
         volumeCard.background = roundedCardDrawable(p.cardBg, p.cardStroke, radiusDp = 26)
+        ramCard.background = roundedCardDrawable(p.cardBg, p.cardStroke, radiusDp = 24)
+
+        ramTitle.setTextColor(p.primaryText)
+        ramValue.setTextColor(p.secondaryText)
+        val accentTint = ColorStateList.valueOf(p.uiAccent)
+        val trackTint = ColorStateList.valueOf(p.divider)
+        ramProgress.progressTintList = accentTint
+        ramProgress.progressBackgroundTintList = trackTint
+        ramClearBtn.setTextColor(p.primaryText)
+        ramClearBtn.strokeColor = ColorStateList.valueOf(p.cardStroke)
+        lockScreenBtn.setTextColor(p.primaryText)
+        lockScreenBtn.iconTint = ColorStateList.valueOf(p.primaryText)
+        lockScreenBtn.strokeColor = ColorStateList.valueOf(p.cardStroke)
+        wallpaperBtn.setTextColor(p.primaryText)
+        wallpaperBtn.iconTint = ColorStateList.valueOf(p.primaryText)
+        wallpaperBtn.strokeColor = ColorStateList.valueOf(p.cardStroke)
+        wallpaperClearBtn.setTextColor(p.secondaryText)
 
         brightnessIcon.imageTintList = ColorStateList.valueOf(p.primaryText)
         volumeIcon.imageTintList = ColorStateList.valueOf(p.primaryText)
 
-        val accentTint = ColorStateList.valueOf(p.uiAccent)
-        val trackTint = ColorStateList.valueOf(p.divider)
         brightnessSeek.progressTintList = accentTint
         brightnessSeek.thumbTintList = accentTint
         brightnessSeek.progressBackgroundTintList = trackTint
@@ -386,6 +426,21 @@ class QuickControlsSheet(
         })
 
         muteBtn.setOnClickListener { onMuteClicked() }
+        ramClearBtn.setOnClickListener {
+            onClearRam?.invoke()
+            mainHandler.postDelayed({ refreshState() }, 300L)
+        }
+        lockScreenBtn.setOnClickListener {
+            dismiss()
+            onLockScreenNow?.invoke()
+        }
+        wallpaperBtn.setOnClickListener {
+            onPickWallpaper?.invoke()
+        }
+        wallpaperClearBtn.setOnClickListener {
+            onClearWallpaper?.invoke()
+            refreshState()
+        }
     }
 
     private fun registerLiveListeners() {
@@ -468,6 +523,16 @@ class QuickControlsSheet(
         renderDndTile()
         renderBrightnessControls()
         renderVolumeControls()
+        renderRamCard()
+        wallpaperClearBtn.visibility = if (prefs.homeWallpaperPath.isNotBlank()) View.VISIBLE else View.GONE
+    }
+
+    private fun renderRamCard() {
+        val snap = RamCleaner.readMemorySnapshot(appContext)
+        val usedGb = RamCleanerPolicy.bytesToGb(snap.usedBytes)
+        val totalGb = RamCleanerPolicy.bytesToGb(snap.totalBytes)
+        ramValue.text = activity.getString(R.string.qc_ram_value_fmt, usedGb, totalGb)
+        ramProgress.progress = snap.usedPercent
     }
 
     private fun renderWifiCard() {

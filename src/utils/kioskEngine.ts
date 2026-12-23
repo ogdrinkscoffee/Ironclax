@@ -2232,8 +2232,8 @@ export function testInAppBrowserAccess(
       (pkg) => pkg.trim().toLowerCase() === packageName.trim().toLowerCase()
     );
 
-  if (!isOwnLauncher && shields.blockAllInAppBrowsers) {
-    const reason = `Blocked embedded In-App Browser (WebView/CustomTab) inside ${packageName} — Disable All In-App Browsers is active.`;
+  if (!isOwnLauncher && shields.blockAllInAppBrowsers && !whitelisted) {
+    const reason = `Blocked embedded In-App Browser (WebView/CustomTab) inside ${packageName} — Disable All In-App Browsers is active and package is not on Admin Whitelist.`;
     const blocked: KioskState = {
       ...state,
       ...recordBlockedAttemptUpdate(state),

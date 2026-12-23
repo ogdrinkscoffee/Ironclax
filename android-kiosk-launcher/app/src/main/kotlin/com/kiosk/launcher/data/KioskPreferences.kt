@@ -6,6 +6,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.kiosk.launcher.admin.AdminSectionPolicy
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
+import com.kiosk.launcher.admin.InAppBrowserPolicy
+import com.kiosk.launcher.admin.LockCooldownPolicy
+import com.kiosk.launcher.admin.LockScreenIdlePolicy
 import com.kiosk.launcher.admin.MindfulPausePolicy
 import com.kiosk.launcher.schedule.KioskSchedule
 import com.kiosk.launcher.schedule.KioskWindow
@@ -619,14 +622,26 @@ class KioskPreferences(context: Context) {
 
     fun recordFailedLockPasscodeAttempt(nowMs: Long = System.currentTimeMillis()): Int {
         val next = prefs.getInt(KEY_LOCK_PASS_FAILED, 0) + 1
-        if (next >= MAX_FAILED_PIN_ATTEMPTS) {
+        if (next >= LockCooldownPolicy.MAX_FAILED_ATTEMPTS) {
+            val lockoutCount = prefs.getInt(KEY_LOCK_PASS_LOCKOUT_COUNT, 0)
+            val durationSeconds = LockCooldownPolicy.computeLockoutSeconds(
+                configuredSeconds = lockCooldownSeconds,
+                lockoutCount = lockoutCount
+            )
+            if (durationSeconds <= 0) {
+                prefs.edit().putInt(KEY_LOCK_PASS_FAILED, 0).apply()
+                tamperWarningsCount += 1
+                logPolicy("Repeated failed lock screen unlock attempts")
+                return 0
+            }
             prefs.edit()
                 .putInt(KEY_LOCK_PASS_FAILED, 0)
-                .putLong(KEY_LOCK_PASS_LOCKED_UNTIL, nowMs + PIN_LOCKOUT_MS)
+                .putInt(KEY_LOCK_PASS_LOCKOUT_COUNT, (lockoutCount + 1).coerceAtMost(10))
+                .putLong(KEY_LOCK_PASS_LOCKED_UNTIL, nowMs + durationSeconds * 1000L)
                 .apply()
             tamperWarningsCount += 1
-            logPolicy("Repeated failed lock screen unlock attempts (30s lockout)")
-            return (PIN_LOCKOUT_MS / 1000L).toInt()
+            logPolicy("Repeated failed lock screen unlock attempts (${durationSeconds}s lockout)")
+            return durationSeconds
         }
         prefs.edit().putInt(KEY_LOCK_PASS_FAILED, next).apply()
         return 0
@@ -635,7 +650,72 @@ class KioskPreferences(context: Context) {
     fun resetLockPasscodeFailures() {
         prefs.edit()
             .putInt(KEY_LOCK_PASS_FAILED, 0)
+            .putInt(KEY_LOCK_PASS_LOCKOUT_COUNT, 0)
             .putLong(KEY_LOCK_PASS_LOCKED_UNTIL, 0L)
+            .apply()
+    }
+
+    var lockIdleTimeoutSeconds: Int
+        get() = LockScreenIdlePolicy.normalizeTimeoutSeconds(
+            prefs.getInt(KEY_LOCK_IDLE_TIMEOUT_SECONDS, LockScreenIdlePolicy.TIMEOUT_OFF)
+        )
+        set(value) {
+            prefs.edit()
+                .putInt(KEY_LOCK_IDLE_TIMEOUT_SECONDS, LockScreenIdlePolicy.normalizeTimeoutSeconds(value))
+                .apply()
+        }
+
+    var lockCooldownSeconds: Int
+        get() = LockCooldownPolicy.normalizeCooldownSeconds(
+            prefs.getInt(KEY_LOCK_COOLDOWN_SECONDS, LockCooldownPolicy.DEFAULT_COOLDOWN_SECONDS)
+        )
+        set(value) {
+            prefs.edit()
+                .putInt(KEY_LOCK_COOLDOWN_SECONDS, LockCooldownPolicy.normalizeCooldownSeconds(value))
+                .apply()
+        }
+
+    var homeWallpaperPath: String
+        get() = prefs.getString(KEY_HOME_WALLPAPER_PATH, "") ?: ""
+        set(value) {
+            prefs.edit().putString(KEY_HOME_WALLPAPER_PATH, value.trim()).apply()
+        }
+
+    fun externalWidgetId(slotIndex: Int): Int {
+        val idx = slotIndex.coerceIn(0, 1)
+        return prefs.getInt(KEY_EXT_WIDGET_ID_PREFIX + idx, -1)
+    }
+
+    fun setExternalWidgetId(slotIndex: Int, appWidgetId: Int) {
+        val idx = slotIndex.coerceIn(0, 1)
+        prefs.edit().putInt(KEY_EXT_WIDGET_ID_PREFIX + idx, appWidgetId).apply()
+    }
+
+    fun externalWidgetProvider(slotIndex: Int): String {
+        val idx = slotIndex.coerceIn(0, 1)
+        return prefs.getString(KEY_EXT_WIDGET_PROVIDER_PREFIX + idx, "") ?: ""
+    }
+
+    fun setExternalWidgetProvider(slotIndex: Int, flattenedComponent: String) {
+        val idx = slotIndex.coerceIn(0, 1)
+        prefs.edit().putString(KEY_EXT_WIDGET_PROVIDER_PREFIX + idx, flattenedComponent.trim()).apply()
+    }
+
+    fun externalWidgetRequireUnlock(slotIndex: Int): Boolean {
+        val idx = slotIndex.coerceIn(0, 1)
+        return prefs.getBoolean(KEY_EXT_WIDGET_REQUIRE_UNLOCK_PREFIX + idx, true)
+    }
+
+    fun setExternalWidgetRequireUnlock(slotIndex: Int, required: Boolean) {
+        val idx = slotIndex.coerceIn(0, 1)
+        prefs.edit().putBoolean(KEY_EXT_WIDGET_REQUIRE_UNLOCK_PREFIX + idx, required).apply()
+    }
+
+    fun clearExternalWidget(slotIndex: Int) {
+        val idx = slotIndex.coerceIn(0, 1)
+        prefs.edit()
+            .remove(KEY_EXT_WIDGET_ID_PREFIX + idx)
+            .remove(KEY_EXT_WIDGET_PROVIDER_PREFIX + idx)
             .apply()
     }
 
@@ -1225,6 +1305,16 @@ class KioskPreferences(context: Context) {
         prefs.edit().putStringSet(KEY_BLOCKED_KEYWORDS, value.toMutableSet()).apply()
     }
 
+    fun inAppBrowserWhitelist(): Set<String> =
+        InAppBrowserPolicy.normalizeWhitelist(
+            prefs.getStringSet(KEY_IN_APP_BROWSER_WHITELIST, emptySet()).orEmpty()
+        )
+
+    fun setInAppBrowserWhitelist(value: Collection<String>) {
+        val normalized = InAppBrowserPolicy.normalizeWhitelist(value)
+        prefs.edit().putStringSet(KEY_IN_APP_BROWSER_WHITELIST, normalized.toMutableSet()).apply()
+    }
+
     // -------------------------------------------------------------------- streak
     var streak: Int
         get() = prefs.getInt(KEY_STREAK, 0)
@@ -1675,6 +1765,13 @@ class KioskPreferences(context: Context) {
         private const val KEY_LOCK_PASS_SALT = "lock_screen_pass_salt"
         private const val KEY_LOCK_PASS_FAILED = "lock_screen_pass_failed_attempts"
         private const val KEY_LOCK_PASS_LOCKED_UNTIL = "lock_screen_pass_locked_until_ms"
+        private const val KEY_LOCK_PASS_LOCKOUT_COUNT = "lock_screen_pass_lockout_count"
+        private const val KEY_LOCK_IDLE_TIMEOUT_SECONDS = "lock_screen_idle_timeout_seconds"
+        private const val KEY_LOCK_COOLDOWN_SECONDS = "lock_screen_cooldown_seconds"
+        private const val KEY_HOME_WALLPAPER_PATH = "home_wallpaper_path"
+        private const val KEY_EXT_WIDGET_ID_PREFIX = "lock_ext_widget_id_"
+        private const val KEY_EXT_WIDGET_PROVIDER_PREFIX = "lock_ext_widget_provider_"
+        private const val KEY_EXT_WIDGET_REQUIRE_UNLOCK_PREFIX = "lock_ext_widget_require_unlock_"
         private const val KEY_LOCK_WIDGET_SLOTS = "lock_screen_widget_slots"
         private const val KEY_LOCK_QUICK_APPS = "lock_screen_quick_apps"
         private const val KEY_LOCK_SCREEN_QUICK_LAUNCH = "lock_screen_quick_launch"
@@ -1719,6 +1816,7 @@ class KioskPreferences(context: Context) {
         private const val KEY_SHOW_BROWSER_ON_HOME = "show_browser_on_home"
         private const val KEY_BLOCK_UNSUPPORTED_BROWSERS = "block_unsupported_browsers"
         private const val KEY_BLOCK_ALL_IN_APP_BROWSERS = "block_all_in_app_browsers"
+        private const val KEY_IN_APP_BROWSER_WHITELIST = "in_app_browser_whitelist"
         private const val KEY_BLOCK_PASSWORD_CLIPBOARD = "block_password_clipboard"
         private const val KEY_BLOCK_SHORT_FEEDS = "block_short_form_feeds"
         private const val KEY_PANIC_LOCK_UNTIL = "panic_lock_until_ms"

@@ -5,8 +5,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Bundle
 import android.os.Handler
@@ -14,11 +16,14 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
+import android.view.GestureDetector
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +45,7 @@ import com.kiosk.launcher.admin.AppearancePolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.admin.HoldToRemovePolicy
+import com.kiosk.launcher.admin.LockScreenIdlePolicy
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskPreferences
@@ -48,6 +54,7 @@ import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.service.ScreenLockService
 import com.kiosk.launcher.update.UpdateManager
 import com.kiosk.launcher.update.UpdateManifest
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -79,13 +86,24 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     private lateinit var clock: TextView
     private lateinit var dateLabel: TextView
+    private lateinit var clearRamButton: ImageButton
+    private lateinit var homeWallpaperImage: ImageView
+    private lateinit var homeWallpaperScrim: View
     private lateinit var themeToggleButton: MaterialButton
     private lateinit var localeToggleButton: MaterialButton
     private lateinit var quickControlsButton: MaterialButton
     private var activeQuickControlsSheet: QuickControlsSheet? = null
+    private var ramCleanInFlight = false
+    private var lastInteractionElapsedMs = 0L
     private val bluetoothPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) {
             activeQuickControlsSheet?.refreshState()
+        }
+    private val wallpaperPickerLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            if (uri != null) {
+                saveCustomWallpaper(uri)
+            }
         }
     private lateinit var batteryLabel: TextView
     private lateinit var panicBanner: TextView
@@ -159,6 +177,10 @@ class KioskLauncherActivity : AppCompatActivity() {
 
         clock = findViewById<TextView>(R.id.clock).apply { applyMonoTypography(bold = true) }
         dateLabel = findViewById(R.id.dateLabel)
+        clearRamButton = findViewById(R.id.clearRamButton)
+        homeWallpaperImage = findViewById(R.id.homeWallpaperImage)
+        homeWallpaperScrim = findViewById(R.id.homeWallpaperScrim)
+        clearRamButton.setOnClickListener { runClearRam() }
         themeToggleButton = findViewById(R.id.themeToggleButton)
         localeToggleButton = findViewById(R.id.localeToggleButton)
         quickControlsButton = findViewById(R.id.quickControlsButton)
@@ -207,9 +229,23 @@ class KioskLauncherActivity : AppCompatActivity() {
         grid.adapter = adapter
         grid.addItemDecoration(GridSpacing(this))
 
+        val doubleTapDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                ScreenLockHelper.lockNow(this@KioskLauncherActivity, prefs, policy)
+                return true
+            }
+        })
+        findViewById<View>(R.id.launcherContent).setOnTouchListener { _, event ->
+            doubleTapDetector.onTouchEvent(event)
+            false
+        }
+
         val maxHoldDriftPx = HoldToRemovePolicy.MAX_DRAG_DRIFT_DP * resources.displayMetrics.density
         grid.addOnItemTouchListener(object : RecyclerView.OnItemTouchListener {
             override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                if (rv.findChildViewUnder(e.x, e.y) == null) {
+                    doubleTapDetector.onTouchEvent(e)
+                }
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         cancelHoldToRemove()
@@ -598,7 +634,47 @@ class KioskLauncherActivity : AppCompatActivity() {
         // The window must close on its own even if the admin never returns to Home, so a
         // "5 minute" unlock cannot silently stay open for the rest of the session.
         scheduleUnlockExpiry()
+        lastInteractionElapsedMs = SystemClock.elapsedRealtime()
+        scheduleIdleLockCheck()
         checkForUpdate()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        lastInteractionElapsedMs = SystemClock.elapsedRealtime()
+    }
+
+    private val idleLockTick = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            val shouldLock = LockScreenIdlePolicy.shouldAutoLock(
+                lockScreenEnabled = prefs.customLockScreenEnabled,
+                timeoutSeconds = prefs.lockIdleTimeoutSeconds,
+                lastInteractionElapsedMs = lastInteractionElapsedMs,
+                nowElapsedMs = SystemClock.elapsedRealtime()
+            )
+            if (shouldLock &&
+                !prefs.isAdminTemporarilyUnlocked() &&
+                !prefs.isInstallingUpdate() &&
+                prefs.isKioskActiveNow() &&
+                policy.isDefaultLauncher &&
+                !KioskLockScreenActivity.isShowing
+            ) {
+                LockScreenController.onScreenOff(this@KioskLauncherActivity)
+                LockScreenController.onKioskVisible(this@KioskLauncherActivity)
+                return
+            }
+            if (prefs.customLockScreenEnabled && prefs.lockIdleTimeoutSeconds > 0) {
+                handler.postDelayed(this, 5_000L)
+            }
+        }
+    }
+
+    private fun scheduleIdleLockCheck() {
+        handler.removeCallbacks(idleLockTick)
+        if (prefs.customLockScreenEnabled && prefs.lockIdleTimeoutSeconds > 0) {
+            handler.postDelayed(idleLockTick, 5_000L)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -642,6 +718,7 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        handler.removeCallbacks(idleLockTick)
         cancelHoldToRemove()
         activeFolderHoldCancel?.invoke()
     }
@@ -684,10 +761,114 @@ class KioskLauncherActivity : AppCompatActivity() {
             },
             onDismissed = {
                 activeQuickControlsSheet = null
+            },
+            onClearRam = {
+                runClearRam()
+            },
+            onLockScreenNow = {
+                ScreenLockHelper.lockNow(this, prefs, policy)
+            },
+            onPickWallpaper = {
+                runCatching { wallpaperPickerLauncher.launch(arrayOf("image/*")) }.onFailure {
+                    toast(getString(R.string.wallpaper_pick_failed))
+                }
+            },
+            onClearWallpaper = {
+                clearCustomWallpaper()
             }
         )
         activeQuickControlsSheet = sheet
         sheet.show()
+    }
+
+    private fun runClearRam() {
+        if (ramCleanInFlight) return
+        ramCleanInFlight = true
+        if (!isReducedMotionEnabled()) {
+            clearRamButton.animate().rotationBy(360f).setDuration(420L).start()
+        }
+        Thread {
+            val summary = RamCleaner.cleanBackgroundApps(applicationContext)
+            runOnUiThread {
+                ramCleanInFlight = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val freedMb = (summary.freedBytes / (1024L * 1024L)).toInt()
+                val message = if (freedMb > 0 || summary.clearedApps > 0) {
+                    getString(R.string.clear_ram_result_fmt, summary.clearedApps, freedMb)
+                } else {
+                    getString(R.string.clear_ram_already_clean)
+                }
+                toast(message)
+                activeQuickControlsSheet?.refreshState()
+            }
+        }.start()
+    }
+
+    private fun saveCustomWallpaper(uri: Uri) {
+        Thread {
+            val savedPath = runCatching {
+                val dest = File(filesDir, "home_wallpaper.jpg")
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, bounds)
+                }
+                val maxDim = maxOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+                    .coerceAtLeast(1080)
+                var sample = 1
+                while (bounds.outWidth / sample > maxDim * 2 || bounds.outHeight / sample > maxDim * 2) {
+                    sample *= 2
+                }
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                val bitmap = contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, opts)
+                } ?: return@runCatching ""
+                dest.outputStream().use { out ->
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out)
+                }
+                bitmap.recycle()
+                dest.absolutePath
+            }.getOrDefault("")
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (savedPath.isBlank()) {
+                    toast(getString(R.string.wallpaper_pick_failed))
+                    return@runOnUiThread
+                }
+                prefs.homeWallpaperPath = savedPath
+                renderHomeWallpaper()
+                activeQuickControlsSheet?.refreshState()
+                toast(getString(R.string.wallpaper_saved))
+            }
+        }.start()
+    }
+
+    private fun clearCustomWallpaper() {
+        val current = prefs.homeWallpaperPath
+        if (current.isNotBlank()) {
+            runCatching { File(current).delete() }
+        }
+        prefs.homeWallpaperPath = ""
+        renderHomeWallpaper()
+        toast(getString(R.string.wallpaper_cleared))
+    }
+
+    private fun renderHomeWallpaper() {
+        val path = prefs.homeWallpaperPath
+        val file = if (path.isNotBlank()) File(path) else null
+        if (file != null && file.exists()) {
+            val bitmap = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+            if (bitmap != null) {
+                homeWallpaperImage.setImageBitmap(bitmap)
+                homeWallpaperImage.visibility = View.VISIBLE
+                val isDark = AppearanceController.palette(this, prefs).isDark
+                homeWallpaperScrim.setBackgroundColor(if (isDark) 0x80000000.toInt() else 0xB3FFFFFF.toInt())
+                homeWallpaperScrim.visibility = View.VISIBLE
+                return
+            }
+        }
+        homeWallpaperImage.setImageDrawable(null)
+        homeWallpaperImage.visibility = View.GONE
+        homeWallpaperScrim.visibility = View.GONE
     }
 
     // -------------------------------------------------------------------- render
@@ -702,6 +883,9 @@ class KioskLauncherActivity : AppCompatActivity() {
         renderApps()
         renderUpdateBanner()
         AppearanceController.applyGlobalTheme(this, prefs, findViewById(R.id.root))
+        renderHomeWallpaper()
+        val p = AppearanceController.palette(this, prefs)
+        clearRamButton.imageTintList = android.content.res.ColorStateList.valueOf(p.secondaryText)
         activeQuickControlsSheet?.refreshState()
     }
 
@@ -1352,9 +1536,9 @@ class KioskLauncherActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         syncSystemBars()
 
-        val root = findViewById<View>(R.id.root)
+        val content = findViewById<View>(R.id.launcherContent)
         val base = dp(20)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )

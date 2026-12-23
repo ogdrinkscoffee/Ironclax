@@ -1,19 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
-    android:orientation="vertical"
-    android:padding="20dp">
+    android:background="@color/bg">
+
+    <ImageView
+        android:id="@+id/homeWallpaperImage"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/homeWallpaperScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/launcherContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:padding="20dp">
 
     <!-- Status strip -->
     <LinearLayout
@@ -36,6 +49,18 @@
             android:layout_width="0dp"
             android:layout_height="1dp"
             android:layout_weight="1" />
+
+        <ImageButton
+            android:id="@+id/clearRamButton"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/clear_ram_button_desc"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_clear_ram"
+            app:tint="@color/text_secondary" />
 
         <TextView
             android:id="@+id/batteryLabel"
@@ -610,4 +635,4 @@
             android:textColor="@color/white" />
     </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+</FrameLayout>

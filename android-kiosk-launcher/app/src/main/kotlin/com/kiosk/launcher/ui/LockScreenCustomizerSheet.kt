@@ -1,19 +1,24 @@
 package com.kiosk.launcher.ui
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -24,6 +29,8 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.kiosk.launcher.R
+import com.kiosk.launcher.admin.LockCooldownPolicy
+import com.kiosk.launcher.admin.LockScreenIdlePolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig
@@ -47,10 +54,16 @@ import java.util.Locale
 class LockScreenCustomizerSheet(
     private val context: Context,
     private val prefs: KioskPreferences,
-    private val onChanged: () -> Unit
+    private val onChanged: () -> Unit,
+    private val onPickExternalWidget: ((slotIndex: Int, provider: ComponentName) -> Unit)? = null
 ) {
 
     private var syncing = false
+    private var widgetsRefresher: (() -> Unit)? = null
+
+    fun refreshWidgets() {
+        widgetsRefresher?.invoke()
+    }
 
     fun show() {
         val dialog = BottomSheetDialog(context)
@@ -145,6 +158,10 @@ class LockScreenCustomizerSheet(
         val widgetsContainer = root.findViewById<LinearLayout>(R.id.custWidgetsContainer)
         val unlockModeGroup = root.findViewById<MaterialButtonToggleGroup>(R.id.custUnlockModeGroup)
         val setUnlockPassButton = root.findViewById<MaterialButton>(R.id.custSetUnlockPassButton)
+        val idleTimeoutRow = root.findViewById<View>(R.id.custIdleTimeoutRow)
+        val idleTimeoutValue = root.findViewById<TextView>(R.id.custIdleTimeoutValue)
+        val cooldownRow = root.findViewById<View>(R.id.custCooldownRow)
+        val cooldownValue = root.findViewById<TextView>(R.id.custCooldownValue)
         val showCustomizeSwitch = root.findViewById<SwitchMaterial>(R.id.custShowCustomizeSwitch)
         val doneButton = root.findViewById<MaterialButton>(R.id.custDoneButton)
 
@@ -185,15 +202,19 @@ class LockScreenCustomizerSheet(
                 setStroke(context.dp(1), withAlpha(accent.colorArgb, 0x66))
             }
 
-            val secStr = if (showSec) SimpleDateFormat(":ss", Locale.getDefault()).format(now) else ""
-            val timePattern = if (use24) "HH:mm" else "h:mm a"
-            val formattedTime = SimpleDateFormat(timePattern, Locale.getDefault()).format(now) + secStr
+            val timePattern = when {
+                use24 && showSec -> "HH:mm:ss"
+                use24 -> "HH:mm"
+                showSec -> "hh:mm:ss"
+                else -> "hh:mm"
+            }
+            val formattedTime = SimpleDateFormat(timePattern, Locale.getDefault()).format(now)
 
             if (clockStyle == LockClockStyle.STACKED) {
                 previewClock.visibility = View.GONE
                 previewClockStacked.visibility = View.VISIBLE
                 previewClockHours.text = SimpleDateFormat(if (use24) "HH" else "hh", Locale.getDefault()).format(now)
-                previewClockMinutes.text = SimpleDateFormat("mm", Locale.getDefault()).format(now)
+                previewClockMinutes.text = SimpleDateFormat(if (showSec) "mm:ss" else "mm", Locale.getDefault()).format(now)
                 UiTypography.applyClockStyle(previewClockHours, LockClockStyle.STACKED)
                 UiTypography.applyClockStyle(previewClockMinutes, LockClockStyle.STACKED)
                 previewClockMinutes.setTextColor(accent.colorArgb)
@@ -204,10 +225,10 @@ class LockScreenCustomizerSheet(
                 UiTypography.applyClockStyle(previewClock, clockStyle)
                 previewClock.text = if (clockStyle == LockClockStyle.TECH_MONO) "[$formattedTime]" else formattedTime
                 previewClock.textSize = when (clockStyle) {
-                    LockClockStyle.COMPACT -> 34f
-                    LockClockStyle.BOLD -> 46f
-                    LockClockStyle.RETRO -> 40f
-                    else -> 44f
+                    LockClockStyle.COMPACT -> if (showSec) 28f else 34f
+                    LockClockStyle.BOLD -> if (showSec) 34f else 46f
+                    LockClockStyle.RETRO -> if (showSec) 30f else 40f
+                    else -> if (showSec) 32f else 44f
                 }
                 previewClock.setTextColor(if (clockStyle == LockClockStyle.RETRO) accent.colorArgb else Color.WHITE)
                 previewSurface.gravity =
@@ -370,8 +391,77 @@ class LockScreenCustomizerSheet(
                     onChanged()
                 }
 
+                val externalSlotIndex = when (slot.type) {
+                    LockWidgetType.THIRD_PARTY_1 -> 0
+                    LockWidgetType.THIRD_PARTY_2 -> 1
+                    else -> -1
+                }
+                val externalSection = row.findViewById<View>(R.id.custExternalWidgetSection)
+                if (externalSlotIndex >= 0) {
+                    externalSection.visibility = View.VISIBLE
+                    val extName = row.findViewById<TextView>(R.id.custExternalWidgetName)
+                    val pickBtn = row.findViewById<MaterialButton>(R.id.custExternalWidgetPickBtn)
+                    val removeBtn = row.findViewById<MaterialButton>(R.id.custExternalWidgetRemoveBtn)
+                    val reqUnlockSwitch = row.findViewById<SwitchMaterial>(R.id.custExternalRequireUnlockSwitch)
+                    val reqUnlockRow = row.findViewById<View>(R.id.custExternalRequireUnlockRow)
+
+                    val widgetId = prefs.externalWidgetId(externalSlotIndex)
+                    val providerRaw = prefs.externalWidgetProvider(externalSlotIndex)
+                    val hasWidget = widgetId >= 0 && providerRaw.isNotBlank()
+                    extName.text = if (hasWidget) {
+                        val info = runCatching {
+                            ExternalWidgetHostController.manager(context).getAppWidgetInfo(widgetId)
+                        }.getOrNull()
+                        if (info != null) {
+                            "${ExternalWidgetHostController.providerLabel(context, info)} (${ExternalWidgetHostController.appLabel(context, info)})"
+                        } else {
+                            providerRaw.substringAfterLast('/')
+                        }
+                    } else {
+                        context.getString(R.string.lock_ext_widget_none_selected)
+                    }
+                    pickBtn.setText(if (hasWidget) R.string.lock_ext_widget_change else R.string.lock_ext_widget_pick)
+                    removeBtn.visibility = if (hasWidget) View.VISIBLE else View.GONE
+
+                    AppearanceController.applySwitchPalette(
+                        reqUnlockSwitch,
+                        AppearanceController.palette(context, prefs),
+                        forceDarkSurface = true
+                    )
+                    reqUnlockSwitch.isChecked = prefs.externalWidgetRequireUnlock(externalSlotIndex)
+                    reqUnlockRow.setOnClickListener { reqUnlockSwitch.toggle() }
+                    reqUnlockSwitch.setOnCheckedChangeListener { _, checked ->
+                        prefs.setExternalWidgetRequireUnlock(externalSlotIndex, checked)
+                        onChanged()
+                    }
+
+                    pickBtn.setOnClickListener {
+                        val callback = onPickExternalWidget
+                        if (callback == null) {
+                            Toast.makeText(context, R.string.lock_ext_widget_open_from_lock, Toast.LENGTH_LONG).show()
+                        } else {
+                            showExternalWidgetPickerDialog(externalSlotIndex, callback)
+                        }
+                    }
+                    removeBtn.setOnClickListener {
+                        ExternalWidgetHostController.deleteWidgetId(context, widgetId)
+                        prefs.clearExternalWidget(externalSlotIndex)
+                        val updated = LockScreenConfig.setSlotEnabled(prefs.lockWidgetSlots(), slot.type, false)
+                        prefs.setLockWidgetSlots(updated)
+                        renderWidgetsList()
+                        syncGlobalSizeBar()
+                        onChanged()
+                    }
+                } else {
+                    externalSection.visibility = View.GONE
+                }
+
                 widgetsContainer.addView(row)
             }
+        }
+        widgetsRefresher = {
+            renderWidgetsList()
+            syncGlobalSizeBar()
         }
 
         fun renderThemeSwatches() {
@@ -558,6 +648,10 @@ class LockScreenCustomizerSheet(
             )
             setUnlockPassButton.visibility =
                 if (LockUnlockPolicy.requiresCredential(unlockMode)) View.VISIBLE else View.GONE
+            idleTimeoutValue.text = formatIdleTimeout(prefs.lockIdleTimeoutSeconds)
+            idleTimeoutValue.setTextColor(accentColor())
+            cooldownValue.text = formatCooldown(prefs.lockCooldownSeconds)
+            cooldownValue.setTextColor(accentColor())
             showCustomizeSwitch.isChecked = prefs.lockShowCustomizeButton
             applyDarkSheetSwitchTints()
             refreshAllSegmentedStyles(
@@ -704,6 +798,20 @@ class LockScreenCustomizerSheet(
             }
         }
 
+        idleTimeoutRow.setOnClickListener {
+            val next = LockScreenIdlePolicy.nextPresetSeconds(prefs.lockIdleTimeoutSeconds)
+            prefs.lockIdleTimeoutSeconds = next
+            idleTimeoutValue.text = formatIdleTimeout(next)
+            onChanged()
+        }
+
+        cooldownRow.setOnClickListener {
+            val next = LockCooldownPolicy.nextPresetSeconds(prefs.lockCooldownSeconds)
+            prefs.lockCooldownSeconds = next
+            cooldownValue.text = formatCooldown(next)
+            onChanged()
+        }
+
         root.findViewById<View>(R.id.custShowCustomizeRow).setOnClickListener {
             showCustomizeSwitch.toggle()
         }
@@ -722,6 +830,8 @@ class LockScreenCustomizerSheet(
             prefs.lockClock24Hour = true
             prefs.lockShowSeconds = false
             prefs.lockShowCustomizeButton = true
+            prefs.lockIdleTimeoutSeconds = LockScreenIdlePolicy.TIMEOUT_OFF
+            prefs.lockCooldownSeconds = LockCooldownPolicy.DEFAULT_COOLDOWN_SECONDS
             prefs.setLockWidgetSlots(LockScreenConfig.defaultSlots())
             syncAllControls()
             onChanged()
@@ -731,8 +841,122 @@ class LockScreenCustomizerSheet(
             dialog.dismiss()
         }
 
+        dialog.setOnDismissListener {
+            widgetsRefresher = null
+        }
+
         AppearanceController.applyButtonStyle(root, prefs.buttonStyle)
         dialog.show()
+    }
+
+    private fun formatIdleTimeout(seconds: Int): String = when (seconds) {
+        0 -> context.getString(R.string.lock_timeout_off)
+        30 -> context.getString(R.string.lock_timeout_30s)
+        60 -> context.getString(R.string.lock_timeout_1m)
+        120 -> context.getString(R.string.lock_timeout_2m)
+        300 -> context.getString(R.string.lock_timeout_5m)
+        900 -> context.getString(R.string.lock_timeout_15m)
+        else -> "${seconds}s"
+    }
+
+    private fun formatCooldown(seconds: Int): String = when (seconds) {
+        LockCooldownPolicy.COOLDOWN_OFF -> context.getString(R.string.lock_cooldown_off)
+        LockCooldownPolicy.COOLDOWN_ESCALATING -> context.getString(R.string.lock_cooldown_escalating)
+        else -> "${seconds}s"
+    }
+
+    private fun showExternalWidgetPickerDialog(
+        slotIndex: Int,
+        onSelected: (slotIndex: Int, provider: ComponentName) -> Unit
+    ) {
+        val providers = ExternalWidgetHostController.installedProviders(context)
+        if (providers.isEmpty()) {
+            Toast.makeText(context, R.string.lock_ext_widget_none_installed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val items = providers.map { info ->
+            val label = ExternalWidgetHostController.providerLabel(context, info)
+            val app = ExternalWidgetHostController.appLabel(context, info)
+            Triple(info, label, app)
+        }
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(context.dp(16), context.dp(8), context.dp(16), context.dp(8))
+        }
+        val search = EditText(context).apply {
+            hint = context.getString(R.string.lock_ext_widget_search_hint)
+            maxLines = 1
+            isSingleLine = true
+        }
+        val listContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val scroll = android.widget.ScrollView(context).apply {
+            addView(listContainer)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                context.dp(320)
+            ).apply { topMargin = context.dp(8) }
+        }
+        container.addView(search)
+        container.addView(scroll)
+
+        val pickerDialog = AlertDialog.Builder(context)
+            .setTitle(context.getString(R.string.lock_ext_widget_picker_title_fmt, slotIndex + 1))
+            .setView(container)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+
+        fun populate(filter: String) {
+            listContainer.removeAllViews()
+            val q = filter.trim().lowercase(Locale.ROOT)
+            val filtered = if (q.isEmpty()) items else items.filter { (_, label, app) ->
+                label.lowercase(Locale.ROOT).contains(q) || app.lowercase(Locale.ROOT).contains(q)
+            }
+            if (filtered.isEmpty()) {
+                listContainer.addView(TextView(context).apply {
+                    setText(R.string.lock_ext_widget_no_matches)
+                    setPadding(context.dp(8), context.dp(16), context.dp(8), context.dp(16))
+                })
+                return
+            }
+            filtered.forEach { (info, label, app) ->
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(context.dp(10), context.dp(10), context.dp(10), context.dp(10))
+                    isClickable = true
+                    isFocusable = true
+                    val typed = android.util.TypedValue()
+                    context.theme.resolveAttribute(android.R.attr.selectableItemBackground, typed, true)
+                    setBackgroundResource(typed.resourceId)
+                }
+                row.addView(TextView(context).apply {
+                    text = label
+                    textSize = 14f
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                })
+                row.addView(TextView(context).apply {
+                    text = app
+                    textSize = 12f
+                    alpha = 0.72f
+                })
+                row.setOnClickListener {
+                    pickerDialog.dismiss()
+                    info.provider?.let { component -> onSelected(slotIndex, component) }
+                }
+                listContainer.addView(row)
+            }
+        }
+
+        populate("")
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                populate(s?.toString().orEmpty())
+            }
+        })
+        pickerDialog.show()
     }
 
     private fun refreshAllSegmentedStyles(
@@ -794,6 +1018,9 @@ class LockScreenCustomizerSheet(
             LockWidgetType.SHIELD -> R.drawable.ic_widget_shield
             LockWidgetType.NOTE -> R.drawable.ic_widget_note
             LockWidgetType.DETOX -> R.drawable.ic_widget_detox
+            LockWidgetType.ALARM_SCHEDULE -> R.drawable.ic_widget_alarm
+            LockWidgetType.MEDIA -> R.drawable.ic_widget_media
+            LockWidgetType.THIRD_PARTY_1, LockWidgetType.THIRD_PARTY_2 -> R.drawable.ic_widget_external
         }
 
         fun widgetTitleRes(type: LockWidgetType): Int = when (type) {
@@ -807,6 +1034,10 @@ class LockScreenCustomizerSheet(
             LockWidgetType.SHIELD -> R.string.lock_widget_shield_title
             LockWidgetType.NOTE -> R.string.lock_widget_note_title
             LockWidgetType.DETOX -> R.string.lock_widget_detox_title
+            LockWidgetType.ALARM_SCHEDULE -> R.string.lock_widget_alarm_schedule_title
+            LockWidgetType.MEDIA -> R.string.lock_widget_media_title
+            LockWidgetType.THIRD_PARTY_1 -> R.string.lock_widget_ext_1_title
+            LockWidgetType.THIRD_PARTY_2 -> R.string.lock_widget_ext_2_title
         }
 
         fun widgetDescRes(type: LockWidgetType): Int = when (type) {
@@ -820,6 +1051,9 @@ class LockScreenCustomizerSheet(
             LockWidgetType.SHIELD -> R.string.lock_widget_shield_desc
             LockWidgetType.NOTE -> R.string.lock_widget_note_desc
             LockWidgetType.DETOX -> R.string.lock_widget_detox_desc
+            LockWidgetType.ALARM_SCHEDULE -> R.string.lock_widget_alarm_schedule_desc
+            LockWidgetType.MEDIA -> R.string.lock_widget_media_desc
+            LockWidgetType.THIRD_PARTY_1, LockWidgetType.THIRD_PARTY_2 -> R.string.lock_widget_ext_desc
         }
 
         fun themeLabelRes(theme: LockTheme): Int = when (theme) {

@@ -35,6 +35,14 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         prefs = KioskPreferences(this)
         policy = DevicePolicyHelper(this)
+        activeInstance = java.lang.ref.WeakReference(this)
+    }
+
+    override fun onDestroy() {
+        if (activeInstance?.get() === this) {
+            activeInstance = null
+        }
+        super.onDestroy()
     }
 
     private var cachedImePackages: Set<String> = emptySet()
@@ -90,30 +98,39 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             lastContentScanElapsedMs = nowElapsed
         }
 
+        val inAppWhitelist = if (store.blockAllInAppBrowsers) {
+            store.inAppBrowserWhitelist()
+        } else {
+            emptySet()
+        }
+        val isInAppWhitelisted = InAppBrowserPolicy.isWhitelistedPackage(packageName, inAppWhitelist)
+
         val scanResult = if (root != null) {
             scanTree(
                 root = root,
                 checkOAuth = store.essentialUtilityExemptions && !store.blockAllInAppBrowsers,
                 checkShortForm = store.blockShortFormFeeds,
-                checkInAppBrowser = store.blockAllInAppBrowsers,
+                checkInAppBrowser = store.blockAllInAppBrowsers && !isInAppWhitelisted,
                 matcher = ensureMatcher(store)
             )
         } else {
             TreeScanResult()
         }
 
-        // Strict mode: when "Disable all in-app browsing" is enabled, block all in-app browsers
-        // and embedded WebView screens (including Meta/WhatsApp) without OAuth exemptions.
+        // Strict mode: when "Disable all in-app browsing" is enabled, block in-app browsers
+        // and embedded WebView screens (including Meta/WhatsApp) except admin-whitelisted apps.
         if (InAppBrowserPolicy.shouldBlockWindow(
                 blockAllInAppBrowsers = store.blockAllInAppBrowsers,
                 packageName = packageName,
                 className = windowClassName,
-                ownPackage = this.packageName
+                ownPackage = this.packageName,
+                whitelistedPackages = inAppWhitelist
             ) || InAppBrowserPolicy.shouldBlockDetectedBrowserNode(
                 blockAllInAppBrowsers = store.blockAllInAppBrowsers,
                 packageName = packageName,
                 ownPackage = this.packageName,
-                detectedBrowserNode = scanResult.hasInAppBrowserNode
+                detectedBrowserNode = scanResult.hasInAppBrowserNode,
+                whitelistedPackages = inAppWhitelist
             )
         ) {
             performGlobalAction(GLOBAL_ACTION_HOME)
@@ -325,8 +342,17 @@ class KioskGuardAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
-    private companion object {
-        const val ANDROID_FRAMEWORK_PACKAGE = "android"
+    companion object {
+        @Volatile
+        private var activeInstance: java.lang.ref.WeakReference<KioskGuardAccessibilityService>? = null
+
+        fun requestLockScreen(): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+            val service = activeInstance?.get() ?: return false
+            return runCatching { service.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }.getOrDefault(false)
+        }
+
+        private const val ANDROID_FRAMEWORK_PACKAGE = "android"
         const val MAX_INSPECTED_NODES = 96
         const val CONTENT_SCAN_THROTTLE_MS = 400L
         const val OVERLAY_DEBOUNCE_MS = 1800L

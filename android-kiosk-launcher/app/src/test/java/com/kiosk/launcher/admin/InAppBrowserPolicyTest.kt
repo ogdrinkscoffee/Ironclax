@@ -237,4 +237,63 @@ class InAppBrowserPolicyTest {
             )
         )
     }
+
+    @Test
+    fun whitelistedAppsAreExemptFromWindowAndNodeBlocking() {
+        val whitelist = setOf("com.Slack", "org.example.banking")
+
+        assertTrue(InAppBrowserPolicy.isWhitelistedPackage("com.slack", whitelist))
+        assertTrue(InAppBrowserPolicy.isWhitelistedPackage("  ORG.EXAMPLE.BANKING  ", whitelist))
+        assertFalse(InAppBrowserPolicy.isWhitelistedPackage("com.instagram.android", whitelist))
+        assertFalse(InAppBrowserPolicy.isWhitelistedPackage("com.slack", emptySet()))
+
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.slack",
+                className = "slack.features.webview.WebViewActivity",
+                ownPackage = ownPkg,
+                whitelistedPackages = whitelist
+            )
+        )
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockWindow(
+                blockAllInAppBrowsers = true,
+                packageName = "com.instagram.android",
+                className = "com.facebook.browser.lite.BrowserLiteActivity",
+                ownPackage = ownPkg,
+                whitelistedPackages = whitelist
+            )
+        )
+        assertFalse(
+            InAppBrowserPolicy.shouldBlockDetectedBrowserNode(
+                blockAllInAppBrowsers = true,
+                packageName = "org.example.banking",
+                ownPackage = ownPkg,
+                detectedBrowserNode = true,
+                whitelistedPackages = whitelist
+            )
+        )
+        assertTrue(
+            InAppBrowserPolicy.shouldBlockDetectedBrowserNode(
+                blockAllInAppBrowsers = true,
+                packageName = "com.whatsapp",
+                ownPackage = ownPkg,
+                detectedBrowserNode = true,
+                whitelistedPackages = whitelist
+            )
+        )
+    }
+
+    @Test
+    fun normalizeWhitelistDeduplicatesCaseInsensitivelyAndCapsSize() {
+        val raw = mutableListOf("  com.Slack ", "com.slack", "", "   ", "org.wikipedia")
+        for (i in 1..80) raw.add("com.example.app$i")
+
+        val normalized = InAppBrowserPolicy.normalizeWhitelist(raw)
+        assertTrue(normalized.size == InAppBrowserPolicy.MAX_WHITELIST_PACKAGES)
+        assertTrue("com.Slack" in normalized)
+        assertFalse("com.slack" in normalized)
+        assertTrue("org.wikipedia" in normalized)
+    }
 }

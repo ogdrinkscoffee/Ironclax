@@ -37,7 +37,8 @@ class LockQuickAppAdapter(
         val entry = items[position]
         holder.itemView.background = cardBackgroundProvider()
         holder.icon.setImageDrawable(iconProvider(entry))
-        holder.label.text = entry.label
+        holder.label.visibility = View.GONE
+        holder.itemView.contentDescription = entry.label
         holder.lockBadge.visibility = if (isProtected(entry.packageName)) View.VISIBLE else View.GONE
         holder.itemView.setOnClickListener { onClick(entry) }
     }

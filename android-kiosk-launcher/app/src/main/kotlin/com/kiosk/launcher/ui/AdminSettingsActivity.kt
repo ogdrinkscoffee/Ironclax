@@ -55,6 +55,7 @@ import com.kiosk.launcher.admin.AppearancePolicy
 import com.kiosk.launcher.admin.CooldownEngine
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
+import com.kiosk.launcher.admin.InAppBrowserPolicy
 import com.kiosk.launcher.admin.KioskAppDataResetter
 import com.kiosk.launcher.admin.KioskConfigBackup
 import com.kiosk.launcher.admin.KioskDeviceAdminReceiver
@@ -2785,6 +2786,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 applyBrowserState(enabled)
             }
         }
+        addInAppBrowserWhitelistRow(browserTogglesContainer)
         addToggle(
             browserTogglesContainer,
             getString(R.string.lock_short_feeds),
@@ -2805,6 +2807,279 @@ class AdminSettingsActivity : AppCompatActivity() {
                 applyLocks()
             }
         }
+    }
+
+    private fun addInAppBrowserWhitelistRow(target: LinearLayout) {
+        val outValue = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+
+        val count = prefs.inAppBrowserWhitelist().size
+        val subtitleText = when (count) {
+            0 -> getString(R.string.in_app_browser_whitelist_desc_zero)
+            1 -> getString(R.string.in_app_browser_whitelist_desc_one)
+            else -> getString(R.string.in_app_browser_whitelist_desc_many, count)
+        }
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(dp(12), dp(8), dp(4), dp(10))
+            if (outValue.resourceId != 0) {
+                setBackgroundResource(outValue.resourceId)
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openInAppBrowserWhitelistPicker() }
+        }
+
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setPaddingRelative(0, 0, dp(10), 0)
+        }
+        column.addView(TextView(this).apply {
+            text = getString(R.string.in_app_browser_whitelist_title)
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setTextColor(colorOf(R.color.text_primary))
+            textSize = 13.5f
+        })
+        column.addView(TextView(this).apply {
+            text = subtitleText
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setTextColor(colorOf(R.color.text_secondary))
+            textSize = 11.5f
+            setLineSpacing(dp(2).toFloat(), 1f)
+        })
+
+        val palette = AppearanceController.palette(this, prefs)
+        val manageButton = MaterialButton(
+            this,
+            null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = getString(R.string.in_app_browser_whitelist_manage_btn, count)
+            textSize = 11.5f
+            isAllCaps = false
+            setTextColor(palette.uiAccent)
+            strokeColor = ColorStateList.valueOf(palette.uiAccent)
+            setOnClickListener { openInAppBrowserWhitelistPicker() }
+        }
+
+        row.addView(column)
+        row.addView(manageButton)
+        target.addView(row)
+    }
+
+    private fun openInAppBrowserWhitelistPicker() {
+        if (loadedApps.isNotEmpty()) {
+            showInAppBrowserWhitelistDialog(loadedApps)
+            return
+        }
+        appRepo.launchableAsync { installed ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                loadedApps = installed
+                showInAppBrowserWhitelistDialog(installed)
+            }
+        }
+    }
+
+    private fun showInAppBrowserWhitelistDialog(installed: List<AppEntry>) {
+        if (isFinishing || isDestroyed) return
+
+        val currentWhitelist = prefs.inAppBrowserWhitelist()
+        val selected = LinkedHashSet<String>(currentWhitelist)
+        val installedByLower = installed.associateBy { it.packageName.trim().lowercase() }
+
+        // Keep any already-whitelisted package IDs visible even if not currently launchable
+        // (for example, synced from web console or non-launcher utility packages).
+        data class WhitelistCandidate(val packageName: String, val label: String, val entry: AppEntry?)
+        val allCandidates = ArrayList<WhitelistCandidate>(installed.size + currentWhitelist.size)
+        installed.forEach { app ->
+            allCandidates.add(WhitelistCandidate(app.packageName, app.label, app))
+        }
+        for (pkg in currentWhitelist) {
+            if (pkg.trim().lowercase() !in installedByLower) {
+                allCandidates.add(WhitelistCandidate(pkg, pkg, null))
+            }
+        }
+        allCandidates.sortWith(
+            compareByDescending<WhitelistCandidate> {
+                InAppBrowserPolicy.isWhitelistedPackage(it.packageName, selected)
+            }.thenBy { it.label.lowercase() }
+        )
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
+        }
+
+        container.addView(TextView(this).apply {
+            text = getString(R.string.in_app_browser_whitelist_dialog_desc)
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setTextColor(colorOf(R.color.text_secondary))
+            textSize = 12.5f
+            setLineSpacing(dp(2).toFloat(), 1f)
+        })
+
+        val searchInput = EditText(this).apply {
+            hint = getString(R.string.in_app_browser_whitelist_search_hint)
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(10)
+            }
+        }
+        container.addView(searchInput)
+
+        val countLabel = TextView(this).apply {
+            text = getString(
+                R.string.in_app_browser_whitelist_selected_fmt,
+                selected.size,
+                InAppBrowserPolicy.MAX_WHITELIST_PACKAGES
+            )
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setTextColor(colorOf(R.color.text_secondary))
+            textSize = 11.5f
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(6)
+                bottomMargin = dp(6)
+            }
+        }
+        container.addView(countLabel)
+
+        val listContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val emptyView = TextView(this).apply {
+            text = getString(R.string.in_app_browser_whitelist_empty)
+            gravity = Gravity.CENTER
+            setTextColor(colorOf(R.color.text_secondary))
+            textSize = 13f
+            setPadding(0, dp(24), 0, dp(24))
+            visibility = View.GONE
+        }
+
+        val scrollWrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(listContainer)
+            addView(emptyView)
+        }
+        val scroll = NestedScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(280)
+            )
+            addView(scrollWrapper)
+        }
+        container.addView(scroll)
+
+        fun updateCountLabel() {
+            countLabel.text = getString(
+                R.string.in_app_browser_whitelist_selected_fmt,
+                selected.size,
+                InAppBrowserPolicy.MAX_WHITELIST_PACKAGES
+            )
+        }
+
+        fun renderRows(query: String) {
+            val q = query.trim().lowercase()
+            val filtered = if (q.isEmpty()) {
+                allCandidates
+            } else {
+                allCandidates.filter {
+                    it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
+                }
+            }
+            listContainer.removeAllViews()
+            if (filtered.isEmpty()) {
+                emptyView.visibility = View.VISIBLE
+                return
+            }
+            emptyView.visibility = View.GONE
+            filtered.forEach { candidate ->
+                val row = layoutInflater.inflate(R.layout.item_folder_app_choice, listContainer, false)
+                val icon = row.findViewById<ImageView>(R.id.folderAppIcon)
+                val label = row.findViewById<TextView>(R.id.folderAppLabel)
+                val check = row.findViewById<MaterialCheckBox>(R.id.folderAppCheck)
+
+                val appEntry = candidate.entry
+                if (appEntry != null) {
+                    icon.setImageDrawable(AppIconRenderer.renderAppIcon(this, prefs, appEntry, dp(32)))
+                } else {
+                    icon.setImageResource(android.R.drawable.sym_def_app_icon)
+                }
+                label.text = if (candidate.label == candidate.packageName) {
+                    candidate.packageName
+                } else {
+                    "${candidate.label} (${candidate.packageName})"
+                }
+                check.setOnCheckedChangeListener(null)
+                check.isChecked = InAppBrowserPolicy.isWhitelistedPackage(candidate.packageName, selected)
+                check.setOnCheckedChangeListener { _, isChecked ->
+                    val pkgLower = candidate.packageName.trim().lowercase()
+                    if (isChecked) {
+                        if (!InAppBrowserPolicy.isWhitelistedPackage(candidate.packageName, selected)) {
+                            if (selected.size >= InAppBrowserPolicy.MAX_WHITELIST_PACKAGES) {
+                                check.isChecked = false
+                                toast(
+                                    getString(
+                                        R.string.in_app_browser_whitelist_max_toast,
+                                        InAppBrowserPolicy.MAX_WHITELIST_PACKAGES
+                                    )
+                                )
+                                return@setOnCheckedChangeListener
+                            }
+                            selected.add(candidate.packageName.trim())
+                        }
+                    } else {
+                        selected.removeAll { it.trim().lowercase() == pkgLower }
+                    }
+                    updateCountLabel()
+                }
+                row.setOnClickListener { check.toggle() }
+                listContainer.addView(row)
+            }
+        }
+
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                renderRows(s?.toString().orEmpty())
+            }
+        })
+        renderRows("")
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.in_app_browser_whitelist_title)
+            .setView(container)
+            .setNeutralButton(R.string.in_app_browser_whitelist_clear, null)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save) { _, _ ->
+                prefs.setInAppBrowserWhitelist(selected)
+                val savedCount = prefs.inAppBrowserWhitelist().size
+                prefs.logPolicy(getString(R.string.log_in_app_browser_whitelist_saved_fmt, savedCount))
+                renderBrowserToggles()
+                renderPolicyLog()
+                toast(getString(R.string.in_app_browser_whitelist_saved_toast, savedCount))
+            }
+            .create()
+        dialog.setOnShowListener {
+            AppearanceController.applyToDialog(dialog, prefs)
+            dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+                selected.clear()
+                updateCountLabel()
+                renderRows(searchInput.text?.toString().orEmpty())
+            }
+        }
+        dialog.show()
     }
 
     // --------------------------------------------------------- strong restrictions

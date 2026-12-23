@@ -200,7 +200,7 @@ const BLOCKER_SHIELD_ROWS: {
   {
     key: 'blockAllInAppBrowsers',
     apiCall: 'KioskGuardAccessibilityService.blockAllInAppBrowsers(allApps=true)',
-    detail: 'Disables ALL CustomTabs, Trusted Web Activities, and embedded in-app WebViews across every external app (ignores whitelist).',
+    detail: 'Disables CustomTabs, Trusted Web Activities, and embedded in-app WebViews across external apps except apps on the In-App Browser Whitelist.',
   },
   {
     key: 'blockUnsupportedBrowsers',

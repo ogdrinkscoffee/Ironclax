@@ -164,7 +164,11 @@ object LockScreenConfig {
         GOALS("goals", LockWidgetSize.MEDIUM),
         SCHEDULE("schedule", LockWidgetSize.SMALL),
         SHIELD("shield", LockWidgetSize.SMALL),
-        DETOX("detox", LockWidgetSize.SMALL);
+        DETOX("detox", LockWidgetSize.SMALL),
+        ALARM_SCHEDULE("alarm_schedule", LockWidgetSize.SMALL),
+        MEDIA("media", LockWidgetSize.MEDIUM),
+        THIRD_PARTY_1("third_party_1", LockWidgetSize.MEDIUM),
+        THIRD_PARTY_2("third_party_2", LockWidgetSize.MEDIUM);
 
         companion object {
             fun fromId(id: String?): LockWidgetType? =
@@ -192,7 +196,11 @@ object LockScreenConfig {
         LockWidgetSlot(LockWidgetType.GOALS, enabled = false, size = LockWidgetSize.MEDIUM),
         LockWidgetSlot(LockWidgetType.SCHEDULE, enabled = false, size = LockWidgetSize.SMALL),
         LockWidgetSlot(LockWidgetType.SHIELD, enabled = false, size = LockWidgetSize.SMALL),
-        LockWidgetSlot(LockWidgetType.DETOX, enabled = false, size = LockWidgetSize.SMALL)
+        LockWidgetSlot(LockWidgetType.DETOX, enabled = false, size = LockWidgetSize.SMALL),
+        LockWidgetSlot(LockWidgetType.ALARM_SCHEDULE, enabled = false, size = LockWidgetSize.SMALL),
+        LockWidgetSlot(LockWidgetType.MEDIA, enabled = false, size = LockWidgetSize.MEDIUM),
+        LockWidgetSlot(LockWidgetType.THIRD_PARTY_1, enabled = false, size = LockWidgetSize.MEDIUM),
+        LockWidgetSlot(LockWidgetType.THIRD_PARTY_2, enabled = false, size = LockWidgetSize.MEDIUM)
     )
 
     fun encodeSlots(slots: List<LockWidgetSlot>): String =

@@ -1,0 +1,86 @@
+package com.kiosk.launcher.service
+
+import android.content.ComponentName
+import android.content.Context
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationManagerCompat
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * Minimal opt-in listener powering two lock screen features:
+ * 1. Active notification **count only** (never reads, stores, or displays notification text/senders).
+ * 2. Component token required by [android.media.session.MediaSessionManager] for playback controls.
+ */
+class LockScreenNotificationService : NotificationListenerService() {
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        recomputeCount()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        recomputeCount()
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        recomputeCount()
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        activeCount.set(0)
+        notifyListeners()
+    }
+
+    private fun recomputeCount() {
+        val count = runCatching {
+            activeNotifications?.count { sbn ->
+                sbn != null && sbn.isClearable && sbn.packageName != packageName
+            } ?: 0
+        }.getOrDefault(0)
+        activeCount.set(count.coerceAtLeast(0))
+        notifyListeners()
+    }
+
+    companion object {
+        private val activeCount = AtomicInteger(0)
+        private val countListeners = CopyOnWriteArraySet<(Int) -> Unit>()
+
+        fun currentCount(): Int = activeCount.get()
+
+        fun addCountListener(listener: (Int) -> Unit) {
+            countListeners.add(listener)
+        }
+
+        fun removeCountListener(listener: (Int) -> Unit) {
+            countListeners.remove(listener)
+        }
+
+        private fun notifyListeners() {
+            val value = activeCount.get()
+            countListeners.forEach { listener -> runCatching { listener(value) } }
+        }
+
+        fun componentName(context: Context): ComponentName =
+            ComponentName(context, LockScreenNotificationService::class.java)
+
+        fun isAccessGranted(context: Context): Boolean {
+            val enabled = runCatching {
+                NotificationManagerCompat.getEnabledListenerPackages(context)
+                    .contains(context.packageName)
+            }.getOrDefault(false)
+            if (enabled) return true
+            val flat = runCatching {
+                Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+            }.getOrNull().orEmpty()
+            val target = componentName(context)
+            return flat.split(':').any { token ->
+                val parsed = ComponentName.unflattenFromString(token.trim())
+                parsed == target
+            }
+        }
+    }
+}

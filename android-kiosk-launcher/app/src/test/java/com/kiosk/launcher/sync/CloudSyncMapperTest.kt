@@ -56,6 +56,7 @@ class CloudSyncMapperTest {
         prefs.kioskMode = KioskPreferences.MODE_MULTI
         prefs.setAllowedPackages(setOf("org.wikipedia", "com.android.dialer"))
         prefs.setDomains(setOf("wikipedia.org"))
+        prefs.setInAppBrowserWhitelist(listOf("com.Slack", "org.example.bank"))
         prefs.privateDnsMode = KioskNetworkPolicy.DNS_MODE_CLOUDFLARE
 
         val payload = CloudSyncMapper.buildDevicePolicyPayload(
@@ -89,6 +90,7 @@ class CloudSyncMapperTest {
         @Suppress("UNCHECKED_CAST")
         val shields = payload["blockerShields"] as Map<String, Any?>
         assertEquals("cloudflare", shields["familyDnsMode"])
+        assertEquals(listOf("com.Slack", "org.example.bank"), shields["inAppBrowserWhitelist"])
     }
 
     @Test
@@ -148,7 +150,8 @@ class CloudSyncMapperTest {
             "blockerShields" to mapOf(
                 "familyDnsMode" to "cleanbrowsing",
                 "blockAllInAppBrowsers" to true,
-                "blockShortFormFeeds" to true
+                "blockShortFormFeeds" to true,
+                "inAppBrowserWhitelist" to listOf("com.example.reader", "com.Slack")
             )
         )
         assertTrue(CloudSyncMapper.applyRemoteDevicePolicyIfNewer(prefs, newerWeb, lastSyncedMs = 100L))
@@ -157,5 +160,6 @@ class CloudSyncMapperTest {
         assertEquals(setOf("khanacademy.org"), prefs.domains())
         assertEquals(KioskNetworkPolicy.DNS_MODE_CLEANBROWSING, prefs.privateDnsMode)
         assertTrue(prefs.blockAllInAppBrowsers)
+        assertEquals(setOf("com.example.reader", "com.Slack"), prefs.inAppBrowserWhitelist())
     }
 }

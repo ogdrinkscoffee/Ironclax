@@ -628,21 +628,25 @@ test('blockPasswordClipboard and blockAllInAppBrowsers default to false and enfo
   // Whitelisted com.Slack is allowed by default
   assert.equal(testInAppBrowserAccess(state, 'com.Slack').allowed, true);
 
-  // Enabling Disable ALL In-App Browsers blocks even whitelisted apps like com.Slack, while preserving Ironclax OS launcher
+  // Enabling Disable ALL In-App Browsers blocks non-whitelisted apps while exempting whitelisted apps and Ironclax OS launcher
   const enabledAllInApp = toggleBlockerShield(state, 'blockAllInAppBrowsers', true, '09:20:00');
   assert.equal(enabledAllInApp.ok, true);
   state = enabledAllInApp.nextState;
   assert.equal(state.blockerShields.blockAllInAppBrowsers, true);
 
-  const slackBlocked = testInAppBrowserAccess(state, 'com.Slack', '09:20:01');
-  assert.equal(slackBlocked.allowed, false);
-  assert.ok(slackBlocked.reason.includes('Disable All In-App Browsers is active'));
+  const slackAllowed = testInAppBrowserAccess(state, 'com.Slack', '09:20:01');
+  assert.equal(slackAllowed.allowed, true);
+  assert.ok(slackAllowed.reason.includes('Admin In-App Whitelist'));
 
-  const ownAllowed = testInAppBrowserAccess(state, 'com.slopstead.ironclax', '09:20:02');
+  const instaBlocked = testInAppBrowserAccess(state, 'com.instagram.android', '09:20:02');
+  assert.equal(instaBlocked.allowed, false);
+  assert.ok(instaBlocked.reason.includes('Disable All In-App Browsers is active'));
+
+  const ownAllowed = testInAppBrowserAccess(state, 'com.slopstead.ironclax', '09:20:03');
   assert.equal(ownAllowed.allowed, true);
 
   // Toggling blockPasswordClipboard updates hardwareLocks state cleanly
-  const clipboardBlocked = toggleHardwarePolicy(state, 'blockPasswordClipboard', true, '09:20:03');
+  const clipboardBlocked = toggleHardwarePolicy(state, 'blockPasswordClipboard', true, '09:20:04');
   assert.equal(clipboardBlocked.hardwareLocks.blockPasswordClipboard, true);
 });
 

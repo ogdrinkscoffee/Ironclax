@@ -3,6 +3,7 @@ package com.kiosk.launcher.sync
 import android.content.Context
 import android.os.Build
 import com.kiosk.launcher.admin.DevicePolicyHelper
+import com.kiosk.launcher.admin.InAppBrowserPolicy
 import com.kiosk.launcher.admin.KioskNetworkPolicy
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.selfimprovement.Goal
@@ -150,6 +151,10 @@ object CloudSyncMapper {
             .sorted()
             .take(100)
 
+        val inAppWhitelist = InAppBrowserPolicy.normalizeWhitelist(prefs.inAppBrowserWhitelist())
+            .sorted()
+            .take(InAppBrowserPolicy.MAX_WHITELIST_PACKAGES)
+
         val wifiSsids = prefs.trustedWifiSsids()
             .map { it.trim().take(64) }
             .filter { it.isNotEmpty() }
@@ -239,7 +244,7 @@ object CloudSyncMapper {
                 "disablePornOnBrowsers" to (prefs.isPrivateDnsEnabled || keywordsList.isNotEmpty()),
                 "blockInAppBrowsers" to prefs.blockAllInAppBrowsers,
                 "blockAllInAppBrowsers" to prefs.blockAllInAppBrowsers,
-                "inAppBrowserWhitelist" to emptyList<String>(),
+                "inAppBrowserWhitelist" to inAppWhitelist,
                 "blockUnsupportedBrowsers" to prefs.blockUnsupportedBrowsers,
                 "blockShortFormFeeds" to prefs.blockShortFormFeeds,
                 "familyDnsMode" to toCloudFamilyDnsMode(prefs.privateDnsMode),
@@ -445,6 +450,9 @@ object CloudSyncMapper {
                 ?.mapNotNull { (it as? String)?.trim()?.lowercase()?.takeIf { s -> s.isNotEmpty() } }
                 ?.toSet()
                 ?.let { prefs.setBlockedKeywords(it) }
+            (shields["inAppBrowserWhitelist"] as? List<*>)
+                ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                ?.let { prefs.setInAppBrowserWhitelist(it) }
         }
 
         (remote["vpnDnsEnabled"] as? Boolean)?.let { prefs.vpnDnsEnabled = it }

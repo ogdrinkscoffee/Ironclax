@@ -61,6 +61,8 @@ object KioskConfigBackup {
             put("lockShowSeconds", prefs.lockShowSeconds)
             put("lockShowCustomizeButton", prefs.lockShowCustomizeButton)
             put("lockUnlockMode", prefs.lockUnlockMode)
+            put("lockIdleTimeoutSeconds", prefs.lockIdleTimeoutSeconds)
+            put("lockCooldownSeconds", prefs.lockCooldownSeconds)
             put("lockScreenNote", prefs.lockScreenNote)
             put("lockWidgetSlots", LockScreenConfig.encodeSlots(prefs.lockWidgetSlots()))
             put("scheduleEnabled", prefs.scheduleEnabled)
@@ -68,6 +70,7 @@ object KioskConfigBackup {
             put("allowedPackages", JSONArray(prefs.allowedPackages().sorted()))
             put("domains", JSONArray(prefs.domains().sorted()))
             put("blockedKeywords", JSONArray(prefs.blockedKeywords().sorted()))
+            put("inAppBrowserWhitelist", JSONArray(prefs.inAppBrowserWhitelist().sorted()))
         }
         return root.toString(2)
     }
@@ -192,6 +195,18 @@ object KioskConfigBackup {
             prefs.lockUnlockMode = LockUnlockPolicy.normalizeMode(obj.optString("lockUnlockMode"))
             count++
         }
+        if (obj.has("lockIdleTimeoutSeconds")) {
+            prefs.lockIdleTimeoutSeconds = LockScreenIdlePolicy.normalizeTimeoutSeconds(
+                obj.optInt("lockIdleTimeoutSeconds", LockScreenIdlePolicy.TIMEOUT_OFF)
+            )
+            count++
+        }
+        if (obj.has("lockCooldownSeconds")) {
+            prefs.lockCooldownSeconds = LockCooldownPolicy.normalizeCooldownSeconds(
+                obj.optInt("lockCooldownSeconds", LockCooldownPolicy.DEFAULT_COOLDOWN_SECONDS)
+            )
+            count++
+        }
         if (obj.has("lockScreenNote")) {
             prefs.lockScreenNote = obj.optString("lockScreenNote")
             count++
@@ -219,6 +234,11 @@ object KioskConfigBackup {
         obj.optJSONArray("blockedKeywords")?.let { arr ->
             val next = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }.toSet()
             prefs.setBlockedKeywords(next)
+            count++
+        }
+        obj.optJSONArray("inAppBrowserWhitelist")?.let { arr ->
+            val next = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
+            prefs.setInAppBrowserWhitelist(next)
             count++
         }
         return ImportResult.Success(count)

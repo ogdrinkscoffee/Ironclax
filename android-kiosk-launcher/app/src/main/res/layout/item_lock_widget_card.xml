@@ -84,6 +84,56 @@
         android:textColor="#CBD5E1"
         android:textSize="12sp" />
 
+    <LinearLayout
+        android:id="@+id/widgetMediaControls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:layoutDirection="ltr"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/widgetMediaPrev"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_glass_pill"
+            android:contentDescription="@string/lock_media_prev"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_media_prev" />
+
+        <ImageButton
+            android:id="@+id/widgetMediaPlayPause"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_glass_pill"
+            android:contentDescription="@string/lock_media_play_pause"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_media_play" />
+
+        <ImageButton
+            android:id="@+id/widgetMediaNext"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_glass_pill"
+            android:contentDescription="@string/lock_media_next"
+            android:padding="10dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_media_next" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/widgetExternalContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:visibility="gone" />
+
     <Space
         android:id="@+id/widgetBottomSpacer"
         android:layout_width="match_parent"
