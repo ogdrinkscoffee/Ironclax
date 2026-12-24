@@ -62,6 +62,7 @@ import com.kiosk.launcher.admin.KioskDeviceAdminReceiver
 import com.kiosk.launcher.admin.KioskNetworkPolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.admin.PowerModeManager
+import com.kiosk.launcher.admin.ReleaseFrictionPolicy
 import com.kiosk.launcher.service.KioskDnsVpnService
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository

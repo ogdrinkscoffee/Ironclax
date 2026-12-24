@@ -401,7 +401,7 @@ object AppearanceController {
 
         root.findViewById<View>(R.id.adminBottomNav)?.setBackgroundColor(p.navBarBg)
         root.findViewById<View>(R.id.adminNavDivider)?.setBackgroundColor(p.divider)
-        root.findViewById<View>(R.id.siBottomBar)?.setBackgroundColor(p.navBarBg)
+        root.findViewById<View>(R.id.focusBottomNav)?.setBackgroundColor(p.navBarBg)
         root.findViewById<View>(R.id.diagnosticsBottomBar)?.setBackgroundColor(p.navBarBg)
         root.findViewById<View>(R.id.browserHeader)?.setBackgroundColor(p.windowBg)
 
@@ -412,10 +412,6 @@ object AppearanceController {
         root.findViewById<View>(R.id.previewSetupBanner)?.background = buildThemePillDrawable(activity, p, 14)
 
         root.findViewById<TextView>(R.id.streakValue)?.setTextColor(p.uiAccent)
-        root.findViewById<TextView>(R.id.usageLegendScreen)?.setTextColor(p.uiAccent)
-        root.findViewById<TextView>(R.id.usageLegendBlocks)?.setTextColor(
-            if (p.isDark) 0xFFF59E0B.toInt() else 0xFFD97706.toInt()
-        )
     }
 
     /**
@@ -570,8 +566,7 @@ object AppearanceController {
         R.id.releaseOwnerButton,
         R.id.securityOwnerActionButton,
         R.id.resetAppDataButton,
-        R.id.siResetStreak,
-        R.id.timerReset
+        R.id.siSlipReflectBtn
     )
 
     private val CUSTOM_STYLED_BUTTON_IDS = setOf(
@@ -610,12 +605,8 @@ object AppearanceController {
         R.id.domainsSave,
         R.id.scheduleSave,
         R.id.lockCustomizeSheetButton,
-        R.id.siMarkClean,
-        R.id.siThumbLogClean,
-        R.id.timerStart,
-        R.id.siThumbFocusToggle,
-        R.id.siLogVictory,
-        R.id.siWhySave,
+        R.id.siStartFocusBtn,
+        R.id.siUrgeVictoryBtn,
         R.id.dnsApplyButton,
         R.id.diagnosticsCopy,
         R.id.browserGoButton,
@@ -652,6 +643,8 @@ object AppearanceController {
         R.id.browserBackButton,
         R.id.browserForwardButton,
         R.id.browserReloadButton,
-        R.id.usagePermissionGrantButton
+        R.id.usagePermissionGrantButton,
+        R.id.siMarkCleanBtn,
+        R.id.siWhySaveBtn
     )
 }
