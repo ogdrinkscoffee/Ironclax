@@ -1,6 +1,6 @@
 {
   "locale": "ar",
-  "schemaVersion": "2.0.8",
+  "schemaVersion": "3.4.1",
   "applicationId": "com.slopstead.ironclax",
   "errorCodes": [
     {

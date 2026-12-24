@@ -178,7 +178,7 @@ writeGrainPng(path.join(fallbackDir, 'backdrop_light_grain.png'), 1080, 1080, 24
 // 3. Real localized EN/AR offline policy, recovery, schema & diagnostic reference packs.
 const recoveryEn = {
   locale: 'en',
-  schemaVersion: '2.0.8',
+  schemaVersion: '3.4.1',
   applicationId: 'com.slopstead.ironclax',
   deviceOwnerNote: 'adb shell dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver',
   errorCodes: [
@@ -201,7 +201,7 @@ const recoveryEn = {
 
 const recoveryAr = {
   locale: 'ar',
-  schemaVersion: '2.0.8',
+  schemaVersion: '3.4.1',
   applicationId: 'com.slopstead.ironclax',
   errorCodes: [
     { code: 'TRANSPORT_TIMEOUT', retryable: true, action: 'يتم تطبيق إعادة محاولة متصاعدة مع فاصل عشوائي بحد أقصى 6 محاولات.' },
@@ -249,7 +249,7 @@ const diagnosticRingSchema = {
 };
 
 const policyPresets = {
-  schemaVersion: '2.0.8',
+  schemaVersion: '3.4.1',
   defaultKioskEnabled: false,
   lockTaskPolicy: 'derived_from_admin_toggles_never_none',
   offlineGracePeriodDays: 14,
@@ -300,7 +300,7 @@ const entries = relativeAssets.map((relPath) => {
 
 const totalBytes = entries.reduce((sum, e) => sum + e.sizeBytes, 0);
 const manifest = {
-  schemaVersion: '2.0.8',
+  schemaVersion: '3.4.1',
   versionCode: 41,
   applicationId: 'com.slopstead.ironclax',
   generatedAt: '2026-12-24T00:00:00Z',

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "2.0.8",
+  "schemaVersion": "3.4.1",
   "defaultKioskEnabled": false,
   "lockTaskPolicy": "derived_from_admin_toggles_never_none",
   "offlineGracePeriodDays": 14,
