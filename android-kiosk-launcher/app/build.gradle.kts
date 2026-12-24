@@ -24,8 +24,8 @@ android {
         applicationId = "com.slopstead.ironclax"
         minSdk = 24
         targetSdk = 36
-        versionCode = 36
-        versionName = "1.0.0"
+        versionCode = 37
+        versionName = "1.0.1"
     }
 
     packaging {
