@@ -1131,7 +1131,7 @@ class QuickControlsSheet(
         prefs.isKioskActiveNow() && policy.isInLockTaskMode() && !prefs.isAdminTemporarilyUnlocked()
 
     private fun showLockTaskBlockedNotice() {
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+        val d = com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.qc_blocked_title)
             .setMessage(R.string.qc_err_lock_task_panel)
             .setNegativeButton(R.string.cancel, null)
@@ -1142,7 +1142,9 @@ class QuickControlsSheet(
                     activity.startActivity(Intent(activity, AdminSettingsActivity::class.java))
                 }
             }
-            .show()
+            .create()
+        d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+        d.show()
     }
 
     private fun isPackageAllowedInLockTask(pkg: String?): Boolean {

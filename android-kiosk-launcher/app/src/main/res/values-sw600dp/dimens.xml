@@ -5,8 +5,8 @@
     <dimen name="si_max_content_width">920dp</dimen>
     <dimen name="si_card_padding">22dp</dimen>
     <dimen name="admin_gutter">32dp</dimen>
-    <dimen name="admin_card_padding_h">20dp</dimen>
-    <dimen name="admin_card_padding_v">12dp</dimen>
+    <dimen name="admin_card_padding_h">22dp</dimen>
+    <dimen name="admin_card_padding_v">16dp</dimen>
     <dimen name="si_chart_height">230dp</dimen>
     <dimen name="si_stat_value_size">22sp</dimen>
     <dimen name="si_day_cell_height">52dp</dimen>

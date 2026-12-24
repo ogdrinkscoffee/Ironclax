@@ -263,9 +263,6 @@ object AppIconRenderer {
                 return BitmapDrawable(context.resources, cached)
             }
             val base = buildOverrideBitmap(context, palette, clean, sizePx)
-            if (isLocked) {
-                drawLockBadge(context, Canvas(base), sizePx)
-            }
             val bitmap = if (mono) applyGrayscale(base) else base
             cache.put(key, bitmap)
             return BitmapDrawable(context.resources, bitmap)
@@ -274,30 +271,19 @@ object AppIconRenderer {
             val baseDrawable = ContextCompat.getDrawable(context, R.drawable.ic_folder)
                 ?: return BitmapDrawable(context.resources, Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
             val baseBmp = drawableToBitmap(baseDrawable, sizePx)
-            if (isLocked) {
-                drawLockBadge(context, Canvas(baseBmp), sizePx)
-            }
             val finalBmp = if (mono) applyGrayscale(baseBmp) else baseBmp
             return BitmapDrawable(context.resources, finalBmp)
         }
         val palette = AppearanceController.palette(context, prefs)
-        val key = "folder|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|${itemCount.coerceAtMost(4)}|$sizePx|$isLocked"
+        val key = "folder|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|${itemCount.coerceAtMost(4)}|$sizePx"
         val cached = cache.get(key)
         if (cached != null) {
             return BitmapDrawable(context.resources, cached)
         }
-        val base = buildMinimalistFolderBitmap(context, palette, itemCount, sizePx, isLocked)
+        val base = buildMinimalistFolderBitmap(context, palette, itemCount, sizePx)
         val bitmap = if (mono) applyGrayscale(base) else base
         cache.put(key, bitmap)
         return BitmapDrawable(context.resources, bitmap)
-    }
-
-    private fun drawLockBadge(context: Context, canvas: Canvas, sizePx: Int) {
-        val lockDrawable = ContextCompat.getDrawable(context, R.drawable.ic_lock_badge)?.mutate() ?: return
-        val badgeSize = (sizePx * 0.32f).toInt()
-        val pad = context.dp(2)
-        lockDrawable.setBounds(sizePx - badgeSize - pad, pad, sizePx - pad, badgeSize + pad)
-        lockDrawable.draw(canvas)
     }
 
     private fun drawableToBitmap(source: Drawable, sizePx: Int): Bitmap {
@@ -382,9 +368,7 @@ object AppIconRenderer {
             vector.draw(canvas)
         }
 
-        if (isLocked) {
-            drawLockBadge(context, canvas, size)
-        } else if (itemCount > 0) {
+        if (itemCount > 0) {
             val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = palette.iconTileAccent
                 style = Paint.Style.FILL
@@ -427,27 +411,37 @@ object AppIconRenderer {
             IconStyleMode.MONOCHROME -> TileStyleColors(
                 bgColor = palette.iconTileBg,
                 glyphColor = palette.iconTileInk,
-                strokeColor = if (palette.isDark) 0xFF2D3A4E.toInt() else 0xFFCBD5E1.toInt(),
+                strokeColor = palette.cardStroke,
                 accentColor = resolvedAccent,
                 showAccentIndicator = false
             )
             IconStyleMode.ACCENT_SOLID -> {
-                val ink = LockScreenConfig.contrastingInkFor(resolvedAccent)
+                val isBrightWhiteInDark = palette.isDark &&
+                    LockScreenConfig.relativeLuminance(resolvedAccent) > 0.72
+                val tileBg = if (isBrightWhiteInDark) {
+                    AppThemePalette.blend(palette.surfaceAlt, resolvedAccent, 0.22f)
+                } else {
+                    resolvedAccent
+                }
+                val ink = LockScreenConfig.contrastingInkFor(tileBg)
                 TileStyleColors(
-                    bgColor = resolvedAccent,
+                    bgColor = tileBg,
                     glyphColor = ink,
-                    strokeColor = AppThemePalette.blend(resolvedAccent, ink, 0.25f),
+                    strokeColor = AppThemePalette.blend(tileBg, resolvedAccent, 0.45f),
                     accentColor = resolvedAccent,
                     showAccentIndicator = false
                 )
             }
-            IconStyleMode.INVERTED -> TileStyleColors(
-                bgColor = palette.iconTileInk,
-                glyphColor = palette.iconTileBg,
-                strokeColor = AppThemePalette.blend(palette.iconTileInk, resolvedAccent, 0.45f),
-                accentColor = resolvedAccent,
-                showAccentIndicator = true
-            )
+            IconStyleMode.INVERTED -> {
+                val tonalBg = AppThemePalette.blend(palette.surfaceAlt, resolvedAccent, if (palette.isDark) 0.16f else 0.10f)
+                TileStyleColors(
+                    bgColor = tonalBg,
+                    glyphColor = palette.iconTileInk,
+                    strokeColor = AppThemePalette.blend(palette.cardStroke, resolvedAccent, 0.55f),
+                    accentColor = resolvedAccent,
+                    showAccentIndicator = true
+                )
+            }
         }
     }
 
@@ -579,9 +573,7 @@ object AppIconRenderer {
             vector.draw(canvas)
         }
 
-        if (isLocked) {
-            drawLockBadge(context, canvas, size)
-        } else if (itemCount > 0) {
+        if (itemCount > 0) {
             val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = colors.accentColor
                 style = Paint.Style.FILL

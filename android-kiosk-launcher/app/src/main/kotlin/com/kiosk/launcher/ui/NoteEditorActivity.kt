@@ -18,6 +18,7 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiosk.launcher.R
+import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.selfimprovement.NoteHelpers
 import com.kiosk.launcher.selfimprovement.Notebooks
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
@@ -29,6 +30,7 @@ import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
  */
 class NoteEditorActivity : AppCompatActivity() {
 
+    private lateinit var prefs: KioskPreferences
     private lateinit var repo: SelfImprovementRepository
     private lateinit var notebookGroup: ChipGroup
     private lateinit var titleInput: EditText
@@ -45,6 +47,8 @@ class NoteEditorActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        prefs = KioskPreferences(this)
+        AppearanceController.applyGlobalTheme(this, prefs)
         setContentView(R.layout.activity_note_editor)
         val root = findViewById<View>(R.id.noteEditorRoot)
         applyEdgeToEdge(root, root)
@@ -91,7 +95,7 @@ class NoteEditorActivity : AppCompatActivity() {
         }
         deleteBtn.setOnClickListener {
             val id = noteId ?: return@setOnClickListener
-            MaterialAlertDialogBuilder(this)
+            val d = MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.note_delete_title)
                 .setMessage(R.string.note_delete_body)
                 .setNegativeButton(R.string.btn_cancel, null)
@@ -101,7 +105,9 @@ class NoteEditorActivity : AppCompatActivity() {
                     Toast.makeText(this, R.string.note_deleted_toast, Toast.LENGTH_SHORT).show()
                     finish()
                 }
-                .show()
+                .create()
+            d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+            d.show()
         }
         findViewById<View>(R.id.neSaveBtn).setOnClickListener {
             it.hapticConfirm()

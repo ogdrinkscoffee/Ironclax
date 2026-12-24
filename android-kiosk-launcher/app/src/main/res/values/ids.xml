@@ -6,4 +6,5 @@
     <item name="tag_equalizer_attached" type="id" />
     <item name="tag_equalizer_signature" type="id" />
     <item name="tag_theme_signature" type="id" />
+    <item name="tag_surface_role" type="id" />
 </resources>

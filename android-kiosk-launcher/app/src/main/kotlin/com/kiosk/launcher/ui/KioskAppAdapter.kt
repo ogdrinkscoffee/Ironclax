@@ -231,20 +231,33 @@ class KioskAppAdapter(
         onBindViewHolder(holder, position)
     }
 
+    private fun styleLockBadge(holder: AppViewHolder, p: AppThemePalette.ResolvedPalette) {
+        val ctx = holder.itemView.context
+        holder.lockBadge.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(p.cardBg)
+            setStroke(ctx.dp(1).coerceAtLeast(2), p.uiAccent)
+        }
+        holder.lockBadge.imageTintList = android.content.res.ColorStateList.valueOf(p.uiAccent)
+    }
+
     override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
         holder.itemView.animate().cancel()
         holder.itemView.scaleX = 1f
         holder.itemView.scaleY = 1f
         holder.itemView.alpha = 1f
         val ctx = holder.itemView.context
+        val p = resolvedPalette(ctx)
         applyMergeHighlight(holder, position == mergeTargetPosition)
+        holder.label.setTextColor(p.primaryText)
 
         when (val item = items[position]) {
             is HomeItem.App -> {
                 holder.label.text = item.entry.label
                 holder.icon.setImageDrawable(appIconProvider(item.entry))
-                holder.lockBadge.visibility =
-                    if (isProtected(item.entry.packageName)) View.VISIBLE else View.GONE
+                val protected = isProtected(item.entry.packageName)
+                holder.lockBadge.visibility = if (protected) View.VISIBLE else View.GONE
+                if (protected) styleLockBadge(holder, p)
                 holder.itemView.setOnClickListener { onAppClick(item.entry) }
             }
             is HomeItem.Folder -> {
@@ -253,8 +266,9 @@ class KioskAppAdapter(
                     folderIconProvider?.invoke(item)
                         ?: ContextCompat.getDrawable(ctx, R.drawable.ic_folder)
                 )
-                holder.lockBadge.visibility =
-                    if (isFolderProtected(item.folder.id)) View.VISIBLE else View.GONE
+                val protected = isFolderProtected(item.folder.id)
+                holder.lockBadge.visibility = if (protected) View.VISIBLE else View.GONE
+                if (protected) styleLockBadge(holder, p)
                 holder.itemView.setOnClickListener { onFolderClick(item) }
             }
         }

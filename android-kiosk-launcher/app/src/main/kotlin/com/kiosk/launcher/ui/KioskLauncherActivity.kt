@@ -185,6 +185,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         setContentView(R.layout.activity_kiosk_launcher)
         hideSystemBars()
         applyResponsiveMaxWidth(findViewById(R.id.launcherContent), R.dimen.launcher_max_content_width)
+        applyResponsiveMaxWidth(findViewById(R.id.kioskBottomActions), R.dimen.launcher_max_content_width)
 
         clock = findViewById<TextView>(R.id.clock).apply { applyMonoTypography(bold = true) }
         dateLabel = findViewById(R.id.dateLabel)
@@ -221,7 +222,7 @@ class KioskLauncherActivity : AppCompatActivity() {
             renderDetoxBanner()
             openAdminSettings()
         }
-        streakValue = findViewById<TextView>(R.id.streakValue).apply { applyDisplayTypography(condensed = true) }
+        streakValue = findViewById<TextView>(R.id.streakValue).apply { applyDisplayTypography(condensed = false) }
         streakMeta = findViewById(R.id.streakMeta)
         appCount = findViewById<TextView>(R.id.appCount).apply { applyMonoTypography() }
         homeAppSearchRow = findViewById(R.id.homeAppSearchRow)
@@ -974,11 +975,13 @@ class KioskLauncherActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         if (!prefs.isKioskActiveNow(now) || !prefs.isDigitalDetoxActive(now)) return false
         val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs(now))
-        MaterialAlertDialogBuilder(this)
+        val d = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.detox_admin_locked_title)
             .setMessage(getString(R.string.detox_admin_locked_body_fmt, remaining))
             .setPositiveButton(android.R.string.ok, null)
-            .show()
+            .create()
+        d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+        d.show()
         return true
     }
 
@@ -1222,7 +1225,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         val kioskActive = prefs.isKioskActiveNow()
         val appearanceToken = AppIconRenderer.appearanceSignature(this, prefs)
         adapter.submitItems(displayedItems, appearanceToken)
-        AppIconRenderer.prewarmHomeIconsAsync(this, prefs, displayedItems, dp(52)) { updatedIds ->
+        AppIconRenderer.prewarmHomeIconsAsync(this, prefs, displayedItems, dp(50)) { updatedIds ->
             if (!isFinishing && !isDestroyed) {
                 adapter.notifyItemsIconsChanged(updatedIds)
             }
@@ -1601,17 +1604,29 @@ class KioskLauncherActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         syncSystemBars()
 
+        val shell = findViewById<View>(R.id.launcherShell)
         val content = findViewById<View>(R.id.launcherContent)
-        val base = dp(20)
-        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+        val dock = findViewById<View>(R.id.kioskBottomDock)
+        val hBase = dp(20)
+        val topBase = dp(12)
+        val contentBottomBase = dp(8)
+        val dockHBase = dp(16)
+        val dockVBase = dp(10)
+        ViewCompat.setOnApplyWindowInsetsListener(shell) { _, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            view.setPadding(
-                bars.left + base,
-                bars.top + base,
-                bars.right + base,
-                bars.bottom + base
+            content.setPadding(
+                bars.left + hBase,
+                bars.top + topBase,
+                bars.right + hBase,
+                contentBottomBase
+            )
+            dock.setPadding(
+                bars.left + dockHBase,
+                dockVBase,
+                bars.right + dockHBase,
+                bars.bottom + dockVBase
             )
             insets
         }

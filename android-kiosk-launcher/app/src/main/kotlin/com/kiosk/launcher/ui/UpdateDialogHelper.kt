@@ -1,6 +1,7 @@
 package com.kiosk.launcher.ui
 
 import android.app.Activity
+import android.content.res.ColorStateList
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -35,6 +36,7 @@ object UpdateDialogHelper {
         val density = activity.resources.displayMetrics.density
         val dp = { value: Int -> (value * density).toInt() }
         val sizeMb = String.format(Locale.US, "%.1f", manifest.sizeBytes / (1024.0 * 1024.0))
+        val p = AppearanceController.palette(activity, prefs)
 
         val container = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -49,7 +51,7 @@ object UpdateDialogHelper {
                 sizeMb
             )
             textSize = 13f
-            setTextColor(activity.getColor(R.color.text_secondary))
+            setTextColor(p.secondaryText)
         }
         container.addView(metaView)
 
@@ -57,7 +59,7 @@ object UpdateDialogHelper {
             text = activity.getString(R.string.update_whats_new_title)
             textSize = 13f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(activity.getColor(R.color.text_primary))
+            setTextColor(p.primaryText)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -77,7 +79,7 @@ object UpdateDialogHelper {
             text = manifest.notes?.takeIf { it.isNotBlank() }
                 ?: activity.getString(R.string.update_notes_default)
             textSize = 13f
-            setTextColor(activity.getColor(R.color.text_primary))
+            setTextColor(p.primaryText)
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -102,6 +104,8 @@ object UpdateDialogHelper {
             max = 100
             progress = 0
             isIndeterminate = false
+            progressTintList = ColorStateList.valueOf(p.uiAccent)
+            indeterminateTintList = ColorStateList.valueOf(p.uiAccent)
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -112,7 +116,7 @@ object UpdateDialogHelper {
 
         val progressLabel = TextView(activity).apply {
             textSize = 12f
-            setTextColor(activity.getColor(R.color.text_secondary))
+            setTextColor(p.secondaryText)
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,

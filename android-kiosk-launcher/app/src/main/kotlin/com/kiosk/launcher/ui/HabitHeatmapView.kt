@@ -41,11 +41,18 @@ class HabitHeatmapView @JvmOverloads constructor(
         color = ContextCompat.getColor(context, R.color.accent)
     }
 
-    private val colorDone = ContextCompat.getColor(context, R.color.accent)
+    private var colorDone = ContextCompat.getColor(context, R.color.accent)
     private val colorGrace = ContextCompat.getColor(context, R.color.warning)
-    private val colorMissed = ContextCompat.getColor(context, R.color.surface_alt)
+    private var colorMissed = ContextCompat.getColor(context, R.color.surface_alt)
     private val cornerPx = context.dp(6).toFloat()
     private val gapPx = context.dp(5).toFloat()
+
+    fun applyPalette(uiAccent: Int, surfaceAlt: Int) {
+        colorDone = uiAccent
+        colorMissed = surfaceAlt
+        todayStroke.color = uiAccent
+        invalidate()
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)

@@ -1,6 +1,7 @@
 package com.kiosk.launcher.ui
 
 import android.content.Context
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -143,6 +144,18 @@ object HomeItemsReorderDialog {
         override fun onBindViewHolder(holder: RowViewHolder, position: Int) {
             val item = items[position]
             val ctx = holder.itemView.context
+            val p = AppearanceController.palette(ctx, prefs)
+
+            holder.title.setTextColor(p.primaryText)
+            holder.subtitle.setTextColor(p.secondaryText)
+            holder.moveUp.setColorFilter(p.primaryText)
+            holder.moveDown.setColorFilter(p.primaryText)
+            holder.itemView.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = ctx.dp(14).toFloat()
+                setColor(p.pillBg)
+                setStroke(ctx.dp(1), p.cardStroke)
+            }
 
             when (item) {
                 is HomeItem.App -> {

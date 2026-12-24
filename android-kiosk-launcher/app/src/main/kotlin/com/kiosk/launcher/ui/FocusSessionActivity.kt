@@ -75,6 +75,7 @@ class FocusSessionActivity : AppCompatActivity() {
         }
 
         prefs = KioskPreferences(this)
+        val palette = AppearanceController.palette(this, prefs)
         ring = findViewById(R.id.fsRing)
         clockText = findViewById(R.id.fsClock)
         phaseLabel = findViewById(R.id.fsPhaseLabel)
@@ -88,9 +89,9 @@ class FocusSessionActivity : AppCompatActivity() {
 
         ring.setStrokeDp(12)
         ring.setRingColors(
-            track = ContextCompat.getColor(this, R.color.lock_glass_stroke),
-            active = ContextCompat.getColor(this, R.color.lock_accent),
-            halo = ContextCompat.getColor(this, R.color.lock_accent)
+            track = palette.cardStroke,
+            active = palette.uiAccent,
+            halo = palette.uiAccent
         )
         clockText.applyMonoTypography(bold = false)
 
@@ -228,7 +229,7 @@ class FocusSessionActivity : AppCompatActivity() {
         val nowElapsed = SystemClock.elapsedRealtime()
         val nowWall = System.currentTimeMillis()
         if (!session.shouldRequireStrictExit(nowElapsed, nowWall)) {
-            MaterialAlertDialogBuilder(this)
+            val d = MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.focus_cancel_dialog_title)
                 .setMessage(R.string.focus_cancel_dialog_body)
                 .setNegativeButton(R.string.focus_keep_going, null)
@@ -236,7 +237,9 @@ class FocusSessionActivity : AppCompatActivity() {
                     FocusTimerService.cancelAndStop(this)
                     finish()
                 }
-                .show()
+                .create()
+            d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+            d.show()
             return
         }
 
@@ -251,7 +254,9 @@ class FocusSessionActivity : AppCompatActivity() {
                 finish()
             }
             .setOnDismissListener { strictTimer?.cancel() }
-            .show()
+            .create()
+        dialog.setOnShowListener { AppearanceController.applyToDialog(dialog, prefs) }
+        dialog.show()
 
         val exitBtn = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)
         exitBtn.isEnabled = false

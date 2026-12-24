@@ -179,6 +179,7 @@ class SelfImprovementActivity : AppCompatActivity() {
 
         prefs = KioskPreferences(this)
         repo = SelfImprovementRepository(this)
+        AppearanceController.applyGlobalTheme(this, prefs)
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
         toolbar.setNavigationIcon(R.drawable.ic_chevron_down)
@@ -215,6 +216,7 @@ class SelfImprovementActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        AppearanceController.applyGlobalTheme(this, prefs)
         refreshAll()
     }
 
@@ -445,7 +447,7 @@ class SelfImprovementActivity : AppCompatActivity() {
         }
         box.addView(triggerInput)
         box.addView(reflectInput)
-        MaterialAlertDialogBuilder(this)
+        val d = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.focus_slip_dialog_title)
             .setMessage(R.string.focus_slip_dialog_body)
             .setView(box)
@@ -456,7 +458,9 @@ class SelfImprovementActivity : AppCompatActivity() {
                 StreakWidgetProvider.refreshAll(this)
                 refreshToday()
             }
-            .show()
+            .create()
+        d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+        d.show()
     }
 
     private fun openFocusLauncherSheet(preselectedTask: Task?) {
@@ -551,6 +555,9 @@ class SelfImprovementActivity : AppCompatActivity() {
             FocusTimerService.startSession(this, session)
             sheet.dismiss()
             startActivity(Intent(this, FocusSessionActivity::class.java))
+        }
+        sheet.setOnShowListener {
+            AppearanceController.applyToBottomSheet(sheet, prefs)
         }
         sheet.show()
     }
@@ -729,6 +736,9 @@ class SelfImprovementActivity : AppCompatActivity() {
             sheet.dismiss()
             refreshHabits()
             refreshToday()
+        }
+        sheet.setOnShowListener {
+            AppearanceController.applyToBottomSheet(sheet, prefs)
         }
         sheet.show()
     }
@@ -977,6 +987,9 @@ class SelfImprovementActivity : AppCompatActivity() {
             refreshTasks()
             refreshToday()
         }
+        sheet.setOnShowListener {
+            AppearanceController.applyToBottomSheet(sheet, prefs)
+        }
         sheet.show()
     }
 
@@ -1159,6 +1172,9 @@ class SelfImprovementActivity : AppCompatActivity() {
             it.hapticConfirm()
             sheet.dismiss()
             refreshGoals()
+        }
+        sheet.setOnShowListener {
+            AppearanceController.applyToBottomSheet(sheet, prefs)
         }
         sheet.show()
     }

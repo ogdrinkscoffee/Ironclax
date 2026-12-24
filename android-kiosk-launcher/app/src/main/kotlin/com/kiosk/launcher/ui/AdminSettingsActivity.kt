@@ -65,6 +65,7 @@ import com.kiosk.launcher.admin.PowerModeManager
 import com.kiosk.launcher.admin.ReleaseFrictionPolicy
 import com.kiosk.launcher.service.KioskDnsVpnService
 import com.kiosk.launcher.data.AppEntry
+import com.kiosk.launcher.data.AppThemePalette
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskFolder
 import com.kiosk.launcher.data.KioskPreferences
@@ -642,16 +643,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 context = this,
                 prefs = prefs,
                 onChanged = {
-                    AppIconRenderer.clearCache()
-                    AppearanceController.applyGlobalTheme(this, prefs)
-                    selectSection(activeSectionIndex, animate = false)
-                    renderGlobalThemeAndAccentSelectors()
-                    renderCustomLockScreenSummary()
-                    renderInlineClockSelector()
-                    renderLockSecurityState()
-                    renderDigitalDetox()
-                    renderPolicyLog()
-                    if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
+                    applyGlobalAppearanceImmediate()
                 }
             ).show()
         }
@@ -856,11 +848,21 @@ class AdminSettingsActivity : AppCompatActivity() {
         val palette = AppearanceController.palette(this, prefs)
         val activeColor = palette.uiAccent
         val inactiveColor = palette.secondaryText
+        val selectedPillStroke = AppThemePalette.withAlpha(palette.uiAccent, 0x38)
 
         navTabs.forEachIndexed { i, navTab ->
             val selected = i == targetIndex
             navTab.section.visibility = if (selected) View.VISIBLE else View.GONE
             navTab.tab.isSelected = selected
+            navTab.tab.background = if (selected) {
+                GradientDrawable().apply {
+                    cornerRadius = dp(12).toFloat()
+                    setColor(palette.accentSoft)
+                    setStroke(dp(1), selectedPillStroke)
+                }
+            } else {
+                null
+            }
             navTab.icon.imageTintList = ColorStateList.valueOf(if (selected) activeColor else inactiveColor)
             navTab.label.setTextColor(if (selected) activeColor else inactiveColor)
             navTab.label.typeface = if (selected) UiTypography.DISPLAY else UiTypography.BODY
@@ -1034,13 +1036,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 wrapper.addView(label)
                 wrapper.setOnClickListener {
                     prefs.lockTheme = theme.id
-                    AppIconRenderer.clearCache()
-                    AppearanceController.applyGlobalTheme(this, prefs)
-                    renderGlobalThemeAndAccentSelectors()
-                    selectSection(activeSectionIndex, animate = false)
-                    renderInlineClockSelector()
-                    renderCustomLockScreenSummary()
-                    if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
+                    applyGlobalAppearanceImmediate()
                 }
                 row.addView(wrapper)
             }
@@ -1100,19 +1096,34 @@ class AdminSettingsActivity : AppCompatActivity() {
                 wrapper.addView(label)
                 wrapper.setOnClickListener {
                     prefs.lockAccent = accent.id
-                    AppIconRenderer.clearCache()
-                    AppearanceController.applyGlobalTheme(this, prefs)
-                    renderGlobalThemeAndAccentSelectors()
-                    selectSection(activeSectionIndex, animate = false)
-                    renderInlineClockSelector()
-                    renderCustomLockScreenSummary()
-                    renderCustomLockScreenStatus()
-                    if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
+                    applyGlobalAppearanceImmediate()
                 }
                 row.addView(wrapper)
             }
             globalAccentContainer.addView(row)
         }
+    }
+
+    private fun applyGlobalAppearanceImmediate() {
+        AppIconRenderer.clearCache()
+        AppearanceController.applyGlobalTheme(this, prefs, force = true)
+        selectSection(activeSectionIndex, animate = false)
+        renderGlobalThemeAndAccentSelectors()
+        renderCustomLockScreenSummary()
+        renderCustomLockScreenStatus()
+        renderInlineClockSelector()
+        renderLockSecurityState()
+        renderDigitalDetox()
+        renderReleaseFriction()
+        renderOwner()
+        renderAdminWindow()
+        updateGuardPermissionsStatus()
+        renderStrongRestrictions()
+        renderLocks()
+        renderNetworkSystem()
+        renderBrowserToggles()
+        renderPolicyLog()
+        if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
     }
 
     private fun renderDisplayTimeoutState() {
@@ -1406,6 +1417,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             toast(getString(R.string.cloud_err_api_key_missing))
             return
         }
+        val palette = AppearanceController.palette(this, prefs)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(4))
@@ -1414,13 +1426,15 @@ class AdminSettingsActivity : AppCompatActivity() {
             hint = getString(R.string.cloud_email_hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             setText(prefs.cloudAccountEmail)
-            setTextColor(colorOf(R.color.text_primary))
+            setTextColor(palette.primaryText)
+            setHintTextColor(palette.secondaryText)
             minHeight = dp(48)
         }
         val passwordInput = EditText(this).apply {
             hint = getString(R.string.cloud_password_hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setTextColor(colorOf(R.color.text_primary))
+            setTextColor(palette.primaryText)
+            setHintTextColor(palette.secondaryText)
             minHeight = dp(48)
         }
         container.addView(emailInput)
@@ -1450,7 +1464,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                     toast(res.message)
                 }
             }
-            .show()
+            .showThemed()
     }
 
     // --------------------------------------------------- backup & restore config
@@ -1484,17 +1498,19 @@ class AdminSettingsActivity : AppCompatActivity() {
                 startActivity(restart)
                 finish()
             }
-            .show()
+            .showThemed()
     }
 
     private fun showImportConfigDialog() {
+        val palette = AppearanceController.palette(this, prefs)
         val input = EditText(this).apply {
             hint = getString(R.string.backup_import_hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 5
             maxLines = 10
             gravity = Gravity.TOP or Gravity.START
-            setTextColor(colorOf(R.color.text_primary))
+            setTextColor(palette.primaryText)
+            setHintTextColor(palette.secondaryText)
             textSize = 12f
             applyMonoTypography(false)
             setPadding(dp(16), dp(12), dp(16), dp(12))
@@ -1519,7 +1535,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                     }
                 }
             }
-            .show()
+            .showThemed()
     }
 
     // --------------------------------------------------------- privacy & security
@@ -1528,7 +1544,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             .setTitle(R.string.privacy_policy_title)
             .setMessage(R.string.privacy_policy_body)
             .setPositiveButton(R.string.done) { d, _ -> d.dismiss() }
-            .show()
+            .showThemed()
     }
 
     // --------------------------------------------------------------- digital detox
@@ -1590,6 +1606,7 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     private fun renderDigitalDetox() {
         syncingDetoxUi = true
+        val palette = AppearanceController.palette(this, prefs)
         val mins = prefs.digitalDetoxDurationMinutes
         val formatted = DigitalDetoxPolicy.formatDurationShort(mins)
         detoxDurationValue.text = getString(R.string.detox_duration_fmt, formatted)
@@ -1605,7 +1622,27 @@ class AdminSettingsActivity : AppCompatActivity() {
             detoxStatusText.setTextColor(colorOf(R.color.danger))
         } else {
             detoxStatusText.setText(R.string.detox_status_off)
-            detoxStatusText.setTextColor(colorOf(R.color.text_primary))
+            detoxStatusText.setTextColor(palette.primaryText)
+        }
+
+        val presets = listOf(
+            detoxPreset1h to 60,
+            detoxPreset6h to 6 * 60,
+            detoxPreset1d to DigitalDetoxPolicy.MINUTES_PER_DAY,
+            detoxPreset7d to 7 * DigitalDetoxPolicy.MINUTES_PER_DAY,
+            detoxPreset30d to 30 * DigitalDetoxPolicy.MINUTES_PER_DAY,
+            detoxPreset90d to 90 * DigitalDetoxPolicy.MINUTES_PER_DAY
+        )
+        presets.forEach { (btn, presetMins) ->
+            val selected = mins == presetMins
+            btn.backgroundTintList = ColorStateList.valueOf(
+                if (selected) palette.uiAccent else palette.surfaceAlt
+            )
+            btn.setTextColor(if (selected) palette.onAccent else palette.primaryText)
+            btn.strokeWidth = dp(1)
+            btn.strokeColor = ColorStateList.valueOf(
+                if (selected) palette.uiAccent else palette.cardStroke
+            )
         }
 
         detoxShowHomeSwitch.isChecked = prefs.digitalDetoxShowOnHome
@@ -1637,7 +1674,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 toast(getString(R.string.detox_started_toast_fmt, formatted))
                 finish()
             }
-            .show()
+            .showThemed()
     }
 
     // ---------------------------------------------------------------- provisioning
@@ -1729,7 +1766,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                     toast(getString(R.string.do_admin_remove_manual))
                 }
             }
-            .show()
+            .showThemed()
     }
 
     private fun confirmReleaseOwner() {
@@ -1742,7 +1779,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 .setMessage(R.string.release_owner_confirm_body)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.release_owner_confirm_action) { _, _ -> releaseOwner() }
-                .show()
+                .showThemed()
         }
     }
 
@@ -1765,7 +1802,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                     .setTitle(R.string.release_owner_failed_title)
                     .setMessage(R.string.release_owner_failed_body)
                     .setPositiveButton(android.R.string.ok, null)
-                    .show()
+                    .showThemed()
         }
     }
 
@@ -1775,7 +1812,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             .setMessage(R.string.release_owner_done_body)
             .setNegativeButton(R.string.release_owner_later, null)
             .setPositiveButton(R.string.release_owner_uninstall) { _, _ -> openUninstaller() }
-            .show()
+            .showThemed()
     }
 
     private fun openUninstaller() {
@@ -2000,7 +2037,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                         .setPositiveButton(R.string.partner_cosign_button_set) { _, _ ->
                             promptSetPartnerCoSign(activatePartnerModeAfterSave = true)
                         }
-                        .show()
+                        .showThemed()
                 }
                 is ReleaseFrictionPolicy.ModeTransition.ConfirmEnableHighFriction -> {
                     val (titleRes, bodyRes) = when (decision.targetMode) {
@@ -2017,7 +2054,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                         .setNegativeButton(R.string.cancel) { _, _ -> renderReleaseFriction() }
                         .setOnCancelListener { renderReleaseFriction() }
                         .setPositiveButton(R.string.release_warn_confirm_enable) { _, _ -> applyMode() }
-                        .show()
+                        .showThemed()
                 }
                 is ReleaseFrictionPolicy.ModeTransition.RequireReleaseGate -> {
                     runProtectedReleaseAction(
@@ -2066,7 +2103,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                         .setNegativeButton(R.string.cancel) { _, _ -> renderReleaseFriction() }
                         .setOnCancelListener { renderReleaseFriction() }
                         .setPositiveButton(R.string.release_warn_confirm_enable) { _, _ -> applyDelay() }
-                        .show()
+                        .showThemed()
                 }
                 is ReleaseFrictionPolicy.DelayTransition.RequireReleaseGate -> {
                     runProtectedReleaseAction(
@@ -2217,7 +2254,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                     .setTitle(R.string.cooldown_started_dialog_title)
                     .setMessage(getString(R.string.cooldown_started_dialog_body_fmt, label, formatted))
                     .setPositiveButton(android.R.string.ok, null)
-                    .show()
+                    .showThemed()
             }
             is CooldownEngine.GateOutcome.BlockedIronclad -> {
                 onRevertUi()
@@ -2225,7 +2262,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                     .setTitle(R.string.release_mode_ironclad)
                     .setMessage(outcome.reason)
                     .setPositiveButton(android.R.string.ok, null)
-                    .show()
+                    .showThemed()
             }
             is CooldownEngine.GateOutcome.BlockedOutsideScheduleOrWifi -> {
                 onRevertUi()
@@ -2233,7 +2270,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                     .setTitle(R.string.release_mode_schedule_wifi)
                     .setMessage(outcome.reason)
                     .setPositiveButton(android.R.string.ok, null)
-                    .show()
+                    .showThemed()
             }
             is CooldownEngine.GateOutcome.RequiresPartnerCoSign -> {
                 onRevertUi()
@@ -2545,7 +2582,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 }
             }
             .setNegativeButton(R.string.cancel, null)
-            .show()
+            .showThemed()
     }
 
     private fun showEditFolderDialog(folder: KioskFolder?) {
@@ -2984,6 +3021,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             setOnClickListener { openInAppBrowserWhitelistPicker() }
         }
 
+        val palette = AppearanceController.palette(this, prefs)
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -2992,18 +3030,19 @@ class AdminSettingsActivity : AppCompatActivity() {
         column.addView(TextView(this).apply {
             text = getString(R.string.in_app_browser_whitelist_title)
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setTextColor(colorOf(R.color.text_primary))
+            tag = AppearanceController.ROLE_TEXT_PRIMARY
+            setTextColor(palette.primaryText)
             textSize = 13.5f
         })
         column.addView(TextView(this).apply {
             text = subtitleText
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setTextColor(colorOf(R.color.text_secondary))
+            tag = AppearanceController.ROLE_TEXT_SECONDARY
+            setTextColor(palette.secondaryText)
             textSize = 11.5f
             setLineSpacing(dp(2).toFloat(), 1f)
         })
 
-        val palette = AppearanceController.palette(this, prefs)
         val manageButton = MaterialButton(
             this,
             null,
@@ -3012,8 +3051,11 @@ class AdminSettingsActivity : AppCompatActivity() {
             text = getString(R.string.in_app_browser_whitelist_manage_btn, count)
             textSize = 11.5f
             isAllCaps = false
+            cornerRadius = dp(10)
+            backgroundTintList = ColorStateList.valueOf(palette.secondaryButtonBg)
             setTextColor(palette.uiAccent)
-            strokeColor = ColorStateList.valueOf(palette.uiAccent)
+            strokeWidth = dp(1)
+            strokeColor = ColorStateList.valueOf(palette.cardStroke)
             setOnClickListener { openInAppBrowserWhitelistPicker() }
         }
 
@@ -3039,6 +3081,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     private fun showInAppBrowserWhitelistDialog(installed: List<AppEntry>) {
         if (isFinishing || isDestroyed) return
 
+        val palette = AppearanceController.palette(this, prefs)
         val currentWhitelist = prefs.inAppBrowserWhitelist()
         val selected = LinkedHashSet<String>(currentWhitelist)
         val installedByLower = installed.associateBy { it.packageName.trim().lowercase() }
@@ -3069,7 +3112,8 @@ class AdminSettingsActivity : AppCompatActivity() {
         container.addView(TextView(this).apply {
             text = getString(R.string.in_app_browser_whitelist_dialog_desc)
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setTextColor(colorOf(R.color.text_secondary))
+            tag = AppearanceController.ROLE_TEXT_SECONDARY
+            setTextColor(palette.secondaryText)
             textSize = 12.5f
             setLineSpacing(dp(2).toFloat(), 1f)
         })
@@ -3078,6 +3122,8 @@ class AdminSettingsActivity : AppCompatActivity() {
             hint = getString(R.string.in_app_browser_whitelist_search_hint)
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
+            setTextColor(palette.primaryText)
+            setHintTextColor(palette.secondaryText)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -3094,7 +3140,8 @@ class AdminSettingsActivity : AppCompatActivity() {
                 InAppBrowserPolicy.MAX_WHITELIST_PACKAGES
             )
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setTextColor(colorOf(R.color.text_secondary))
+            tag = AppearanceController.ROLE_TEXT_SECONDARY
+            setTextColor(palette.secondaryText)
             textSize = 11.5f
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -3112,7 +3159,8 @@ class AdminSettingsActivity : AppCompatActivity() {
         val emptyView = TextView(this).apply {
             text = getString(R.string.in_app_browser_whitelist_empty)
             gravity = Gravity.CENTER
-            setTextColor(colorOf(R.color.text_secondary))
+            tag = AppearanceController.ROLE_TEXT_SECONDARY
+            setTextColor(palette.secondaryText)
             textSize = 13f
             setPadding(0, dp(24), 0, dp(24))
             visibility = View.GONE
@@ -3417,6 +3465,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             isFocusable = true
         }
 
+        val palette = AppearanceController.palette(this, prefs)
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -3425,18 +3474,19 @@ class AdminSettingsActivity : AppCompatActivity() {
         column.addView(TextView(this).apply {
             text = getString(R.string.display_language_title)
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setTextColor(colorOf(R.color.text_primary))
+            tag = AppearanceController.ROLE_TEXT_PRIMARY
+            setTextColor(palette.primaryText)
             textSize = 14f
         })
         column.addView(TextView(this).apply {
             text = getString(R.string.display_language_desc)
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setTextColor(colorOf(R.color.text_secondary))
+            tag = AppearanceController.ROLE_TEXT_SECONDARY
+            setTextColor(palette.secondaryText)
             textSize = 11.5f
             setLineSpacing(dp(2).toFloat(), 1f)
         })
 
-        val palette = AppearanceController.palette(this, prefs)
         val openPicker = {
             AppearanceController.showLanguagePickerDialog(this, prefs) { _, chosenLabel ->
                 toast(getString(R.string.language_changed_toast_fmt, chosenLabel))
@@ -3452,8 +3502,11 @@ class AdminSettingsActivity : AppCompatActivity() {
             text = currentLabel
             textSize = 12f
             isAllCaps = false
+            cornerRadius = dp(10)
+            backgroundTintList = ColorStateList.valueOf(palette.secondaryButtonBg)
             setTextColor(palette.uiAccent)
-            strokeColor = ColorStateList.valueOf(palette.uiAccent)
+            strokeWidth = dp(1)
+            strokeColor = ColorStateList.valueOf(palette.cardStroke)
             setOnClickListener { openPicker() }
         }
 
@@ -3472,6 +3525,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     ) {
         val outValue = android.util.TypedValue()
         theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+        val palette = AppearanceController.palette(this, prefs)
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -3492,20 +3546,22 @@ class AdminSettingsActivity : AppCompatActivity() {
         column.addView(TextView(this).apply {
             text = title
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setTextColor(colorOf(R.color.text_primary))
+            tag = AppearanceController.ROLE_TEXT_PRIMARY
+            setTextColor(palette.primaryText)
             textSize = 14f
         })
         column.addView(TextView(this).apply {
             text = subtitle
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setTextColor(colorOf(R.color.text_secondary))
+            tag = AppearanceController.ROLE_TEXT_SECONDARY
+            setTextColor(palette.secondaryText)
             textSize = 11.5f
             setLineSpacing(dp(2).toFloat(), 1f)
         })
 
         val switch = SwitchMaterial(this).apply {
             isChecked = initial
-            AppearanceController.applySwitchPalette(this, AppearanceController.palette(this@AdminSettingsActivity, prefs))
+            AppearanceController.applySwitchPalette(this, palette)
             setOnCheckedChangeListener { _, checked -> onChange(checked) }
         }
 
@@ -3841,7 +3897,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                     )
                 )
             }
-            .show()
+            .showThemed()
     }
 
     // ------------------------------------------------------------------ allowlist
@@ -3945,11 +4001,13 @@ class AdminSettingsActivity : AppCompatActivity() {
         appsContainer.removeAllViews()
         updateAppsSummaryHint(installed)
 
+        val palette = AppearanceController.palette(this, prefs)
         if (installed.isEmpty()) {
             appsContainer.addView(TextView(this).apply {
                 setText(R.string.no_launchable_apps_short)
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                setTextColor(colorOf(R.color.text_secondary))
+                tag = AppearanceController.ROLE_TEXT_SECONDARY
+                setTextColor(palette.secondaryText)
                 textSize = 13f
                 setPadding(0, dp(10), 0, dp(10))
             })
@@ -3970,14 +4028,13 @@ class AdminSettingsActivity : AppCompatActivity() {
             appsContainer.addView(TextView(this).apply {
                 setText(R.string.apps_filter_empty)
                 textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                setTextColor(colorOf(R.color.text_secondary))
+                tag = AppearanceController.ROLE_TEXT_SECONDARY
+                setTextColor(palette.secondaryText)
                 textSize = 13f
                 setPadding(0, dp(10), 0, dp(10))
             })
             return
         }
-
-        val palette = AppearanceController.palette(this, prefs)
         val checkStates = arrayOf(
             intArrayOf(android.R.attr.state_checked),
             intArrayOf(-android.R.attr.state_checked)
@@ -4155,6 +4212,13 @@ class AdminSettingsActivity : AppCompatActivity() {
         } else {
             events.joinToString("\n") { "${fmt.format(Date(it.time))}  ${it.label}" }
         }
+    }
+
+    private fun MaterialAlertDialogBuilder.showThemed(): AlertDialog {
+        val dlg = create()
+        dlg.setOnShowListener { AppearanceController.applyToDialog(dlg, prefs) }
+        dlg.show()
+        return dlg
     }
 
     private fun toast(message: String) {

@@ -36,11 +36,19 @@ class PeakHoursBarView @JvmOverloads constructor(
         textSize = context.resources.displayMetrics.scaledDensity * 10f
         textAlign = Paint.Align.CENTER
     }
-    private val accentColor = ContextCompat.getColor(context, R.color.accent)
-    private val normalColor = ContextCompat.getColor(context, R.color.accent_soft)
-    private val emptyColor = ContextCompat.getColor(context, R.color.surface_alt)
+    private var accentColor = ContextCompat.getColor(context, R.color.accent)
+    private var normalColor = ContextCompat.getColor(context, R.color.accent_soft)
+    private var emptyColor = ContextCompat.getColor(context, R.color.surface_alt)
     private val cornerPx = context.dp(3).toFloat()
     private val rect = RectF()
+
+    fun applyPalette(uiAccent: Int, accentSoft: Int, surfaceAlt: Int, secondaryText: Int) {
+        accentColor = uiAccent
+        normalColor = accentSoft
+        emptyColor = surfaceAlt
+        labelPaint.color = secondaryText
+        invalidate()
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
