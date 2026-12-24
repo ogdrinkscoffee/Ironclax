@@ -144,19 +144,29 @@ object AppearanceController {
     fun applyGlobalTheme(
         activity: Activity,
         prefs: KioskPreferences,
-        rootView: View? = activity.findViewById(android.R.id.content)
+        rootView: View? = activity.findViewById(android.R.id.content),
+        force: Boolean = false
     ) {
         val p = palette(activity, prefs)
+        val signature = "${p.theme.id}|${p.accent.id}|${p.isDark}|${prefs.buttonStyle}"
         activity.window?.let { win ->
-            win.setBackgroundDrawable(ColorDrawable(p.windowBg))
-            win.statusBarColor = p.windowBg
-            win.navigationBarColor = if (activity is AdminSettingsActivity) p.navBarBg else p.windowBg
+            val decor = win.decorView
+            if (force || decor.getTag(R.id.tag_theme_signature) != signature) {
+                win.setBackgroundDrawable(ColorDrawable(p.windowBg))
+                win.statusBarColor = p.windowBg
+                win.navigationBarColor = if (activity is AdminSettingsActivity) p.navBarBg else p.windowBg
+                decor.setTag(R.id.tag_theme_signature, signature)
+            }
         }
 
         val target = rootView ?: return
+        if (!force && target.getTag(R.id.tag_theme_signature) == signature) {
+            return
+        }
         applyGlobalRecursively(target, p)
         applySpecialActivityViews(activity, target, p)
         applyButtonStyle(target, prefs.buttonStyle)
+        target.setTag(R.id.tag_theme_signature, signature)
     }
 
     fun applyToDialog(dialog: AlertDialog, prefs: KioskPreferences) {
@@ -231,32 +241,61 @@ object AppearanceController {
         palette: AppThemePalette.ResolvedPalette
     ) {
         val checkedId = group.checkedButtonId
-        val states = arrayOf(
-            intArrayOf(android.R.attr.state_checked),
-            intArrayOf(-android.R.attr.state_checked)
-        )
-        val bgColors = ColorStateList(
-            states,
-            intArrayOf(palette.uiAccent, palette.surfaceAlt)
-        )
-        val fgColors = ColorStateList(
-            states,
-            intArrayOf(palette.onAccent, palette.primaryText)
-        )
-        val strokeColors = ColorStateList(
-            states,
-            intArrayOf(palette.uiAccent, palette.cardStroke)
-        )
+        val colors = cachedPaletteColors(palette)
         for (i in 0 until group.childCount) {
             val btn = group.getChildAt(i) as? MaterialButton ?: continue
             val isChecked = btn.id == checkedId || btn.isChecked
-            btn.backgroundTintList = bgColors
-            btn.setTextColor(fgColors)
-            btn.iconTint = fgColors
+            btn.backgroundTintList = colors.segmentedBg
+            btn.setTextColor(colors.segmentedFg)
+            btn.iconTint = colors.segmentedFg
             btn.strokeWidth = btn.context.dp(1)
-            btn.strokeColor = strokeColors
+            btn.strokeColor = colors.segmentedStroke
             btn.isChecked = isChecked
         }
+    }
+
+    private class CachedPaletteColors(
+        val accentSingle: ColorStateList,
+        val secondaryTextSingle: ColorStateList,
+        val pillBgSingle: ColorStateList,
+        val pillStrokeSingle: ColorStateList,
+        val primaryButtonBgSingle: ColorStateList,
+        val primaryButtonFgSingle: ColorStateList,
+        val secondaryButtonBgSingle: ColorStateList,
+        val cardStrokeSingle: ColorStateList,
+        val checkTint: ColorStateList,
+        val segmentedBg: ColorStateList,
+        val segmentedFg: ColorStateList,
+        val segmentedStroke: ColorStateList
+    )
+
+    private var lastColorKey: String? = null
+    private var lastColorCache: CachedPaletteColors? = null
+
+    private fun cachedPaletteColors(p: AppThemePalette.ResolvedPalette): CachedPaletteColors {
+        val key = "${p.theme.id}|${p.accent.id}|${p.isDark}"
+        lastColorCache?.let { if (lastColorKey == key) return it }
+        val checkedStates = arrayOf(
+            intArrayOf(android.R.attr.state_checked),
+            intArrayOf(-android.R.attr.state_checked)
+        )
+        val built = CachedPaletteColors(
+            accentSingle = ColorStateList.valueOf(p.uiAccent),
+            secondaryTextSingle = ColorStateList.valueOf(p.secondaryText),
+            pillBgSingle = ColorStateList.valueOf(p.pillBg),
+            pillStrokeSingle = ColorStateList.valueOf(p.pillStroke),
+            primaryButtonBgSingle = ColorStateList.valueOf(p.primaryButtonBg),
+            primaryButtonFgSingle = ColorStateList.valueOf(p.primaryButtonFg),
+            secondaryButtonBgSingle = ColorStateList.valueOf(p.secondaryButtonBg),
+            cardStrokeSingle = ColorStateList.valueOf(p.cardStroke),
+            checkTint = ColorStateList(checkedStates, intArrayOf(p.uiAccent, p.secondaryText)),
+            segmentedBg = ColorStateList(checkedStates, intArrayOf(p.uiAccent, p.surfaceAlt)),
+            segmentedFg = ColorStateList(checkedStates, intArrayOf(p.onAccent, p.primaryText)),
+            segmentedStroke = ColorStateList(checkedStates, intArrayOf(p.uiAccent, p.cardStroke))
+        )
+        lastColorKey = key
+        lastColorCache = built
+        return built
     }
 
     private fun applyGlobalRecursively(view: View, p: AppThemePalette.ResolvedPalette) {
@@ -284,14 +323,7 @@ object AppearanceController {
                 applySwitchPalette(view, p, forceDarkSurface = false)
             }
             is MaterialCheckBox -> {
-                val states = arrayOf(
-                    intArrayOf(android.R.attr.state_checked),
-                    intArrayOf(-android.R.attr.state_checked)
-                )
-                view.buttonTintList = ColorStateList(
-                    states,
-                    intArrayOf(p.uiAccent, p.secondaryText)
-                )
+                view.buttonTintList = cachedPaletteColors(p).checkTint
             }
             is LinearProgressIndicator -> {
                 if (view.id !in DANGER_PROGRESS_IDS) {
@@ -300,26 +332,15 @@ object AppearanceController {
                 }
             }
             is Chip -> {
-                val states = arrayOf(
-                    intArrayOf(android.R.attr.state_checked),
-                    intArrayOf(-android.R.attr.state_checked)
-                )
-                view.chipBackgroundColor = ColorStateList(
-                    states,
-                    intArrayOf(p.uiAccent, p.surfaceAlt)
-                )
-                view.setTextColor(
-                    ColorStateList(states, intArrayOf(p.onAccent, p.primaryText))
-                )
+                val colors = cachedPaletteColors(p)
+                view.chipBackgroundColor = colors.segmentedBg
+                view.setTextColor(colors.segmentedFg)
                 view.chipStrokeWidth = view.context.dp(1).toFloat()
-                view.chipStrokeColor = ColorStateList(
-                    states,
-                    intArrayOf(p.uiAccent, p.cardStroke)
-                )
+                view.chipStrokeColor = colors.segmentedStroke
             }
             is TextInputLayout -> {
                 view.boxStrokeColor = p.uiAccent
-                view.hintTextColor = ColorStateList.valueOf(p.uiAccent)
+                view.hintTextColor = cachedPaletteColors(p).accentSingle
             }
             is GrowthChartView -> {
                 view.setAccentColor(p.uiAccent)
@@ -361,28 +382,29 @@ object AppearanceController {
             return
         }
 
+        val colors = cachedPaletteColors(p)
         when {
             btn.id in COMPACT_PILL_BUTTON_IDS -> {
-                btn.backgroundTintList = ColorStateList.valueOf(p.pillBg)
-                btn.strokeColor = ColorStateList.valueOf(p.pillStroke)
+                btn.backgroundTintList = colors.pillBgSingle
+                btn.strokeColor = colors.pillStrokeSingle
                 btn.setTextColor(p.primaryText)
-                btn.iconTint = ColorStateList.valueOf(p.uiAccent)
+                btn.iconTint = colors.accentSingle
             }
             btn.id in TEXT_BUTTON_IDS -> {
                 btn.setTextColor(p.uiAccent)
-                btn.iconTint = ColorStateList.valueOf(p.uiAccent)
+                btn.iconTint = colors.accentSingle
             }
             btn.id in PRIMARY_BUTTON_IDS -> {
-                btn.backgroundTintList = ColorStateList.valueOf(p.primaryButtonBg)
+                btn.backgroundTintList = colors.primaryButtonBgSingle
                 btn.setTextColor(p.primaryButtonFg)
-                btn.iconTint = ColorStateList.valueOf(p.primaryButtonFg)
+                btn.iconTint = colors.primaryButtonFgSingle
             }
             btn.id in OUTLINED_BUTTON_IDS -> {
-                btn.backgroundTintList = ColorStateList.valueOf(p.secondaryButtonBg)
+                btn.backgroundTintList = colors.secondaryButtonBgSingle
                 btn.setTextColor(p.secondaryButtonFg)
-                btn.iconTint = ColorStateList.valueOf(p.uiAccent)
+                btn.iconTint = colors.accentSingle
                 btn.strokeWidth = btn.context.dp(1)
-                btn.strokeColor = ColorStateList.valueOf(p.cardStroke)
+                btn.strokeColor = colors.cardStrokeSingle
             }
         }
     }
@@ -511,6 +533,8 @@ object AppearanceController {
 
     private fun syncRowButtonHeights(row: LinearLayout) {
         val visibleButtons = mutableListOf<Button>()
+        val rowSig = StringBuilder()
+        rowSig.append(row.width).append('|')
         for (i in 0 until row.childCount) {
             val child = row.getChildAt(i)
             if (child is Button &&
@@ -518,9 +542,14 @@ object AppearanceController {
                 child.width > 0
             ) {
                 visibleButtons += child
+                rowSig.append(child.id).append(':').append(child.width).append(':')
+                    .append(child.text?.toString()?.hashCode() ?: 0).append(';')
             }
         }
         if (visibleButtons.size < 2) return
+        val sig = rowSig.toString()
+        if (row.getTag(R.id.tag_equalizer_signature) == sig) return
+        row.setTag(R.id.tag_equalizer_signature, sig)
 
         var targetHeight = 0
         for (btn in visibleButtons) {

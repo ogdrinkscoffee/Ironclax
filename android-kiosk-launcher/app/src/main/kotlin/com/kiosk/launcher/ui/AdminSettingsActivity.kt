@@ -353,6 +353,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         setContentView(R.layout.activity_admin_settings)
 
         policy = DevicePolicyHelper(this)
+        releaseStalePinningIfNeeded()
         appRepo = InstalledAppsRepository(this)
         updates = UpdateManager(this)
 
@@ -774,6 +775,7 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        releaseStalePinningIfNeeded()
         syncSystemBarAppearance(prefs)
         AppearanceController.applyGlobalTheme(this, prefs)
         selectSection(activeSectionIndex, animate = false)
@@ -1821,6 +1823,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         ) {
             prefs.kioskEnabled = false
             pendingHomeRequest = false
+            com.kiosk.launcher.receiver.LockScreenController.clearPending(this)
             if (policy.isInLockTaskMode()) policy.stopKiosk(this)
             val cleared = policy.clearHomeLauncher()
             policy.applyPolicy()
@@ -1926,6 +1929,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                     onRevertUi = { renderMasterKioskSwitch() }
                 ) {
                     prefs.kioskEnabled = false
+                    com.kiosk.launcher.receiver.LockScreenController.clearPending(this)
                     if (policy.isInLockTaskMode()) policy.stopKiosk(this)
                     policy.applyPolicy()
                     ScreenLockService.sync(this)
@@ -2372,6 +2376,19 @@ class AdminSettingsActivity : AppCompatActivity() {
         handler.removeCallbacks(adminWindowTick)
         if (prefs.isAdminTemporarilyUnlocked()) {
             handler.postDelayed(adminWindowTick, 5_000L)
+        }
+    }
+
+    private fun releaseStalePinningIfNeeded() {
+        val mode = policy.lockTaskModeState()
+        if (mode == android.app.ActivityManager.LOCK_TASK_MODE_NONE) return
+        if (mode == android.app.ActivityManager.LOCK_TASK_MODE_PINNED ||
+            !prefs.isKioskActiveNow() ||
+            !policy.isDeviceOwner ||
+            !policy.isDefaultLauncher ||
+            prefs.isAdminTemporarilyUnlocked()
+        ) {
+            policy.stopKiosk(this)
         }
     }
 

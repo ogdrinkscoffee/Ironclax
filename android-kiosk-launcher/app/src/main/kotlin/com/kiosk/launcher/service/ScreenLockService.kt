@@ -112,7 +112,7 @@ class ScreenLockService : Service() {
             val prefs = KioskPreferences(context)
             val policy = DevicePolicyHelper(context)
             return prefs.customLockScreenEnabled &&
-                prefs.kioskEnabled == true &&
+                prefs.isKioskActiveNow() &&
                 policy.isDefaultLauncher
         }
 

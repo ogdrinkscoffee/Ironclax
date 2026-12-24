@@ -11,10 +11,13 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.kiosk.launcher.R
 import com.kiosk.launcher.data.AppEntry
+import com.kiosk.launcher.data.AppThemePalette
 import com.kiosk.launcher.data.KioskFolder
+import com.kiosk.launcher.data.KioskPreferences
 import java.util.Collections
 
 sealed class HomeItem {
@@ -43,17 +46,79 @@ class KioskAppAdapter(
 ) : RecyclerView.Adapter<KioskAppAdapter.AppViewHolder>() {
 
     private val items = mutableListOf<HomeItem>()
+    private val protectedSnapshot = HashMap<String, Boolean>()
+    private val stableIds = HashMap<String, Long>()
+    private var nextStableId = 1L
+    private var appearanceToken: String = ""
+    private var cachedPalette: AppThemePalette.ResolvedPalette? = null
+    private var cachedPrefs: KioskPreferences? = null
     private var mergeTargetPosition: Int = RecyclerView.NO_POSITION
 
-    fun submitItems(list: List<HomeItem>) {
+    init {
+        setHasStableIds(true)
+    }
+
+    override fun getItemId(position: Int): Long {
+        val id = items.getOrNull(position)?.id ?: return RecyclerView.NO_ID
+        return stableIds.getOrPut(id) { nextStableId++ }
+    }
+
+    fun submitItems(list: List<HomeItem>, appearanceToken: String = this.appearanceToken) {
+        val oldList = items.toList()
+        val oldProtected = HashMap(protectedSnapshot)
+        val appearanceChanged = this.appearanceToken != appearanceToken
+        if (appearanceChanged) {
+            cachedPalette = null
+        }
+        val newProtected = HashMap<String, Boolean>(list.size)
+        for (item in list) {
+            newProtected[item.id] = when (item) {
+                is HomeItem.App -> isProtected(item.entry.packageName)
+                is HomeItem.Folder -> isFolderProtected(item.folder.id)
+            }
+        }
+
         mergeTargetPosition = RecyclerView.NO_POSITION
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = oldList.size
+            override fun getNewListSize(): Int = list.size
+
+            override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean =
+                oldList[oldItemPosition].id == list[newItemPosition].id
+
+            override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                if (appearanceChanged) return false
+                val oldItem = oldList[oldItemPosition]
+                val newItem = list[newItemPosition]
+                if (oldItem.label != newItem.label) return false
+                if (oldProtected[oldItem.id] != newProtected[newItem.id]) return false
+                if (oldItem is HomeItem.Folder && newItem is HomeItem.Folder) {
+                    if (oldItem.entries.size != newItem.entries.size) return false
+                    if (oldItem.folder.isLocked != newItem.folder.isLocked) return false
+                }
+                return true
+            }
+        })
+
+        this.appearanceToken = appearanceToken
         items.clear()
         items.addAll(list)
-        notifyDataSetChanged()
+        protectedSnapshot.clear()
+        protectedSnapshot.putAll(newProtected)
+        diff.dispatchUpdatesTo(this)
     }
 
     fun submit(list: List<AppEntry>) {
         submitItems(list.map { HomeItem.App(it) })
+    }
+
+    fun notifyItemsIconsChanged(itemIds: Set<String>) {
+        if (itemIds.isEmpty()) return
+        for (i in items.indices) {
+            if (items[i].id in itemIds) {
+                notifyItemChanged(i, PAYLOAD_ICON)
+            }
+        }
     }
 
     fun getItem(position: Int): HomeItem? = items.getOrNull(position)
@@ -109,11 +174,17 @@ class KioskAppAdapter(
 
     fun getCurrentItemIds(): List<String> = items.map { it.id }
 
+    private fun resolvedPalette(ctx: android.content.Context): AppThemePalette.ResolvedPalette {
+        cachedPalette?.let { return it }
+        val prefs = cachedPrefs ?: KioskPreferences(ctx.applicationContext).also { cachedPrefs = it }
+        return AppearanceController.palette(ctx, prefs).also { cachedPalette = it }
+    }
+
     private fun applyMergeHighlight(holder: AppViewHolder, isMergeTarget: Boolean) {
         val ctx = holder.itemView.context
         holder.iconFrame.animate().cancel()
         if (isMergeTarget) {
-            val p = AppearanceController.palette(ctx, com.kiosk.launcher.data.KioskPreferences(ctx))
+            val p = resolvedPalette(ctx)
             holder.iconFrame.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = ctx.dp(18).toFloat()
@@ -144,6 +215,21 @@ class KioskAppAdapter(
     }
 
     override fun getItemCount(): Int = items.size
+
+    override fun onBindViewHolder(holder: AppViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_ICON }) {
+            val ctx = holder.itemView.context
+            when (val item = items[position]) {
+                is HomeItem.App -> holder.icon.setImageDrawable(appIconProvider(item.entry))
+                is HomeItem.Folder -> holder.icon.setImageDrawable(
+                    folderIconProvider?.invoke(item)
+                        ?: ContextCompat.getDrawable(ctx, R.drawable.ic_folder)
+                )
+            }
+            return
+        }
+        onBindViewHolder(holder, position)
+    }
 
     override fun onBindViewHolder(holder: AppViewHolder, position: Int) {
         holder.itemView.animate().cancel()
@@ -233,5 +319,9 @@ class KioskAppAdapter(
         val icon: ImageView = view.findViewById(R.id.appIcon)
         val lockBadge: ImageView = view.findViewById(R.id.appLockBadge)
         val label: TextView = view.findViewById(R.id.appLabel)
+    }
+
+    private companion object {
+        const val PAYLOAD_ICON = "icon"
     }
 }

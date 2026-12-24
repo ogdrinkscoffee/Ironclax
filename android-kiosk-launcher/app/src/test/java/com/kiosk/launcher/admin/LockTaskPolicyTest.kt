@@ -19,18 +19,36 @@ class LockTaskPolicyTest {
         home: Boolean = true,
         unlocked: Boolean = false,
         scheduled: Boolean = true,
-        inLockTask: Boolean = false
+        inLockTask: Boolean = false,
+        kioskEnabled: Boolean = true
     ) = LockTaskPolicy.shouldStart(
         isDeviceOwner = owner,
         isDefaultLauncher = home,
         temporaryAdminUnlockActive = unlocked,
         scheduleKioskActive = scheduled,
-        inLockTaskMode = inLockTask
+        inLockTaskMode = inLockTask,
+        kioskEnabled = kioskEnabled
     )
 
     @Test
     fun ownerKioskEntersLockTask() {
         assertTrue(shouldStart())
+    }
+
+    @Test
+    fun kioskTurnedOffNeverEntersLockTask() {
+        assertFalse(shouldStart(kioskEnabled = false))
+        assertFalse(
+            LockTaskPolicy.shouldStartDuringUpdate(
+                isDeviceOwner = true,
+                isDefaultLauncher = true,
+                temporaryAdminUnlockActive = false,
+                scheduleKioskActive = true,
+                inLockTaskMode = false,
+                installingUpdate = false,
+                kioskEnabled = false
+            )
+        )
     }
 
     @Test
@@ -93,20 +111,23 @@ class LockTaskPolicyTest {
                 for (unlock in booleanArrayOf(false, true)) {
                     for (scheduled in booleanArrayOf(false, true)) {
                         for (inLockTask in booleanArrayOf(false, true)) {
-                            val label =
-                                "owner=$owner home=$home unlock=$unlock scheduled=$scheduled " +
-                                    "inLockTask=$inLockTask"
-                            assertEquals(
-                                label,
-                                owner && home && !unlock && scheduled && !inLockTask,
-                                LockTaskPolicy.shouldStart(
-                                    owner,
-                                    home,
-                                    unlock,
-                                    scheduled,
-                                    inLockTask
+                            for (enabled in booleanArrayOf(false, true)) {
+                                val label =
+                                    "owner=$owner home=$home unlock=$unlock scheduled=$scheduled " +
+                                        "inLockTask=$inLockTask kioskEnabled=$enabled"
+                                assertEquals(
+                                    label,
+                                    owner && home && !unlock && scheduled && !inLockTask && enabled,
+                                    LockTaskPolicy.shouldStart(
+                                        owner,
+                                        home,
+                                        unlock,
+                                        scheduled,
+                                        inLockTask,
+                                        enabled
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }

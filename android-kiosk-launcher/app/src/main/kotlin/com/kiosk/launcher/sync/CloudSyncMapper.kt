@@ -387,89 +387,92 @@ object CloudSyncMapper {
         val modifiedBy = remote["lastModifiedBy"] as? String ?: return false
         if (modifiedBy != "web_simulator" && modifiedBy != "pc_web") return false
         val remoteUpdated = (remote["updatedAtMs"] as? Number)?.toLong() ?: 0L
-        if (remoteUpdated <= 0L || remoteUpdated <= lastSyncedMs) return false
+        val localFloor = maxOf(lastSyncedMs, prefs.localPolicyUpdatedAtMs)
+        if (remoteUpdated <= 0L || remoteUpdated <= localFloor) return false
 
-        val cloudMode = remote["kioskMode"] as? String
-        if (cloudMode == "disabled") {
-            prefs.kioskEnabled = false
-        } else if (cloudMode != null) {
-            prefs.kioskMode = fromCloudKioskMode(cloudMode)
-        }
-
-        (remote["allowedPackages"] as? List<*>)
-            ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
-            ?.toSet()
-            ?.let { pkgs ->
-                if (!prefs.scheduleEnabled) {
-                    prefs.setAllowedPackages(pkgs)
-                }
+        prefs.runRemotePolicyApply(remoteUpdated) {
+            val cloudMode = remote["kioskMode"] as? String
+            if (cloudMode == "disabled") {
+                prefs.kioskEnabled = false
+            } else if (cloudMode != null) {
+                prefs.kioskMode = fromCloudKioskMode(cloudMode)
             }
 
-        (remote["protectedPackages"] as? List<*>)
-            ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
-            ?.toSet()
-            ?.let { prefs.setPasswordProtectedPackages(it) }
-
-        (remote["allowedDomains"] as? List<*>)
-            ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
-            ?.toSet()
-            ?.let { prefs.setDomains(it) }
-
-        val pinSalt = remote["adminPinSalt"] as? String
-        val pinHash = remote["adminPinHash"] as? String
-        if (!pinSalt.isNullOrBlank() && !pinHash.isNullOrBlank()) {
-            prefs.applySyncedPinHash(pinSalt, pinHash)
-        }
-
-        @Suppress("UNCHECKED_CAST")
-        val restrictions = remote["adminRestrictions"] as? Map<String, Any?>
-        if (restrictions != null) {
-            (restrictions["DISALLOW_SAFE_BOOT"] as? Boolean)?.let { prefs.disallowSafeBoot = it }
-            (restrictions["DISALLOW_FACTORY_RESET"] as? Boolean)?.let { prefs.disallowFactoryReset = it }
-            (restrictions["DISALLOW_ADD_USER"] as? Boolean)?.let { prefs.disallowAddUser = it }
-            (restrictions["DISALLOW_APPS_CONTROL"] as? Boolean)?.let { prefs.disallowAppsControl = it }
-        }
-
-        @Suppress("UNCHECKED_CAST")
-        val locks = remote["hardwareLocks"] as? Map<String, Any?>
-        if (locks != null) {
-            (locks["statusBarDisabled"] as? Boolean)?.let { prefs.statusBarLocked = it }
-            (locks["keyguardDisabled"] as? Boolean)?.let { prefs.keyguardDisabled = it }
-            (locks["cameraDisabled"] as? Boolean)?.let { prefs.cameraDisabled = it }
-            (locks["usbTransferBlocked"] as? Boolean)?.let { prefs.usbLocked = it }
-            (locks["dateTimeLocked"] as? Boolean)?.let { prefs.dateTimeLocked = it }
-            (locks["screenCaptureDisabled"] as? Boolean)?.let { prefs.screenCaptureDisabled = it }
-            (locks["keepScreenAwake"] as? Boolean)?.let { prefs.stayAwake = it }
-            (locks["blockPasswordClipboard"] as? Boolean)?.let { prefs.blockPasswordClipboard = it }
-        }
-
-        @Suppress("UNCHECKED_CAST")
-        val shields = remote["blockerShields"] as? Map<String, Any?>
-        if (shields != null) {
-            (shields["blockAllInAppBrowsers"] as? Boolean)?.let { prefs.blockAllInAppBrowsers = it }
-            (shields["blockUnsupportedBrowsers"] as? Boolean)?.let { prefs.blockUnsupportedBrowsers = it }
-            (shields["blockShortFormFeeds"] as? Boolean)?.let { prefs.blockShortFormFeeds = it }
-            (shields["familyDnsMode"] as? String)?.let { prefs.privateDnsMode = fromCloudFamilyDnsMode(it) }
-            (shields["blockedKeywords"] as? List<*>)
-                ?.mapNotNull { (it as? String)?.trim()?.lowercase()?.takeIf { s -> s.isNotEmpty() } }
-                ?.toSet()
-                ?.let { prefs.setBlockedKeywords(it) }
-            (shields["inAppBrowserWhitelist"] as? List<*>)
+            (remote["allowedPackages"] as? List<*>)
                 ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
-                ?.let { prefs.setInAppBrowserWhitelist(it) }
-        }
+                ?.toSet()
+                ?.let { pkgs ->
+                    if (!prefs.scheduleEnabled) {
+                        prefs.setAllowedPackages(pkgs)
+                    }
+                }
 
-        (remote["vpnDnsEnabled"] as? Boolean)?.let { prefs.vpnDnsEnabled = it }
-        (remote["essentialUtilityExemptions"] as? Boolean)?.let { prefs.essentialUtilityExemptions = it }
-        (remote["monochromeLauncher"] as? Boolean)?.let { prefs.monochromeLauncher = it }
-        if (!com.kiosk.launcher.admin.ReleaseFrictionPolicy.isRemotePreReset(remoteUpdated)) {
-            (remote["releaseMode"] as? String)?.let { prefs.releaseMode = it }
-            (remote["coolOffDelayMinutes"] as? Number)?.toInt()?.let { prefs.coolOffDelayMinutes = it }
+            (remote["protectedPackages"] as? List<*>)
+                ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                ?.toSet()
+                ?.let { prefs.setPasswordProtectedPackages(it) }
+
+            (remote["allowedDomains"] as? List<*>)
+                ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                ?.toSet()
+                ?.let { prefs.setDomains(it) }
+
+            val pinSalt = remote["adminPinSalt"] as? String
+            val pinHash = remote["adminPinHash"] as? String
+            if (!pinSalt.isNullOrBlank() && !pinHash.isNullOrBlank()) {
+                prefs.applySyncedPinHash(pinSalt, pinHash)
+            }
+
+            @Suppress("UNCHECKED_CAST")
+            val restrictions = remote["adminRestrictions"] as? Map<String, Any?>
+            if (restrictions != null) {
+                (restrictions["DISALLOW_SAFE_BOOT"] as? Boolean)?.let { prefs.disallowSafeBoot = it }
+                (restrictions["DISALLOW_FACTORY_RESET"] as? Boolean)?.let { prefs.disallowFactoryReset = it }
+                (restrictions["DISALLOW_ADD_USER"] as? Boolean)?.let { prefs.disallowAddUser = it }
+                (restrictions["DISALLOW_APPS_CONTROL"] as? Boolean)?.let { prefs.disallowAppsControl = it }
+            }
+
+            @Suppress("UNCHECKED_CAST")
+            val locks = remote["hardwareLocks"] as? Map<String, Any?>
+            if (locks != null) {
+                (locks["statusBarDisabled"] as? Boolean)?.let { prefs.statusBarLocked = it }
+                (locks["keyguardDisabled"] as? Boolean)?.let { prefs.keyguardDisabled = it }
+                (locks["cameraDisabled"] as? Boolean)?.let { prefs.cameraDisabled = it }
+                (locks["usbTransferBlocked"] as? Boolean)?.let { prefs.usbLocked = it }
+                (locks["dateTimeLocked"] as? Boolean)?.let { prefs.dateTimeLocked = it }
+                (locks["screenCaptureDisabled"] as? Boolean)?.let { prefs.screenCaptureDisabled = it }
+                (locks["keepScreenAwake"] as? Boolean)?.let { prefs.stayAwake = it }
+                (locks["blockPasswordClipboard"] as? Boolean)?.let { prefs.blockPasswordClipboard = it }
+            }
+
+            @Suppress("UNCHECKED_CAST")
+            val shields = remote["blockerShields"] as? Map<String, Any?>
+            if (shields != null) {
+                (shields["blockAllInAppBrowsers"] as? Boolean)?.let { prefs.blockAllInAppBrowsers = it }
+                (shields["blockUnsupportedBrowsers"] as? Boolean)?.let { prefs.blockUnsupportedBrowsers = it }
+                (shields["blockShortFormFeeds"] as? Boolean)?.let { prefs.blockShortFormFeeds = it }
+                (shields["familyDnsMode"] as? String)?.let { prefs.privateDnsMode = fromCloudFamilyDnsMode(it) }
+                (shields["blockedKeywords"] as? List<*>)
+                    ?.mapNotNull { (it as? String)?.trim()?.lowercase()?.takeIf { s -> s.isNotEmpty() } }
+                    ?.toSet()
+                    ?.let { prefs.setBlockedKeywords(it) }
+                (shields["inAppBrowserWhitelist"] as? List<*>)
+                    ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                    ?.let { prefs.setInAppBrowserWhitelist(it) }
+            }
+
+            (remote["vpnDnsEnabled"] as? Boolean)?.let { prefs.vpnDnsEnabled = it }
+            (remote["essentialUtilityExemptions"] as? Boolean)?.let { prefs.essentialUtilityExemptions = it }
+            (remote["monochromeLauncher"] as? Boolean)?.let { prefs.monochromeLauncher = it }
+            if (!com.kiosk.launcher.admin.ReleaseFrictionPolicy.isRemotePreReset(remoteUpdated)) {
+                (remote["releaseMode"] as? String)?.let { prefs.releaseMode = it }
+                (remote["coolOffDelayMinutes"] as? Number)?.toInt()?.let { prefs.coolOffDelayMinutes = it }
+            }
+            (remote["trustedWifiSsids"] as? List<*>)
+                ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                ?.toSet()
+                ?.let { prefs.setTrustedWifiSsids(it) }
         }
-        (remote["trustedWifiSsids"] as? List<*>)
-            ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
-            ?.toSet()
-            ?.let { prefs.setTrustedWifiSsids(it) }
 
         prefs.logPolicy("Synced remote policy update from web console")
         return true

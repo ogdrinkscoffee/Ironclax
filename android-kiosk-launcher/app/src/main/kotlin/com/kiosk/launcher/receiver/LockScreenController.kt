@@ -17,9 +17,14 @@ object LockScreenController {
     /** The screen went off: the kiosk owes a lock screen the next time it is seen. */
     fun onScreenOff(context: Context) {
         val prefs = KioskPreferences(context)
-        if (prefs.customLockScreenEnabled) {
+        if (prefs.customLockScreenEnabled && prefs.isKioskActiveNow()) {
             prefs.lockScreenPending = true
         }
+    }
+
+    /** Clears any pending custom lock screen request when kiosk mode turns off. */
+    fun clearPending(context: Context) {
+        KioskPreferences(context).lockScreenPending = false
     }
 
     /**

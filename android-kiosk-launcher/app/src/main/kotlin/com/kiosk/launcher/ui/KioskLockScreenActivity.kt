@@ -1855,7 +1855,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         lockUnlockInput.configureClipboardAndSelection(
             ClipboardGuardPolicy.allowsClipboardAndSelection(
                 ClipboardGuardPolicy.EntryPurpose.UNLOCK_LOCK_SCREEN,
-                prefs.blockPasswordClipboard
+                prefs.blockPasswordClipboard && prefs.isKioskActiveNow()
             )
         )
         lockUnlockCharCount.applyMonoTypography()
@@ -1955,7 +1955,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
         lockUnlockInput.configureClipboardAndSelection(
             ClipboardGuardPolicy.allowsClipboardAndSelection(
                 ClipboardGuardPolicy.EntryPurpose.UNLOCK_LOCK_SCREEN,
-                prefs.blockPasswordClipboard
+                prefs.blockPasswordClipboard && prefs.isKioskActiveNow()
             )
         )
         lockUnlockInput.text?.clear()

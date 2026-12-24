@@ -364,11 +364,11 @@ class DevicePolicyHelper(context: Context) {
     /** Feature flags for lock task, derived from the same toggles as the rest of the policy. */
     fun applyLockTaskFeatures() {
         if (!isDeviceOwner || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
-        val unlocked = prefs.isAdminTemporarilyUnlocked()
+        val unlocked = prefs.isAdminTemporarilyUnlocked() || !prefs.isKioskActiveNow()
         val features = LockTaskFeatures.compute(
             statusBarLocked = prefs.statusBarLocked && !unlocked,
             keyguardDisabled = prefs.keyguardDisabled || (prefs.customLockScreenEnabled && !unlocked),
-            blockActivityStartInTask = prefs.isPanicLocked()
+            blockActivityStartInTask = prefs.isPanicLocked() && !unlocked
         )
         runCatching { dpm.setLockTaskFeatures(admin, features) }
     }
@@ -396,9 +396,11 @@ class DevicePolicyHelper(context: Context) {
      * updated, or removed while the kiosk is active.
      */
     fun onPackagesChanged(changedPackage: String? = null) {
-        if (!isDeviceOwner) return
+        InstalledAppsRepository.invalidateCache()
+        com.kiosk.launcher.ui.AppIconRenderer.invalidatePackage(changedPackage)
         systemResolver.invalidateCache()
-        if (prefs.kioskEnabled != true || !isDefaultLauncher) return
+        if (!isDeviceOwner) return
+        if (!prefs.isKioskActiveNow() || !isDefaultLauncher) return
 
         val unlocked = prefs.isAdminTemporarilyUnlocked()
         if ((!prefs.disallowAppsControl || unlocked) &&
@@ -688,28 +690,42 @@ class DevicePolicyHelper(context: Context) {
      * Returns true when lock task is held afterwards.
      */
     fun enterLockTask(activity: Activity): Boolean {
-        val alreadyLocked = isInLockTaskMode()
+        val modeState = lockTaskModeState()
+        val alreadyLocked = modeState != ActivityManager.LOCK_TASK_MODE_NONE
+        val kioskEnabled = prefs.kioskEnabled == true
         val withinKioskHours = prefs.isWithinKioskHours()
+        val kioskActive = kioskEnabled && withinKioskHours
+        val unlocked = prefs.isAdminTemporarilyUnlocked()
+        val ownerAndHome = isDeviceOwner && isDefaultLauncher
 
-        // Only an activity can leave lock task, so a device that is out of its kiosk hours is
-        // released the moment the launcher resumes instead of staying pinned as a normal phone.
-        if (alreadyLocked && !withinKioskHours) {
+        // Exit lock task immediately if kiosk is turned off, outside hours, temporarily unlocked,
+        // no longer Home/DeviceOwner, or if Android is in manual screen-pinning mode (PINNED).
+        if (alreadyLocked && (
+                !kioskActive ||
+                    !ownerAndHome ||
+                    unlocked ||
+                    modeState == ActivityManager.LOCK_TASK_MODE_PINNED
+                )
+        ) {
             runCatching { activity.stopLockTask() }
-            if (isDeviceOwner) runCatching { dpm.setLockTaskPackages(admin, lockTaskPackages()) }
+            if (isDeviceOwner && (!kioskActive || !ownerAndHome)) {
+                runCatching { dpm.setLockTaskPackages(admin, emptyArray()) }
+            }
             return false
         }
 
         val shouldStart = LockTaskPolicy.shouldStartDuringUpdate(
             isDeviceOwner = isDeviceOwner,
             isDefaultLauncher = isDefaultLauncher,
-            temporaryAdminUnlockActive = prefs.isAdminTemporarilyUnlocked(),
+            temporaryAdminUnlockActive = unlocked,
             scheduleKioskActive = withinKioskHours,
             inLockTaskMode = alreadyLocked,
-            installingUpdate = prefs.isInstallingUpdate()
+            installingUpdate = prefs.isInstallingUpdate(),
+            kioskEnabled = kioskEnabled
         )
         if (!shouldStart) {
-            if (isDeviceOwner && isDefaultLauncher && alreadyLocked &&
-                !prefs.isAdminTemporarilyUnlocked() && !prefs.isInstallingUpdate()
+            if (ownerAndHome && alreadyLocked &&
+                kioskActive && !unlocked && !prefs.isInstallingUpdate()
             ) {
                 runCatching { dpm.setLockTaskPackages(admin, lockTaskPackages()) }
                 applyLockTaskFeatures()
@@ -727,14 +743,46 @@ class DevicePolicyHelper(context: Context) {
         return started
     }
 
+    /**
+     * Ensures opening Admin Settings from within the app is never blocked by Android's
+     * "App is pinned" screen-pinning state or Panic mode's BLOCK_ACTIVITY_START_IN_TASK flag.
+     */
+    fun prepareForAdminActivity(activity: Activity) {
+        val modeState = lockTaskModeState()
+        if (modeState == ActivityManager.LOCK_TASK_MODE_NONE) return
+
+        val shouldStopPin = modeState == ActivityManager.LOCK_TASK_MODE_PINNED ||
+            !prefs.isKioskActiveNow() ||
+            !isDeviceOwner ||
+            !isDefaultLauncher ||
+            prefs.isAdminTemporarilyUnlocked()
+
+        if (shouldStopPin) {
+            runCatching { activity.stopLockTask() }
+            return
+        }
+
+        if (isDeviceOwner && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && prefs.isPanicLocked()) {
+            val features = LockTaskFeatures.compute(
+                statusBarLocked = prefs.statusBarLocked && !prefs.isAdminTemporarilyUnlocked(),
+                keyguardDisabled = prefs.keyguardDisabled || prefs.customLockScreenEnabled,
+                blockActivityStartInTask = false
+            )
+            runCatching { dpm.setLockTaskFeatures(admin, features) }
+        }
+    }
+
     fun stopKiosk(activity: Activity) {
         runCatching { activity.stopLockTask() }
     }
 
-    fun isInLockTaskMode(): Boolean = runCatching {
+    fun lockTaskModeState(): Int = runCatching {
         val manager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        manager.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
-    }.getOrDefault(false)
+        manager.lockTaskModeState
+    }.getOrDefault(ActivityManager.LOCK_TASK_MODE_NONE)
+
+    fun isInLockTaskMode(): Boolean =
+        lockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE
 
     /** Applies the new package list before the installer UI opens. */
     fun refreshLockTaskPackages() {

@@ -15,7 +15,11 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.LruCache
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
@@ -39,10 +43,141 @@ import com.kiosk.launcher.data.LockScreenConfig
  */
 object AppIconRenderer {
 
-    private val cache = object : LruCache<String, Bitmap>(72) {}
+    private val cache = object : LruCache<String, Bitmap>(160) {}
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val prewarmGeneration = AtomicInteger(0)
+    private val prewarmExecutor = Executors.newFixedThreadPool(2) { runnable ->
+        Thread(runnable, "kiosk-icon-prewarm").apply { isDaemon = true }
+    }
+
+    private val grayscaleFilter: ColorMatrixColorFilter by lazy {
+        ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
+    }
+    private val sharedBitmapPaint = ThreadLocal.withInitial {
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    }
+    private val sharedShapePaint = ThreadLocal.withInitial {
+        Paint(Paint.ANTI_ALIAS_FLAG)
+    }
 
     fun clearCache() {
+        prewarmGeneration.incrementAndGet()
         cache.evictAll()
+    }
+
+    fun invalidatePackage(packageName: String?) {
+        val pkg = packageName?.trim().orEmpty()
+        if (pkg.isEmpty()) return
+        val marker = "|$pkg|"
+        cache.snapshot().keys.forEach { key ->
+            if (key.contains(marker)) {
+                cache.remove(key)
+            }
+        }
+    }
+
+    fun appearanceSignature(context: Context, prefs: KioskPreferences): String {
+        val palette = AppearanceController.palette(context, prefs)
+        return "${prefs.minimalistIconsEnabled}|${prefs.monochromeLauncher}|" +
+            "${palette.isDark}|${palette.theme.id}|${palette.accent.id}"
+    }
+
+    fun renderAppIconFastOrPlaceholder(
+        context: Context,
+        prefs: KioskPreferences,
+        entry: AppEntry,
+        sizePx: Int = context.dp(52)
+    ): Drawable {
+        val mono = prefs.monochromeLauncher
+        val override = prefs.appIconOverride(entry.packageName)
+        if (override != null) {
+            if (!override.autoMinimal) {
+                return renderOverride(context, prefs, override, sizePx)
+            }
+            val palette = AppearanceController.palette(context, prefs)
+            val clean = override.normalized()
+            val key = "auto_ov|${entry.packageName}|${clean.styleMode.id}|${clean.shape.id}|" +
+                "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+            cache.get(key)?.let { return BitmapDrawable(context.resources, it) }
+            return entry.icon
+        }
+        if (!prefs.minimalistIconsEnabled) {
+            if (!mono) return entry.icon
+            val key = "raw_mono|${entry.packageName}|$sizePx"
+            cache.get(key)?.let { return BitmapDrawable(context.resources, it) }
+            return entry.icon
+        }
+        val palette = AppearanceController.palette(context, prefs)
+        val key = "auto|${entry.packageName}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+        cache.get(key)?.let { return BitmapDrawable(context.resources, it) }
+        return entry.icon
+    }
+
+    fun prewarmHomeIconsAsync(
+        context: Context,
+        prefs: KioskPreferences,
+        items: List<HomeItem>,
+        sizePx: Int = context.dp(52),
+        onBatchReady: (Set<String>) -> Unit
+    ) {
+        val mono = prefs.monochromeLauncher
+        val minimalist = prefs.minimalistIconsEnabled
+        val palette = AppearanceController.palette(context, prefs)
+        val overrides = prefs.appIconOverrides()
+
+        val pending = ArrayList<AppEntry>()
+        for (item in items) {
+            if (item !is HomeItem.App) continue
+            val entry = item.entry
+            val ov = overrides[entry.packageName]
+            val key = when {
+                ov != null && ov.autoMinimal -> {
+                    val clean = ov.normalized()
+                    "auto_ov|${entry.packageName}|${clean.styleMode.id}|${clean.shape.id}|" +
+                        "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+                }
+                ov != null -> {
+                    val clean = ov.normalized()
+                    "preset|${clean.presetId}|${clean.styleMode.id}|${clean.shape.id}|" +
+                        "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+                }
+                !minimalist && mono -> "raw_mono|${entry.packageName}|$sizePx"
+                minimalist -> "auto|${entry.packageName}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+                else -> null
+            } ?: continue
+            if (cache.get(key) == null) {
+                pending.add(entry)
+            }
+        }
+        if (pending.isEmpty()) return
+
+        val appCtx = context.applicationContext
+        val generation = prewarmGeneration.incrementAndGet()
+        prewarmExecutor.execute {
+            val readyIds = LinkedHashSet<String>()
+            for (entry in pending) {
+                if (prewarmGeneration.get() != generation) return@execute
+                runCatching { renderAppIcon(appCtx, prefs, entry, sizePx) }
+                readyIds.add("app:${entry.packageName}")
+                if (readyIds.size >= 8) {
+                    val batch = readyIds.toSet()
+                    readyIds.clear()
+                    mainHandler.post {
+                        if (prewarmGeneration.get() == generation) {
+                            onBatchReady(batch)
+                        }
+                    }
+                }
+            }
+            if (readyIds.isNotEmpty() && prewarmGeneration.get() == generation) {
+                val tail = readyIds.toSet()
+                mainHandler.post {
+                    if (prewarmGeneration.get() == generation) {
+                        onBatchReady(tail)
+                    }
+                }
+            }
+        }
     }
 
     fun renderAppIcon(
@@ -178,11 +313,11 @@ object AppIconRenderer {
     private fun applyGrayscale(source: Bitmap): Bitmap {
         val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
-        val matrix = ColorMatrix().apply { setSaturation(0f) }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            colorFilter = ColorMatrixColorFilter(matrix)
+        val paint = sharedBitmapPaint.get()!!.apply {
+            colorFilter = grayscaleFilter
         }
         canvas.drawBitmap(source, 0f, 0f, paint)
+        paint.colorFilter = null
         source.recycle()
         return out
     }
@@ -211,7 +346,7 @@ object AppIconRenderer {
         val glyphBmp = extractMonochromeGlyph(sourceDrawable, glyphSize, palette.iconTileInk)
         val left = (size - glyphSize) / 2f
         val top = (size - glyphSize) / 2f
-        val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val bmpPaint = sharedBitmapPaint.get()!!.apply { colorFilter = null }
         canvas.drawBitmap(glyphBmp, left, top, bmpPaint)
         glyphBmp.recycle()
 
@@ -407,7 +542,7 @@ object AppIconRenderer {
         val glyphBmp = extractMonochromeGlyph(sourceDrawable, glyphSize, colors.glyphColor)
         val left = (size - glyphSize) / 2f
         val top = (size - glyphSize) / 2f
-        val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val bmpPaint = sharedBitmapPaint.get()!!.apply { colorFilter = null }
         canvas.drawBitmap(glyphBmp, left, top, bmpPaint)
         glyphBmp.recycle()
         return out
@@ -524,24 +659,27 @@ object AppIconRenderer {
         val rect = RectF(halfStroke, halfStroke, size - halfStroke, size - halfStroke)
         val path = buildShapePath(rect, shape)
 
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val fillPaint = sharedShapePaint.get()!!.apply {
             color = bgColor
             style = Paint.Style.FILL
-        }
-        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = strokeColor
-            style = Paint.Style.STROKE
-            strokeWidth = strokePx
+            strokeWidth = 0f
         }
         canvas.drawPath(path, fillPaint)
+
+        val strokePaint = sharedShapePaint.get()!!.apply {
+            color = strokeColor
+            style = Paint.Style.STROKE
+            this.strokeWidth = strokePx
+        }
         canvas.drawPath(path, strokePaint)
 
         if (drawAccentIndicator) {
             canvas.save()
             canvas.clipPath(path)
-            val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val barPaint = sharedShapePaint.get()!!.apply {
                 color = accentColor
                 style = Paint.Style.FILL
+                strokeWidth = 0f
             }
             if (shape == IconShape.CIRCLE) {
                 val r = (size * 0.06f).coerceAtLeast(2.5f)

@@ -1,5 +1,8 @@
 package com.kiosk.launcher.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.text.InputFilter
 import android.text.InputType
 import android.view.KeyEvent
@@ -102,5 +105,20 @@ class PinEditTextTest {
         assertFalse(field.onTextContextMenuItem(android.R.id.paste))
         assertFalse(field.onTextContextMenuItem(android.R.id.copy))
         assertFalse(field.onTextContextMenuItem(android.R.id.selectAll))
+    }
+
+    @Test
+    fun unlockModeAllowsRealClipboardPasteWhenConfiguredAllowed() {
+        val context = RuntimeEnvironment.getApplication()
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("pin", "SecretPass!1234"))
+
+        val field = PinEditText(context)
+        field.filters = arrayOf(InputFilter.LengthFilter(LockUnlockPolicy.MAX_SECRET_LENGTH))
+        field.configureClipboardAndSelection(allowed = true)
+        field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+
+        assertTrue(field.onTextContextMenuItem(android.R.id.paste))
+        assertEquals("SecretPass!1234", field.text?.toString())
     }
 }

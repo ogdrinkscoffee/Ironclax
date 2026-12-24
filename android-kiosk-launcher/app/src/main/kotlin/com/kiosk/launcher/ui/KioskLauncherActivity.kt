@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Rect
@@ -37,6 +38,7 @@ import android.content.res.Configuration
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.progressindicator.LinearProgressIndicator
@@ -58,6 +60,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 import kotlin.math.hypot
 
 class KioskLauncherActivity : AppCompatActivity() {
@@ -72,7 +75,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         onAppClick = { open(it) },
         onFolderClick = { openFolder(it) },
         onMoveStep = { pos, delta -> moveHomeTileByStep(pos, delta) },
-        appIconProvider = { entry -> AppIconRenderer.renderAppIcon(this, prefs, entry) },
+        appIconProvider = { entry -> AppIconRenderer.renderAppIconFastOrPlaceholder(this, prefs, entry) },
         folderIconProvider = { folderItem ->
             AppIconRenderer.renderFolderIcon(
                 this,
@@ -156,6 +159,14 @@ class KioskLauncherActivity : AppCompatActivity() {
     private var shownUpdateDialogVersionCode: Int = -1
     private var updateCheckInFlight = false
 
+    private var cachedWallpaperPath: String? = null
+    private var cachedWallpaperMtime: Long = -1L
+    private var cachedWallpaperBitmap: Bitmap? = null
+    private var wallpaperLoadGeneration = 0
+    private val wallpaperExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "kiosk-wallpaper").apply { isDaemon = true }
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private var timeTickReceiver: BroadcastReceiver? = null
     private var batteryReceiver: BroadcastReceiver? = null
@@ -208,7 +219,7 @@ class KioskLauncherActivity : AppCompatActivity() {
             previewDetoxMode = false
             intent?.removeExtra(EXTRA_PREVIEW_DETOX)
             renderDetoxBanner()
-            startActivity(Intent(this, AdminSettingsActivity::class.java))
+            openAdminSettings()
         }
         streakValue = findViewById<TextView>(R.id.streakValue).apply { applyDisplayTypography(condensed = true) }
         streakMeta = findViewById(R.id.streakMeta)
@@ -226,6 +237,8 @@ class KioskLauncherActivity : AppCompatActivity() {
 
         grid = findViewById(R.id.appGrid)
         grid.layoutManager = GridLayoutManager(this, gridColumns())
+        grid.setItemViewCacheSize(24)
+        (grid.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         grid.adapter = adapter
         grid.addItemDecoration(GridSpacing(this))
 
@@ -558,7 +571,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         findViewById<View>(R.id.adminButton).setOnClickListener {
             if (showDigitalDetoxLockIfActive()) return@setOnClickListener
             PinGate.prompt(this, getString(R.string.pin_title_admin)) {
-                startActivity(Intent(this, AdminSettingsActivity::class.java))
+                openAdminSettings()
             }
         }
         // True 1-tap Emergency Panic Button: wipes clipboard, closes/locks apps, pins dashboard
@@ -664,7 +677,7 @@ class KioskLauncherActivity : AppCompatActivity() {
                 LockScreenController.onKioskVisible(this@KioskLauncherActivity)
                 return
             }
-            if (prefs.customLockScreenEnabled && prefs.lockIdleTimeoutSeconds > 0) {
+            if (prefs.isKioskActiveNow() && prefs.customLockScreenEnabled && prefs.lockIdleTimeoutSeconds > 0) {
                 handler.postDelayed(this, 5_000L)
             }
         }
@@ -672,7 +685,7 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     private fun scheduleIdleLockCheck() {
         handler.removeCallbacks(idleLockTick)
-        if (prefs.customLockScreenEnabled && prefs.lockIdleTimeoutSeconds > 0) {
+        if (prefs.isKioskActiveNow() && prefs.customLockScreenEnabled && prefs.lockIdleTimeoutSeconds > 0) {
             handler.postDelayed(idleLockTick, 5_000L)
         }
     }
@@ -747,6 +760,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     override fun onDestroy() {
         activeQuickControlsSheet?.dismiss()
         activeQuickControlsSheet = null
+        cachedWallpaperBitmap = null
         super.onDestroy()
     }
 
@@ -848,6 +862,10 @@ class KioskLauncherActivity : AppCompatActivity() {
             runCatching { File(current).delete() }
         }
         prefs.homeWallpaperPath = ""
+        cachedWallpaperPath = null
+        cachedWallpaperMtime = -1L
+        cachedWallpaperBitmap = null
+        wallpaperLoadGeneration++
         renderHomeWallpaper()
         toast(getString(R.string.wallpaper_cleared))
     }
@@ -855,25 +873,56 @@ class KioskLauncherActivity : AppCompatActivity() {
     private fun renderHomeWallpaper() {
         val path = prefs.homeWallpaperPath
         val file = if (path.isNotBlank()) File(path) else null
-        if (file != null && file.exists()) {
+        if (file == null || !file.exists()) {
+            wallpaperLoadGeneration++
+            cachedWallpaperPath = null
+            cachedWallpaperMtime = -1L
+            cachedWallpaperBitmap = null
+            homeWallpaperImage.setImageDrawable(null)
+            homeWallpaperImage.visibility = View.GONE
+            homeWallpaperScrim.visibility = View.GONE
+            return
+        }
+
+        val mtime = file.lastModified()
+        val isDark = AppearanceController.palette(this, prefs).isDark
+        val scrimColor = if (isDark) 0x80000000.toInt() else 0xB3FFFFFF.toInt()
+        val cached = cachedWallpaperBitmap
+        if (cached != null && !cached.isRecycled && cachedWallpaperPath == path && cachedWallpaperMtime == mtime) {
+            homeWallpaperImage.setImageBitmap(cached)
+            homeWallpaperImage.visibility = View.VISIBLE
+            homeWallpaperScrim.setBackgroundColor(scrimColor)
+            homeWallpaperScrim.visibility = View.VISIBLE
+            return
+        }
+
+        val generation = ++wallpaperLoadGeneration
+        wallpaperExecutor.execute {
             val bitmap = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
-            if (bitmap != null) {
-                homeWallpaperImage.setImageBitmap(bitmap)
-                homeWallpaperImage.visibility = View.VISIBLE
-                val isDark = AppearanceController.palette(this, prefs).isDark
-                homeWallpaperScrim.setBackgroundColor(if (isDark) 0x80000000.toInt() else 0xB3FFFFFF.toInt())
-                homeWallpaperScrim.visibility = View.VISIBLE
-                return
+            runOnUiThread {
+                if (generation != wallpaperLoadGeneration || isFinishing || isDestroyed) return@runOnUiThread
+                if (bitmap != null) {
+                    cachedWallpaperPath = path
+                    cachedWallpaperMtime = mtime
+                    cachedWallpaperBitmap = bitmap
+                    homeWallpaperImage.setImageBitmap(bitmap)
+                    homeWallpaperImage.visibility = View.VISIBLE
+                    homeWallpaperScrim.setBackgroundColor(scrimColor)
+                    homeWallpaperScrim.visibility = View.VISIBLE
+                } else {
+                    cachedWallpaperPath = null
+                    cachedWallpaperMtime = -1L
+                    cachedWallpaperBitmap = null
+                    homeWallpaperImage.setImageDrawable(null)
+                    homeWallpaperImage.visibility = View.GONE
+                    homeWallpaperScrim.visibility = View.GONE
+                }
             }
         }
-        homeWallpaperImage.setImageDrawable(null)
-        homeWallpaperImage.visibility = View.GONE
-        homeWallpaperScrim.visibility = View.GONE
     }
 
     // -------------------------------------------------------------------- render
     private fun renderAll() {
-        AppIconRenderer.clearCache()
         renderClock()
         renderAppearanceToggles()
         renderPanicBanner()
@@ -1041,7 +1090,8 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     private fun renderPanicBanner() {
-        val mins = prefs.panicRemainingMinutes()
+        val active = prefs.isKioskActiveNow()
+        val mins = if (active) prefs.panicRemainingMinutes() else 0
         if (mins > 0) {
             panicBanner.visibility = View.VISIBLE
             panicBanner.text = getString(R.string.panic_banner_fmt, mins)
@@ -1051,8 +1101,10 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     private fun renderModeBanner(visibleApps: List<AppEntry>) {
-        val panicLocked = prefs.isPanicLocked()
+        val kioskActive = prefs.isKioskActiveNow()
+        val panicLocked = kioskActive && prefs.isPanicLocked()
         openBrowserHomeButton.visibility = if (
+            kioskActive &&
             !panicLocked &&
             prefs.showBrowserOnHome &&
             prefs.kioskMode == KioskPreferences.MODE_MULTI
@@ -1061,8 +1113,9 @@ class KioskLauncherActivity : AppCompatActivity() {
         } else {
             View.GONE
         }
-        if (panicLocked) {
+        if (!kioskActive || panicLocked) {
             modeBannerRow.visibility = View.GONE
+            if (!kioskActive) hasAutoLaunchedMode = false
             return
         }
         when (prefs.kioskMode) {
@@ -1166,14 +1219,21 @@ class KioskLauncherActivity : AppCompatActivity() {
         }
         homeAppSearchRow.visibility = if (visibleCount > 4 || filterQuery.isNotEmpty()) View.VISIBLE else View.GONE
 
-        adapter.submitItems(displayedItems)
-        appCount.text = if (prefs.allowAllApps) {
+        val kioskActive = prefs.isKioskActiveNow()
+        val appearanceToken = AppIconRenderer.appearanceSignature(this, prefs)
+        adapter.submitItems(displayedItems, appearanceToken)
+        AppIconRenderer.prewarmHomeIconsAsync(this, prefs, displayedItems, dp(52)) { updatedIds ->
+            if (!isFinishing && !isDestroyed) {
+                adapter.notifyItemsIconsChanged(updatedIds)
+            }
+        }
+        appCount.text = if (!kioskActive || prefs.allowAllApps) {
             getString(R.string.apps_count_all_fmt, visibleCount)
         } else {
             getString(R.string.apps_count_allowed_fmt, visibleCount, all.size)
         }
         reorderHomeButton.visibility =
-            if (!prefs.isPanicLocked() && filterQuery.isBlank() && orderedItems.size > 1) View.VISIBLE else View.GONE
+            if ((!kioskActive || !prefs.isPanicLocked()) && filterQuery.isBlank() && orderedItems.size > 1) View.VISIBLE else View.GONE
 
         val orderedApps = orderedItems.flatMap { item ->
             when (item) {
@@ -1518,6 +1578,11 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------------------------------- actions
+    private fun openAdminSettings() {
+        policy.prepareForAdminActivity(this)
+        startActivity(Intent(this, AdminSettingsActivity::class.java))
+    }
+
     private fun open(entry: AppEntry) {
         AppLaunchGate.open(this, entry, apps)
     }
@@ -1557,7 +1622,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         syncSystemBarAppearance(prefs)
         // Never hide the navigation bar: under lock task it is the Home button SystemUI offers.
         controller.show(WindowInsetsCompat.Type.navigationBars())
-        if (!prefs.statusBarLocked || prefs.isAdminTemporarilyUnlocked()) {
+        if (!prefs.isKioskActiveNow() || !prefs.statusBarLocked || prefs.isAdminTemporarilyUnlocked()) {
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
             controller.show(WindowInsetsCompat.Type.statusBars())
         } else {

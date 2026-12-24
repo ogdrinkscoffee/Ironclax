@@ -23,9 +23,10 @@ object LockTaskPolicy {
         isDefaultLauncher: Boolean,
         temporaryAdminUnlockActive: Boolean,
         scheduleKioskActive: Boolean,
-        inLockTaskMode: Boolean
-    ): Boolean = isDeviceOwner && isDefaultLauncher && !temporaryAdminUnlockActive &&
-        scheduleKioskActive && !inLockTaskMode
+        inLockTaskMode: Boolean,
+        kioskEnabled: Boolean = true
+    ): Boolean = kioskEnabled && isDeviceOwner && isDefaultLauncher &&
+        !temporaryAdminUnlockActive && scheduleKioskActive && !inLockTaskMode
 
     fun shouldStartDuringUpdate(
         isDeviceOwner: Boolean,
@@ -33,13 +34,15 @@ object LockTaskPolicy {
         temporaryAdminUnlockActive: Boolean,
         scheduleKioskActive: Boolean,
         inLockTaskMode: Boolean,
-        installingUpdate: Boolean
+        installingUpdate: Boolean,
+        kioskEnabled: Boolean = true
     ): Boolean =
         shouldStart(
             isDeviceOwner = isDeviceOwner,
             isDefaultLauncher = isDefaultLauncher,
             temporaryAdminUnlockActive = temporaryAdminUnlockActive,
             scheduleKioskActive = scheduleKioskActive,
-            inLockTaskMode = inLockTaskMode
+            inLockTaskMode = inLockTaskMode,
+            kioskEnabled = kioskEnabled
         ) && !installingUpdate
 }

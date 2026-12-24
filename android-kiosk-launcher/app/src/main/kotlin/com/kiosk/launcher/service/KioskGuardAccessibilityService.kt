@@ -364,7 +364,13 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             "com.google.android.inputmethod.latin",
             "com.samsung.android.honeyboard",
             "com.samsung.android.app.clipboardedge",
-            "com.touchtype.swiftkey"
+            "com.touchtype.swiftkey",
+            "com.miui.phrase",
+            "com.xiaomi.inputmethod",
+            "com.oplus.clipboard",
+            "com.coloros.clipboard",
+            "com.samsung.android.samsungpassautofill",
+            "com.google.android.gms"
         )
 
         val TRANSIENT_UI_CLASS_HINTS = listOf(
@@ -373,6 +379,9 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             "ActionBarContextView",
             "TextAction",
             "Clipboard",
+            "Paste",
+            "Autofill",
+            "Magnifier",
             "InputMethod",
             "SoftInputWindow",
             "CandidateView"

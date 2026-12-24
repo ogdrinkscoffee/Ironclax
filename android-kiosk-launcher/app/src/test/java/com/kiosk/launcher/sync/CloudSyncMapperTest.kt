@@ -161,5 +161,44 @@ class CloudSyncMapperTest {
         assertEquals(KioskNetworkPolicy.DNS_MODE_CLEANBROWSING, prefs.privateDnsMode)
         assertTrue(prefs.blockAllInAppBrowsers)
         assertEquals(setOf("com.example.reader", "com.Slack"), prefs.inAppBrowserWhitelist())
+
+        // Subsequent newer remote update still applies because runRemotePolicyApply kept floor at 2_000L.
+        val newerSecondWeb = mapOf<String, Any?>(
+            "lastModifiedBy" to "web_simulator",
+            "updatedAtMs" to 3_000L,
+            "hardwareLocks" to mapOf("blockPasswordClipboard" to true)
+        )
+        assertTrue(CloudSyncMapper.applyRemoteDevicePolicyIfNewer(prefs, newerSecondWeb, lastSyncedMs = 2_000L))
+        assertTrue(prefs.blockPasswordClipboard)
+    }
+
+    @Test
+    fun localPolicyToggleBeatsOlderOrEqualRemoteSnapshotAndDoesNotRevertClipboard() {
+        val initialRemote = mapOf<String, Any?>(
+            "lastModifiedBy" to "web_simulator",
+            "updatedAtMs" to 5_000L,
+            "hardwareLocks" to mapOf("blockPasswordClipboard" to true)
+        )
+        assertTrue(CloudSyncMapper.applyRemoteDevicePolicyIfNewer(prefs, initialRemote, lastSyncedMs = 0L))
+        assertTrue(prefs.blockPasswordClipboard)
+
+        // User disables clipboard blocking locally; monotonic policy timestamp exceeds remote 5_000L.
+        prefs.blockPasswordClipboard = false
+        assertFalse(prefs.blockPasswordClipboard)
+        val localStamp = prefs.localPolicyUpdatedAtMs
+        assertTrue(localStamp > 5_000L)
+
+        // Re-delivery of remote doc at localStamp or earlier must NOT re-enable clipboard blocking.
+        val staleOrEqualRemote = mapOf<String, Any?>(
+            "lastModifiedBy" to "web_simulator",
+            "updatedAtMs" to localStamp,
+            "hardwareLocks" to mapOf("blockPasswordClipboard" to true)
+        )
+        assertFalse(CloudSyncMapper.applyRemoteDevicePolicyIfNewer(prefs, staleOrEqualRemote, lastSyncedMs = 5_000L))
+        assertFalse(prefs.blockPasswordClipboard)
+
+        // Transient non-policy flags like lockScreenPending do not advance policy timestamp.
+        prefs.lockScreenPending = true
+        assertEquals(localStamp, prefs.localPolicyUpdatedAtMs)
     }
 }

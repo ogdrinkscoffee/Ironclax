@@ -119,24 +119,50 @@ class PinEditText @JvmOverloads constructor(
         if (!pasteGuardReady) return
         if (allowClipboardAndSelection) {
             super.setLongClickable(true)
+            setOnLongClickListener(null)
+            setOnDragListener(null)
             customSelectionActionModeCallback = null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 customInsertionActionModeCallback = null
             }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_AUTO
+            }
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            ViewCompat.setOnReceiveContentListener(this, null, null)
         } else {
             customSelectionActionModeCallback = NO_OP_ACTION_MODE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 customInsertionActionModeCallback = NO_OP_ACTION_MODE
             }
             super.setLongClickable(false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            }
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         }
+        applyEffectiveFilters(filters)
     }
 
     override fun onTextContextMenuItem(id: Int): Boolean {
         if (!allowClipboardAndSelection && ClipboardGuardPolicy.isBlockedTextContextMenuAction(id)) {
             return false
         }
-        return super.onTextContextMenuItem(id)
+        val handled = super.onTextContextMenuItem(id)
+        if (!handled && allowClipboardAndSelection &&
+            (id == android.R.id.paste || id == android.R.id.pasteAsPlainText)
+        ) {
+            val clipText = readPrimaryClipboardText() ?: return false
+            val editable = text ?: return false
+            val start = selectionStart.coerceIn(0, editable.length)
+            val end = selectionEnd.coerceIn(0, editable.length)
+            val min = minOf(start, end)
+            val max = maxOf(start, end)
+            editable.replace(min, max, clipText)
+            setSelection((min + clipText.length).coerceIn(0, editable.length))
+            return true
+        }
+        return handled
     }
 
     override fun onKeyShortcut(keyCode: Int, event: KeyEvent?): Boolean {
@@ -155,7 +181,10 @@ class PinEditText @JvmOverloads constructor(
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val base = super.onCreateInputConnection(outAttrs) ?: return null
-        if (allowClipboardAndSelection) return base
+        if (allowClipboardAndSelection) {
+            outAttrs.imeOptions = outAttrs.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING.inv()
+            return base
+        }
 
         outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         EditorInfoCompat.setContentMimeTypes(outAttrs, emptyArray())

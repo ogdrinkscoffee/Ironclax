@@ -22,7 +22,17 @@ class InstalledAppsRepository(private val context: Context) {
 
     /** Every app that would appear in the system launcher, sorted by label. */
     @Suppress("DEPRECATION")
-    fun launchable(): List<AppEntry> {
+    fun launchable(forceRefresh: Boolean = false): List<AppEntry> {
+        val localeTag = currentLocaleTag(context)
+        if (!forceRefresh) {
+            synchronized(cacheLock) {
+                val cached = cachedEntries
+                if (cached != null && cachedLocaleTag == localeTag) {
+                    return cached
+                }
+            }
+        }
+
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
@@ -30,7 +40,7 @@ class InstalledAppsRepository(private val context: Context) {
             packageManager.queryIntentActivities(intent, 0)
         }
 
-        return resolved.asSequence()
+        val fresh = resolved.asSequence()
             .mapNotNull { it.activityInfo?.applicationInfo }
             .filter { it.packageName != context.packageName }
             .distinctBy { it.packageName }
@@ -43,15 +53,36 @@ class InstalledAppsRepository(private val context: Context) {
             }
             .sortedBy { it.label.lowercase() }
             .toList()
+
+        synchronized(cacheLock) {
+            cachedEntries = fresh
+            cachedLocaleTag = localeTag
+        }
+        return fresh
     }
 
     /**
-     * Scans on a worker thread and delivers the result on the main thread, so neither
-     * the package-manager lookups nor icon loading block the UI.
+     * Delivers immediately from warm process cache on main thread, or scans on a worker thread
+     * and delivers the result on the main thread without blocking the UI.
      */
-    fun launchableAsync(onLoaded: (List<AppEntry>) -> Unit) {
+    fun launchableAsync(forceRefresh: Boolean = false, onLoaded: (List<AppEntry>) -> Unit) {
+        if (!forceRefresh) {
+            val localeTag = currentLocaleTag(context)
+            val warm = synchronized(cacheLock) {
+                val cached = cachedEntries
+                if (cached != null && cachedLocaleTag == localeTag) cached else null
+            }
+            if (warm != null) {
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    onLoaded(warm)
+                } else {
+                    mainHandler.post { onLoaded(warm) }
+                }
+                return
+            }
+        }
         scanner.execute {
-            val entries = runCatching { launchable() }.getOrDefault(emptyList())
+            val entries = runCatching { launchable(forceRefresh = forceRefresh) }.getOrDefault(emptyList())
             mainHandler.post { onLoaded(entries) }
         }
     }
@@ -65,9 +96,29 @@ class InstalledAppsRepository(private val context: Context) {
         }.getOrDefault(false)
     }
 
-    private companion object {
+    companion object {
+        private val cacheLock = Any()
+
+        @Volatile
+        private var cachedEntries: List<AppEntry>? = null
+
+        @Volatile
+        private var cachedLocaleTag: String? = null
+
+        fun invalidateCache() {
+            synchronized(cacheLock) {
+                cachedEntries = null
+                cachedLocaleTag = null
+            }
+        }
+
+        private fun currentLocaleTag(context: Context): String {
+            val locales = context.resources.configuration.locales
+            return if (locales.isEmpty) "" else locales.toLanguageTags()
+        }
+
         /** One shared worker per process, so repeated scans queue instead of stacking up. */
-        val scanner = Executors.newSingleThreadExecutor { runnable ->
+        private val scanner = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "kiosk-app-scan").apply { isDaemon = true }
         }
     }

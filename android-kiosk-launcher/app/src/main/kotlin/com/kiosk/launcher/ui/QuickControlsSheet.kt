@@ -1137,6 +1137,8 @@ class QuickControlsSheet(
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.qc_open_admin_action) { _, _ ->
                 runCatching {
+                    policy.prepareForAdminActivity(activity)
+                    dialog?.dismiss()
                     activity.startActivity(Intent(activity, AdminSettingsActivity::class.java))
                 }
             }

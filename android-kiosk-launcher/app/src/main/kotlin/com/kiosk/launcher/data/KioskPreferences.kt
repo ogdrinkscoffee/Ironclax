@@ -41,6 +41,9 @@ class KioskPreferences(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("kiosk_prefs", Context.MODE_PRIVATE)
 
+    @Volatile
+    private var applyingRemotePolicy: Boolean = false
+
     // ------------------------------------------------------------------ raw JSON
     fun raw(key: String): String? = prefs.getString(key, null)
 
@@ -55,12 +58,13 @@ class KioskPreferences(context: Context) {
     // --------------------------------------------------------- passcode (4..50)
     fun setPin(pin: String) {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        prefs.edit()
+        val editor = prefs.edit()
             .putString(KEY_PIN_SALT, PinHash.toHex(salt))
             .putString(KEY_PIN_HASH, digest(pin, salt))
             .putInt(KEY_FAILED_PIN, 0)
             .putLong(KEY_PIN_LOCKED_UNTIL, 0L)
-            .apply()
+        stampPolicyIfLocal(editor)
+        editor.apply()
     }
 
     fun checkPin(pin: String): Boolean {
@@ -206,7 +210,11 @@ class KioskPreferences(context: Context) {
     // ---------------------------------------------------------------------- mode
     var kioskMode: String
         get() = prefs.getString(KEY_MODE, MODE_MULTI) ?: MODE_MULTI
-        set(value) { prefs.edit().putString(KEY_MODE, value).apply() }
+        set(value) {
+            val editor = prefs.edit().putString(KEY_MODE, value)
+            stampPolicyIfLocal(editor)
+            editor.apply()
+        }
 
     /** Closed by default: only packages an admin picks are launchable. */
     var allowAllApps: Boolean
@@ -394,12 +402,20 @@ class KioskPreferences(context: Context) {
     /** Release friction mode: "cooldown" (Timer off default), "ironclad", "partner_cosign", or "schedule_wifi". */
     var releaseMode: String
         get() = normalizeReleaseMode(prefs.getString(KEY_RELEASE_MODE, RELEASE_MODE_COOLDOWN))
-        set(value) { prefs.edit().putString(KEY_RELEASE_MODE, normalizeReleaseMode(value)).apply() }
+        set(value) {
+            val editor = prefs.edit().putString(KEY_RELEASE_MODE, normalizeReleaseMode(value))
+            stampPolicyIfLocal(editor)
+            editor.apply()
+        }
 
     /** Cooldown duration in minutes for protection loosening / safe exit. Default 0 (Timer off). */
     var coolOffDelayMinutes: Int
         get() = clampCoolOffMinutes(prefs.getInt(KEY_COOL_OFF_DELAY_MINUTES, DEFAULT_COOL_OFF_MINUTES))
-        set(value) { prefs.edit().putInt(KEY_COOL_OFF_DELAY_MINUTES, clampCoolOffMinutes(value)).apply() }
+        set(value) {
+            val editor = prefs.edit().putInt(KEY_COOL_OFF_DELAY_MINUTES, clampCoolOffMinutes(value))
+            stampPolicyIfLocal(editor)
+            editor.apply()
+        }
 
     var releaseFrictionResetVersion: Int
         get() = prefs.getInt(KEY_RELEASE_FRICTION_RESET_VERSION, 0)
@@ -458,7 +474,9 @@ class KioskPreferences(context: Context) {
 
     fun setTrustedWifiSsids(ssids: Set<String>) {
         val clean = ssids.map { it.trim().take(64) }.filter { it.isNotEmpty() }.toSet()
-        prefs.edit().putStringSet(KEY_TRUSTED_WIFI_SSIDS, clean).apply()
+        val editor = prefs.edit().putStringSet(KEY_TRUSTED_WIFI_SSIDS, clean)
+        stampPolicyIfLocal(editor)
+        editor.apply()
     }
 
     fun hasPartnerCoSignCode(): Boolean =
@@ -514,6 +532,7 @@ class KioskPreferences(context: Context) {
                     com.kiosk.launcher.admin.KioskNetworkPolicy.normalizeActivePresetMode(normalized)
                 )
             }
+            stampPolicyIfLocal(editor)
             editor.apply()
         }
 
@@ -537,7 +556,9 @@ class KioskPreferences(context: Context) {
     var privateDnsHost: String
         get() = prefs.getString(KEY_PRIVATE_DNS_HOST, "") ?: ""
         set(value) {
-            prefs.edit().putString(KEY_PRIVATE_DNS_HOST, value.trim()).apply()
+            val editor = prefs.edit().putString(KEY_PRIVATE_DNS_HOST, value.trim())
+            stampPolicyIfLocal(editor)
+            editor.apply()
         }
 
     var privateDnsLastApplyResult: Int
@@ -800,6 +821,7 @@ class KioskPreferences(context: Context) {
             val editor = prefs.edit()
             if (value == null) editor.remove(KEY_KIOSK_ENABLED)
             else editor.putBoolean(KEY_KIOSK_ENABLED, value)
+            stampPolicyIfLocal(editor)
             editor.apply()
         }
 
@@ -881,11 +903,13 @@ class KioskPreferences(context: Context) {
         panicLockUntilMs = now + durationMinutes * 60_000L
         panicCount += 1
         adminUnlockedUntilMs = 0L
+        markLocalPolicyUpdated(now)
         logPolicy("Panic lockdown engaged (${durationMinutes}m), clipboard wiped")
     }
 
     fun clearPanicLockdown() {
         panicLockUntilMs = 0L
+        markLocalPolicyUpdated()
         logPolicy("Panic lockdown cleared by Admin")
     }
 
@@ -1017,11 +1041,15 @@ class KioskPreferences(context: Context) {
     fun setAppAllowed(packageName: String, allowed: Boolean) {
         val next = allowedPackages().toMutableSet()
         if (allowed) next.add(packageName) else next.remove(packageName)
-        prefs.edit().putStringSet(KEY_ALLOWED, next).apply()
+        val editor = prefs.edit().putStringSet(KEY_ALLOWED, next)
+        stampPolicyIfLocal(editor)
+        editor.apply()
     }
 
     fun setAllowedPackages(value: Set<String>) {
-        prefs.edit().putStringSet(KEY_ALLOWED, value.toMutableSet()).apply()
+        val editor = prefs.edit().putStringSet(KEY_ALLOWED, value.toMutableSet())
+        stampPolicyIfLocal(editor)
+        editor.apply()
     }
 
     /**
@@ -1114,7 +1142,11 @@ class KioskPreferences(context: Context) {
     /** The schedule text exactly as the admin typed it, one window per line. */
     var scheduleWindows: String
         get() = prefs.getString(KEY_SCHEDULE_WINDOWS, "") ?: ""
-        set(value) { prefs.edit().putString(KEY_SCHEDULE_WINDOWS, value.trim()).apply() }
+        set(value) {
+            val editor = prefs.edit().putString(KEY_SCHEDULE_WINDOWS, value.trim())
+            stampPolicyIfLocal(editor)
+            editor.apply()
+        }
 
     fun scheduleWindowsParsed(): ScheduleParse = KioskSchedule.parse(scheduleWindows)
 
@@ -1151,9 +1183,10 @@ class KioskPreferences(context: Context) {
     fun setDayAllowed(packageName: String, allowed: Boolean, weekend: Boolean) {
         val next = allowedPackagesForDay(weekend).toMutableSet()
         if (allowed) next.add(packageName) else next.remove(packageName)
-        prefs.edit()
+        val editor = prefs.edit()
             .putStringSet(if (weekend) KEY_WEEKEND_ALLOWED else KEY_WEEKDAY_ALLOWED, next)
-            .apply()
+        stampPolicyIfLocal(editor)
+        editor.apply()
     }
 
     fun isDayAllowed(packageName: String, weekend: Boolean): Boolean =
@@ -1241,17 +1274,19 @@ class KioskPreferences(context: Context) {
     fun setAppPasswordRequired(packageName: String, required: Boolean) {
         val next = passwordProtectedPackages().toMutableSet()
         if (required) next.add(packageName) else next.remove(packageName)
-        prefs.edit()
+        val editor = prefs.edit()
             .putStringSet(KEY_APP_PASSWORD_PACKAGES, next)
             .remove(KEY_LEGACY_PROTECTED_PACKAGES)
-            .apply()
+        stampPolicyIfLocal(editor)
+        editor.apply()
     }
 
     fun setPasswordProtectedPackages(packages: Set<String>) {
-        prefs.edit()
+        val editor = prefs.edit()
             .putStringSet(KEY_APP_PASSWORD_PACKAGES, packages.toMutableSet())
             .remove(KEY_LEGACY_PROTECTED_PACKAGES)
-            .apply()
+        stampPolicyIfLocal(editor)
+        editor.apply()
     }
 
     fun lockScreenQuickApps(): List<String> {
@@ -1337,7 +1372,9 @@ class KioskPreferences(context: Context) {
         prefs.getStringSet(KEY_DOMAINS, DEFAULT_DOMAINS)?.toSet() ?: DEFAULT_DOMAINS
 
     fun setDomains(value: Set<String>) {
-        prefs.edit().putStringSet(KEY_DOMAINS, value.toMutableSet()).apply()
+        val editor = prefs.edit().putStringSet(KEY_DOMAINS, value.toMutableSet())
+        stampPolicyIfLocal(editor)
+        editor.apply()
     }
 
     fun blockedKeywords(): Set<String> =
@@ -1345,7 +1382,9 @@ class KioskPreferences(context: Context) {
             ?: DEFAULT_BLOCKED_KEYWORDS
 
     fun setBlockedKeywords(value: Set<String>) {
-        prefs.edit().putStringSet(KEY_BLOCKED_KEYWORDS, value.toMutableSet()).apply()
+        val editor = prefs.edit().putStringSet(KEY_BLOCKED_KEYWORDS, value.toMutableSet())
+        stampPolicyIfLocal(editor)
+        editor.apply()
     }
 
     fun inAppBrowserWhitelist(): Set<String> =
@@ -1355,7 +1394,9 @@ class KioskPreferences(context: Context) {
 
     fun setInAppBrowserWhitelist(value: Collection<String>) {
         val normalized = InAppBrowserPolicy.normalizeWhitelist(value)
-        prefs.edit().putStringSet(KEY_IN_APP_BROWSER_WHITELIST, normalized.toMutableSet()).apply()
+        val editor = prefs.edit().putStringSet(KEY_IN_APP_BROWSER_WHITELIST, normalized.toMutableSet())
+        stampPolicyIfLocal(editor)
+        editor.apply()
     }
 
     // -------------------------------------------------------------------- streak
@@ -1526,7 +1567,48 @@ class KioskPreferences(context: Context) {
     private fun bool(key: String, default: Boolean) = prefs.getBoolean(key, default)
 
     private fun setBool(key: String, value: Boolean) {
-        prefs.edit().putBoolean(key, value).apply()
+        val editor = prefs.edit().putBoolean(key, value)
+        if (key !in NON_POLICY_BOOL_KEYS) {
+            stampPolicyIfLocal(editor)
+        }
+        editor.apply()
+    }
+
+    private fun stampPolicyIfLocal(editor: SharedPreferences.Editor) {
+        if (!applyingRemotePolicy) {
+            editor.putLong(KEY_LOCAL_POLICY_UPDATED_MS, nextPolicyStamp())
+        }
+    }
+
+    private fun nextPolicyStamp(nowMs: Long = System.currentTimeMillis()): Long {
+        val current = localPolicyUpdatedAtMs
+        val cleanNow = nowMs.coerceAtLeast(1L)
+        return if (cleanNow > current) cleanNow else current + 1L
+    }
+
+    var localPolicyUpdatedAtMs: Long
+        get() = prefs.getLong(KEY_LOCAL_POLICY_UPDATED_MS, 0L).coerceAtLeast(0L)
+        set(value) { prefs.edit().putLong(KEY_LOCAL_POLICY_UPDATED_MS, value.coerceAtLeast(0L)).apply() }
+
+    fun markLocalPolicyUpdated(nowMs: Long = System.currentTimeMillis()) {
+        if (applyingRemotePolicy) return
+        prefs.edit().putLong(KEY_LOCAL_POLICY_UPDATED_MS, nextPolicyStamp(nowMs)).apply()
+    }
+
+    fun recordRemotePolicyApplied(remoteUpdatedMs: Long) {
+        val stamped = maxOf(localPolicyUpdatedAtMs, remoteUpdatedMs.coerceAtLeast(0L))
+        prefs.edit().putLong(KEY_LOCAL_POLICY_UPDATED_MS, stamped).apply()
+    }
+
+    inline fun <T> runRemotePolicyApply(remoteUpdatedMs: Long, block: () -> T): T {
+        val prev = applyingRemotePolicy
+        applyingRemotePolicy = true
+        return try {
+            block()
+        } finally {
+            applyingRemotePolicy = prev
+            recordRemotePolicyApplied(remoteUpdatedMs)
+        }
     }
 
 
@@ -1917,6 +1999,21 @@ class KioskPreferences(context: Context) {
         private const val KEY_CLOUD_LAST_PULLED_MS = "cloud_last_pulled_ms"
         private const val KEY_CLOUD_ACCOUNT_EMAIL = "cloud_account_email"
         private const val KEY_CLOUD_LAST_ERROR = "cloud_last_error"
+        private const val KEY_LOCAL_POLICY_UPDATED_MS = "local_policy_updated_ms"
+
+        private val NON_POLICY_BOOL_KEYS = setOf(
+            KEY_INSTALLING_UPDATE,
+            KEY_ONBOARDING_COMPLETED,
+            KEY_PREVIEW_BANNER_DISMISSED,
+            KEY_LOCK_SCREEN_PENDING,
+            KEY_KIOSK_UI_VISIBLE,
+            KEY_SCHEDULE_OBSERVED,
+            KEY_UNINSTALL_RELEASE_SWEPT,
+            KEY_RELEASE_FRICTION_RESET_NOTICE_DISMISSED,
+            KEY_V204_RESET_COMPLETED,
+            KEY_V205_RESET_COMPLETED,
+            KEY_V205_PENDING_UNINSTALL
+        )
 
         fun sanitizeCloudDeviceId(raw: String?): String? {
             val cleaned = raw?.trim().orEmpty().replace(Regex("[^a-zA-Z0-9_-]"), "-")
