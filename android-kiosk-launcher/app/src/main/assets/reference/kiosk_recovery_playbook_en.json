@@ -1,0 +1,70 @@
+{
+  "locale": "en",
+  "schemaVersion": "2.0.8",
+  "applicationId": "com.slopstead.ironclax",
+  "deviceOwnerNote": "adb shell dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver",
+  "errorCodes": [
+    {
+      "code": "TRANSPORT_TIMEOUT",
+      "retryable": true,
+      "action": "Applies bounded exponential backoff with +/-20% jitter up to 6 attempts."
+    },
+    {
+      "code": "HTTP_FAILURE",
+      "retryable": true,
+      "action": "Retries 429 and 5xx only; surfaces non-retryable 4xx immediately."
+    },
+    {
+      "code": "SCHEMA_MISMATCH",
+      "retryable": false,
+      "action": "Rejects payload cleanly and records redacted error in encrypted ring buffer."
+    },
+    {
+      "code": "VERSION_CONFLICT",
+      "retryable": false,
+      "action": "Writes pre-overwrite snapshot backup and quarantines record in CONFLICT state."
+    },
+    {
+      "code": "CRYPTO_FAILURE",
+      "retryable": false,
+      "action": "Refuses unencrypted ring buffer write and logs CRYPTO_FAILURE tag."
+    },
+    {
+      "code": "STORAGE_FAILURE",
+      "retryable": false,
+      "action": "Preserves prior file via temp-file + fsync + atomic rename."
+    },
+    {
+      "code": "PERMISSION_DENIED",
+      "retryable": false,
+      "action": "Records missing permission without crashing kiosk shell."
+    },
+    {
+      "code": "CANCELLED",
+      "retryable": false,
+      "action": "Cleanly cancels sign-in or foreground operation."
+    }
+  ],
+  "recoveryPlaybook": [
+    {
+      "step": 1,
+      "title": "Verify Home Ownership",
+      "detail": "Kiosk enforces only while explicit kiosk opt-in is enabled AND Ironclax resolves Home."
+    },
+    {
+      "step": 2,
+      "title": "Check Lock Task Features",
+      "detail": "Features are always derived from Admin toggles; LOCK_TASK_FEATURE_NONE is prohibited."
+    },
+    {
+      "step": 3,
+      "title": "Inspect Quarantined Conflicts",
+      "detail": "Conflicts halt automatic retries and preserve both local and remote snapshots under noBackupFilesDir/sync_queue/snapshots."
+    },
+    {
+      "step": 4,
+      "title": "Emergency Device Owner Handover",
+      "detail": "Use Admin Settings -> Remove device ownership to release restrictions, uninstall blocks, and Home pin cleanly."
+    }
+  ]
+}

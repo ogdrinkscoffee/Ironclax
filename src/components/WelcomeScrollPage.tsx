@@ -22,7 +22,7 @@ import {
   TrendingUp,
   ZapOff,
 } from 'lucide-react';
-import { APK_META_VARS } from '../generated/apkMeta';
+import { APK_DISPLAY_VARS } from '../utils/apkReleaseInfo';
 import { LOCALE_OPTIONS } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
 import { LegalFooter } from './LegalFooter';
@@ -273,7 +273,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               href="/downloads/IronclaxOS.apk"
               download="Ironclax-OS.apk"
               aria-label={t('download.apkAria')}
-              title={t('download.apkTitle', APK_META_VARS)}
+              title={t('download.apkTitle', APK_DISPLAY_VARS)}
               className="btn-primary min-h-9 px-2.5 sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
             >
               <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -323,7 +323,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 <a
                   href="/downloads/IronclaxOS.apk"
                   download="Ironclax-OS.apk"
-                  title={t('download.apkTitle', APK_META_VARS)}
+                  title={t('download.apkTitle', APK_DISPLAY_VARS)}
                   className="group btn-primary min-h-11 w-full px-5 text-sm sm:w-auto"
                 >
                   <Download
@@ -336,7 +336,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                   variants={heroItemVariants}
                   className="mx-0 mt-3 max-w-full text-center font-mono text-[11px] font-medium leading-relaxed text-slate-600 sm:text-start rtl:font-sans rtl:tracking-normal dark:text-slate-400"
                 >
-                  {t('hero.meta', APK_META_VARS)}
+                  {t('hero.meta', APK_DISPLAY_VARS)}
                 </motion.p>
               </div>
               {authUser && (
@@ -1119,7 +1119,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                       href="/downloads/IronclaxOS.apk"
                       download="Ironclax-OS.apk"
                       aria-label={t('download.apkAria')}
-                      title={t('download.apkTitle', APK_META_VARS)}
+                      title={t('download.apkTitle', APK_DISPLAY_VARS)}
                       className="btn-quiet min-h-11 w-full px-5 text-sm sm:w-auto"
                     >
                       <Download className="h-4 w-4 shrink-0" aria-hidden="true" />

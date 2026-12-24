@@ -759,8 +759,12 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        wallpaperLoadGeneration++
+        handler.removeCallbacksAndMessages(null)
+        wallpaperExecutor.shutdownNow()
         activeQuickControlsSheet?.dismiss()
         activeQuickControlsSheet = null
+        homeWallpaperImage.setImageDrawable(null)
         cachedWallpaperBitmap = null
         super.onDestroy()
     }
@@ -898,8 +902,33 @@ class KioskLauncherActivity : AppCompatActivity() {
         }
 
         val generation = ++wallpaperLoadGeneration
+        val targetW = resources.displayMetrics.widthPixels.coerceAtLeast(720)
+        val targetH = resources.displayMetrics.heightPixels.coerceAtLeast(1280)
         wallpaperExecutor.execute {
-            val bitmap = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
+            val bitmap = try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > targetW * 2 || bounds.outHeight / sample > targetH * 2) {
+                    sample *= 2
+                }
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                }
+                BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+            } catch (e: Exception) {
+                com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                    this@KioskLauncherActivity,
+                    com.kiosk.launcher.diagnostics.AppFailure(
+                        code = com.kiosk.launcher.diagnostics.ErrorCode.STORAGE_FAILURE,
+                        tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_CORE,
+                        message = "Home wallpaper decode failed",
+                        causeName = e.javaClass.simpleName
+                    )
+                )
+                null
+            }
             runOnUiThread {
                 if (generation != wallpaperLoadGeneration || isFinishing || isDestroyed) return@runOnUiThread
                 if (bitmap != null) {

@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "2.0.8",
+  "defaultKioskEnabled": false,
+  "lockTaskPolicy": "derived_from_admin_toggles_never_none",
+  "offlineGracePeriodDays": 14,
+  "templates": [
+    {
+      "id": "template_productivity_folder",
+      "name": "Work & Tools",
+      "lockedByDefault": false
+    },
+    {
+      "id": "template_wellness_folder",
+      "name": "Focus & Calm",
+      "lockedByDefault": false
+    }
+  ]
+}

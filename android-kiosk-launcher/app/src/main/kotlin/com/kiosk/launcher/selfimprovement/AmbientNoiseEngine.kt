@@ -12,9 +12,9 @@ import kotlin.concurrent.thread
 import kotlin.math.sin
 
 /**
- * Lightweight offline ambient sound synthesizer (zero bundled audio assets).
- * Supports Rain (filtered pink-ish noise + soft droplet swells), Brown noise,
- * and softened White noise via streaming 16-bit mono PCM.
+ * Offline ambient sound engine supporting Rain, Brown noise, and softened White noise.
+ * Prefers bundled 16-bit mono WAV loops in assets/audio/ and falls back to streaming
+ * PCM synthesis if an asset is unavailable.
  */
 class AmbientNoiseEngine(context: Context) {
 
@@ -111,6 +111,33 @@ class AmbientNoiseEngine(context: Context) {
     }
 
     private fun streamLoop(sound: String) {
+        val assetPath = "audio/ambient_${sound.lowercase()}.wav"
+        val pcmLoaded = try {
+            appContext.assets.open(assetPath).use { input ->
+                // Read the full 44-byte RIFF/WAVE header if present and stream samples cleanly.
+                val header = ByteArray(44)
+                val headerRead = readFully(input, header)
+                if (headerRead >= 44 && header[0] == 'R'.code.toByte() && header[1] == 'I'.code.toByte()) {
+                    streamBundledWavLoop(sound, input)
+                    true
+                } else {
+                    false
+                }
+            }
+        } catch (e: Exception) {
+            com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                appContext,
+                com.kiosk.launcher.diagnostics.AppFailure(
+                    code = com.kiosk.launcher.diagnostics.ErrorCode.STORAGE_FAILURE,
+                    tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_AUDIO,
+                    message = "Bundled ambient asset unavailable for $sound; falling back to synth",
+                    causeName = e.javaClass.simpleName
+                )
+            )
+            false
+        }
+        if (pcmLoaded) return
+
         val sampleRate = 22_050
         val minBuf = AudioTrack.getMinBufferSize(
             sampleRate,
@@ -120,7 +147,7 @@ class AmbientNoiseEngine(context: Context) {
         val bufferSamples = (minBuf / 2).coerceAtLeast(2048)
         val buffer = ShortArray(bufferSamples)
 
-        val track = runCatching {
+        val track = try {
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -138,7 +165,18 @@ class AmbientNoiseEngine(context: Context) {
                 .setBufferSizeInBytes(bufferSamples * 2 * 2)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
-        }.getOrNull() ?: return
+        } catch (e: Exception) {
+            com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                appContext,
+                com.kiosk.launcher.diagnostics.AppFailure(
+                    code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
+                    tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_AUDIO,
+                    message = "AudioTrack init failed for synth",
+                    causeName = e.javaClass.simpleName
+                )
+            )
+            return
+        }
 
         val rng = Random(System.nanoTime())
         var brown = 0.0
@@ -148,7 +186,7 @@ class AmbientNoiseEngine(context: Context) {
         var sampleIndex = 0L
         val fadeSamples = sampleRate / 2 // 0.5s gentle fade-in
 
-        runCatching {
+        try {
             track.play()
             while (playing && !Thread.currentThread().isInterrupted) {
                 for (i in 0 until bufferSamples) {
@@ -184,8 +222,100 @@ class AmbientNoiseEngine(context: Context) {
                 val written = track.write(buffer, 0, bufferSamples)
                 if (written < 0) break
             }
+        } catch (e: Exception) {
+            com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                appContext,
+                com.kiosk.launcher.diagnostics.AppFailure(
+                    code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
+                    tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_AUDIO,
+                    message = "Ambient synth stream interrupted",
+                    causeName = e.javaClass.simpleName
+                )
+            )
+        } finally {
+            runCatching { track.stop() }
+            runCatching { track.release() }
         }
-        runCatching { track.stop() }
-        runCatching { track.release() }
+    }
+
+    private fun streamBundledWavLoop(sound: String, initialStream: java.io.InputStream) {
+        val sampleRate = 44_100
+        val minBuf = AudioTrack.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_OUT_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        ).coerceAtLeast(8192)
+        val track = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(sampleRate)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(minBuf * 2)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+
+        val assetPath = "audio/ambient_${sound.lowercase()}.wav"
+        val buffer = ByteArray(16 * 1024)
+        var stream: java.io.InputStream = initialStream
+        try {
+            track.play()
+            while (playing && !Thread.currentThread().isInterrupted) {
+                val read = stream.read(buffer)
+                if (read <= 0) {
+                    if (stream !== initialStream) {
+                        runCatching { stream.close() }
+                    }
+                    stream = appContext.assets.open(assetPath)
+                    if (!skipFully(stream, 44L)) {
+                        break
+                    }
+                    continue
+                }
+                val written = track.write(buffer, 0, read)
+                if (written < 0) break
+            }
+        } finally {
+            if (stream !== initialStream) {
+                runCatching { stream.close() }
+            }
+            runCatching { track.stop() }
+            runCatching { track.release() }
+        }
+    }
+
+    private fun readFully(stream: java.io.InputStream, buffer: ByteArray): Int {
+        var total = 0
+        while (total < buffer.size) {
+            val read = stream.read(buffer, total, buffer.size - total)
+            if (read <= 0) break
+            total += read
+        }
+        return total
+    }
+
+    private fun skipFully(stream: java.io.InputStream, bytesToSkip: Long): Boolean {
+        var remaining = bytesToSkip
+        val scratch = ByteArray(44)
+        while (remaining > 0L) {
+            val skipped = stream.skip(remaining)
+            if (skipped > 0L) {
+                remaining -= skipped
+            } else {
+                val toRead = remaining.coerceAtMost(scratch.size.toLong()).toInt()
+                val read = stream.read(scratch, 0, toRead)
+                if (read <= 0) return false
+                remaining -= read.toLong()
+            }
+        }
+        return true
     }
 }

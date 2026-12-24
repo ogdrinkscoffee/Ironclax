@@ -65,6 +65,45 @@ function mapFirebaseAuthError(err: unknown): string {
   }
 }
 
+async function ensureCanonicalDoc(params: {
+  pathSegments: [string, ...string[]];
+  docPath: string;
+  uid: string;
+  allowedKeys: readonly string[];
+  canonicalPayload: Record<string, unknown>;
+  updatePayload: Record<string, unknown>;
+  offlineScope: string;
+}): Promise<boolean> {
+  if (!db) return false;
+  const ref = doc(db, ...params.pathSegments);
+  let op: OperationType = OperationType.GET;
+  try {
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      op = OperationType.CREATE;
+      await setDoc(ref, params.canonicalPayload);
+    } else {
+      const existingData = snap.data() as Record<string, unknown>;
+      const hasExactSchema =
+        existingData.ownerId === params.uid &&
+        Object.keys(existingData).every((k) => params.allowedKeys.includes(k));
+      op = OperationType.UPDATE;
+      if (hasExactSchema) {
+        await updateDoc(ref, params.updatePayload);
+      } else {
+        await setDoc(ref, params.canonicalPayload);
+      }
+    }
+    return true;
+  } catch (err) {
+    if (isNetworkUnavailableError(err)) {
+      logRecoverableError(params.offlineScope, err);
+      return false;
+    }
+    handleFirestoreError(err, op, params.docPath);
+  }
+}
+
 async function ensureUserDocuments(user: User): Promise<boolean> {
   if (!db) return false;
   const uid = user.uid;
@@ -73,46 +112,17 @@ async function ensureUserDocuments(user: User): Promise<boolean> {
     .trim()
     .slice(0, 80);
 
-  const userPath = `users/${uid}`;
-  const userRef = doc(db, 'users', uid);
-  const canonicalUser = {
-    ownerId: uid,
-    displayName,
-    updatedAtMs: nowMs,
-  };
-  let userOp: OperationType = OperationType.GET;
-  try {
-    const snap = await getDoc(userRef);
-    if (!snap.exists()) {
-      userOp = OperationType.CREATE;
-      await setDoc(userRef, canonicalUser);
-    } else {
-      const existingData = snap.data() as Record<string, unknown>;
-      const existingKeys = Object.keys(existingData);
-      const hasExactSchema =
-        existingData.ownerId === uid &&
-        existingKeys.every((k) => k === 'ownerId' || k === 'displayName' || k === 'updatedAtMs');
-      if (hasExactSchema) {
-        userOp = OperationType.UPDATE;
-        await updateDoc(userRef, {
-          displayName,
-          updatedAtMs: nowMs,
-        });
-      } else {
-        userOp = OperationType.UPDATE;
-        await setDoc(userRef, canonicalUser);
-      }
-    }
-  } catch (err) {
-    if (isNetworkUnavailableError(err)) {
-      logRecoverableError('auth:ensureUserRootOffline', err);
-      return false;
-    }
-    handleFirestoreError(err, userOp, userPath);
-  }
+  const userOk = await ensureCanonicalDoc({
+    pathSegments: ['users', uid],
+    docPath: `users/${uid}`,
+    uid,
+    allowedKeys: ['ownerId', 'displayName', 'updatedAtMs'],
+    canonicalPayload: { ownerId: uid, displayName, updatedAtMs: nowMs },
+    updatePayload: { displayName, updatedAtMs: nowMs },
+    offlineScope: 'auth:ensureUserRootOffline',
+  });
+  if (!userOk) return false;
 
-  const profilePath = `users/${uid}/private/profile`;
-  const profileRef = doc(db, 'users', uid, 'private', 'profile');
   const providerIds = Array.from(
     new Set(
       (user.providerData ?? [])
@@ -122,48 +132,16 @@ async function ensureUserDocuments(user: User): Promise<boolean> {
   ).slice(0, 8);
   const email = (user.email ?? '').trim().slice(0, 254);
   const safeProviderIds = providerIds.length > 0 ? providerIds : ['password'];
-  const canonicalProfile = {
-    ownerId: uid,
-    email,
-    providerIds: safeProviderIds,
-    updatedAtMs: nowMs,
-  };
 
-  let profileOp: OperationType = OperationType.GET;
-  try {
-    const profSnap = await getDoc(profileRef);
-    if (!profSnap.exists()) {
-      profileOp = OperationType.CREATE;
-      await setDoc(profileRef, canonicalProfile);
-    } else {
-      const existingProf = profSnap.data() as Record<string, unknown>;
-      const existingKeys = Object.keys(existingProf);
-      const hasExactSchema =
-        existingProf.ownerId === uid &&
-        existingKeys.every(
-          (k) => k === 'ownerId' || k === 'email' || k === 'providerIds' || k === 'updatedAtMs'
-        );
-      if (hasExactSchema) {
-        profileOp = OperationType.UPDATE;
-        await updateDoc(profileRef, {
-          email,
-          providerIds: safeProviderIds,
-          updatedAtMs: nowMs,
-        });
-      } else {
-        profileOp = OperationType.UPDATE;
-        await setDoc(profileRef, canonicalProfile);
-      }
-    }
-  } catch (err) {
-    if (isNetworkUnavailableError(err)) {
-      logRecoverableError('auth:ensurePrivateProfileOffline', err);
-      return false;
-    }
-    handleFirestoreError(err, profileOp, profilePath);
-  }
-
-  return true;
+  return ensureCanonicalDoc({
+    pathSegments: ['users', uid, 'private', 'profile'],
+    docPath: `users/${uid}/private/profile`,
+    uid,
+    allowedKeys: ['ownerId', 'email', 'providerIds', 'updatedAtMs'],
+    canonicalPayload: { ownerId: uid, email, providerIds: safeProviderIds, updatedAtMs: nowMs },
+    updatePayload: { email, providerIds: safeProviderIds, updatedAtMs: nowMs },
+    offlineScope: 'auth:ensurePrivateProfileOffline',
+  });
 }
 
 export function useAuthController(): AuthControllerState {
@@ -181,24 +159,36 @@ export function useAuthController(): AuthControllerState {
       return;
     }
 
+    let cancelled = false;
+    let activeUid: string | null = null;
+
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      activeUid = nextUser?.uid ?? null;
       setUser(nextUser);
       setAuthReady(true);
       if (!nextUser) {
         setUserBootstrapReady(false);
         return;
       }
+      const bootstrapUid = nextUser.uid;
       try {
         const ready = await ensureUserDocuments(nextUser);
-        setUserBootstrapReady(ready);
+        if (!cancelled && activeUid === bootstrapUid) {
+          setUserBootstrapReady(ready);
+        }
       } catch (err) {
-        logRecoverableError('auth:bootstrapUserDocs', err);
-        setUserBootstrapReady(false);
-        setAuthError(err instanceof Error ? err.message : 'Unable to prepare cloud profile.');
+        if (!cancelled && activeUid === bootstrapUid) {
+          logRecoverableError('auth:bootstrapUserDocs', err);
+          setUserBootstrapReady(false);
+          setAuthError('Unable to prepare your cloud profile right now. Local mode remains active.');
+        }
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, []);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);

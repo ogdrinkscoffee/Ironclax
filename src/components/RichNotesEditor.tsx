@@ -259,7 +259,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
     if (sel && sel.rangeCount > 0 && editorRef.current.contains(sel.anchorNode)) {
       document.execCommand('insertHTML', false, safeHtml);
     } else {
-      editorRef.current.innerHTML += safeHtml;
+      editorRef.current.insertAdjacentHTML('beforeend', safeHtml);
     }
     syncHtmlFromEditor();
   };

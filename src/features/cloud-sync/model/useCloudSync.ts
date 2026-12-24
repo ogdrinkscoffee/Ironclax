@@ -123,9 +123,9 @@ export function useCloudSync({
           setSyncError('Offline — changes stay saved locally until back online.');
           return;
         }
+        logRecoverableError(`cloudSync:devices:${devicesPath}`, err);
         setSyncStatus('error');
         setSyncError(err instanceof Error ? err.message : 'Device sync error.');
-        handleFirestoreError(err, OperationType.LIST, devicesPath);
       }
     );
 
@@ -149,8 +149,9 @@ export function useCloudSync({
           setSyncStatus('offline_paused');
           return;
         }
+        logRecoverableError(`cloudSync:self:${selfPath}`, err);
         setSyncStatus('error');
-        handleFirestoreError(err, OperationType.GET, selfPath);
+        setSyncError(err instanceof Error ? err.message : 'Self-improvement sync error.');
       }
     );
 
@@ -181,10 +182,11 @@ export function useCloudSync({
         if (hashCheck === lastDeviceHashRef.current && !explicitState) {
           return true;
         }
-        lastDeviceHashRef.current = hashCheck;
         await setDoc(doc(db, 'users', uid, 'devices', WEB_CONSOLE_DEVICE_ID), docData);
+        lastDeviceHashRef.current = hashCheck;
         setSyncStatus('synced');
         setLastSyncedAtMs(Date.now());
+        setSyncError(null);
         return true;
       } catch (err) {
         if (isNetworkUnavailableError(err)) {
@@ -192,8 +194,10 @@ export function useCloudSync({
           setSyncStatus('offline_paused');
           return false;
         }
+        logRecoverableError(`cloudSync:pushDevice:${devicePath}`, err);
         setSyncStatus('error');
-        handleFirestoreError(err, OperationType.WRITE, devicePath);
+        setSyncError(err instanceof Error ? err.message : 'Failed to save device state.');
+        return false;
       }
     },
     [canSync, uid]
@@ -214,10 +218,11 @@ export function useCloudSync({
         if (hashCheck === lastSelfHashRef.current && !explicitSelf) {
           return true;
         }
-        lastSelfHashRef.current = hashCheck;
         await setDoc(doc(db, 'users', uid, 'selfImprovement', 'state'), payload);
+        lastSelfHashRef.current = hashCheck;
         setSyncStatus('synced');
         setLastSyncedAtMs(Date.now());
+        setSyncError(null);
         return true;
       } catch (err) {
         if (isNetworkUnavailableError(err)) {
@@ -225,8 +230,10 @@ export function useCloudSync({
           setSyncStatus('offline_paused');
           return false;
         }
+        logRecoverableError(`cloudSync:pushSelf:${selfPath}`, err);
         setSyncStatus('error');
-        handleFirestoreError(err, OperationType.WRITE, selfPath);
+        setSyncError(err instanceof Error ? err.message : 'Failed to save self-improvement state.');
+        return false;
       }
     },
     [canSync, uid]

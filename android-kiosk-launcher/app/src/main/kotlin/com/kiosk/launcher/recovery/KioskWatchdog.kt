@@ -5,6 +5,9 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.kiosk.launcher.diagnostics.AppFailure
+import com.kiosk.launcher.diagnostics.DiagnosticRingBuffer
+import com.kiosk.launcher.diagnostics.ErrorCode
 
 /**
  * Keeps the liveness check armed outside the launcher activity.
@@ -26,21 +29,54 @@ object KioskWatchdog {
     private const val CRASH_RETRY_MS = 3_000L
 
     fun sync(context: Context, watch: Boolean) {
-        val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val manager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: run {
+            DiagnosticRingBuffer.recordError(
+                context,
+                AppFailure(
+                    code = ErrorCode.UNEXPECTED,
+                    tag = DiagnosticRingBuffer.TAG_POLICY,
+                    message = "AlarmManager unavailable during watchdog sync"
+                )
+            )
+            return
+        }
         if (!watch) {
             pendingIntent(context, REPEAT_REQUEST, PendingIntent.FLAG_NO_CREATE)?.let { pending ->
-                runCatching { manager.cancel(pending) }
+                try {
+                    manager.cancel(pending)
+                } catch (e: Exception) {
+                    DiagnosticRingBuffer.recordError(
+                        context,
+                        AppFailure(
+                            code = ErrorCode.UNEXPECTED,
+                            tag = DiagnosticRingBuffer.TAG_POLICY,
+                            message = "Watchdog alarm cancel failed",
+                            causeName = e.javaClass.simpleName
+                        )
+                    )
+                }
             }
             return
         }
         val pending = pendingIntent(context, REPEAT_REQUEST, PendingIntent.FLAG_UPDATE_CURRENT)
             ?: return
-        runCatching {
+        try {
             manager.setInexactRepeating(
                 AlarmManager.RTC,
                 System.currentTimeMillis() + INTERVAL_MS,
                 INTERVAL_MS,
                 pending
+            )
+        } catch (e: Exception) {
+            val code = if (e is SecurityException) ErrorCode.PERMISSION_DENIED else ErrorCode.UNEXPECTED
+            DiagnosticRingBuffer.recordError(
+                context,
+                AppFailure(
+                    code = code,
+                    tag = DiagnosticRingBuffer.TAG_POLICY,
+                    message = "Watchdog repeating alarm scheduling failed",
+                    causeName = e.javaClass.simpleName
+                )
             )
         }
     }
@@ -55,24 +91,46 @@ object KioskWatchdog {
         val pending = pendingIntent(context, RETRY_REQUEST, PendingIntent.FLAG_UPDATE_CURRENT)
             ?: return
         val at = System.currentTimeMillis() + CRASH_RETRY_MS
-        runCatching {
+        try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) {
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
             } else {
                 manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
             }
+        } catch (e: Exception) {
+            val code = if (e is SecurityException) ErrorCode.PERMISSION_DENIED else ErrorCode.UNEXPECTED
+            DiagnosticRingBuffer.recordError(
+                context,
+                AppFailure(
+                    code = code,
+                    tag = DiagnosticRingBuffer.TAG_POLICY,
+                    message = "Watchdog crash retry alarm failed",
+                    causeName = e.javaClass.simpleName
+                )
+            )
         }
     }
 
     private fun pendingIntent(context: Context, requestCode: Int, flags: Int): PendingIntent? =
-        runCatching {
+        try {
             PendingIntent.getBroadcast(
                 context.applicationContext,
                 requestCode,
                 Intent(context.applicationContext, KioskWatchdogReceiver::class.java),
                 flags or PendingIntent.FLAG_IMMUTABLE
             )
-        }.getOrNull()
+        } catch (e: Exception) {
+            DiagnosticRingBuffer.recordError(
+                context,
+                AppFailure(
+                    code = ErrorCode.UNEXPECTED,
+                    tag = DiagnosticRingBuffer.TAG_POLICY,
+                    message = "Watchdog PendingIntent creation failed",
+                    causeName = e.javaClass.simpleName
+                )
+            )
+            null
+        }
 
     private const val REPEAT_REQUEST = 42
     private const val RETRY_REQUEST = 43

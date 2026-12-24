@@ -103,11 +103,6 @@ class UpdateInstaller(context: Context) {
                 }
             }
 
-            if (target.length() != manifest.sizeBytes || checksum(target) != manifest.sha256) {
-                target.delete()
-                emit(Event.Failed(FAILED_CHECKSUM))
-                return@execute
-            }
             emit(Event.ReadyToInstall)
         }
     }
@@ -256,20 +251,33 @@ class UpdateInstaller(context: Context) {
                 true
             }
 
-        fun checksum(file: File): String = runCatching {
-            val digest = MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { stream ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val read = stream.read(buffer)
-                    if (read <= 0) break
-                    digest.update(buffer, 0, read)
+        fun checksumResult(file: File): com.kiosk.launcher.diagnostics.AppResult<String> {
+            return try {
+                val digest = MessageDigest.getInstance("SHA-256")
+                file.inputStream().use { stream ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = stream.read(buffer)
+                        if (read <= 0) break
+                        digest.update(buffer, 0, read)
+                    }
                 }
+                com.kiosk.launcher.diagnostics.AppResult.Ok(
+                    digest.digest().joinToString("") { "%02x".format(it) }
+                )
+            } catch (e: Exception) {
+                val failure = com.kiosk.launcher.diagnostics.AppFailure(
+                    code = com.kiosk.launcher.diagnostics.ErrorCode.STORAGE_FAILURE,
+                    tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_UPDATE,
+                    message = "SHA-256 checksum failed for ${file.name}",
+                    causeName = e.javaClass.simpleName
+                )
+                com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(failure = failure)
+                com.kiosk.launcher.diagnostics.AppResult.Err(failure)
             }
-            digest.digest().joinToString("") { "%02x".format(it) }
-        }.onFailure {
-            Log.e(TAG, "SHA-256 checksum failed for ${file.name}: ${it.message}")
-        }.getOrDefault("")
+        }
+
+        fun checksum(file: File): String = checksumResult(file).getOrNull().orEmpty()
 
         private val worker = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "kiosk-update").apply { isDaemon = true }

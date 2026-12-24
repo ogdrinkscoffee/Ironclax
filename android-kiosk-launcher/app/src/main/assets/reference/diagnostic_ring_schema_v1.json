@@ -1,0 +1,26 @@
+{
+  "title": "IronclaxDiagnosticRingBufferV1",
+  "encryption": "AES/GCM/NoPadding (256-bit Android Keystore)",
+  "maxEntries": 250,
+  "redactedFields": [
+    "token",
+    "password",
+    "pin",
+    "secret",
+    "apikey",
+    "authorization",
+    "bearer",
+    "email",
+    "cookie"
+  ],
+  "allowlistedLogTags": [
+    "IronclaxCore",
+    "IronclaxSync",
+    "IronclaxUpdate",
+    "IronclaxCrypto",
+    "IronclaxStorage",
+    "IronclaxPolicy",
+    "IronclaxAssets",
+    "IronclaxAudio"
+  ]
+}

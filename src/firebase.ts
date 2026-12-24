@@ -6,8 +6,6 @@ import {
 } from 'firebase/auth';
 import {
   Firestore,
-  doc,
-  getDocFromServer,
   getFirestore,
 } from 'firebase/firestore';
 import firebaseAppletConfig from '../firebase-applet-config.json';
@@ -27,14 +25,10 @@ export interface FirestoreErrorInfo {
   path: string | null;
   authInfo: {
     userId?: string | null;
-    email?: string | null;
     emailVerified?: boolean | null;
     isAnonymous?: boolean | null;
     tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
+    providerIds?: string[];
   };
 }
 
@@ -87,38 +81,24 @@ export function handleFirestoreError(
   path: string | null
 ): never {
   const currentUser = auth?.currentUser ?? null;
+  const rawMessage = error instanceof Error ? error.message : String(error);
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    error: rawMessage,
     authInfo: {
       userId: currentUser?.uid ?? null,
-      email: currentUser?.email ?? null,
       emailVerified: currentUser?.emailVerified ?? null,
       isAnonymous: currentUser?.isAnonymous ?? null,
       tenantId: currentUser?.tenantId ?? null,
-      providerInfo:
-        currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) ?? [],
+      providerIds:
+        currentUser?.providerData
+          ?.map((provider) => provider.providerId)
+          .filter((id): id is string => Boolean(id)) ?? [],
     },
     operationType,
     path,
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
-}
-
-async function testConnection(): Promise<void> {
-  if (!db) return;
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-    }
-  }
-}
-
-if (typeof window !== 'undefined' && isFirebaseConfigured) {
-  void testConnection();
+  console.error('Firestore Error:', JSON.stringify(errInfo));
+  throw new Error(
+    `Cloud sync ${operationType} failed${path ? ` (${path})` : ''}: ${rawMessage}`
+  );
 }

@@ -25,7 +25,7 @@ import {
 import type { User } from 'firebase/auth';
 import type { CloudSyncStatus } from '../features/cloud-sync/model/useCloudSync';
 import type { CloudDeviceDocument } from '../utils/cloudSyncEngine';
-import { APK_META, APK_META_VARS } from '../generated/apkMeta';
+import { APK_DISPLAY_VARS, APK_RELEASE_INFO } from '../utils/apkReleaseInfo';
 import { LOCALE_OPTIONS } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
@@ -516,7 +516,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               href="/downloads/IronclaxOS.apk"
               download="Ironclax-OS.apk"
               aria-label={t('download.apkAria')}
-              title={t('download.apkTitle', APK_META_VARS)}
+              title={t('download.apkTitle', APK_DISPLAY_VARS)}
               className="btn-quiet hidden min-h-10 whitespace-nowrap sm:inline-flex"
             >
               <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -589,7 +589,10 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     </span>
                   </div>
                   <div className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
-                    {tr('Published APK: v{v} · {s} MB', { v: APK_META.version, s: APK_META.sizeMb })}
+                    {tr('Published APK: v{v} · {s} MB', {
+                      v: APK_RELEASE_INFO.displayVersion,
+                      s: APK_RELEASE_INFO.displaySizeMb,
+                    })}
                   </div>
                   {onOpenAuth && (
                     <div className="flex gap-2 pt-1">
@@ -634,7 +637,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     href="/downloads/IronclaxOS.apk"
                     download="Ironclax-OS.apk"
                     aria-label={t('download.apkAria')}
-                    title={t('download.apkTitle', APK_META_VARS)}
+                    title={t('download.apkTitle', APK_DISPLAY_VARS)}
                     className="btn-primary min-h-11 w-full whitespace-nowrap"
                   >
                     <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -816,7 +819,10 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                   className="border-t border-slate-100 pt-3 font-mono text-[11px] text-slate-500 tabular-nums dark:border-white/[0.07] dark:text-slate-400"
                   data-testid="sidebar-apk-version"
                 >
-                  {tr('APK v{v} · {s} MB', { v: APK_META.version, s: APK_META.sizeMb })}
+                  {tr('APK v{v} · {s} MB', {
+                    v: APK_RELEASE_INFO.displayVersion,
+                    s: APK_RELEASE_INFO.displaySizeMb,
+                  })}
                 </div>
                 <button
                   type="button"

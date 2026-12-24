@@ -43,7 +43,14 @@ import com.kiosk.launcher.data.LockScreenConfig
  */
 object AppIconRenderer {
 
-    private val cache = object : LruCache<String, Bitmap>(160) {}
+    private val maxCacheBytes: Int = (Runtime.getRuntime().maxMemory() / 12L)
+        .toInt()
+        .coerceIn(4 * 1024 * 1024, 24 * 1024 * 1024)
+
+    private val cache = object : LruCache<String, Bitmap>(maxCacheBytes) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            value.allocationByteCount.coerceAtLeast(1)
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
     private val prewarmGeneration = AtomicInteger(0)
     private val prewarmExecutor = Executors.newFixedThreadPool(2) { runnable ->
@@ -63,6 +70,19 @@ object AppIconRenderer {
     fun clearCache() {
         prewarmGeneration.incrementAndGet()
         cache.evictAll()
+    }
+
+    fun trimMemory(level: Int) {
+        when {
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> clearCache()
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                cache.trimToSize(maxCacheBytes / 4)
+            }
+            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                cache.trimToSize(maxCacheBytes / 2)
+            }
+        }
     }
 
     fun invalidatePackage(packageName: String?) {

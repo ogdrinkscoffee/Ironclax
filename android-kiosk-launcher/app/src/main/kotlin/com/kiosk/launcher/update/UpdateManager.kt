@@ -25,11 +25,22 @@ class UpdateManager(private val context: Context) {
     private val prefs = KioskPreferences(context)
 
     /** Build baked into whatever is installed right now. */
-    fun installedVersionName(): String = runCatching {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrDefault("?") ?: "?"
+    fun installedVersionName(): String = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
+    } catch (e: Exception) {
+        com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+            context,
+            com.kiosk.launcher.diagnostics.AppFailure(
+                code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
+                tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_UPDATE,
+                message = "Failed reading installed versionName",
+                causeName = e.javaClass.simpleName
+            )
+        )
+        "?"
+    }
 
-    fun installedVersionCode(): Int = runCatching {
+    fun installedVersionCode(): Int = try {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
             info.longVersionCode.toInt()
@@ -37,7 +48,18 @@ class UpdateManager(private val context: Context) {
             @Suppress("DEPRECATION")
             info.versionCode
         }
-    }.getOrDefault(0)
+    } catch (e: Exception) {
+        com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+            context,
+            com.kiosk.launcher.diagnostics.AppFailure(
+                code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
+                tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_UPDATE,
+                message = "Failed reading installed versionCode",
+                causeName = e.javaClass.simpleName
+            )
+        )
+        0
+    }
 
     /** Primary feed location saved in Admin, or the built-in default. */
     fun feedUrl(): String {
@@ -56,8 +78,6 @@ class UpdateManager(private val context: Context) {
         }
         list.add(GITHUB_RELEASES_FEED)
         list.add(GITHUB_RAW_FEED)
-        list.add(GITHUB_RELEASES_FEED_ALT)
-        list.add(GITHUB_RAW_FEED_ALT)
         list.addAll(UpdateManifest.candidateUrls(context.getString(R.string.update_default_feed)))
         return list.distinct()
     }
@@ -132,6 +152,16 @@ class UpdateManager(private val context: Context) {
                 failedUrl = failedUrl,
                 customFeedConfigured = customConfigured
             )
+            if (outcome is CheckOutcome.Error) {
+                com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                    context,
+                    com.kiosk.launcher.diagnostics.AppFailure(
+                        code = com.kiosk.launcher.diagnostics.ErrorCode.HTTP_FAILURE,
+                        tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_UPDATE,
+                        message = "Update check failed: ${outcome.reason}"
+                    )
+                )
+            }
             mainHandler.post { onResult(outcome) }
         }
     }
@@ -173,7 +203,15 @@ class UpdateManager(private val context: Context) {
                                 activity.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                 true
                             }.onFailure {
-                                android.util.Log.w("UpdateManager", "Confirm intent launch failed: ${it.message}")
+                                com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                                    context,
+                                    com.kiosk.launcher.diagnostics.AppFailure(
+                                        code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
+                                        tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_UPDATE,
+                                        message = "Confirm intent launch failed",
+                                        causeName = it.javaClass.simpleName
+                                    )
+                                )
                             }.getOrDefault(false)
 
                             if (launchedConfirm) {
@@ -218,10 +256,6 @@ class UpdateManager(private val context: Context) {
             "https://github.com/ogdrinkscoffee/Ironclax/releases/latest/download/latest.json"
         const val GITHUB_RAW_FEED =
             "https://raw.githubusercontent.com/ogdrinkscoffee/Ironclax/main/public/downloads/latest.json"
-        const val GITHUB_RELEASES_FEED_ALT =
-            "https://github.com/ogdrinkscoffee/KioskOS-Locker/releases/latest/download/latest.json"
-        const val GITHUB_RAW_FEED_ALT =
-            "https://raw.githubusercontent.com/ogdrinkscoffee/KioskOS-Locker/main/public/downloads/latest.json"
 
         val worker = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "kiosk-update-check").apply { isDaemon = true }

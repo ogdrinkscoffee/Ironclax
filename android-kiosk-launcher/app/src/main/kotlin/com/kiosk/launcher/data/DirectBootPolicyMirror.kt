@@ -3,6 +3,9 @@ package com.kiosk.launcher.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import com.kiosk.launcher.diagnostics.AppFailure
+import com.kiosk.launcher.diagnostics.DiagnosticRingBuffer
+import com.kiosk.launcher.diagnostics.ErrorCode
 
 /**
  * Mirrors minimal boot-critical kiosk state into Device-Protected Storage (Direct Boot)
@@ -37,33 +40,64 @@ object DirectBootPolicyMirror {
     }
 
     fun syncFromPrefs(context: Context, prefs: KioskPreferences) {
-        runCatching {
-            mirrorPrefs(context).edit()
+        try {
+            val committed = mirrorPrefs(context).edit()
                 .putBoolean(KEY_KIOSK_ENABLED, prefs.kioskEnabled == true)
                 .putBoolean(KEY_CUSTOM_LOCK, prefs.customLockScreenEnabled)
                 .putBoolean(KEY_LOCK_PENDING, prefs.lockScreenPending)
                 .putBoolean(KEY_SAFE_BOOT, prefs.disallowSafeBoot)
                 .putBoolean(KEY_FACTORY_RESET, prefs.disallowFactoryReset)
-                .apply()
+                .commit()
+            if (!committed) {
+                DiagnosticRingBuffer.recordError(
+                    context,
+                    AppFailure(
+                        code = ErrorCode.STORAGE_FAILURE,
+                        tag = DiagnosticRingBuffer.TAG_POLICY,
+                        message = "DirectBoot mirror commit returned false"
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            DiagnosticRingBuffer.recordError(
+                context,
+                AppFailure(
+                    code = ErrorCode.STORAGE_FAILURE,
+                    tag = DiagnosticRingBuffer.TAG_POLICY,
+                    message = "DirectBoot mirror sync failed",
+                    causeName = e.javaClass.simpleName
+                )
+            )
         }
     }
 
-    fun readSnapshot(context: Context): Snapshot = runCatching {
-        val p = mirrorPrefs(context)
-        Snapshot(
-            kioskEnabled = p.getBoolean(KEY_KIOSK_ENABLED, false),
-            customLockScreenEnabled = p.getBoolean(KEY_CUSTOM_LOCK, false),
-            lockScreenPending = p.getBoolean(KEY_LOCK_PENDING, false),
-            disallowSafeBoot = p.getBoolean(KEY_SAFE_BOOT, true),
-            disallowFactoryReset = p.getBoolean(KEY_FACTORY_RESET, true)
-        )
-    }.getOrDefault(
-        Snapshot(
-            kioskEnabled = false,
-            customLockScreenEnabled = false,
-            lockScreenPending = false,
-            disallowSafeBoot = true,
-            disallowFactoryReset = true
-        )
-    )
+    fun readSnapshot(context: Context): Snapshot {
+        return try {
+            val p = mirrorPrefs(context)
+            Snapshot(
+                kioskEnabled = p.getBoolean(KEY_KIOSK_ENABLED, false),
+                customLockScreenEnabled = p.getBoolean(KEY_CUSTOM_LOCK, false),
+                lockScreenPending = p.getBoolean(KEY_LOCK_PENDING, false),
+                disallowSafeBoot = p.getBoolean(KEY_SAFE_BOOT, true),
+                disallowFactoryReset = p.getBoolean(KEY_FACTORY_RESET, true)
+            )
+        } catch (e: Exception) {
+            DiagnosticRingBuffer.recordError(
+                context,
+                AppFailure(
+                    code = ErrorCode.STORAGE_FAILURE,
+                    tag = DiagnosticRingBuffer.TAG_POLICY,
+                    message = "DirectBoot mirror read failed; using safe defaults",
+                    causeName = e.javaClass.simpleName
+                )
+            )
+            Snapshot(
+                kioskEnabled = false,
+                customLockScreenEnabled = false,
+                lockScreenPending = false,
+                disallowSafeBoot = true,
+                disallowFactoryReset = true
+            )
+        }
+    }
 }

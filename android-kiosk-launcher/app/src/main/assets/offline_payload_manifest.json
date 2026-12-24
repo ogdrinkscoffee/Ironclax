@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "2.0.8",
+  "versionCode": 41,
+  "applicationId": "com.slopstead.ironclax",
+  "generatedAt": "2026-12-24T00:00:00Z",
+  "totalAssetBytes": 50761228,
+  "totalAssetMb": 48.41,
+  "assetCount": 10,
+  "assets": [
+    {
+      "path": "audio/ambient_rain.wav",
+      "category": "offline_ambient_audio",
+      "compressedInApk": false,
+      "sizeBytes": 16934444,
+      "sha256": "f1217f80a4f84b8985fe1d8589d575cfb2945550c62abda3cafae1b27f549116"
+    },
+    {
+      "path": "audio/ambient_brown.wav",
+      "category": "offline_ambient_audio",
+      "compressedInApk": false,
+      "sizeBytes": 16934444,
+      "sha256": "d867067f6e77ad135d3a201614c1440e17c872a566d202b04574710f971eda48"
+    },
+    {
+      "path": "audio/ambient_white.wav",
+      "category": "offline_ambient_audio",
+      "compressedInApk": false,
+      "sizeBytes": 15523244,
+      "sha256": "4ca94cd56c7b1ddacb22b795f786ff08d572330036d2c6085f5d49a8bed87e7c"
+    },
+    {
+      "path": "fallbacks/backdrop_dark_grain.png",
+      "category": "offline_fallback_texture",
+      "compressedInApk": true,
+      "sizeBytes": 708849,
+      "sha256": "b1ef49c5a37e1db045f4240042b84d9bce518efbac96880c426dc2445442e71e"
+    },
+    {
+      "path": "fallbacks/backdrop_light_grain.png",
+      "category": "offline_fallback_texture",
+      "compressedInApk": true,
+      "sizeBytes": 654751,
+      "sha256": "faa8fb306e8d567c80067bf998a48870eefb05e52bac9deb99958d19497880d8"
+    },
+    {
+      "path": "reference/kiosk_recovery_playbook_en.json",
+      "category": "offline_reference_schema",
+      "compressedInApk": true,
+      "sizeBytes": 2293,
+      "sha256": "0c9d99be075211e0dd769a3053d3bdff1452399a81a5d99061f0c696750b705f"
+    },
+    {
+      "path": "reference/kiosk_recovery_playbook_ar.json",
+      "category": "offline_reference_schema",
+      "compressedInApk": true,
+      "sizeBytes": 1826,
+      "sha256": "a48bdce597d833cfbb273650e2105d3e98ab475a7df90689be417d4f15229905"
+    },
+    {
+      "path": "reference/sync_conflict_schema_v1.json",
+      "category": "offline_reference_schema",
+      "compressedInApk": true,
+      "sizeBytes": 477,
+      "sha256": "f3d8e4f60ecc5b126fbea39c335204739249252873507c487b06dc77a40921d0"
+    },
+    {
+      "path": "reference/diagnostic_ring_schema_v1.json",
+      "category": "offline_reference_schema",
+      "compressedInApk": true,
+      "sizeBytes": 491,
+      "sha256": "dfd8c2453e45a9884ee3c251c0822215aa4c7097cdffda9a32157617c33f9697"
+    },
+    {
+      "path": "reference/policy_presets_offline.json",
+      "category": "offline_reference_schema",
+      "compressedInApk": true,
+      "sizeBytes": 409,
+      "sha256": "1470bf857ab84f2ad3b2b8c64f28c68a8a6112f65f7bd2742712ed188891099d"
+    }
+  ]
+}

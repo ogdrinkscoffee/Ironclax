@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "IronclaxSyncQueueStateV1",
+  "version": 1,
+  "states": [
+    "LOCAL_ONLY",
+    "PENDING",
+    "SYNCED",
+    "CONFLICT"
+  ],
+  "retryPolicy": {
+    "maxAttempts": 6,
+    "baseBackoffMs": 2000,
+    "maxBackoffMs": 300000,
+    "jitterFactorRange": [
+      0.8,
+      1.2
+    ]
+  },
+  "conflictPolicy": "queue_quarantine_with_pre_overwrite_backup",
+  "atomicPersistence": "temp_file_fsync_atomic_rename"
+}

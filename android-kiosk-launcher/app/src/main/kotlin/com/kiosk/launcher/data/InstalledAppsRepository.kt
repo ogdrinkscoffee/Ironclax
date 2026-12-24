@@ -82,18 +82,57 @@ class InstalledAppsRepository(private val context: Context) {
             }
         }
         scanner.execute {
-            val entries = runCatching { launchable(forceRefresh = forceRefresh) }.getOrDefault(emptyList())
+            val entries = try {
+                launchable(forceRefresh = forceRefresh)
+            } catch (e: Exception) {
+                com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                    context,
+                    com.kiosk.launcher.diagnostics.AppFailure(
+                        code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
+                        tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_CORE,
+                        message = "Package scan failed",
+                        causeName = e.javaClass.simpleName
+                    )
+                )
+                emptyList()
+            }
             mainHandler.post { onLoaded(entries) }
         }
     }
 
     fun launch(packageName: String): Boolean {
-        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: run {
+            com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                context,
+                com.kiosk.launcher.diagnostics.AppFailure(
+                    code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
+                    tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_CORE,
+                    message = "No launch intent for $packageName"
+                )
+            )
+            return false
+        }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return runCatching {
+        return try {
             context.startActivity(intent)
             true
-        }.getOrDefault(false)
+        } catch (e: Exception) {
+            val code = if (e is SecurityException) {
+                com.kiosk.launcher.diagnostics.ErrorCode.PERMISSION_DENIED
+            } else {
+                com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED
+            }
+            com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                context,
+                com.kiosk.launcher.diagnostics.AppFailure(
+                    code = code,
+                    tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_CORE,
+                    message = "App launch failed for $packageName",
+                    causeName = e.javaClass.simpleName
+                )
+            )
+            false
+        }
     }
 
     companion object {

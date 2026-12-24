@@ -24,13 +24,30 @@ android {
         applicationId = "com.slopstead.ironclax"
         minSdk = 24
         targetSdk = 36
-        versionCode = 40
-        versionName = "1.0.4"
+        versionCode = 41
+        versionName = "2.0.8"
+        ndk {
+            abiFilters.addAll(setOf("arm64-v8a", "armeabi-v7a"))
+        }
+    }
+
+    androidResources {
+        // Stream bundled offline focus audio loops straight from the APK with zero unzip overhead.
+        noCompress += listOf("wav")
     }
 
     packaging {
         jniLibs {
             useLegacyPackaging = false
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = false
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
         }
     }
 

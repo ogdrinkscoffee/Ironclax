@@ -65,6 +65,7 @@ interface PinAttemptState {
 }
 
 interface ServerCooldownRecord {
+  jti: string;
   clientKey: string;
   deviceId: string;
   actionType: 'disable_device_owner' | 'weaken_shield' | 'disable_dns';
@@ -73,6 +74,8 @@ interface ServerCooldownRecord {
   requestedAtMs: number;
   readyAtMs: number;
 }
+
+const COOLDOWN_TTL_GRACE_MS = 24 * 60 * 60_000;
 
 const pinAttemptStore = new Map<string, PinAttemptState>();
 const serverCooldownStore = new Map<string, ServerCooldownRecord>();
@@ -103,12 +106,35 @@ function verifyCooldownToken(token: string): ServerCooldownRecord | null {
   }
   try {
     const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as ServerCooldownRecord;
-    if (!parsed || typeof parsed.clientKey !== 'string' || typeof parsed.readyAtMs !== 'number') {
+    if (
+      !parsed ||
+      typeof parsed.jti !== 'string' ||
+      parsed.jti.length === 0 ||
+      typeof parsed.clientKey !== 'string' ||
+      typeof parsed.deviceId !== 'string' ||
+      typeof parsed.readyAtMs !== 'number'
+    ) {
       return null;
     }
     return parsed;
   } catch {
     return null;
+  }
+}
+
+function pruneExpiredPinAttempts(nowMs: number): void {
+  for (const [key, state] of pinAttemptStore) {
+    if (state.lockedUntilMs > 0 && state.lockedUntilMs <= nowMs) {
+      pinAttemptStore.delete(key);
+    }
+  }
+}
+
+function pruneExpiredCooldowns(nowMs: number): void {
+  for (const [key, record] of serverCooldownStore) {
+    if (record.readyAtMs + COOLDOWN_TTL_GRACE_MS <= nowMs) {
+      serverCooldownStore.delete(key);
+    }
   }
 }
 
@@ -157,12 +183,21 @@ function createRateLimitMiddleware(
   };
 }
 
+let cachedGeminiKey: string | null = null;
+let cachedGeminiClient: GoogleGenAI | null = null;
+
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    cachedGeminiKey = null;
+    cachedGeminiClient = null;
     return null;
   }
-  return new GoogleGenAI({
+  if (cachedGeminiClient && cachedGeminiKey === apiKey) {
+    return cachedGeminiClient;
+  }
+  cachedGeminiKey = apiKey;
+  cachedGeminiClient = new GoogleGenAI({
     apiKey,
     httpOptions: {
       headers: {
@@ -170,6 +205,7 @@ function getGeminiClient(): GoogleGenAI | null {
       },
     },
   });
+  return cachedGeminiClient;
 }
 
 async function createApp() {
@@ -313,8 +349,11 @@ async function createApp() {
     }
 
     if (pinAttemptStore.size >= MAX_TRACKED_ENTRIES) {
-      const firstKey = pinAttemptStore.keys().next().value;
-      if (firstKey) pinAttemptStore.delete(firstKey);
+      pruneExpiredPinAttempts(nowMs);
+      if (pinAttemptStore.size >= MAX_TRACKED_ENTRIES) {
+        const firstKey = pinAttemptStore.keys().next().value;
+        if (firstKey) pinAttemptStore.delete(firstKey);
+      }
     }
 
     const nextAttempts = existing.failedAttempts + 1;
@@ -373,6 +412,7 @@ async function createApp() {
     const requestedAtMs = Date.now();
     const readyAtMs = requestedAtMs + parsed.data.delayMinutes * 60_000;
     const record: ServerCooldownRecord = {
+      jti: crypto.randomUUID(),
       clientKey,
       deviceId: parsed.data.deviceId,
       actionType: parsed.data.actionType,
@@ -384,8 +424,11 @@ async function createApp() {
 
     const cooldownToken = signCooldownPayload(record);
     if (serverCooldownStore.size >= MAX_TRACKED_ENTRIES) {
-      const oldest = serverCooldownStore.keys().next().value;
-      if (oldest) serverCooldownStore.delete(oldest);
+      pruneExpiredCooldowns(requestedAtMs);
+      if (serverCooldownStore.size >= MAX_TRACKED_ENTRIES) {
+        const oldest = serverCooldownStore.keys().next().value;
+        if (oldest) serverCooldownStore.delete(oldest);
+      }
     }
     serverCooldownStore.set(`${clientKey}:${parsed.data.deviceId}`, record);
 
@@ -437,6 +480,23 @@ async function createApp() {
       return;
     }
 
+    const storeKey = `${clientKey}:${parsed.data.deviceId}`;
+    const activeRecord = serverCooldownStore.get(storeKey);
+    if (
+      !activeRecord ||
+      activeRecord.jti !== verifiedRecord.jti ||
+      activeRecord.actionType !== verifiedRecord.actionType ||
+      activeRecord.shieldKey !== verifiedRecord.shieldKey
+    ) {
+      sendProblem(req, res, {
+        status: 409,
+        title: 'Cooldown Token Already Used',
+        detail: 'This cooldown token has already been redeemed or superseded by a newer request.',
+        code: 'cooldown_already_used',
+      });
+      return;
+    }
+
     const nowMs = Date.now();
     if (nowMs < verifiedRecord.readyAtMs) {
       const remainingSeconds = Math.ceil((verifiedRecord.readyAtMs - nowMs) / 1000);
@@ -449,7 +509,7 @@ async function createApp() {
       return;
     }
 
-    serverCooldownStore.delete(`${clientKey}:${parsed.data.deviceId}`);
+    serverCooldownStore.delete(storeKey);
     res.json({
       ok: true,
       completedAtMs: nowMs,

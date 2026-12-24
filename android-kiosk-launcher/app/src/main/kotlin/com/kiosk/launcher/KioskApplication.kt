@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.ComponentCallbacks2
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
@@ -18,24 +19,49 @@ import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.KioskUpdateResetPolicy
 import com.kiosk.launcher.admin.KioskUpdateResetter
 import com.kiosk.launcher.data.KioskPreferences
+import com.kiosk.launcher.data.OfflineAssetManifestVerifier
+import com.kiosk.launcher.diagnostics.AppFailure
+import com.kiosk.launcher.diagnostics.DiagnosticRingBuffer
+import com.kiosk.launcher.diagnostics.ErrorCode
 import com.kiosk.launcher.recovery.KioskWatchdog
 import com.kiosk.launcher.recovery.RecoveryPolicy
 import com.kiosk.launcher.service.ScreenLockService
+import com.kiosk.launcher.ui.AppIconRenderer
 import com.kiosk.launcher.ui.AppearanceController
+import java.util.concurrent.Executors
 
 class KioskApplication : Application() {
 
     private val visibleActivityTokens = HashSet<Int>()
     private val heartbeatHandler = Handler(Looper.getMainLooper())
+    private val backgroundIo = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "ironclax-app-io").apply { isDaemon = true }
+    }
     private val heartbeatTick = object : Runnable {
         override fun run() {
-            KioskPreferences(this@KioskApplication).launcherHeartbeatMs = System.currentTimeMillis()
+            val nowMs = System.currentTimeMillis()
+            backgroundIo.execute {
+                try {
+                    KioskPreferences(this@KioskApplication).launcherHeartbeatMs = nowMs
+                } catch (e: Exception) {
+                    DiagnosticRingBuffer.recordError(
+                        this@KioskApplication,
+                        AppFailure(
+                            code = ErrorCode.STORAGE_FAILURE,
+                            tag = DiagnosticRingBuffer.TAG_STORAGE,
+                            message = "Heartbeat write failed",
+                            causeName = e.javaClass.simpleName
+                        )
+                    )
+                }
+            }
             heartbeatHandler.postDelayed(this, HEARTBEAT_INTERVAL_MS)
         }
     }
 
     override fun onCreate() {
         super.onCreate()
+        DiagnosticRingBuffer.init(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(
@@ -90,6 +116,7 @@ class KioskApplication : Application() {
         com.kiosk.launcher.recovery.KioskHealthWorker.schedule(this)
         ScreenLockService.sync(this)
         com.kiosk.launcher.sync.CloudSyncManager.syncIfSignedInBackground(this, "app_start")
+        OfflineAssetManifestVerifier.verifyAsyncOnce(this)
         registerPackageUpdates()
         registerWatchdogSignals()
         installCrashHandler()
@@ -98,25 +125,44 @@ class KioskApplication : Application() {
         heartbeatHandler.postDelayed(heartbeatTick, HEARTBEAT_INTERVAL_MS)
     }
 
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        AppIconRenderer.trimMemory(level)
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        AppIconRenderer.trimMemory(ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+    }
+
     private fun registerWatchdogSignals() {
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
             override fun onActivityStarted(activity: Activity) = Unit
             override fun onActivityResumed(activity: Activity) {
                 visibleActivityTokens.add(System.identityHashCode(activity))
-                KioskPreferences(this@KioskApplication).kioskUiVisible = visibleActivityTokens.isNotEmpty()
+                val visible = visibleActivityTokens.isNotEmpty()
+                backgroundIo.execute {
+                    KioskPreferences(this@KioskApplication).kioskUiVisible = visible
+                }
             }
 
             override fun onActivityPaused(activity: Activity) {
                 visibleActivityTokens.remove(System.identityHashCode(activity))
-                KioskPreferences(this@KioskApplication).kioskUiVisible = visibleActivityTokens.isNotEmpty()
+                val visible = visibleActivityTokens.isNotEmpty()
+                backgroundIo.execute {
+                    KioskPreferences(this@KioskApplication).kioskUiVisible = visible
+                }
             }
 
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
             override fun onActivityDestroyed(activity: Activity) {
                 visibleActivityTokens.remove(System.identityHashCode(activity))
-                KioskPreferences(this@KioskApplication).kioskUiVisible = visibleActivityTokens.isNotEmpty()
+                val visible = visibleActivityTokens.isNotEmpty()
+                backgroundIo.execute {
+                    KioskPreferences(this@KioskApplication).kioskUiVisible = visible
+                }
             }
         })
     }
@@ -124,13 +170,24 @@ class KioskApplication : Application() {
     private fun installCrashHandler() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            runCatching {
+            try {
+                DiagnosticRingBuffer.recordError(
+                    this,
+                    AppFailure(
+                        code = ErrorCode.UNEXPECTED,
+                        tag = DiagnosticRingBuffer.TAG_CORE,
+                        message = "Uncaught exception on ${thread.name}",
+                        causeName = throwable.javaClass.simpleName
+                    )
+                )
                 val p = KioskPreferences(this)
                 val h = DevicePolicyHelper(this)
                 if (RecoveryPolicy.shouldWatch(p.kioskEnabled, h.isDefaultLauncher)) {
                     p.recordProcessCrashForWatchdog()
                     KioskWatchdog.scheduleCrashRetry(this)
                 }
+            } catch (e: Exception) {
+                android.util.Log.e(DiagnosticRingBuffer.TAG_CORE, "UNEXPECTED :: crash handler failure (${e.javaClass.simpleName})")
             }
             if (previous != null) {
                 previous.uncaughtException(thread, throwable)
@@ -151,11 +208,33 @@ class KioskApplication : Application() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 val appCtx = context ?: return
                 val pkg = intent?.data?.schemeSpecificPart
-                runCatching { DevicePolicyHelper(appCtx).onPackagesChanged(pkg) }
+                try {
+                    DevicePolicyHelper(appCtx).onPackagesChanged(pkg)
+                } catch (e: Exception) {
+                    DiagnosticRingBuffer.recordError(
+                        appCtx,
+                        AppFailure(
+                            code = ErrorCode.UNEXPECTED,
+                            tag = DiagnosticRingBuffer.TAG_POLICY,
+                            message = "onPackagesChanged failed for ${pkg.orEmpty()}",
+                            causeName = e.javaClass.simpleName
+                        )
+                    )
+                }
             }
         }
-        runCatching {
+        try {
             ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        } catch (e: Exception) {
+            DiagnosticRingBuffer.recordError(
+                this,
+                AppFailure(
+                    code = ErrorCode.PERMISSION_DENIED,
+                    tag = DiagnosticRingBuffer.TAG_CORE,
+                    message = "Failed registering package update receiver",
+                    causeName = e.javaClass.simpleName
+                )
+            )
         }
     }
 
