@@ -7,4 +7,6 @@
     <item name="tag_equalizer_signature" type="id" />
     <item name="tag_theme_signature" type="id" />
     <item name="tag_surface_role" type="id" />
+    <item name="focusBottomDivider" type="id" />
+    <item name="diagnosticsBottomDivider" type="id" />
 </resources>

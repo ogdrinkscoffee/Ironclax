@@ -1156,6 +1156,7 @@
 
     <!-- Bottom navigation bar divider + Material 3 5-tab bar -->
     <View
+        android:id="@+id/focusBottomDivider"
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="@color/divider" />

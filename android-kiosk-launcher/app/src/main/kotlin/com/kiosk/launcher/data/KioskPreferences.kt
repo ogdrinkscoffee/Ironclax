@@ -1600,7 +1600,7 @@ class KioskPreferences(context: Context) {
         prefs.edit().putLong(KEY_LOCAL_POLICY_UPDATED_MS, stamped).apply()
     }
 
-    inline fun <T> runRemotePolicyApply(remoteUpdatedMs: Long, block: () -> T): T {
+    fun <T> runRemotePolicyApply(remoteUpdatedMs: Long, block: () -> T): T {
         val prev = applyingRemotePolicy
         applyingRemotePolicy = true
         return try {
