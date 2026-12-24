@@ -60,10 +60,10 @@ object LockScreenConfig {
         AMOLED(
             id = "amoled",
             startArgb = 0xFF000000.toInt(),
-            centerArgb = 0xFF030508.toInt(),
+            centerArgb = 0xFF050505.toInt(),
             endArgb = 0xFF000000.toInt(),
             glowTopArgb = 0x1E2DD4BF,
-            glowBottomArgb = 0x141E293B
+            glowBottomArgb = 0x14262626
         ),
         CRIMSON(
             id = "crimson",
@@ -72,6 +72,22 @@ object LockScreenConfig {
             endArgb = 0xFF561020.toInt(),
             glowTopArgb = 0x3DFF5A5F,
             glowBottomArgb = 0x26E11D48
+        ),
+        AMOLED_PURE(
+            id = "amoled_pure",
+            startArgb = 0xFF000000.toInt(),
+            centerArgb = 0xFF000000.toInt(),
+            endArgb = 0xFF000000.toInt(),
+            glowTopArgb = 0x00000000,
+            glowBottomArgb = 0x00000000
+        ),
+        WARM_PAPER(
+            id = "warm_paper",
+            startArgb = 0xFF1C1712.toInt(),
+            centerArgb = 0xFF261F18.toInt(),
+            endArgb = 0xFF17130F.toInt(),
+            glowTopArgb = 0x2ED9B478,
+            glowBottomArgb = 0x1FB08968
         );
 
         companion object {
@@ -357,10 +373,10 @@ object LockScreenConfig {
     fun contrastingInkFor(
         backgroundArgb: Int,
         lightInk: Int = 0xFFFFFFFF.toInt(),
-        darkInk: Int = 0xFF0F172A.toInt()
+        darkInk: Int = 0xFF141414.toInt()
     ): Int {
         val opaqueBg = if (((backgroundArgb ushr 24) and 0xFF) < 255) {
-            compositeOver(backgroundArgb, 0xFF0F172A.toInt())
+            compositeOver(backgroundArgb, 0xFF141414.toInt())
         } else {
             backgroundArgb
         }

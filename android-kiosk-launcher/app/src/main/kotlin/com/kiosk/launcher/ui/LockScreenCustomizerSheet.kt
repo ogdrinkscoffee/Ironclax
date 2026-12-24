@@ -34,6 +34,7 @@ import com.kiosk.launcher.admin.LockScreenIdlePolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig
+import com.kiosk.launcher.data.MaterialYouPaletteResolver
 import com.kiosk.launcher.data.LockScreenConfig.LockAccent
 import com.kiosk.launcher.data.LockScreenConfig.LockCardStyle
 import com.kiosk.launcher.data.LockScreenConfig.LockClockStyle
@@ -240,7 +241,7 @@ class LockScreenCustomizerSheet(
 
             val fillColor = when (cardStyle) {
                 LockCardStyle.TINTED -> withAlpha(accent.colorArgb, 0x24)
-                LockCardStyle.SOLID -> 0xCC121A2A.toInt()
+                LockCardStyle.SOLID -> 0xCC121212.toInt()
                 LockCardStyle.OUTLINE -> 0x0AFFFFFF
                 LockCardStyle.FROSTED -> 0x20FFFFFF
             }
@@ -270,7 +271,7 @@ class LockScreenCustomizerSheet(
             val accent = accentColor()
             val activeBg = withAlpha(accent, 0x52)
             val activeInk = LockScreenConfig.contrastingInkFor(
-                LockScreenConfig.compositeOver(activeBg, 0xFF0F172A.toInt())
+                LockScreenConfig.compositeOver(activeBg, 0xFF141414.toInt())
             )
             clockButtons.forEach { (style, btn) ->
                 val active = style == activeStyle
@@ -282,7 +283,7 @@ class LockScreenCustomizerSheet(
                 btn.strokeColor = ColorStateList.valueOf(
                     if (active) accent else 0x38FFFFFF
                 )
-                btn.setTextColor(if (active) activeInk else 0xFFCBD5E1.toInt())
+                btn.setTextColor(if (active) activeInk else 0xFFD4D4D4.toInt())
             }
         }
 
@@ -523,7 +524,7 @@ class LockScreenCustomizerSheet(
                     val label = TextView(context).apply {
                         text = context.getString(themeLabelRes(theme))
                         textSize = 10f
-                        setTextColor(if (isSelected) accent else 0xFFCBD5E1.toInt())
+                        setTextColor(if (isSelected) accent else 0xFFD4D4D4.toInt())
                         setPadding(0, context.dp(4), 0, 0)
                     }
                     wrapper.addView(swatch)
@@ -539,6 +540,65 @@ class LockScreenCustomizerSheet(
                 }
                 themeContainer.addView(row)
             }
+
+            // Separate Material You Dynamic Theme section button
+            val myActive = prefs.materialYouEnabled
+            val myLive = myActive && MaterialYouPaletteResolver.isSupportedOnDevice() &&
+                MaterialYouPaletteResolver.resolve(context, true) != null
+            val mySection = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = context.dp(12)
+                }
+                setPadding(context.dp(12), context.dp(10), context.dp(12), context.dp(10))
+                background = GradientDrawable().apply {
+                    cornerRadius = context.dp(12).toFloat()
+                    setColor(if (myActive) withAlpha(accent, 0x24) else 0x12FFFFFF)
+                    setStroke(context.dp(1), if (myActive) accent else 0x33FFFFFF)
+                }
+            }
+            mySection.addView(TextView(context).apply {
+                text = context.getString(R.string.material_you_section_title).uppercase(Locale.getDefault())
+                textSize = 10f
+                letterSpacing = 0.08f
+                setTextColor(0xFFA3A3A3.toInt())
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            mySection.addView(MaterialButton(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = context.dp(6)
+                }
+                minHeight = context.dp(42)
+                text = context.getString(if (myActive) R.string.material_you_btn_on else R.string.material_you_btn_off)
+                setIconResource(R.drawable.ic_preset_70_palette)
+                iconSize = context.dp(18)
+                cornerRadius = context.dp(10)
+                backgroundTintList = ColorStateList.valueOf(if (myActive) accent else 0x1FFFFFFF)
+                val ink = if (myActive) LockScreenConfig.contrastingInkFor(accent) else 0xFFF4F4F4.toInt()
+                setTextColor(ink)
+                iconTint = ColorStateList.valueOf(ink)
+                setOnClickListener {
+                    prefs.materialYouEnabled = !prefs.materialYouEnabled
+                    renderThemeSwatches()
+                    renderLivePreview()
+                    onChanged()
+                }
+            })
+            mySection.addView(TextView(context).apply {
+                text = context.getString(
+                    if (myLive) R.string.material_you_status_live else R.string.material_you_status_fallback
+                )
+                textSize = 10.5f
+                setTextColor(0xFFA3A3A3.toInt())
+                setPadding(0, context.dp(6), 0, 0)
+            })
+            themeContainer.addView(mySection)
         }
 
         fun renderAccentDots() {
@@ -590,7 +650,7 @@ class LockScreenCustomizerSheet(
                     val label = TextView(context).apply {
                         text = context.getString(accentLabelRes(accent))
                         textSize = 10f
-                        setTextColor(if (isSelected) Color.WHITE else 0xFF94A3B8.toInt())
+                        setTextColor(if (isSelected) Color.WHITE else 0xFFA3A3A3.toInt())
                         setPadding(0, context.dp(4), 0, 0)
                     }
                     wrapper.addView(dot)
@@ -976,7 +1036,7 @@ class LockScreenCustomizerSheet(
         val checkedId = group.checkedButtonId
         val activeBg = withAlpha(accentColor, 0x52)
         val activeInk = LockScreenConfig.contrastingInkFor(
-            LockScreenConfig.compositeOver(activeBg, 0xFF0F172A.toInt())
+            LockScreenConfig.compositeOver(activeBg, 0xFF141414.toInt())
         )
         for (i in 0 until group.childCount) {
             val btn = group.getChildAt(i) as? MaterialButton ?: continue
@@ -988,7 +1048,7 @@ class LockScreenCustomizerSheet(
             btn.strokeColor = ColorStateList.valueOf(
                 if (active) accentColor else 0x38FFFFFF
             )
-            btn.setTextColor(if (active) activeInk else 0xFFCBD5E1.toInt())
+            btn.setTextColor(if (active) activeInk else 0xFFD4D4D4.toInt())
         }
     }
 
@@ -1064,6 +1124,8 @@ class LockScreenCustomizerSheet(
             LockTheme.CRIMSON -> R.string.lock_theme_crimson
             LockTheme.SOLAR -> R.string.lock_theme_solar
             LockTheme.AMOLED -> R.string.lock_theme_amoled
+            LockTheme.AMOLED_PURE -> R.string.lock_theme_amoled_pure
+            LockTheme.WARM_PAPER -> R.string.lock_theme_warm_paper
         }
 
         fun accentLabelRes(accent: LockAccent): Int = when (accent) {

@@ -1,6 +1,7 @@
 package com.kiosk.launcher.ui
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -42,6 +43,10 @@ class KioskBrowserActivity : AppCompatActivity() {
     private lateinit var reloadButton: MaterialButton
     private lateinit var domainChips: ChipGroup
     private var lastBlockedRecordedElapsedMs: Long = 0L
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppScaleContextWrapper.wrap(newBase))
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {

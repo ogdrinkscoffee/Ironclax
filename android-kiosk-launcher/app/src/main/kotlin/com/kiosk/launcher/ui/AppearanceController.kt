@@ -39,6 +39,7 @@ import com.kiosk.launcher.admin.AppearancePolicy
 import com.kiosk.launcher.data.AppThemePalette
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.data.LockScreenConfig
+import com.kiosk.launcher.data.MaterialYouPaletteResolver
 import java.util.Locale
 
 /**
@@ -137,17 +138,22 @@ object AppearanceController {
     fun currentLocale(context: Context): Locale =
         ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: Locale.getDefault()
 
-    fun palette(context: Context, prefs: KioskPreferences): AppThemePalette.ResolvedPalette =
-        AppThemePalette.resolve(
+    fun palette(context: Context, prefs: KioskPreferences): AppThemePalette.ResolvedPalette {
+        val isDark = isEffectiveDark(context, prefs)
+        val useMaterialYou = prefs.materialYouEnabled
+        val dynamicTokens = if (useMaterialYou) MaterialYouPaletteResolver.resolve(context, isDark) else null
+        return AppThemePalette.resolve(
             themeId = prefs.lockTheme,
             accentId = prefs.lockAccent,
-            isDark = isEffectiveDark(context, prefs)
+            isDark = isDark,
+            materialYouEnabled = useMaterialYou,
+            dynamicTokens = dynamicTokens
         )
+    }
 
     /**
      * Applies the active [LockTheme] surface tinting and [LockAccent] accent colors
-     * globally across the entire Activity tree, system bars, navigation bars, charts,
-     * inputs, badges, and buttons.
+     * (or Material You dynamic wallpaper colors) globally across the entire Activity tree.
      */
     fun applyGlobalTheme(
         activity: Activity,
@@ -156,7 +162,8 @@ object AppearanceController {
         force: Boolean = false
     ) {
         val p = palette(activity, prefs)
-        val signature = "${p.theme.id}|${p.accent.id}|${p.isDark}|${prefs.buttonStyle}"
+        val signature =
+            "${p.theme.id}|${p.accent.id}|${p.isDark}|${p.isMaterialYou}|${p.isMaterialYouLive}|${p.uiAccent}|${prefs.buttonStyle}"
         activity.window?.let { win ->
             val decor = win.decorView
             if (force || decor.getTag(R.id.tag_theme_signature) != signature) {
@@ -260,8 +267,8 @@ object AppearanceController {
         } else {
             AppThemePalette.withAlpha(palette.switchCheckedTrack, 0x80)
         }
-        val uncheckedThumb = if (forceDarkSurface) 0xFFF1F5F9.toInt() else palette.switchUncheckedThumb
-        val uncheckedTrack = if (forceDarkSurface) 0xFF475569.toInt() else palette.switchUncheckedTrack
+        val uncheckedThumb = if (forceDarkSurface) 0xFFE5E5E5.toInt() else palette.switchUncheckedThumb
+        val uncheckedTrack = if (forceDarkSurface) 0xFF404040.toInt() else palette.switchUncheckedTrack
 
         val states = arrayOf(
             intArrayOf(android.R.attr.state_checked),
@@ -351,7 +358,7 @@ object AppearanceController {
     private var lastColorCache: CachedPaletteColors? = null
 
     private fun cachedPaletteColors(p: AppThemePalette.ResolvedPalette): CachedPaletteColors {
-        val key = "${p.theme.id}|${p.accent.id}|${p.isDark}"
+        val key = "${p.theme.id}|${p.accent.id}|${p.isDark}|${p.isMaterialYou}|${p.isMaterialYouLive}|${p.uiAccent}"
         lastColorCache?.let { if (lastColorKey == key) return it }
         val checkedStates = arrayOf(
             intArrayOf(android.R.attr.state_checked),
@@ -486,6 +493,11 @@ object AppearanceController {
             is EditText -> {
                 view.setTextColor(p.primaryText)
                 view.setHintTextColor(p.secondaryText)
+                view.highlightColor = AppThemePalette.withAlpha(p.uiAccent, 0x45)
+                view.setLinkTextColor(p.uiAccent)
+            }
+            is TextView -> {
+                view.setLinkTextColor(p.uiAccent)
             }
         }
 
@@ -630,18 +642,17 @@ object AppearanceController {
      * Styles the fullscreen focus dialog using the active [LockTheme] gradient & [LockAccent].
      */
     fun applyFocusDialogTheme(dialogRoot: View, prefs: KioskPreferences) {
-        val theme = LockScreenConfig.LockTheme.fromId(prefs.lockTheme)
-        val accent = LockScreenConfig.LockAccent.fromId(prefs.lockAccent)
+        val p = palette(dialogRoot.context, prefs)
         dialogRoot.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+            intArrayOf(p.focusStartArgb, p.focusCenterArgb, p.focusEndArgb)
         )
-        dialogRoot.findViewById<TextView>(R.id.focusDialogIntention)?.setTextColor(accent.colorArgb)
+        dialogRoot.findViewById<TextView>(R.id.focusDialogIntention)?.setTextColor(p.uiAccent)
         dialogRoot.findViewById<TextView>(R.id.focusDialogTimer)?.setTextColor(Color.WHITE)
 
         dialogRoot.findViewById<MaterialButton>(R.id.focusDialogToggle)?.apply {
-            backgroundTintList = ColorStateList.valueOf(accent.colorArgb)
-            val ink = LockScreenConfig.contrastingInkFor(accent.colorArgb)
+            backgroundTintList = ColorStateList.valueOf(p.uiAccent)
+            val ink = LockScreenConfig.contrastingInkFor(p.uiAccent)
             setTextColor(ink)
             iconTint = ColorStateList.valueOf(ink)
         }
@@ -651,7 +662,7 @@ object AppearanceController {
             strokeColor = ColorStateList.valueOf(0x48FFFFFF)
             setTextColor(Color.WHITE)
         }
-        dialogRoot.findViewById<MaterialButton>(R.id.focusDialogExit)?.setTextColor(0xFFCBD5E1.toInt())
+        dialogRoot.findViewById<MaterialButton>(R.id.focusDialogExit)?.setTextColor(0xFFD4D4D4.toInt())
         applyButtonStyle(dialogRoot, prefs.buttonStyle)
     }
 
@@ -832,7 +843,8 @@ object AppearanceController {
         R.id.notesQuickReflectionBtn,
         R.id.notesReminderBtn,
         R.id.reorderHomeButton,
-        R.id.openBrowserHomeButton
+        R.id.openBrowserHomeButton,
+        R.id.hiddenAppsButton
     )
 
     private val TEXT_BUTTON_IDS = setOf(

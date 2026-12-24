@@ -1,6 +1,7 @@
 package com.kiosk.launcher.ui
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.net.Uri
@@ -59,6 +60,10 @@ class OnboardingChecklistActivity : AppCompatActivity() {
             }
             renderChecklist()
         }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppScaleContextWrapper.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

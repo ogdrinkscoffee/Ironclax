@@ -613,6 +613,176 @@ class KioskPreferences(context: Context) {
             ?: LockScreenConfig.LockAccent.TEAL.id
         set(value) { prefs.edit().putString(KEY_LOCK_ACCENT, value).apply() }
 
+    var materialYouEnabled: Boolean
+        get() = bool(KEY_MATERIAL_YOU_ENABLED, false)
+        set(value) = setBool(KEY_MATERIAL_YOU_ENABLED, value)
+
+    var homeLayoutMode: String
+        get() = com.kiosk.launcher.admin.HomeLayoutPolicy.normalizeLayoutMode(
+            prefs.getString(KEY_HOME_LAYOUT_MODE, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_LAYOUT_MODE)
+        )
+        set(value) {
+            prefs.edit().putString(
+                KEY_HOME_LAYOUT_MODE,
+                com.kiosk.launcher.admin.HomeLayoutPolicy.normalizeLayoutMode(value)
+            ).apply()
+        }
+
+    var homeIconSizeDp: Int
+        get() = com.kiosk.launcher.admin.HomeLayoutPolicy.clampIconSizeDp(
+            prefs.getInt(KEY_HOME_ICON_SIZE_DP, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_ICON_SIZE_DP)
+        )
+        set(value) {
+            prefs.edit().putInt(
+                KEY_HOME_ICON_SIZE_DP,
+                com.kiosk.launcher.admin.HomeLayoutPolicy.clampIconSizeDp(value)
+            ).apply()
+        }
+
+    var homeGridColumns: Int
+        get() = com.kiosk.launcher.admin.HomeLayoutPolicy.clampColumns(
+            prefs.getInt(KEY_HOME_GRID_COLUMNS, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_COLUMNS)
+        )
+        set(value) {
+            prefs.edit().putInt(
+                KEY_HOME_GRID_COLUMNS,
+                com.kiosk.launcher.admin.HomeLayoutPolicy.clampColumns(value)
+            ).apply()
+        }
+
+    var homeGridVisibleRows: Int
+        get() = com.kiosk.launcher.admin.HomeLayoutPolicy.clampVisibleRows(
+            prefs.getInt(KEY_HOME_GRID_VISIBLE_ROWS, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_VISIBLE_ROWS)
+        )
+        set(value) {
+            prefs.edit().putInt(
+                KEY_HOME_GRID_VISIBLE_ROWS,
+                com.kiosk.launcher.admin.HomeLayoutPolicy.clampVisibleRows(value)
+            ).apply()
+        }
+
+    var homeRowDensity: String
+        get() = com.kiosk.launcher.admin.HomeLayoutPolicy.normalizeDensity(
+            prefs.getString(KEY_HOME_ROW_DENSITY, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_ROW_DENSITY)
+        )
+        set(value) {
+            prefs.edit().putString(
+                KEY_HOME_ROW_DENSITY,
+                com.kiosk.launcher.admin.HomeLayoutPolicy.normalizeDensity(value)
+            ).apply()
+        }
+
+    var appScaleFactor: Float
+        get() = com.kiosk.launcher.admin.HomeLayoutPolicy.clampAppScale(
+            prefs.getFloat(KEY_APP_SCALE_FACTOR, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_APP_SCALE)
+        )
+        set(value) {
+            prefs.edit().putFloat(
+                KEY_APP_SCALE_FACTOR,
+                com.kiosk.launcher.admin.HomeLayoutPolicy.clampAppScale(value)
+            ).apply()
+        }
+
+    var hiddenHomePackages: Set<String>
+        get() = prefs.getStringSet(KEY_HIDDEN_HOME_PACKAGES, emptySet())?.toSet() ?: emptySet()
+        set(value) { prefs.edit().putStringSet(KEY_HIDDEN_HOME_PACKAGES, value.toSet()).apply() }
+
+    fun setAppHiddenOnHome(packageName: String, hidden: Boolean) {
+        val next = hiddenHomePackages.toMutableSet()
+        if (hidden) next.add(packageName) else next.remove(packageName)
+        hiddenHomePackages = next
+    }
+
+    var hiddenAppsRequirePin: Boolean
+        get() = bool(KEY_HIDDEN_APPS_REQUIRE_PIN, false)
+        set(value) = setBool(KEY_HIDDEN_APPS_REQUIRE_PIN, value)
+
+    var alwaysShowHiddenAppsButton: Boolean
+        get() = bool(KEY_ALWAYS_SHOW_HIDDEN_BTN, false)
+        set(value) = setBool(KEY_ALWAYS_SHOW_HIDDEN_BTN, value)
+
+    var showHomeRecoveryStreak: Boolean
+        get() = bool(KEY_HOME_SHOW_STREAK, true)
+        set(value) = setBool(KEY_HOME_SHOW_STREAK, value)
+
+    var showHomeAppSearch: Boolean
+        get() = bool(KEY_HOME_SHOW_SEARCH, true)
+        set(value) = setBool(KEY_HOME_SHOW_SEARCH, value)
+
+    var showHomeAppCount: Boolean
+        get() = bool(KEY_HOME_SHOW_APP_COUNT, true)
+        set(value) = setBool(KEY_HOME_SHOW_APP_COUNT, value)
+
+    var showHomeReorderButton: Boolean
+        get() = bool(KEY_HOME_SHOW_REORDER, true)
+        set(value) = setBool(KEY_HOME_SHOW_REORDER, value)
+
+    var showHomeClock: Boolean
+        get() = bool(KEY_HOME_SHOW_CLOCK, true)
+        set(value) = setBool(KEY_HOME_SHOW_CLOCK, value)
+
+    var showHomeBattery: Boolean
+        get() = bool(KEY_HOME_SHOW_BATTERY, true)
+        set(value) = setBool(KEY_HOME_SHOW_BATTERY, value)
+
+    var showHomeRamCleaner: Boolean
+        get() = bool(KEY_HOME_SHOW_RAM, true)
+        set(value) = setBool(KEY_HOME_SHOW_RAM, value)
+
+    var showHomeDate: Boolean
+        get() = bool(KEY_HOME_SHOW_DATE, true)
+        set(value) = setBool(KEY_HOME_SHOW_DATE, value)
+
+    var showHomeThemeToggle: Boolean
+        get() = bool(KEY_HOME_SHOW_THEME_TOGGLE, true)
+        set(value) = setBool(KEY_HOME_SHOW_THEME_TOGGLE, value)
+
+    var showHomeLocaleToggle: Boolean
+        get() = bool(KEY_HOME_SHOW_LOCALE_TOGGLE, true)
+        set(value) = setBool(KEY_HOME_SHOW_LOCALE_TOGGLE, value)
+
+    var showHomeQuickControls: Boolean
+        get() = bool(KEY_HOME_SHOW_QUICK_CONTROLS, true)
+        set(value) = setBool(KEY_HOME_SHOW_QUICK_CONTROLS, value)
+
+    var showHomeFocusButton: Boolean
+        get() = bool(KEY_HOME_SHOW_FOCUS_BTN, true)
+        set(value) = setBool(KEY_HOME_SHOW_FOCUS_BTN, value)
+
+    var showHomeAdminButton: Boolean
+        get() = bool(KEY_HOME_SHOW_ADMIN_BTN, true)
+        set(value) = setBool(KEY_HOME_SHOW_ADMIN_BTN, value)
+
+    var showHomePanicButton: Boolean
+        get() = bool(KEY_HOME_SHOW_PANIC_BTN, true)
+        set(value) = setBool(KEY_HOME_SHOW_PANIC_BTN, value)
+
+    fun resetHomeLayoutAndScale() {
+        prefs.edit()
+            .putString(KEY_HOME_LAYOUT_MODE, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_LAYOUT_MODE)
+            .putInt(KEY_HOME_ICON_SIZE_DP, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_ICON_SIZE_DP)
+            .putInt(KEY_HOME_GRID_COLUMNS, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_COLUMNS)
+            .putInt(KEY_HOME_GRID_VISIBLE_ROWS, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_VISIBLE_ROWS)
+            .putString(KEY_HOME_ROW_DENSITY, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_ROW_DENSITY)
+            .putFloat(KEY_APP_SCALE_FACTOR, com.kiosk.launcher.admin.HomeLayoutPolicy.DEFAULT_APP_SCALE)
+            .putBoolean(KEY_HOME_SHOW_STREAK, true)
+            .putBoolean(KEY_HOME_SHOW_SEARCH, true)
+            .putBoolean(KEY_HOME_SHOW_APP_COUNT, true)
+            .putBoolean(KEY_HOME_SHOW_REORDER, true)
+            .putBoolean(KEY_SHOW_BROWSER_ON_HOME, true)
+            .putBoolean(KEY_HOME_SHOW_CLOCK, true)
+            .putBoolean(KEY_HOME_SHOW_BATTERY, true)
+            .putBoolean(KEY_HOME_SHOW_RAM, true)
+            .putBoolean(KEY_HOME_SHOW_DATE, true)
+            .putBoolean(KEY_HOME_SHOW_THEME_TOGGLE, true)
+            .putBoolean(KEY_HOME_SHOW_LOCALE_TOGGLE, true)
+            .putBoolean(KEY_HOME_SHOW_QUICK_CONTROLS, true)
+            .putBoolean(KEY_HOME_SHOW_FOCUS_BTN, true)
+            .putBoolean(KEY_HOME_SHOW_ADMIN_BTN, true)
+            .putBoolean(KEY_HOME_SHOW_PANIC_BTN, true)
+            .apply()
+    }
+
     var lockClockStyle: String
         get() = prefs.getString(KEY_LOCK_CLOCK_STYLE, LockScreenConfig.LockClockStyle.EDITORIAL.id)
             ?: LockScreenConfig.LockClockStyle.EDITORIAL.id
@@ -2000,6 +2170,30 @@ class KioskPreferences(context: Context) {
         private const val KEY_CLOUD_ACCOUNT_EMAIL = "cloud_account_email"
         private const val KEY_CLOUD_LAST_ERROR = "cloud_last_error"
         private const val KEY_LOCAL_POLICY_UPDATED_MS = "local_policy_updated_ms"
+        private const val KEY_MATERIAL_YOU_ENABLED = "material_you_enabled"
+        private const val KEY_HOME_LAYOUT_MODE = "home_layout_mode"
+        private const val KEY_HOME_ICON_SIZE_DP = "home_icon_size_dp"
+        private const val KEY_HOME_GRID_COLUMNS = "home_grid_columns"
+        private const val KEY_HOME_GRID_VISIBLE_ROWS = "home_grid_visible_rows"
+        private const val KEY_HOME_ROW_DENSITY = "home_row_density"
+        private const val KEY_APP_SCALE_FACTOR = "app_scale_factor"
+        private const val KEY_HIDDEN_HOME_PACKAGES = "hidden_home_packages"
+        private const val KEY_HIDDEN_APPS_REQUIRE_PIN = "hidden_apps_require_pin"
+        private const val KEY_ALWAYS_SHOW_HIDDEN_BTN = "always_show_hidden_apps_btn"
+        private const val KEY_HOME_SHOW_STREAK = "home_show_recovery_streak"
+        private const val KEY_HOME_SHOW_SEARCH = "home_show_app_search"
+        private const val KEY_HOME_SHOW_APP_COUNT = "home_show_app_count"
+        private const val KEY_HOME_SHOW_REORDER = "home_show_reorder_btn"
+        private const val KEY_HOME_SHOW_CLOCK = "home_show_clock"
+        private const val KEY_HOME_SHOW_BATTERY = "home_show_battery"
+        private const val KEY_HOME_SHOW_RAM = "home_show_ram_cleaner"
+        private const val KEY_HOME_SHOW_DATE = "home_show_date"
+        private const val KEY_HOME_SHOW_THEME_TOGGLE = "home_show_theme_toggle"
+        private const val KEY_HOME_SHOW_LOCALE_TOGGLE = "home_show_locale_toggle"
+        private const val KEY_HOME_SHOW_QUICK_CONTROLS = "home_show_quick_controls"
+        private const val KEY_HOME_SHOW_FOCUS_BTN = "home_show_focus_btn"
+        private const val KEY_HOME_SHOW_ADMIN_BTN = "home_show_admin_btn"
+        private const val KEY_HOME_SHOW_PANIC_BTN = "home_show_panic_btn"
 
         private val NON_POLICY_BOOL_KEYS = setOf(
             KEY_INSTALLING_UPDATE,

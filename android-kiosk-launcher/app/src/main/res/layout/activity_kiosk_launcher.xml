@@ -40,12 +40,14 @@
 
             <!-- Status strip -->
             <LinearLayout
+                android:id="@+id/statusStripRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <TextView
+                    android:id="@+id/appTitleLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
@@ -101,6 +103,7 @@
 
             <!-- Date & utility pills -->
             <LinearLayout
+                android:id="@+id/dateUtilityRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -389,6 +392,7 @@
 
             <!-- Streak tonal card (Focus-aligned) -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/streakCard"
                 style="@style/Widget.IronclaxOS.Card.Spatial"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -506,6 +510,25 @@
                         android:text=""
                         android:textColor="@color/text_secondary"
                         android:textSize="11.5sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/hiddenAppsButton"
+                        style="@style/Widget.IronclaxOS.Button.CompactPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:contentDescription="@string/hidden_apps_button_desc"
+                        android:maxLines="1"
+                        android:minHeight="34dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:tag="compact_pill"
+                        android:text="@string/hidden_apps_button_label"
+                        android:textSize="11.5sp"
+                        android:visibility="gone"
+                        app:cornerRadius="10dp"
+                        app:icon="@drawable/ic_preset_82_eye"
+                        app:iconSize="14dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/reorderHomeButton"

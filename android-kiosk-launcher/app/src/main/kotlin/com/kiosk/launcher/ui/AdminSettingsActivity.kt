@@ -5,6 +5,7 @@ import android.app.admin.DevicePolicyManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -340,6 +341,10 @@ class AdminSettingsActivity : AppCompatActivity() {
             renderAdminWindow()
             handler.postDelayed(this, 5_000L)
         }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppScaleContextWrapper.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -762,6 +767,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         renderSchedule()
         renderAllowList()
         renderPolicyLog()
+        renderHomeLayoutSection()
         AppearanceController.applyGlobalTheme(this, prefs)
     }
 
@@ -1102,6 +1108,24 @@ class AdminSettingsActivity : AppCompatActivity() {
             }
             globalAccentContainer.addView(row)
         }
+
+        HomeLayoutAdminSectionBuilder.renderMaterialYouSection(
+            activity = this,
+            prefs = prefs,
+            containerAfter = globalThemeContainer,
+            onChanged = { applyGlobalAppearanceImmediate() }
+        )
+    }
+
+    private fun renderHomeLayoutSection() {
+        HomeLayoutAdminSectionBuilder.renderHomeLayoutSection(
+            activity = this,
+            prefs = prefs,
+            anchorButtonInCard = reorderHomeIconsButton,
+            loadedAppsProvider = { loadedApps },
+            onApplyScale = { recreate() },
+            onReRender = { renderHomeLayoutSection() }
+        )
     }
 
     private fun applyGlobalAppearanceImmediate() {
@@ -1109,6 +1133,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         AppearanceController.applyGlobalTheme(this, prefs, force = true)
         selectSection(activeSectionIndex, animate = false)
         renderGlobalThemeAndAccentSelectors()
+        renderHomeLayoutSection()
         renderCustomLockScreenSummary()
         renderCustomLockScreenStatus()
         renderInlineClockSelector()

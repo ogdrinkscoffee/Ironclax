@@ -2,6 +2,7 @@ package com.kiosk.launcher.ui
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.widget.TextView
@@ -33,6 +34,10 @@ class DiagnosticsActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
             uri?.let { writeReport(it) }
         }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppScaleContextWrapper.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

@@ -173,7 +173,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="#CBD5E1"
+                    android:textColor="#D4D4D4"
                     android:textSize="12sp" />
 
                 <LinearLayout
@@ -195,7 +195,7 @@
                         android:fontFamily="sans-serif-medium"
                         android:text="@string/lock_widget_focus_title"
                         android:textAlignment="viewStart"
-                        android:textColor="#F8FAFC"
+                        android:textColor="#F4F4F4"
                         android:textSize="11sp" />
 
                     <TextView
@@ -219,7 +219,7 @@
                 android:letterSpacing="0.1"
                 android:text="@string/lock_cust_theme_label"
                 android:textAllCaps="true"
-                android:textColor="#94A3B8"
+                android:textColor="#A3A3A3"
                 android:textSize="10sp"
                 android:textStyle="bold" />
 
@@ -239,7 +239,7 @@
                 android:letterSpacing="0.1"
                 android:text="@string/lock_cust_accent_label"
                 android:textAllCaps="true"
-                android:textColor="#94A3B8"
+                android:textColor="#A3A3A3"
                 android:textSize="10sp"
                 android:textStyle="bold" />
 

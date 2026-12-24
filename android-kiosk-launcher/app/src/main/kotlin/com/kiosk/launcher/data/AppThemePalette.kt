@@ -5,13 +5,12 @@ import com.kiosk.launcher.data.LockScreenConfig.LockTheme
 import kotlin.math.roundToInt
 
 /**
- * Pure global palette resolver driven by [LockTheme] and [LockAccent].
+ * Pure global palette resolver driven by [LockTheme], [LockAccent], and optional Material You
+ * wallpaper colors ([MaterialYouPaletteResolver.DynamicTokens]).
  *
- * Applies the selected accent color consistently across every screen, tints dark mode
- * surfaces with the active theme's depth/hue, keeps light mode crisp and legible, and
- * supplies the 3-color minimalist icon palette:
- * - Light mode: `(white, black, themeColor)`
- * - Dark mode: `(black, white, themeColor)`
+ * Uses mathematically neutral base grays (zero phantom blue tint) across light and dark modes,
+ * gives [LockTheme.AMOLED_PURE] and [LockTheme.WARM_PAPER] authentic dedicated surface ramps,
+ * and propagates the active accent color uniformly across every screen and widget.
  */
 object AppThemePalette {
 
@@ -19,6 +18,8 @@ object AppThemePalette {
         val theme: LockTheme,
         val accent: LockAccent,
         val isDark: Boolean,
+        val isMaterialYou: Boolean = false,
+        val isMaterialYouLive: Boolean = false,
         val rawAccent: Int,
         val uiAccent: Int,
         val onAccent: Int,
@@ -55,27 +56,38 @@ object AppThemePalette {
     fun resolve(
         themeId: String?,
         accentId: String?,
-        isDark: Boolean
+        isDark: Boolean,
+        materialYouEnabled: Boolean = false,
+        dynamicTokens: MaterialYouPaletteResolver.DynamicTokens? = null
     ): ResolvedPalette = resolve(
         theme = LockTheme.fromId(themeId),
         accent = LockAccent.fromId(accentId),
-        isDark = isDark
+        isDark = isDark,
+        materialYouEnabled = materialYouEnabled,
+        dynamicTokens = dynamicTokens
     )
 
     fun resolve(
         theme: LockTheme,
         accent: LockAccent,
-        isDark: Boolean
+        isDark: Boolean,
+        materialYouEnabled: Boolean = false,
+        dynamicTokens: MaterialYouPaletteResolver.DynamicTokens? = null
     ): ResolvedPalette {
-        val rawAccent = accent.colorArgb
-        val uiAccent = if (isDark) {
-            rawAccent
-        } else {
-            lightReadableAccent(accent)
+        val useLiveDynamic = materialYouEnabled && dynamicTokens != null
+        val rawAccent = if (useLiveDynamic) dynamicTokens!!.accentArgb else accent.colorArgb
+        val uiAccent = when {
+            useLiveDynamic -> dynamicTokens!!.accentArgb
+            isDark -> rawAccent
+            else -> lightReadableAccent(accent)
         }
-        val onAccent = LockScreenConfig.contrastingInkFor(uiAccent)
-        val accentSoft = withAlpha(uiAccent, if (isDark) 0x2E else 0x1D)
-        val accentStroke = withAlpha(uiAccent, if (isDark) 0x66 else 0x52)
+        val onAccent = if (useLiveDynamic) {
+            dynamicTokens!!.onAccentArgb
+        } else {
+            LockScreenConfig.contrastingInkFor(uiAccent)
+        }
+        val accentSoft = withAlpha(uiAccent, if (isDark) 0x2E else 0x1E)
+        val accentStroke = withAlpha(uiAccent, if (isDark) 0x6E else 0x58)
 
         val windowBg: Int
         val surfaceBg: Int
@@ -89,67 +101,141 @@ object AppThemePalette {
         val secondaryBtnBg: Int
         val secondaryBtnFg: Int
 
-        if (isDark) {
-            if (theme == LockTheme.AMOLED) {
-                windowBg = 0xFF000000.toInt()
-                surfaceBg = 0xFF070A0F.toInt()
-                cardBg = 0xFF0C1018.toInt()
-                surfaceAlt = 0xFF131924.toInt()
-                navBarBg = 0xFF06090E.toInt()
-                cardStroke = blend(0xFF1E293B.toInt(), rawAccent, 0.24f)
-                divider = blend(0xFF161E2B.toInt(), rawAccent, 0.14f)
-            } else {
-                windowBg = blend(theme.startArgb, 0xFF05080F.toInt(), 0.22f)
-                surfaceBg = blend(theme.centerArgb, 0xFF0B111C.toInt(), 0.30f)
-                cardBg = blend(blend(theme.centerArgb, theme.endArgb, 0.28f), 0xFF131B29.toInt(), 0.22f)
-                surfaceAlt = blend(cardBg, 0xFF1E293B.toInt(), 0.36f)
-                navBarBg = blend(theme.startArgb, cardBg, 0.45f)
-                cardStroke = blend(0xFF2B3B52.toInt(), rawAccent, 0.28f)
-                divider = blend(theme.endArgb, 0xFF1E293B.toInt(), 0.45f)
+        if (useLiveDynamic) {
+            val dt = dynamicTokens!!
+            windowBg = dt.windowBgArgb
+            surfaceBg = dt.surfaceBgArgb
+            cardBg = dt.cardBgArgb
+            surfaceAlt = dt.surfaceAltArgb
+            navBarBg = if (isDark) dt.surfaceBgArgb else dt.cardBgArgb
+            cardStroke = blend(dt.strokeArgb, uiAccent, if (isDark) 0.24f else 0.18f)
+            divider = blend(dt.dividerArgb, uiAccent, 0.10f)
+            primaryText = dt.primaryTextArgb
+            secondaryText = dt.secondaryTextArgb
+            secondaryBtnBg = blend(if (isDark) cardBg else surfaceAlt, uiAccent, if (isDark) 0.18f else 0.10f)
+            secondaryBtnFg = primaryText
+        } else if (isDark) {
+            when (theme) {
+                LockTheme.AMOLED_PURE -> {
+                    windowBg = 0xFF000000.toInt()
+                    surfaceBg = 0xFF000000.toInt()
+                    cardBg = 0xFF0A0A0A.toInt()
+                    surfaceAlt = 0xFF141414.toInt()
+                    navBarBg = 0xFF000000.toInt()
+                    cardStroke = blend(0xFF262626.toInt(), rawAccent, 0.22f)
+                    divider = blend(0xFF1F1F1F.toInt(), rawAccent, 0.12f)
+                    primaryText = 0xFFF5F5F5.toInt()
+                    secondaryText = 0xFFA3A3A3.toInt()
+                }
+                LockTheme.AMOLED -> {
+                    windowBg = 0xFF000000.toInt()
+                    surfaceBg = 0xFF070707.toInt()
+                    cardBg = 0xFF0E0E0E.toInt()
+                    surfaceAlt = 0xFF171717.toInt()
+                    navBarBg = 0xFF050505.toInt()
+                    cardStroke = blend(0xFF262626.toInt(), rawAccent, 0.22f)
+                    divider = blend(0xFF1D1D1D.toInt(), rawAccent, 0.12f)
+                    primaryText = 0xFFF4F4F4.toInt()
+                    secondaryText = 0xFFA1A1A1.toInt()
+                }
+                LockTheme.WARM_PAPER -> {
+                    windowBg = 0xFF171410.toInt()
+                    surfaceBg = 0xFF1E1A14.toInt()
+                    cardBg = 0xFF221D17.toInt()
+                    surfaceAlt = 0xFF2B251D.toInt()
+                    navBarBg = 0xFF1A1612.toInt()
+                    cardStroke = blend(0xFF3D3429.toInt(), rawAccent, 0.24f)
+                    divider = blend(0xFF332B22.toInt(), rawAccent, 0.14f)
+                    primaryText = 0xFFF2ECE2.toInt()
+                    secondaryText = 0xFFAEA190.toInt()
+                }
+                else -> {
+                    // Use pure neutral dark anchors so only the active theme's real hue tints surfaces.
+                    windowBg = blend(theme.startArgb, 0xFF0A0A0A.toInt(), 0.28f)
+                    surfaceBg = blend(theme.centerArgb, 0xFF121212.toInt(), 0.34f)
+                    cardBg = blend(blend(theme.centerArgb, theme.endArgb, 0.28f), 0xFF161616.toInt(), 0.32f)
+                    surfaceAlt = blend(cardBg, 0xFF262626.toInt(), 0.42f)
+                    navBarBg = blend(theme.startArgb, cardBg, 0.45f)
+                    cardStroke = blend(0xFF2E2E2E.toInt(), rawAccent, 0.26f)
+                    divider = blend(theme.endArgb, 0xFF262626.toInt(), 0.50f)
+                    primaryText = 0xFFF4F4F4.toInt()
+                    secondaryText = 0xFFA3A3A3.toInt()
+                }
             }
-            primaryText = 0xFFF1F5F9.toInt()
-            secondaryText = 0xFF94A3B8.toInt()
             secondaryBtnBg = blend(cardBg, uiAccent, 0.18f)
-            secondaryBtnFg = 0xFFF8FAFC.toInt()
+            secondaryBtnFg = primaryText
         } else {
-            windowBg = blend(0xFFF6F7FA.toInt(), uiAccent, 0.03f)
-            surfaceBg = 0xFFFFFFFF.toInt()
-            cardBg = 0xFFFFFFFF.toInt()
-            surfaceAlt = blend(0xFFF0F3F8.toInt(), uiAccent, 0.06f)
-            navBarBg = 0xFFFFFFFF.toInt()
-            cardStroke = blend(0xFFCBD5E1.toInt(), uiAccent, 0.22f)
-            divider = blend(0xFFDCE3EC.toInt(), uiAccent, 0.14f)
-            primaryText = 0xFF0B1220.toInt()
-            secondaryText = 0xFF5B6577.toInt()
-            secondaryBtnBg = blend(0xFFE9EFF6.toInt(), uiAccent, 0.10f)
-            secondaryBtnFg = 0xFF0F172A.toInt()
+            when (theme) {
+                LockTheme.WARM_PAPER -> {
+                    windowBg = 0xFFF7F3EB.toInt()
+                    surfaceBg = 0xFFFFFDF8.toInt()
+                    cardBg = 0xFFFFFDF8.toInt()
+                    surfaceAlt = blend(0xFFEFE9DC.toInt(), uiAccent, 0.04f)
+                    navBarBg = 0xFFFCF9F2.toInt()
+                    cardStroke = blend(0xFFD8CEBE.toInt(), uiAccent, 0.20f)
+                    divider = blend(0xFFE2D9C9.toInt(), uiAccent, 0.12f)
+                    primaryText = 0xFF241F1A.toInt()
+                    secondaryText = 0xFF6E6356.toInt()
+                    secondaryBtnBg = blend(0xFFEBE4D6.toInt(), uiAccent, 0.10f)
+                    secondaryBtnFg = 0xFF241F1A.toInt()
+                }
+                else -> {
+                    // Pure neutral light grays with subtle accent tint — zero blue cast.
+                    windowBg = blend(0xFFF5F5F5.toInt(), uiAccent, 0.025f)
+                    surfaceBg = 0xFFFFFFFF.toInt()
+                    cardBg = 0xFFFFFFFF.toInt()
+                    surfaceAlt = blend(0xFFEEEEEE.toInt(), uiAccent, 0.055f)
+                    navBarBg = 0xFFFFFFFF.toInt()
+                    cardStroke = blend(0xFFD4D4D4.toInt(), uiAccent, 0.22f)
+                    divider = blend(0xFFE4E4E4.toInt(), uiAccent, 0.14f)
+                    primaryText = 0xFF141414.toInt()
+                    secondaryText = 0xFF5C5C5C.toInt()
+                    secondaryBtnBg = blend(0xFFEBEBEB.toInt(), uiAccent, 0.10f)
+                    secondaryBtnFg = 0xFF171717.toInt()
+                }
+            }
         }
 
-        // Exact 3-color minimalist icon palette:
-        // Light mode: (white, black, themeColor)
-        // Dark mode: (black, white, themeColor)
-        val iconTileBg = if (isDark) 0xFF090D14.toInt() else 0xFFFFFFFF.toInt()
-        val iconTileInk = if (isDark) 0xFFF8FAFC.toInt() else 0xFF0F172A.toInt()
-        val iconTileAccent = if (accent == LockAccent.SNOW) {
-            if (isDark) 0xFFE2E8F0.toInt() else 0xFF334155.toInt()
+        // Neutral minimalist icon palette — zero blue cast.
+        val iconTileBg = when {
+            isDark && (theme == LockTheme.AMOLED_PURE || theme == LockTheme.AMOLED) -> 0xFF000000.toInt()
+            isDark && theme == LockTheme.WARM_PAPER -> 0xFF1B1712.toInt()
+            isDark -> 0xFF0C0C0C.toInt()
+            theme == LockTheme.WARM_PAPER -> 0xFFFFFDF8.toInt()
+            else -> 0xFFFFFFFF.toInt()
+        }
+        val iconTileInk = primaryText
+        val iconTileAccent = if (!useLiveDynamic && accent == LockAccent.SNOW) {
+            if (isDark) 0xFFE5E5E5.toInt() else 0xFF333333.toInt()
         } else {
             uiAccent
         }
-        val iconTileStroke = if (isDark) {
-            blend(0xFF334155.toInt(), iconTileAccent, 0.42f)
-        } else {
-            blend(0xFFCBD5E1.toInt(), iconTileAccent, 0.38f)
-        }
+        val iconTileStroke = blend(cardStroke, iconTileAccent, 0.40f)
 
         val switchCheckedThumb = onAccent
         val switchCheckedTrack = uiAccent
-        val switchUncheckedThumb = if (isDark) 0xFFE2E8F0.toInt() else 0xFF64748B.toInt()
-        val switchUncheckedTrack = if (isDark) 0xFF334155.toInt() else 0xFFD8E0EA.toInt()
+        val switchUncheckedThumb = when {
+            isDark -> 0xFFE0E0E0.toInt()
+            theme == LockTheme.WARM_PAPER -> 0xFF7B6E5E.toInt()
+            else -> 0xFF6B6B6B.toInt()
+        }
+        val switchUncheckedTrack = when {
+            isDark && theme == LockTheme.WARM_PAPER -> 0xFF3B3328.toInt()
+            isDark -> 0xFF333333.toInt()
+            theme == LockTheme.WARM_PAPER -> 0xFFDDD3C2.toInt()
+            else -> 0xFFD9D9D9.toInt()
+        }
+
+        val focusStart = if (useLiveDynamic) dynamicTokens!!.windowBgArgb else theme.startArgb
+        val focusCenter = if (useLiveDynamic) dynamicTokens!!.surfaceBgArgb else theme.centerArgb
+        val focusEnd = if (useLiveDynamic) dynamicTokens!!.cardBgArgb else theme.endArgb
 
         return ResolvedPalette(
             theme = theme,
             accent = accent,
             isDark = isDark,
+            isMaterialYou = materialYouEnabled,
+            isMaterialYouLive = useLiveDynamic,
             rawAccent = rawAccent,
             uiAccent = uiAccent,
             onAccent = onAccent,
@@ -178,9 +264,9 @@ object AppThemePalette {
             iconTileInk = iconTileInk,
             iconTileAccent = iconTileAccent,
             iconTileStroke = iconTileStroke,
-            focusStartArgb = theme.startArgb,
-            focusCenterArgb = theme.centerArgb,
-            focusEndArgb = theme.endArgb
+            focusStartArgb = focusStart,
+            focusCenterArgb = focusCenter,
+            focusEndArgb = focusEnd
         )
     }
 
@@ -196,7 +282,7 @@ object AppThemePalette {
         LockAccent.AMBER -> 0xFFB45309.toInt()
         LockAccent.ROSE -> 0xFFE11D48.toInt()
         LockAccent.CORAL -> 0xFFD93840.toInt()
-        LockAccent.SNOW -> 0xFF0F172A.toInt()
+        LockAccent.SNOW -> 0xFF1F1F1F.toInt()
     }
 
     fun blend(c1: Int, c2: Int, ratio: Float): Int {

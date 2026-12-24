@@ -1576,4 +1576,64 @@
     <string name="lock_ext_widget_error_desc_fmt">%1$s could not be displayed. Retry or rebind it.</string>
     <string name="lock_ext_widget_retry">Retry</string>
     <string name="lock_ext_widget_rebind">Rebind</string>
+
+    <!-- New themes & Material You -->
+    <string name="lock_theme_amoled_pure">AMOLED Pure</string>
+    <string name="lock_theme_warm_paper">Warm Paper</string>
+    <string name="material_you_section_title">Material You Dynamic Theme</string>
+    <string name="material_you_btn_on">Material You: ON</string>
+    <string name="material_you_btn_off">Use Material You</string>
+    <string name="material_you_status_live">Using live Android wallpaper colors across the app.</string>
+    <string name="material_you_status_fallback">Wallpaper palette unavailable on this Android version — using your selected accent color over neutral surfaces.</string>
+
+    <!-- Home Screen Layout, List View, Hidden Apps & Whole-App Scale -->
+    <string name="home_layout_section_title">Home Screen Layout &amp; Scale</string>
+    <string name="home_layout_mode_label">App layout</string>
+    <string name="home_layout_grid">Grid</string>
+    <string name="home_layout_list">List</string>
+    <string name="home_icon_size_fmt">Icon size: %1$d dp</string>
+    <string name="home_columns_auto">Columns: Auto</string>
+    <string name="home_columns_fmt">Columns: %1$d</string>
+    <string name="home_rows_auto">Visible rows: Auto</string>
+    <string name="home_rows_fmt">Visible rows: %1$d</string>
+    <string name="home_density_label">Row spacing</string>
+    <string name="home_density_compact">Compact</string>
+    <string name="home_density_balanced">Balanced</string>
+    <string name="home_density_spacious">Spacious</string>
+    <string name="app_scale_fmt">Whole-app scale: %1$d%%</string>
+    <string name="app_scale_apply_hint">Tap Apply Scale to refresh every screen proportionally.</string>
+    <string name="app_scale_apply_btn">Apply Scale</string>
+    <string name="home_layout_reset_btn">Reset Layout &amp; Scale</string>
+    <string name="home_visibility_heading">Show or hide home elements</string>
+    <string name="home_vis_streak">Recovery streak card</string>
+    <string name="home_vis_search">Allowed apps search bar</string>
+    <string name="home_vis_count">App count badge</string>
+    <string name="home_vis_reorder">Reorder button</string>
+    <string name="home_vis_browser">Browser shortcut button</string>
+    <string name="home_vis_clock">Clock</string>
+    <string name="home_vis_battery">Battery indicator</string>
+    <string name="home_vis_ram">Clear RAM button</string>
+    <string name="home_vis_date">Date label</string>
+    <string name="home_vis_theme_toggle">Light/Dark toggle pill</string>
+    <string name="home_vis_locale_toggle">Language toggle pill</string>
+    <string name="home_vis_quick_controls">Quick Controls pill</string>
+    <string name="home_vis_focus_btn">Focus dock button</string>
+    <string name="home_vis_admin_btn">Admin dock button (long-press title if hidden)</string>
+    <string name="home_vis_panic_btn">Panic dock button</string>
+    <string name="home_hidden_apps_heading">Hidden apps</string>
+    <string name="home_hidden_apps_manage_btn">Choose Hidden Apps</string>
+    <string name="home_hidden_apps_pin_toggle">Require App Access PIN for hidden apps</string>
+    <string name="home_hidden_apps_btn_toggle">Always show Hidden button on home</string>
+    <string name="hidden_apps_button_label">Hidden</string>
+    <string name="hidden_apps_button_desc">Open hidden allowed apps</string>
+    <string name="hidden_apps_sheet_title">Hidden Apps</string>
+    <string name="hidden_apps_sheet_empty">No allowed apps are hidden right now.</string>
+    <string name="hidden_apps_picker_title">Hide apps from Home</string>
+    <string name="hidden_apps_picker_hint">Hidden apps stay allowed and can be launched from the Hidden button on the kiosk screen.</string>
+    <string name="hidden_apps_action_hide">Hide from Home</string>
+    <string name="hidden_apps_action_unhide">Show on Home</string>
+    <string name="hidden_apps_toast_hidden">App moved to Hidden drawer.</string>
+    <string name="hidden_apps_toast_shown">App restored to Home.</string>
+    <string name="home_admin_hidden_tip">Admin button hidden — long-press the app title at the top left anytime to open Admin.</string>
+    <string name="home_list_folder_count_fmt">%1$d apps</string>
 </resources>

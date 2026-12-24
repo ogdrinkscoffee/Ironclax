@@ -37,6 +37,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import android.content.res.Configuration
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.button.MaterialButton
@@ -47,6 +48,7 @@ import com.kiosk.launcher.admin.AppearancePolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.admin.HoldToRemovePolicy
+import com.kiosk.launcher.admin.HomeLayoutPolicy
 import com.kiosk.launcher.admin.LockScreenIdlePolicy
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
@@ -122,10 +124,15 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var previewSetupDismissButton: MaterialButton
     private lateinit var streakValue: TextView
     private lateinit var streakMeta: TextView
+    private lateinit var statusStripRow: View
+    private lateinit var appTitleLabel: TextView
+    private lateinit var dateUtilityRow: View
+    private lateinit var streakCard: View
     private lateinit var appCount: TextView
     private lateinit var homeAppSearchRow: View
     private lateinit var homeAppSearchInput: EditText
     private lateinit var homeAppSearchClear: View
+    private lateinit var hiddenAppsButton: MaterialButton
     private lateinit var reorderHomeButton: View
     private lateinit var openBrowserHomeButton: View
     private lateinit var appsHeaderRow: View
@@ -134,6 +141,15 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var holdRemoveProgress: LinearProgressIndicator
     private lateinit var emptyApps: TextView
     private lateinit var grid: RecyclerView
+    private lateinit var focusButton: View
+    private lateinit var adminButton: View
+    private lateinit var panicButton: View
+    private lateinit var kioskBottomDock: View
+    private lateinit var kioskBottomDivider: View
+    private var appliedLayoutMode: String = ""
+    private var appliedGridColumns: Int = -1
+    private var appliedScalePercent: Int = 100
+    private var gridSpacingDecoration: GridSpacing? = null
 
     /** Bumped per scan so a slow, stale result can't overwrite a newer one. */
     private var appsRequest = 0
@@ -171,6 +187,10 @@ class KioskLauncherActivity : AppCompatActivity() {
     private var timeTickReceiver: BroadcastReceiver? = null
     private var batteryReceiver: BroadcastReceiver? = null
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppScaleContextWrapper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hasAutoLaunchedMode = savedInstanceState?.getBoolean(STATE_AUTO_LAUNCHED_MODE, false) ?: false
@@ -181,6 +201,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         apps = InstalledAppsRepository(this)
         focus = SelfImprovementRepository(this)
         updateManager = UpdateManager(this)
+        appliedScalePercent = HomeLayoutPolicy.scalePercent(prefs.appScaleFactor)
 
         setContentView(R.layout.activity_kiosk_launcher)
         hideSystemBars()
@@ -222,12 +243,17 @@ class KioskLauncherActivity : AppCompatActivity() {
             renderDetoxBanner()
             openAdminSettings()
         }
+        statusStripRow = findViewById(R.id.statusStripRow)
+        appTitleLabel = findViewById(R.id.appTitleLabel)
+        dateUtilityRow = findViewById(R.id.dateUtilityRow)
+        streakCard = findViewById(R.id.streakCard)
         streakValue = findViewById<TextView>(R.id.streakValue).apply { applyDisplayTypography(condensed = false) }
         streakMeta = findViewById(R.id.streakMeta)
         appCount = findViewById<TextView>(R.id.appCount).apply { applyMonoTypography() }
         homeAppSearchRow = findViewById(R.id.homeAppSearchRow)
         homeAppSearchInput = findViewById(R.id.homeAppSearchInput)
         homeAppSearchClear = findViewById(R.id.homeAppSearchClear)
+        hiddenAppsButton = findViewById(R.id.hiddenAppsButton)
         reorderHomeButton = findViewById(R.id.reorderHomeButton)
         openBrowserHomeButton = findViewById(R.id.openBrowserHomeButton)
         appsHeaderRow = findViewById(R.id.appsHeaderRow)
@@ -235,13 +261,23 @@ class KioskLauncherActivity : AppCompatActivity() {
         holdRemoveText = findViewById(R.id.holdRemoveText)
         holdRemoveProgress = findViewById(R.id.holdRemoveProgress)
         emptyApps = findViewById(R.id.emptyApps)
+        focusButton = findViewById(R.id.focusButton)
+        adminButton = findViewById(R.id.adminButton)
+        panicButton = findViewById(R.id.panicButton)
+        kioskBottomDock = findViewById(R.id.kioskBottomDock)
+        kioskBottomDivider = findViewById(R.id.kioskBottomDivider)
 
         grid = findViewById(R.id.appGrid)
-        grid.layoutManager = GridLayoutManager(this, gridColumns())
         grid.setItemViewCacheSize(24)
         (grid.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         grid.adapter = adapter
-        grid.addItemDecoration(GridSpacing(this))
+        gridSpacingDecoration = GridSpacing(this).also { grid.addItemDecoration(it) }
+        applyHomeLayoutManager()
+        grid.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop && prefs.homeGridVisibleRows > 0) {
+                applyAdapterLayoutConfig()
+            }
+        }
 
         val doubleTapDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDoubleTap(e: MotionEvent): Boolean {
@@ -550,6 +586,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         homeAppSearchClear.setOnClickListener {
             homeAppSearchInput.setText("")
         }
+        hiddenAppsButton.setOnClickListener { openHiddenAppsDrawer() }
         reorderHomeButton.setOnClickListener {
             HomeItemsReorderDialog.showFromLoadedApps(this, prefs, lastLoadedApps) {
                 renderAppGrid(lastLoadedApps)
@@ -561,22 +598,30 @@ class KioskLauncherActivity : AppCompatActivity() {
         themeToggleButton.setOnClickListener { toggleThemeMode() }
         localeToggleButton.setOnClickListener { openLanguagePicker() }
         quickControlsButton.setOnClickListener { openQuickControls() }
+        // Safety fallback: long-pressing the title always reaches Admin even if the dock Admin button is hidden.
+        appTitleLabel.setOnLongClickListener {
+            if (showDigitalDetoxLockIfActive()) return@setOnLongClickListener true
+            PinGate.prompt(this, getString(R.string.pin_title_admin)) {
+                openAdminSettings()
+            }
+            true
+        }
         findViewById<View>(R.id.markCleanDay).setOnClickListener {
             val logged = prefs.markTodayClean()
             toast(getString(if (logged) R.string.streak_logged_today else R.string.streak_already_logged))
             renderStreak()
         }
-        findViewById<View>(R.id.focusButton).setOnClickListener {
+        focusButton.setOnClickListener {
             startActivity(Intent(this, SelfImprovementActivity::class.java))
         }
-        findViewById<View>(R.id.adminButton).setOnClickListener {
+        adminButton.setOnClickListener {
             if (showDigitalDetoxLockIfActive()) return@setOnClickListener
             PinGate.prompt(this, getString(R.string.pin_title_admin)) {
                 openAdminSettings()
             }
         }
         // True 1-tap Emergency Panic Button: wipes clipboard, closes/locks apps, pins dashboard
-        findViewById<View>(R.id.panicButton).setOnClickListener {
+        panicButton.setOnClickListener {
             panic()
         }
         // Dismissing a new-build prompt keeps the launcher quiet about that version.
@@ -614,6 +659,12 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val desiredScale = HomeLayoutPolicy.scalePercent(prefs.appScaleFactor)
+        if (desiredScale != appliedScalePercent) {
+            appliedScalePercent = desiredScale
+            recreate()
+            return
+        }
         // Returning to Kiosk Home always ends any temporary System Settings admin unlock window.
         if (prefs.isAdminTemporarilyUnlocked()) {
             prefs.endTemporaryAdminWindow()
@@ -953,6 +1004,8 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     // -------------------------------------------------------------------- render
     private fun renderAll() {
+        applyHomeLayoutManager()
+        applyHomeElementVisibility()
         renderClock()
         renderAppearanceToggles()
         renderPanicBanner()
@@ -966,6 +1019,75 @@ class KioskLauncherActivity : AppCompatActivity() {
         val p = AppearanceController.palette(this, prefs)
         clearRamButton.imageTintList = android.content.res.ColorStateList.valueOf(p.secondaryText)
         activeQuickControlsSheet?.refreshState()
+    }
+
+    private fun applyHomeElementVisibility() {
+        val showClock = prefs.showHomeClock
+        val showBattery = prefs.showHomeBattery
+        val showRam = prefs.showHomeRamCleaner
+        clock.visibility = if (showClock) View.VISIBLE else View.GONE
+        batteryLabel.visibility = if (showBattery) View.VISIBLE else View.GONE
+        clearRamButton.visibility = if (showRam) View.VISIBLE else View.GONE
+        statusStripRow.visibility = View.VISIBLE
+
+        val showDate = prefs.showHomeDate
+        val showTheme = prefs.showHomeThemeToggle
+        val showLocale = prefs.showHomeLocaleToggle
+        val showQuick = prefs.showHomeQuickControls
+        dateLabel.visibility = if (showDate) View.VISIBLE else View.INVISIBLE
+        themeToggleButton.visibility = if (showTheme) View.VISIBLE else View.GONE
+        localeToggleButton.visibility = if (showLocale) View.VISIBLE else View.GONE
+        quickControlsButton.visibility = if (showQuick) View.VISIBLE else View.GONE
+        dateUtilityRow.visibility =
+            if (showDate || showTheme || showLocale || showQuick) View.VISIBLE else View.GONE
+
+        streakCard.visibility = if (prefs.showHomeRecoveryStreak) View.VISIBLE else View.GONE
+        appCount.visibility = if (prefs.showHomeAppCount) View.VISIBLE else View.GONE
+
+        val showFocus = prefs.showHomeFocusButton
+        val showAdmin = prefs.showHomeAdminButton
+        val showPanic = prefs.showHomePanicButton
+        focusButton.visibility = if (showFocus) View.VISIBLE else View.GONE
+        adminButton.visibility = if (showAdmin) View.VISIBLE else View.GONE
+        panicButton.visibility = if (showPanic) View.VISIBLE else View.GONE
+        val anyDock = showFocus || showAdmin || showPanic
+        kioskBottomDock.visibility = if (anyDock) View.VISIBLE else View.GONE
+        kioskBottomDivider.visibility = if (anyDock) View.VISIBLE else View.GONE
+    }
+
+    private fun applyHomeLayoutManager() {
+        val mode = HomeLayoutPolicy.normalizeLayoutMode(prefs.homeLayoutMode)
+        val cols = gridColumns()
+        if (mode != appliedLayoutMode || cols != appliedGridColumns) {
+            appliedLayoutMode = mode
+            appliedGridColumns = cols
+            grid.layoutManager = if (HomeLayoutPolicy.isListMode(mode)) {
+                LinearLayoutManager(this)
+            } else {
+                GridLayoutManager(this, cols)
+            }
+            gridSpacingDecoration?.update(HomeLayoutPolicy.isListMode(mode), prefs.homeRowDensity)
+            grid.invalidateItemDecorations()
+        }
+        applyAdapterLayoutConfig()
+    }
+
+    private fun applyAdapterLayoutConfig() {
+        val mode = HomeLayoutPolicy.normalizeLayoutMode(prefs.homeLayoutMode)
+        val isList = HomeLayoutPolicy.isListMode(mode)
+        val visibleRows = HomeLayoutPolicy.clampVisibleRows(prefs.homeGridVisibleRows)
+        val rowHeightPx = if (visibleRows > 0 && grid.height > 0) {
+            val gapPx = dp(if (isList) 6 else 12)
+            ((grid.height - gapPx * visibleRows) / visibleRows).coerceAtLeast(dp(48))
+        } else {
+            0
+        }
+        adapter.updateLayoutConfig(
+            layoutMode = mode,
+            iconSizeDp = prefs.homeIconSizeDp,
+            rowDensity = prefs.homeRowDensity,
+            targetRowHeightPx = rowHeightPx
+        )
     }
 
     private fun renderPreviewSetupBanner() {
@@ -1208,12 +1330,26 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     private fun renderAppGrid(all: List<AppEntry>) {
-        val orderedItems = HomeItemsReorderDialog.buildOrderedItems(prefs, all)
+        val hiddenSet = prefs.hiddenHomePackages
+        val allOrderedItems = HomeItemsReorderDialog.buildOrderedItems(prefs, all)
+        // Filter hidden apps out of the main kiosk home grid/list and search results while keeping them allowed in LockTask.
+        val visibleHomeItems = allOrderedItems.mapNotNull { item ->
+            when (item) {
+                is HomeItem.App -> if (item.entry.packageName in hiddenSet) null else item
+                is HomeItem.Folder -> {
+                    val visibleEntries = item.entries.filter { it.packageName !in hiddenSet }
+                    if (visibleEntries.isEmpty()) null else HomeItem.Folder(item.folder, visibleEntries)
+                }
+            }
+        }
+        val allowedHiddenApps = all.filter {
+            it.packageName in hiddenSet && (!prefs.isKioskActiveNow() || prefs.isAllowed(it.packageName))
+        }
         val needle = filterQuery.lowercase(Locale.getDefault())
         val displayedItems = if (needle.isEmpty()) {
-            orderedItems
+            visibleHomeItems
         } else {
-            orderedItems.mapNotNull { item ->
+            visibleHomeItems.mapNotNull { item ->
                 when (item) {
                     is HomeItem.App -> {
                         if (item.entry.label.lowercase(Locale.getDefault()).contains(needle) ||
@@ -1243,18 +1379,20 @@ class KioskLauncherActivity : AppCompatActivity() {
                 }
             }
         }
-        val visibleCount = orderedItems.sumOf { item ->
+        val visibleCount = visibleHomeItems.sumOf { item ->
             when (item) {
                 is HomeItem.App -> 1
                 is HomeItem.Folder -> item.entries.size
             }
         }
-        homeAppSearchRow.visibility = if (visibleCount > 4 || filterQuery.isNotEmpty()) View.VISIBLE else View.GONE
+        homeAppSearchRow.visibility =
+            if (prefs.showHomeAppSearch && (visibleCount > 4 || filterQuery.isNotEmpty())) View.VISIBLE else View.GONE
 
         val kioskActive = prefs.isKioskActiveNow()
         val appearanceToken = AppIconRenderer.appearanceSignature(this, prefs)
         adapter.submitItems(displayedItems, appearanceToken)
-        AppIconRenderer.prewarmHomeIconsAsync(this, prefs, displayedItems, dp(50)) { updatedIds ->
+        val iconPx = dp(HomeLayoutPolicy.clampIconSizeDp(prefs.homeIconSizeDp))
+        AppIconRenderer.prewarmHomeIconsAsync(this, prefs, displayedItems, iconPx) { updatedIds ->
             if (!isFinishing && !isDestroyed) {
                 adapter.notifyItemsIconsChanged(updatedIds)
             }
@@ -1264,10 +1402,16 @@ class KioskLauncherActivity : AppCompatActivity() {
         } else {
             getString(R.string.apps_count_allowed_fmt, visibleCount, all.size)
         }
+        hiddenAppsButton.visibility =
+            if (allowedHiddenApps.isNotEmpty() || prefs.alwaysShowHiddenAppsButton) View.VISIBLE else View.GONE
         reorderHomeButton.visibility =
-            if ((!kioskActive || !prefs.isPanicLocked()) && filterQuery.isBlank() && orderedItems.size > 1) View.VISIBLE else View.GONE
+            if (prefs.showHomeReorderButton &&
+                (!kioskActive || !prefs.isPanicLocked()) &&
+                filterQuery.isBlank() &&
+                visibleHomeItems.size > 1
+            ) View.VISIBLE else View.GONE
 
-        val orderedApps = orderedItems.flatMap { item ->
+        val orderedApps = allOrderedItems.flatMap { item ->
             when (item) {
                 is HomeItem.App -> listOf(item.entry)
                 is HomeItem.Folder -> item.entries
@@ -1279,13 +1423,37 @@ class KioskLauncherActivity : AppCompatActivity() {
         grid.visibility = if (empty) View.GONE else View.VISIBLE
         emptyApps.visibility = if (empty) View.VISIBLE else View.GONE
         if (empty) {
-            if (filterQuery.isNotEmpty() && orderedItems.isNotEmpty()) {
+            if (filterQuery.isNotEmpty() && visibleHomeItems.isNotEmpty()) {
                 emptyApps.text = getString(R.string.home_search_empty_fmt, filterQuery)
             } else {
                 emptyApps.setText(
                     if (all.isEmpty()) R.string.no_launchable_apps else R.string.no_allowlisted_apps
                 )
             }
+        }
+    }
+
+    private fun openHiddenAppsDrawer() {
+        val allowedHiddenApps = lastLoadedApps.filter {
+            it.packageName in prefs.hiddenHomePackages &&
+                (!prefs.isKioskActiveNow() || prefs.isAllowed(it.packageName))
+        }
+        val showDrawer = {
+            HiddenAppsSheet.show(
+                context = this,
+                prefs = prefs,
+                hiddenApps = allowedHiddenApps,
+                allowUnhide = prefs.isAdminTemporarilyUnlocked(),
+                onLaunch = { entry -> open(entry) },
+                onUnhidden = { renderAppGrid(lastLoadedApps) }
+            )
+        }
+        if (prefs.hiddenAppsRequirePin) {
+            AppAccessPinGate.prompt(this, getString(R.string.hidden_apps_sheet_title)) {
+                showDrawer()
+            }
+        } else {
+            showDrawer()
         }
     }
 
@@ -1586,8 +1754,10 @@ class KioskLauncherActivity : AppCompatActivity() {
         onEdited: (() -> Unit)? = null
     ) {
         if (isFinishing || isDestroyed) return
+        val isHidden = entry.packageName in prefs.hiddenHomePackages
         val actions = arrayOf(
             getString(R.string.icon_picker_edit_action),
+            getString(if (isHidden) R.string.hidden_apps_action_unhide else R.string.hidden_apps_action_hide),
             getString(R.string.icon_picker_open_action)
         )
         val menuDialog = MaterialAlertDialogBuilder(this)
@@ -1598,7 +1768,18 @@ class KioskLauncherActivity : AppCompatActivity() {
                         renderAppGrid(lastLoadedApps)
                         onEdited?.invoke()
                     }
-                    1 -> open(entry)
+                    1 -> {
+                        val nextHidden = !isHidden
+                        prefs.setAppHiddenOnHome(entry.packageName, nextHidden)
+                        toast(
+                            getString(
+                                if (nextHidden) R.string.hidden_apps_toast_hidden else R.string.hidden_apps_toast_shown
+                            )
+                        )
+                        renderAppGrid(lastLoadedApps)
+                        onEdited?.invoke()
+                    }
+                    2 -> open(entry)
                 }
             }
             .setNegativeButton(R.string.cancel, null)
@@ -1721,8 +1902,10 @@ class KioskLauncherActivity : AppCompatActivity() {
         }
     }
 
-    private fun gridColumns(): Int =
-        (resources.configuration.screenWidthDp.coerceAtMost(960) / 104).coerceIn(3, 7)
+    private fun gridColumns(): Int {
+        val autoCols = (resources.configuration.screenWidthDp.coerceAtMost(960) / 104).coerceIn(3, 6)
+        return HomeLayoutPolicy.resolveColumns(prefs.homeGridColumns, autoCols)
+    }
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -1740,7 +1923,25 @@ class KioskLauncherActivity : AppCompatActivity() {
     }
 
     private class GridSpacing(context: Context) : RecyclerView.ItemDecoration() {
-        private val gap = (6 * context.resources.displayMetrics.density).toInt()
+        private val density = context.resources.displayMetrics.density
+        private var isListMode = false
+        private var gap = (6 * density).toInt()
+        private var listGap = (6 * density).toInt()
+
+        fun update(listMode: Boolean, rowDensity: String) {
+            isListMode = listMode
+            val normalized = HomeLayoutPolicy.normalizeDensity(rowDensity)
+            gap = when (normalized) {
+                HomeLayoutPolicy.DENSITY_COMPACT -> (3 * density).toInt()
+                HomeLayoutPolicy.DENSITY_SPACIOUS -> (10 * density).toInt()
+                else -> (6 * density).toInt()
+            }
+            listGap = when (normalized) {
+                HomeLayoutPolicy.DENSITY_COMPACT -> (4 * density).toInt()
+                HomeLayoutPolicy.DENSITY_SPACIOUS -> (10 * density).toInt()
+                else -> (6 * density).toInt()
+            }
+        }
 
         override fun getItemOffsets(
             outRect: Rect,
@@ -1748,7 +1949,11 @@ class KioskLauncherActivity : AppCompatActivity() {
             parent: RecyclerView,
             state: RecyclerView.State
         ) {
-            outRect.set(gap, gap, gap, gap)
+            if (isListMode) {
+                outRect.set(0, 0, 0, listGap)
+            } else {
+                outRect.set(gap, gap, gap, gap)
+            }
         }
     }
 }

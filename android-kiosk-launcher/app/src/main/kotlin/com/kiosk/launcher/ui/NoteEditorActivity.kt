@@ -45,6 +45,10 @@ class NoteEditorActivity : AppCompatActivity() {
     private var pinned: Boolean = false
     private var deleted: Boolean = false
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppScaleContextWrapper.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = KioskPreferences(this)
