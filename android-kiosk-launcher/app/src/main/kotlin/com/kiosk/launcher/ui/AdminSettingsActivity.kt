@@ -214,9 +214,8 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     // Allowlist & Schedule
     private lateinit var appPinStatus: TextView
-    private lateinit var appsSearchInput: TextInputEditText
     private lateinit var appsSummaryHint: TextView
-    private lateinit var appsContainer: LinearLayout
+    private lateinit var editAllowedAppsButton: MaterialButton
     private lateinit var allowAllSwitch: SwitchMaterial
     private lateinit var holdToRemoveSwitch: SwitchMaterial
     private lateinit var allowListDayGroup: MaterialButtonToggleGroup
@@ -305,7 +304,6 @@ class AdminSettingsActivity : AppCompatActivity() {
     /** Bumped per scan so a slow, stale result can't repaint the list. */
     private var allowListRequest = 0
     private var loadedApps: List<AppEntry> = emptyList()
-    private var appSearchQuery: String = ""
     private var editingWeekendAllowlist = false
 
     private val homeRoleLauncher =
@@ -530,9 +528,8 @@ class AdminSettingsActivity : AppCompatActivity() {
         lockQuickAppsButton = findViewById(R.id.lockQuickAppsButton)
 
         appPinStatus = findViewById(R.id.appPinStatus)
-        appsSearchInput = findViewById(R.id.appsSearchInput)
         appsSummaryHint = findViewById(R.id.appsSummaryHint)
-        appsContainer = findViewById(R.id.appsContainer)
+        editAllowedAppsButton = findViewById(R.id.editAllowedAppsButton)
         allowAllSwitch = findViewById(R.id.allowAllSwitch)
         holdToRemoveSwitch = findViewById(R.id.holdToRemoveSwitch)
         allowListDayGroup = findViewById(R.id.allowListDayGroup)
@@ -673,14 +670,10 @@ class AdminSettingsActivity : AppCompatActivity() {
         findViewById<View>(R.id.domainsSave).setOnClickListener { saveBrowserFilters() }
         findViewById<View>(R.id.scheduleSave).setOnClickListener { saveSchedule() }
 
-        appsSearchInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) {
-                appSearchQuery = s?.toString().orEmpty().trim()
-                if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
-            }
-        })
+        editAllowedAppsButton.setOnClickListener {
+            it.hapticTick()
+            openAllowedAppsPopup()
+        }
 
         editingWeekendAllowlist = KioskSchedule.isWeekend(System.currentTimeMillis())
 
@@ -768,6 +761,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         renderAllowList()
         renderPolicyLog()
         renderHomeLayoutSection()
+        CollapsiblePanelHelper.attachToCardsInTree(adminContent, prefs, "admin")
         AppearanceController.applyGlobalTheme(this, prefs)
     }
 
@@ -929,6 +923,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         ) { enableLight ->
             val nextTheme = if (enableLight) AppearancePolicy.THEME_LIGHT else AppearancePolicy.THEME_DARK
             prefs.themeMode = nextTheme
+            if (enableLight) prefs.amoledEnabled = false
             prefs.logPolicy(
                 getString(
                     if (enableLight) R.string.log_theme_light else R.string.log_theme_dark
@@ -1149,6 +1144,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         renderBrowserToggles()
         renderPolicyLog()
         if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
+        CollapsiblePanelHelper.refreshTheme(adminContent, prefs)
     }
 
     private fun renderDisplayTimeoutState() {
@@ -3982,7 +3978,6 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     private fun renderAllowList() {
         val request = ++allowListRequest
-        appsContainer.removeAllViews()
         allowAllSwitch.isChecked = prefs.allowAllApps
         syncingHoldToRemoveSwitch = true
         holdToRemoveSwitch.isChecked = prefs.holdToRemoveApps
@@ -4023,135 +4018,34 @@ class AdminSettingsActivity : AppCompatActivity() {
     }
 
     private fun renderAllowListRows(installed: List<AppEntry>) {
-        appsContainer.removeAllViews()
         updateAppsSummaryHint(installed)
+    }
 
-        val palette = AppearanceController.palette(this, prefs)
-        if (installed.isEmpty()) {
-            appsContainer.addView(TextView(this).apply {
-                setText(R.string.no_launchable_apps_short)
-                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                tag = AppearanceController.ROLE_TEXT_SECONDARY
-                setTextColor(palette.secondaryText)
-                textSize = 13f
-                setPadding(0, dp(10), 0, dp(10))
-            })
-            return
+    private fun openAllowedAppsPopup() {
+        val showPopup: (List<AppEntry>) -> Unit = { apps ->
+            AllowedAppsPopupDialog.show(
+                activity = this,
+                prefs = prefs,
+                installedApps = apps,
+                editingWeekendAllowlist = editingWeekendAllowlist,
+                isRowAllowed = { pkg -> isRowAllowed(pkg) },
+                onPolicyChanged = { policy.applyPolicy() },
+                onSummaryUpdated = {
+                    if (loadedApps.isNotEmpty()) updateAppsSummaryHint(loadedApps)
+                    updateQuickAppsButtonLabel()
+                }
+            )
         }
-
-        val query = appSearchQuery.lowercase(Locale.getDefault())
-        val filtered = if (query.isEmpty()) {
-            installed
+        if (loadedApps.isNotEmpty()) {
+            showPopup(loadedApps)
         } else {
-            installed.filter {
-                it.label.lowercase(Locale.getDefault()).contains(query) ||
-                    it.packageName.lowercase(Locale.getDefault()).contains(query)
-            }
-        }
-
-        if (filtered.isEmpty()) {
-            appsContainer.addView(TextView(this).apply {
-                setText(R.string.apps_filter_empty)
-                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-                tag = AppearanceController.ROLE_TEXT_SECONDARY
-                setTextColor(palette.secondaryText)
-                textSize = 13f
-                setPadding(0, dp(10), 0, dp(10))
-            })
-            return
-        }
-        val checkStates = arrayOf(
-            intArrayOf(android.R.attr.state_checked),
-            intArrayOf(-android.R.attr.state_checked)
-        )
-        val checkTint = ColorStateList(checkStates, intArrayOf(palette.uiAccent, palette.secondaryText))
-
-        filtered.forEach { entry ->
-            val row = layoutInflater.inflate(R.layout.item_admin_app_toggle, appsContainer, false)
-            val toggleIcon = row.findViewById<ImageView>(R.id.toggleIcon)
-            toggleIcon.setImageDrawable(AppIconRenderer.renderAppIcon(this, prefs, entry, dp(36)))
-            row.findViewById<TextView>(R.id.toggleLabel).text = entry.label
-
-            val allowedForRow = isRowAllowed(entry.packageName)
-            val passwordCheck = row.findViewById<MaterialCheckBox>(R.id.requirePasswordCheck)
-            val editIconButton = row.findViewById<MaterialButton>(R.id.editAppIconButton)
-            val mindfulPauseButton = row.findViewById<MaterialButton>(R.id.mindfulPauseButton)
-
-            val openIconPicker = {
-                AppIconPickerDialog.show(this, prefs, entry) {
-                    renderAllowListRows(loadedApps)
-                    updateAppsSummaryHint(loadedApps)
-                }
-            }
-            toggleIcon.setOnClickListener {
-                it.hapticTick()
-                openIconPicker()
-            }
-            editIconButton.setTextColor(palette.uiAccent)
-            editIconButton.iconTint = ColorStateList.valueOf(palette.uiAccent)
-            editIconButton.setOnClickListener {
-                it.hapticTick()
-                openIconPicker()
-            }
-
-            fun updateMindfulPauseText() {
-                val secs = prefs.mindfulPauseSeconds(entry.packageName)
-                mindfulPauseButton.text = if (secs > 0) {
-                    getString(R.string.mindful_pause_chip_fmt, secs)
-                } else {
-                    getString(R.string.mindful_pause_chip_off)
-                }
-            }
-            updateMindfulPauseText()
-            mindfulPauseButton.setTextColor(palette.uiAccent)
-            mindfulPauseButton.iconTint = ColorStateList.valueOf(palette.uiAccent)
-            val pauseVisible = prefs.allowAllApps || allowedForRow
-            mindfulPauseButton.visibility = if (pauseVisible) View.VISIBLE else View.GONE
-            mindfulPauseButton.setOnClickListener {
-                it.hapticTick()
-                val currentSecs = prefs.mindfulPauseSeconds(entry.packageName)
-                val nextSecs = com.kiosk.launcher.admin.MindfulPausePolicy.cycleNext(currentSecs)
-                prefs.setMindfulPauseSeconds(entry.packageName, nextSecs)
-                updateMindfulPauseText()
-            }
-
-            passwordCheck.buttonTintList = checkTint
-            passwordCheck.setOnCheckedChangeListener(null)
-            passwordCheck.isChecked = prefs.isAppPasswordRequired(entry.packageName)
-            val passwordEnabled = prefs.allowAllApps || prefs.isAllowlistedAnywhere(entry.packageName)
-            passwordCheck.isEnabled = passwordEnabled
-            passwordCheck.alpha = if (passwordEnabled) 1f else 0.45f
-            passwordCheck.setOnCheckedChangeListener { _, checked ->
-                prefs.setAppPasswordRequired(entry.packageName, checked)
-            }
-
-            val switch = row.findViewById<SwitchMaterial>(R.id.toggleSwitch)
-            AppearanceController.applySwitchPalette(switch, palette)
-            switch.setOnCheckedChangeListener(null)
-            switch.isChecked = allowedForRow
-            switch.isEnabled = !prefs.allowAllApps
-            switch.alpha = if (prefs.allowAllApps) 0.5f else 1f
-            switch.setOnCheckedChangeListener { _, checked ->
-                if (prefs.scheduleEnabled) {
-                    prefs.setDayAllowed(entry.packageName, checked, editingWeekendAllowlist)
-                } else {
-                    prefs.setAppAllowed(entry.packageName, checked)
-                }
-                val nextPasswordEnabled =
-                    prefs.allowAllApps || prefs.isAllowlistedAnywhere(entry.packageName)
-                passwordCheck.isEnabled = nextPasswordEnabled
-                passwordCheck.alpha = if (nextPasswordEnabled) 1f else 0.45f
-                val nextPauseVisible = prefs.allowAllApps || isRowAllowed(entry.packageName)
-                mindfulPauseButton.visibility = if (nextPauseVisible) View.VISIBLE else View.GONE
+            appRepo.launchableAsync { installed ->
+                if (isFinishing || isDestroyed) return@launchableAsync
+                loadedApps = installed
                 updateAppsSummaryHint(installed)
-                policy.applyPolicy()
+                updateQuickAppsButtonLabel()
+                showPopup(installed)
             }
-
-            row.setOnClickListener {
-                if (switch.isEnabled) switch.toggle()
-            }
-
-            appsContainer.addView(row)
         }
     }
 

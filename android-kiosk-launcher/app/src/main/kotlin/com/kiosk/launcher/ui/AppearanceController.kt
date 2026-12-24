@@ -146,14 +146,16 @@ object AppearanceController {
             themeId = prefs.lockTheme,
             accentId = prefs.lockAccent,
             isDark = isDark,
+            amoledEnabled = prefs.amoledEnabled,
             materialYouEnabled = useMaterialYou,
             dynamicTokens = dynamicTokens
         )
     }
 
     /**
-     * Applies the active [LockTheme] surface tinting and [LockAccent] accent colors
-     * (or Material You dynamic wallpaper colors) globally across the entire Activity tree.
+     * Applies the active [LockTheme] surface tinting, optional AMOLED pure-black layer,
+     * and [LockAccent] accent colors (or Material You dynamic wallpaper colors) globally
+     * across the entire Activity tree.
      */
     fun applyGlobalTheme(
         activity: Activity,
@@ -163,7 +165,7 @@ object AppearanceController {
     ) {
         val p = palette(activity, prefs)
         val signature =
-            "${p.theme.id}|${p.accent.id}|${p.isDark}|${p.isMaterialYou}|${p.isMaterialYouLive}|${p.uiAccent}|${prefs.buttonStyle}"
+            "${p.theme.id}|${p.accent.id}|${p.isDark}|${p.isAmoled}|${p.isMaterialYou}|${p.isMaterialYouLive}|${p.uiAccent}|${prefs.buttonStyle}"
         activity.window?.let { win ->
             val decor = win.decorView
             if (force || decor.getTag(R.id.tag_theme_signature) != signature) {

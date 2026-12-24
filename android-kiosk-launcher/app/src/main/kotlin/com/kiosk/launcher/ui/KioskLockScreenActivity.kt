@@ -597,22 +597,27 @@ class KioskLockScreenActivity : AppCompatActivity() {
         val accent = LockAccent.fromId(prefs.lockAccent)
         val panicActive = prefs.isPanicLocked()
 
+        val amoledLayer = prefs.amoledEnabled && AppearanceController.isEffectiveDark(this, prefs)
         lockRoot.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+            if (amoledLayer) {
+                intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt(), 0xFF050505.toInt())
+            } else {
+                intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+            }
         )
 
         lockGlowTop.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             gradientType = GradientDrawable.RADIAL_GRADIENT
             gradientRadius = dp(170).toFloat()
-            colors = intArrayOf(theme.glowTopArgb, Color.TRANSPARENT)
+            colors = intArrayOf(if (amoledLayer) Color.TRANSPARENT else theme.glowTopArgb, Color.TRANSPARENT)
         }
         lockGlowBottom.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             gradientType = GradientDrawable.RADIAL_GRADIENT
             gradientRadius = dp(160).toFloat()
-            colors = intArrayOf(theme.glowBottomArgb, Color.TRANSPARENT)
+            colors = intArrayOf(if (amoledLayer) Color.TRANSPARENT else theme.glowBottomArgb, Color.TRANSPARENT)
         }
 
         val dotColor = if (panicActive) 0xFFF87171.toInt() else accent.colorArgb

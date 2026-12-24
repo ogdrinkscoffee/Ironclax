@@ -92,9 +92,14 @@ class UrgeResetOverlayActivity : AppCompatActivity() {
         }
         ViewCompat.requestApplyInsets(root)
 
+        val amoledLayer = prefs.amoledEnabled && AppearanceController.isEffectiveDark(this, prefs)
         root.background = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+            if (amoledLayer) {
+                intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt(), 0xFF050505.toInt())
+            } else {
+                intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+            }
         )
 
         val eyebrow = findViewById<TextView>(R.id.urgeResetEyebrow)

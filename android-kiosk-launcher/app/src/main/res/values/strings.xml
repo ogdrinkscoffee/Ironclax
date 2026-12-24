@@ -1577,9 +1577,7 @@
     <string name="lock_ext_widget_retry">Retry</string>
     <string name="lock_ext_widget_rebind">Rebind</string>
 
-    <!-- New themes & Material You -->
-    <string name="lock_theme_amoled_pure">AMOLED Pure</string>
-    <string name="lock_theme_warm_paper">Warm Paper</string>
+    <!-- Material You & AMOLED / Mode controls -->
     <string name="material_you_section_title">Material You Dynamic Theme</string>
     <string name="material_you_btn_on">Material You: ON</string>
     <string name="material_you_btn_off">Use Material You</string>
@@ -1636,4 +1634,21 @@
     <string name="hidden_apps_toast_shown">App restored to Home.</string>
     <string name="home_admin_hidden_tip">Admin button hidden — long-press the app title at the top left anytime to open Admin.</string>
     <string name="home_list_folder_count_fmt">%1$d apps</string>
+
+    <!-- AMOLED & Light/Dark row -->
+    <string name="amoled_btn_on">AMOLED: ON</string>
+    <string name="amoled_btn_off">AMOLED</string>
+    <string name="theme_mode_btn_light">Light mode</string>
+    <string name="theme_mode_btn_dark">Dark mode</string>
+
+    <!-- Collapsible panels -->
+    <string name="panel_collapse_desc">Collapse section</string>
+    <string name="panel_expand_desc">Expand section</string>
+
+    <!-- Allowed Apps popup -->
+    <string name="allowed_apps_edit_btn">Preview &amp; Edit Allowed Apps</string>
+    <string name="allowed_apps_popup_title">Allowed Apps</string>
+    <string name="allowed_apps_popup_close">Done</string>
+    <string name="allowed_apps_popup_hide_home">Hidden</string>
+    <string name="allowed_apps_popup_shown_home">Visible</string>
 </resources>

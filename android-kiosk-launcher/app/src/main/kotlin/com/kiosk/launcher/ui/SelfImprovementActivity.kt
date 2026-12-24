@@ -205,6 +205,20 @@ class SelfImprovementActivity : AppCompatActivity() {
         val initialTab = intent.getIntExtra(EXTRA_INITIAL_TAB, TAB_TODAY)
         selectTab(initialTab)
         refreshAll()
+
+        val focusPanels = listOf(
+            R.id.siPanelHero to "focus_hero",
+            R.id.siPanelPeakHours to "focus_peak_hours",
+            R.id.siPanelUsageAnalytics to "focus_usage_analytics",
+            R.id.siPanelCharts to "focus_charts",
+            R.id.siPanelMilestones to "focus_milestones"
+        )
+        focusPanels.forEach { (id, key) ->
+            val panel = findViewById<LinearLayout>(id)
+            if (panel != null) {
+                CollapsiblePanelHelper.attachToPanel(panel, panel, prefs, key)
+            }
+        }
     }
 
     override fun onStart() {
@@ -221,6 +235,7 @@ class SelfImprovementActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         AppearanceController.applyGlobalTheme(this, prefs)
+        CollapsiblePanelHelper.refreshTheme(findViewById(R.id.siContent), prefs)
         refreshAll()
     }
 

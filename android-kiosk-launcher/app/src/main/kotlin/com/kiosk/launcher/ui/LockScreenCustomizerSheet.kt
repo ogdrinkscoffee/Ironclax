@@ -186,9 +186,14 @@ class LockScreenCustomizerSheet(
             val showSec = prefs.lockShowSeconds
             val now = Date()
 
+            val amoledLayer = prefs.amoledEnabled && AppearanceController.isEffectiveDark(context, prefs)
             val outerBg = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+                if (amoledLayer) {
+                    intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt(), 0xFF050505.toInt())
+                } else {
+                    intArrayOf(theme.startArgb, theme.centerArgb, theme.endArgb)
+                }
             ).apply {
                 cornerRadius = context.dp(18).toFloat()
                 setStroke(context.dp(1), withAlpha(accent.colorArgb, 0x66))
@@ -541,6 +546,83 @@ class LockScreenCustomizerSheet(
                 themeContainer.addView(row)
             }
 
+            // Side-by-side [ AMOLED ] [ Light/Dark ] buttons directly below themes & above Material You
+            val systemIsNight = (context.resources.configuration.uiMode and
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val isDark = AppearanceController.isEffectiveDark(context, prefs)
+            val amoledActive = isDark && prefs.amoledEnabled
+            val amoledModeRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = context.dp(12)
+                }
+            }
+            amoledModeRow.addView(MaterialButton(context).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = context.dp(4)
+                }
+                minHeight = context.dp(42)
+                minWidth = 0
+                text = context.getString(if (amoledActive) R.string.amoled_btn_on else R.string.amoled_btn_off)
+                textSize = 11.5f
+                setIconResource(R.drawable.ic_preset_41_moon)
+                iconSize = context.dp(16)
+                cornerRadius = context.dp(10)
+                backgroundTintList = ColorStateList.valueOf(if (amoledActive) 0xFF000000.toInt() else 0x1FFFFFFF)
+                val fg = if (amoledActive) accent else 0xFFF4F4F4.toInt()
+                setTextColor(fg)
+                iconTint = ColorStateList.valueOf(fg)
+                strokeWidth = context.dp(1)
+                strokeColor = ColorStateList.valueOf(if (amoledActive) accent else 0x33FFFFFF)
+                setOnClickListener {
+                    val turningOn = !(isDark && prefs.amoledEnabled)
+                    prefs.amoledEnabled = turningOn
+                    if (turningOn && !isDark) {
+                        prefs.themeMode = com.kiosk.launcher.admin.AppearancePolicy.THEME_DARK
+                        AppearanceController.applyTheme(com.kiosk.launcher.admin.AppearancePolicy.THEME_DARK)
+                    }
+                    renderThemeSwatches()
+                    renderLivePreview()
+                    onChanged()
+                }
+            })
+            amoledModeRow.addView(MaterialButton(context).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = context.dp(4)
+                }
+                minHeight = context.dp(42)
+                minWidth = 0
+                text = context.getString(if (isDark) R.string.theme_mode_btn_dark else R.string.theme_mode_btn_light)
+                textSize = 11.5f
+                setIconResource(if (isDark) R.drawable.ic_theme_dark else R.drawable.ic_theme_light)
+                iconSize = context.dp(16)
+                cornerRadius = context.dp(10)
+                backgroundTintList = ColorStateList.valueOf(0x1FFFFFFF)
+                setTextColor(0xFFF4F4F4.toInt())
+                iconTint = ColorStateList.valueOf(accent)
+                strokeWidth = context.dp(1)
+                strokeColor = ColorStateList.valueOf(0x33FFFFFF)
+                setOnClickListener {
+                    val nextMode = com.kiosk.launcher.admin.AppearancePolicy.nextToggledTheme(
+                        prefs.themeMode,
+                        systemIsNight
+                    )
+                    prefs.themeMode = nextMode
+                    if (nextMode == com.kiosk.launcher.admin.AppearancePolicy.THEME_LIGHT) {
+                        prefs.amoledEnabled = false
+                    }
+                    AppearanceController.applyTheme(nextMode)
+                    renderThemeSwatches()
+                    renderLivePreview()
+                    onChanged()
+                }
+            })
+            themeContainer.addView(amoledModeRow)
+
             // Separate Material You Dynamic Theme section button
             val myActive = prefs.materialYouEnabled
             val myLive = myActive && MaterialYouPaletteResolver.isSupportedOnDevice() &&
@@ -551,7 +633,7 @@ class LockScreenCustomizerSheet(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    topMargin = context.dp(12)
+                    topMargin = context.dp(10)
                 }
                 setPadding(context.dp(12), context.dp(10), context.dp(12), context.dp(10))
                 background = GradientDrawable().apply {
@@ -1123,9 +1205,6 @@ class LockScreenCustomizerSheet(
             LockTheme.AMETHYST -> R.string.lock_theme_amethyst
             LockTheme.CRIMSON -> R.string.lock_theme_crimson
             LockTheme.SOLAR -> R.string.lock_theme_solar
-            LockTheme.AMOLED -> R.string.lock_theme_amoled
-            LockTheme.AMOLED_PURE -> R.string.lock_theme_amoled_pure
-            LockTheme.WARM_PAPER -> R.string.lock_theme_warm_paper
         }
 
         fun accentLabelRes(accent: LockAccent): Int = when (accent) {

@@ -27,6 +27,7 @@ import java.util.Locale
  */
 object HomeLayoutAdminSectionBuilder {
 
+    private const val TAG_AMOLED_MODE_ROW = "amoled_mode_toggle_row"
     private const val TAG_MATERIAL_YOU = "material_you_section"
     private const val TAG_HOME_LAYOUT = "home_layout_controls_section"
 
@@ -37,10 +38,98 @@ object HomeLayoutAdminSectionBuilder {
         onChanged: () -> Unit
     ) {
         val parent = containerAfter.parent as? LinearLayout ?: return
-        val existing = parent.findViewWithTag<View>(TAG_MATERIAL_YOU)
-        if (existing != null) parent.removeView(existing)
+        parent.findViewWithTag<View>(TAG_AMOLED_MODE_ROW)?.let { parent.removeView(it) }
+        parent.findViewWithTag<View>(TAG_MATERIAL_YOU)?.let { parent.removeView(it) }
 
         val p = AppearanceController.palette(activity, prefs)
+        val systemIsNight = (activity.resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val isDark = AppearanceController.isEffectiveDark(activity, prefs)
+        val amoledActive = isDark && prefs.amoledEnabled
+
+        // Side-by-side [ AMOLED ] [ Light/Dark ] row directly under the 3x2 theme grid.
+        val toggleRow = LinearLayout(activity).apply {
+            tag = TAG_AMOLED_MODE_ROW
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = activity.dp(12)
+            }
+        }
+
+        val amoledBtn = MaterialButton(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = activity.dp(4)
+            }
+            minHeight = activity.dp(44)
+            minWidth = 0
+            text = activity.getString(if (amoledActive) R.string.amoled_btn_on else R.string.amoled_btn_off)
+            textSize = 12f
+            setIconResource(R.drawable.ic_preset_41_moon)
+            iconSize = activity.dp(16)
+            cornerRadius = activity.dp(10)
+            val bg = if (amoledActive) 0xFF000000.toInt() else p.pillBg
+            val fg = if (amoledActive) p.uiAccent else p.primaryText
+            backgroundTintList = ColorStateList.valueOf(bg)
+            setTextColor(fg)
+            iconTint = ColorStateList.valueOf(fg)
+            strokeWidth = activity.dp(1)
+            strokeColor = ColorStateList.valueOf(if (amoledActive) p.uiAccent else p.cardStroke)
+            setOnClickListener {
+                val turningOn = !(isDark && prefs.amoledEnabled)
+                prefs.amoledEnabled = turningOn
+                if (turningOn && !isDark) {
+                    prefs.themeMode = com.kiosk.launcher.admin.AppearancePolicy.THEME_DARK
+                    AppearanceController.applyTheme(com.kiosk.launcher.admin.AppearancePolicy.THEME_DARK)
+                }
+                onChanged()
+            }
+        }
+
+        val modeBtn = MaterialButton(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = activity.dp(4)
+            }
+            minHeight = activity.dp(44)
+            minWidth = 0
+            text = activity.getString(if (isDark) R.string.theme_mode_btn_dark else R.string.theme_mode_btn_light)
+            textSize = 12f
+            setIconResource(if (isDark) R.drawable.ic_theme_dark else R.drawable.ic_theme_light)
+            iconSize = activity.dp(16)
+            cornerRadius = activity.dp(10)
+            backgroundTintList = ColorStateList.valueOf(p.pillBg)
+            setTextColor(p.primaryText)
+            iconTint = ColorStateList.valueOf(p.uiAccent)
+            strokeWidth = activity.dp(1)
+            strokeColor = ColorStateList.valueOf(p.cardStroke)
+            setOnClickListener {
+                val nextMode = com.kiosk.launcher.admin.AppearancePolicy.nextToggledTheme(
+                    prefs.themeMode,
+                    systemIsNight
+                )
+                prefs.themeMode = nextMode
+                if (nextMode == com.kiosk.launcher.admin.AppearancePolicy.THEME_LIGHT) {
+                    prefs.amoledEnabled = false
+                }
+                prefs.logPolicy(
+                    activity.getString(
+                        if (nextMode == com.kiosk.launcher.admin.AppearancePolicy.THEME_LIGHT) {
+                            R.string.log_theme_light
+                        } else {
+                            R.string.log_theme_dark
+                        }
+                    )
+                )
+                AppearanceController.applyTheme(nextMode)
+                onChanged()
+            }
+        }
+        toggleRow.addView(amoledBtn)
+        toggleRow.addView(modeBtn)
+
         val active = prefs.materialYouEnabled
         val isLive = active && MaterialYouPaletteResolver.isSupportedOnDevice() &&
             MaterialYouPaletteResolver.resolve(activity, p.isDark) != null
@@ -52,7 +141,7 @@ object HomeLayoutAdminSectionBuilder {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                topMargin = activity.dp(12)
+                topMargin = activity.dp(10)
             }
             setPadding(activity.dp(12), activity.dp(10), activity.dp(12), activity.dp(10))
             background = GradientDrawable().apply {
@@ -104,7 +193,9 @@ object HomeLayoutAdminSectionBuilder {
         })
 
         val anchorIndex = parent.indexOfChild(containerAfter)
-        parent.addView(card, if (anchorIndex >= 0) anchorIndex + 1 else parent.childCount)
+        val insertAt = if (anchorIndex >= 0) anchorIndex + 1 else parent.childCount
+        parent.addView(toggleRow, insertAt)
+        parent.addView(card, insertAt + 1)
     }
 
     fun renderHomeLayoutSection(
@@ -389,6 +480,7 @@ object HomeLayoutAdminSectionBuilder {
         })
 
         cardContent.addView(root)
+        CollapsiblePanelHelper.syncCollapsedState(cardContent, prefs)
     }
 
     private fun sectionHeading(

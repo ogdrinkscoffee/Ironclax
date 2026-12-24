@@ -1228,6 +1228,9 @@ class KioskLauncherActivity : AppCompatActivity() {
             Configuration.UI_MODE_NIGHT_YES
         val next = AppearancePolicy.nextToggledTheme(prefs.themeMode, systemIsNight)
         prefs.themeMode = next
+        if (next == AppearancePolicy.THEME_LIGHT) {
+            prefs.amoledEnabled = false
+        }
         prefs.logPolicy(
             getString(
                 if (next == AppearancePolicy.THEME_LIGHT) R.string.log_theme_light else R.string.log_theme_dark

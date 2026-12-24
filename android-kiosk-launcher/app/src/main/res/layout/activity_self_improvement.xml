@@ -106,6 +106,7 @@
 
                 <!-- Hero Card: Focus Score Ring + Streak + Primary Start Focus CTA -->
                 <LinearLayout
+                    android:id="@+id/siPanelHero"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_tonal_card"
@@ -416,6 +417,7 @@
 
                 <!-- Peak Focus Hours Card -->
                 <LinearLayout
+                    android:id="@+id/siPanelPeakHours"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -466,6 +468,7 @@
 
                 <!-- Screen Time vs Blocked Usage Analytics -->
                 <LinearLayout
+                    android:id="@+id/siPanelUsageAnalytics"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -605,6 +608,7 @@
 
                 <!-- 30-day Streak & Habit Charts -->
                 <LinearLayout
+                    android:id="@+id/siPanelCharts"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -658,6 +662,7 @@
 
                 <!-- Milestones + Why I Started -->
                 <LinearLayout
+                    android:id="@+id/siPanelMilestones"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"

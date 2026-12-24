@@ -604,9 +604,45 @@ class KioskPreferences(context: Context) {
         set(value) { prefs.edit().putString(KEY_LOCK_SCREEN_NOTE, value.trim()).apply() }
 
     var lockTheme: String
-        get() = prefs.getString(KEY_LOCK_THEME, LockScreenConfig.LockTheme.MIDNIGHT.id)
-            ?: LockScreenConfig.LockTheme.MIDNIGHT.id
-        set(value) { prefs.edit().putString(KEY_LOCK_THEME, value).apply() }
+        get() {
+            val raw = prefs.getString(KEY_LOCK_THEME, LockScreenConfig.LockTheme.MIDNIGHT.id)
+                ?: LockScreenConfig.LockTheme.MIDNIGHT.id
+            return when (raw) {
+                "amoled", "amoled_pure" -> {
+                    prefs.edit()
+                        .putBoolean(KEY_AMOLED_ENABLED, true)
+                        .putString(KEY_LOCK_THEME, LockScreenConfig.LockTheme.MIDNIGHT.id)
+                        .apply()
+                    LockScreenConfig.LockTheme.MIDNIGHT.id
+                }
+                "warm_paper" -> {
+                    prefs.edit()
+                        .putString(KEY_LOCK_THEME, LockScreenConfig.LockTheme.MIDNIGHT.id)
+                        .apply()
+                    LockScreenConfig.LockTheme.MIDNIGHT.id
+                }
+                else -> LockScreenConfig.LockTheme.fromId(raw).id
+            }
+        }
+        set(value) {
+            prefs.edit().putString(KEY_LOCK_THEME, LockScreenConfig.LockTheme.fromId(value).id).apply()
+        }
+
+    var amoledEnabled: Boolean
+        get() = bool(KEY_AMOLED_ENABLED, false)
+        set(value) = setBool(KEY_AMOLED_ENABLED, value)
+
+    var collapsedPanelKeys: Set<String>
+        get() = prefs.getStringSet(KEY_COLLAPSED_PANEL_KEYS, emptySet())?.toSet() ?: emptySet()
+        set(value) { prefs.edit().putStringSet(KEY_COLLAPSED_PANEL_KEYS, value.toSet()).apply() }
+
+    fun isPanelCollapsed(key: String): Boolean = collapsedPanelKeys.contains(key)
+
+    fun setPanelCollapsed(key: String, collapsed: Boolean) {
+        val next = collapsedPanelKeys.toMutableSet()
+        if (collapsed) next.add(key) else next.remove(key)
+        collapsedPanelKeys = next
+    }
 
     var lockAccent: String
         get() = prefs.getString(KEY_LOCK_ACCENT, LockScreenConfig.LockAccent.TEAL.id)
@@ -2171,6 +2207,8 @@ class KioskPreferences(context: Context) {
         private const val KEY_CLOUD_LAST_ERROR = "cloud_last_error"
         private const val KEY_LOCAL_POLICY_UPDATED_MS = "local_policy_updated_ms"
         private const val KEY_MATERIAL_YOU_ENABLED = "material_you_enabled"
+        private const val KEY_AMOLED_ENABLED = "amoled_enabled"
+        private const val KEY_COLLAPSED_PANEL_KEYS = "collapsed_panel_keys"
         private const val KEY_HOME_LAYOUT_MODE = "home_layout_mode"
         private const val KEY_HOME_ICON_SIZE_DP = "home_icon_size_dp"
         private const val KEY_HOME_GRID_COLUMNS = "home_grid_columns"
@@ -2206,7 +2244,8 @@ class KioskPreferences(context: Context) {
             KEY_RELEASE_FRICTION_RESET_NOTICE_DISMISSED,
             KEY_V204_RESET_COMPLETED,
             KEY_V205_RESET_COMPLETED,
-            KEY_V205_PENDING_UNINSTALL
+            KEY_V205_PENDING_UNINSTALL,
+            KEY_AMOLED_ENABLED
         )
 
         fun sanitizeCloudDeviceId(raw: String?): String? {

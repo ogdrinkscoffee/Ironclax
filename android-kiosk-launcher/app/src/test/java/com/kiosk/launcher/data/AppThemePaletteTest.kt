@@ -11,46 +11,44 @@ import org.junit.Test
 class AppThemePaletteTest {
 
     @Test
-    fun `nine themes are registered including AMOLED Pure Black and Warm Paper`() {
-        assertEquals(9, LockTheme.entries.size)
-        assertEquals(LockTheme.AMOLED_PURE, LockTheme.fromId("amoled_pure"))
-        assertEquals(LockTheme.WARM_PAPER, LockTheme.fromId("warm_paper"))
+    fun `six themes are registered and removed theme ids fall back to midnight`() {
+        assertEquals(6, LockTheme.entries.size)
+        assertEquals(LockTheme.MIDNIGHT, LockTheme.fromId("amoled"))
+        assertEquals(LockTheme.MIDNIGHT, LockTheme.fromId("amoled_pure"))
+        assertEquals(LockTheme.MIDNIGHT, LockTheme.fromId("warm_paper"))
     }
 
     @Test
-    fun `amoled pure and neutral light bases have zero blue cast`() {
-        val pureDark = AppThemePalette.resolve(LockTheme.AMOLED_PURE, LockAccent.SNOW, isDark = true)
-        assertEquals(0xFF000000.toInt(), pureDark.windowBg)
-        assertEquals(0xFF000000.toInt(), pureDark.surfaceBg)
-        assertNeutral(pureDark.cardBg)
-        assertNeutral(pureDark.primaryText)
-        assertNeutral(pureDark.secondaryText)
+    fun `amoled layer applies pure black over any dark theme and stays neutral in light mode`() {
+        val crimsonAmoled = AppThemePalette.resolve(
+            LockTheme.CRIMSON,
+            LockAccent.CORAL,
+            isDark = true,
+            amoledEnabled = true
+        )
+        assertTrue(crimsonAmoled.isAmoled)
+        assertEquals(0xFF000000.toInt(), crimsonAmoled.windowBg)
+        assertEquals(0xFF000000.toInt(), crimsonAmoled.surfaceBg)
+        assertEquals(0xFF000000.toInt(), crimsonAmoled.navBarBg)
+        assertEquals(0xFF000000.toInt(), crimsonAmoled.iconTileBg)
+        assertEquals(LockAccent.CORAL.colorArgb, crimsonAmoled.uiAccent)
+        assertNeutral(crimsonAmoled.cardBg)
+        assertNeutral(crimsonAmoled.primaryText)
+        assertNeutral(crimsonAmoled.secondaryText)
 
-        val amoled = AppThemePalette.resolve(LockTheme.AMOLED, LockAccent.SNOW, isDark = true)
-        assertEquals(0xFF000000.toInt(), amoled.windowBg)
-        assertNeutral(amoled.cardBg)
-        assertNeutral(amoled.surfaceAlt)
-        assertNeutral(amoled.navBarBg)
-
-        val lightNeutral = AppThemePalette.resolve(LockTheme.MIDNIGHT, LockAccent.SNOW, isDark = false)
-        assertNeutral(lightNeutral.windowBg)
-        assertNeutral(lightNeutral.cardBg)
-        assertNeutral(lightNeutral.surfaceAlt)
-        assertNeutral(lightNeutral.primaryText)
-        assertNeutral(lightNeutral.secondaryText)
-    }
-
-    @Test
-    fun `warm paper theme uses warm parchment light and espresso dark ramps`() {
-        val warmLight = AppThemePalette.resolve(LockTheme.WARM_PAPER, LockAccent.AMBER, isDark = false)
-        val wlRed = (warmLight.windowBg ushr 16) and 0xFF
-        val wlBlue = warmLight.windowBg and 0xFF
-        assertTrue("Warm paper light window should be warmer than blue", wlRed > wlBlue)
-
-        val warmDark = AppThemePalette.resolve(LockTheme.WARM_PAPER, LockAccent.AMBER, isDark = true)
-        val wdRed = (warmDark.windowBg ushr 16) and 0xFF
-        val wdBlue = warmDark.windowBg and 0xFF
-        assertTrue("Warm paper dark window should be warmer than blue", wdRed > wdBlue)
+        // When light mode is active, amoledEnabled must never turn surfaces black.
+        val lightWithAmoledFlag = AppThemePalette.resolve(
+            LockTheme.MIDNIGHT,
+            LockAccent.SNOW,
+            isDark = false,
+            amoledEnabled = true
+        )
+        assertFalse(lightWithAmoledFlag.isAmoled)
+        assertNeutral(lightWithAmoledFlag.windowBg)
+        assertNeutral(lightWithAmoledFlag.cardBg)
+        assertNeutral(lightWithAmoledFlag.surfaceAlt)
+        assertNeutral(lightWithAmoledFlag.primaryText)
+        assertNeutral(lightWithAmoledFlag.secondaryText)
     }
 
     @Test
@@ -71,7 +69,7 @@ class AppThemePaletteTest {
     }
 
     @Test
-    fun `material you uses live dynamic tokens when provided and falls back cleanly otherwise`() {
+    fun `material you uses live dynamic tokens and layers pure black when amoled is enabled`() {
         val fakeTokens = MaterialYouPaletteResolver.DynamicTokens(
             accentArgb = 0xFF8B5CF6.toInt(),
             onAccentArgb = 0xFFFFFFFF.toInt(),
@@ -88,6 +86,7 @@ class AppThemePaletteTest {
             theme = LockTheme.MIDNIGHT,
             accent = LockAccent.TEAL,
             isDark = true,
+            amoledEnabled = false,
             materialYouEnabled = true,
             dynamicTokens = fakeTokens
         )
@@ -96,15 +95,30 @@ class AppThemePaletteTest {
         assertEquals(0xFF8B5CF6.toInt(), live.uiAccent)
         assertEquals(0xFF18141E.toInt(), live.windowBg)
 
+        val liveAmoled = AppThemePalette.resolve(
+            theme = LockTheme.MIDNIGHT,
+            accent = LockAccent.TEAL,
+            isDark = true,
+            amoledEnabled = true,
+            materialYouEnabled = true,
+            dynamicTokens = fakeTokens
+        )
+        assertTrue(liveAmoled.isAmoled)
+        assertTrue(liveAmoled.isMaterialYouLive)
+        assertEquals(0xFF8B5CF6.toInt(), liveAmoled.uiAccent)
+        assertEquals(0xFF000000.toInt(), liveAmoled.windowBg)
+
         val fallback = AppThemePalette.resolve(
-            theme = LockTheme.AMOLED_PURE,
+            theme = LockTheme.MIDNIGHT,
             accent = LockAccent.CORAL,
             isDark = true,
+            amoledEnabled = true,
             materialYouEnabled = true,
             dynamicTokens = null
         )
         assertTrue(fallback.isMaterialYou)
         assertFalse(fallback.isMaterialYouLive)
+        assertTrue(fallback.isAmoled)
         assertEquals(LockAccent.CORAL.colorArgb, fallback.uiAccent)
         assertEquals(0xFF000000.toInt(), fallback.windowBg)
     }
