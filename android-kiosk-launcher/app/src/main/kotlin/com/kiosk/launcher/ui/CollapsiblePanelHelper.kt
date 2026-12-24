@@ -250,8 +250,7 @@ object CollapsiblePanelHelper {
         contentContainer: LinearLayout,
         collapsed: Boolean,
         animate: Boolean,
-        prefs: KioskPreferences,
-        key: String = ""
+        prefs: KioskPreferences
     ) {
         val ctx = contentContainer.context
         val btn = contentContainer.findViewWithTag<ImageButton>(TAG_TOGGLE_BTN)

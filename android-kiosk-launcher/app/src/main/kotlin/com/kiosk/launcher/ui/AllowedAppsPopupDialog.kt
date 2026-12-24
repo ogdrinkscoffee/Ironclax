@@ -61,6 +61,7 @@ object AllowedAppsPopupDialog {
             null,
             com.google.android.material.R.attr.textInputOutlinedStyle
         ).apply {
+            boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
             hint = activity.getString(R.string.apps_search_hint)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,

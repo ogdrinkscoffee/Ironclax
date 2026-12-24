@@ -1,6 +1,6 @@
 {
   "locale": "en",
-  "schemaVersion": "3.4.1",
+  "schemaVersion": "3.4.2",
   "applicationId": "com.slopstead.ironclax",
   "deviceOwnerNote": "adb shell dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver",
   "errorCodes": [

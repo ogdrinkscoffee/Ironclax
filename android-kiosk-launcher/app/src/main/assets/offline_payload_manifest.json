@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "3.4.1",
+  "schemaVersion": "3.4.2",
   "versionCode": 41,
   "applicationId": "com.slopstead.ironclax",
   "generatedAt": "2026-12-24T00:00:00Z",
@@ -47,14 +47,14 @@
       "category": "offline_reference_schema",
       "compressedInApk": true,
       "sizeBytes": 2293,
-      "sha256": "b72b0dc27c7442dca012e76933d48e55a79d58d9c5aa0cf4a32383615aabdf6c"
+      "sha256": "fad6fda2ddd16c44d94b6bac88c32910b6096b0e37d4a77a0ae0f4dfe532eb90"
     },
     {
       "path": "reference/kiosk_recovery_playbook_ar.json",
       "category": "offline_reference_schema",
       "compressedInApk": true,
       "sizeBytes": 1826,
-      "sha256": "e26298a814b030d67ecd8a8e6c50cedfc4c9d679b586d0a311a871d98eca1690"
+      "sha256": "1a22cf89f71d93046d2fbd6105d262a83cb72d728f748fcd4ab709edb98a5156"
     },
     {
       "path": "reference/sync_conflict_schema_v1.json",
@@ -75,7 +75,7 @@
       "category": "offline_reference_schema",
       "compressedInApk": true,
       "sizeBytes": 409,
-      "sha256": "e66277f52ae92f123db391072c9ce48f1af7170e3a45255cbeb89f877c077ab8"
+      "sha256": "da0cb5694efaf6d5099251a969dd3a17bdd218910634e4edce9bdc833cefe4d1"
     }
   ]
 }

@@ -61,6 +61,7 @@ object HomeLayoutAdminSectionBuilder {
         }
 
         val amoledBtn = MaterialButton(activity).apply {
+            tag = AppearanceController.ROLE_BTN_CUSTOM
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = activity.dp(4)
             }
@@ -90,6 +91,7 @@ object HomeLayoutAdminSectionBuilder {
         }
 
         val modeBtn = MaterialButton(activity).apply {
+            tag = AppearanceController.ROLE_BTN_CUSTOM
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = activity.dp(4)
             }
@@ -160,6 +162,7 @@ object HomeLayoutAdminSectionBuilder {
         })
 
         card.addView(MaterialButton(activity).apply {
+            tag = AppearanceController.ROLE_BTN_CUSTOM
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -377,6 +380,7 @@ object HomeLayoutAdminSectionBuilder {
             setPadding(0, activity.dp(2), 0, activity.dp(6))
         })
         root.addView(MaterialButton(activity).apply {
+            tag = AppearanceController.ROLE_BTN_CUSTOM
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -398,6 +402,7 @@ object HomeLayoutAdminSectionBuilder {
             setPadding(0, activity.dp(4), 0, activity.dp(8))
         })
         root.addView(MaterialButton(activity).apply {
+            tag = AppearanceController.ROLE_BTN_CUSTOM
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -430,7 +435,7 @@ object HomeLayoutAdminSectionBuilder {
             }
         )
 
-        // Show / Hide home elements
+        // Show / Hide home elements (3-column whole-button grid)
         root.addView(sectionHeading(activity, R.string.home_visibility_heading, p, topMarginDp = 16))
         val toggles: List<Triple<Int, Boolean, (Boolean) -> Unit>> = listOf(
             Triple(R.string.home_vis_streak, prefs.showHomeRecoveryStreak) { prefs.showHomeRecoveryStreak = it },
@@ -454,12 +459,45 @@ object HomeLayoutAdminSectionBuilder {
             },
             Triple(R.string.home_vis_panic_btn, prefs.showHomePanicButton) { prefs.showHomePanicButton = it }
         )
-        toggles.forEach { (labelRes, initial, onToggle) ->
-            root.addView(toggleRow(activity, labelRes, initial, p, onToggle))
+        toggles.chunked(3).forEachIndexed { rowIdx, rowItems ->
+            val gridRow = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                isBaselineAligned = false
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = activity.dp(if (rowIdx == 0) 8 else 6)
+                }
+            }
+            for (colIdx in 0 until 3) {
+                val item = rowItems.getOrNull(colIdx)
+                if (item == null) {
+                    gridRow.addView(View(activity).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, 1, 1f).apply {
+                            if (colIdx < 2) marginEnd = activity.dp(6)
+                        }
+                    })
+                    continue
+                }
+                val (labelRes, initial, onToggle) = item
+                gridRow.addView(
+                    toggleGridButton(
+                        activity = activity,
+                        labelRes = labelRes,
+                        initial = initial,
+                        p = p,
+                        hasEndMargin = colIdx < 2,
+                        onToggle = onToggle
+                    )
+                )
+            }
+            root.addView(gridRow)
         }
 
         // Reset layout & scale
         root.addView(MaterialButton(activity).apply {
+            tag = AppearanceController.ROLE_BTN_CUSTOM
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -560,6 +598,7 @@ object HomeLayoutAdminSectionBuilder {
         options.forEachIndexed { idx, (key, labelRes) ->
             val selected = key == selectedKey
             addView(MaterialButton(activity).apply {
+                tag = AppearanceController.ROLE_BTN_CUSTOM
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (idx > 0) marginStart = activity.dp(6)
                 }
@@ -607,5 +646,62 @@ object HomeLayoutAdminSectionBuilder {
         setOnClickListener { sw.toggle() }
         addView(label)
         addView(sw)
+    }
+
+    private fun toggleGridButton(
+        activity: Activity,
+        labelRes: Int,
+        initial: Boolean,
+        p: AppThemePalette.ResolvedPalette,
+        hasEndMargin: Boolean,
+        onToggle: (Boolean) -> Unit
+    ): MaterialButton {
+        var active = initial
+        val labelText = activity.getString(labelRes)
+        return MaterialButton(activity).apply {
+            tag = AppearanceController.ROLE_BTN_CUSTOM
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                1f
+            ).apply {
+                if (hasEndMargin) marginEnd = activity.dp(6)
+            }
+            minHeight = activity.dp(54)
+            minWidth = 0
+            minimumWidth = 0
+            insetTop = 0
+            insetBottom = 0
+            setPadding(activity.dp(6), activity.dp(8), activity.dp(6), activity.dp(8))
+            isSingleLine = false
+            maxLines = 5
+            ellipsize = null
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            text = labelText
+            textSize = 11f
+            setLineSpacing(0f, 1.08f)
+            cornerRadius = activity.dp(10)
+
+            fun syncStyle() {
+                backgroundTintList = ColorStateList.valueOf(if (active) p.uiAccent else p.pillBg)
+                setTextColor(if (active) p.onAccent else p.secondaryText)
+                strokeWidth = activity.dp(if (active) 0 else 1)
+                strokeColor = ColorStateList.valueOf(p.cardStroke)
+                setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+                val stateLabel = activity.getString(
+                    if (active) R.string.allowed_apps_popup_shown_home else R.string.allowed_apps_popup_hide_home
+                )
+                contentDescription = "$labelText: $stateLabel"
+            }
+
+            syncStyle()
+            setOnClickListener {
+                it.hapticTick()
+                active = !active
+                syncStyle()
+                onToggle(active)
+            }
+        }
     }
 }

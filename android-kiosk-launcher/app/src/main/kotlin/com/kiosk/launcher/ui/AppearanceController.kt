@@ -360,7 +360,7 @@ object AppearanceController {
     private var lastColorCache: CachedPaletteColors? = null
 
     private fun cachedPaletteColors(p: AppThemePalette.ResolvedPalette): CachedPaletteColors {
-        val key = "${p.theme.id}|${p.accent.id}|${p.isDark}|${p.isMaterialYou}|${p.isMaterialYouLive}|${p.uiAccent}"
+        val key = "${p.theme.id}|${p.accent.id}|${p.isDark}|${p.isAmoled}|${p.isMaterialYou}|${p.isMaterialYouLive}|${p.uiAccent}"
         lastColorCache?.let { if (lastColorKey == key) return it }
         val checkedStates = arrayOf(
             intArrayOf(android.R.attr.state_checked),
@@ -488,7 +488,10 @@ object AppearanceController {
                 )
             }
             is MaterialButton -> {
-                if (view.parent !is MaterialButtonToggleGroup && view.id !in CUSTOM_STYLED_BUTTON_IDS) {
+                if (view.parent !is MaterialButtonToggleGroup &&
+                    view.id !in CUSTOM_STYLED_BUTTON_IDS &&
+                    view.tag != ROLE_BTN_CUSTOM
+                ) {
                     styleStandardButton(view, p, colors)
                 }
             }
@@ -805,6 +808,7 @@ object AppearanceController {
     const val ROLE_BTN_COMPACT_PILL = "compact_pill"
     const val ROLE_BTN_DANGER_SOLID = "btn_danger_solid"
     const val ROLE_BTN_DANGER_OUTLINED = "btn_danger_outlined"
+    const val ROLE_BTN_CUSTOM = "btn_custom_styled"
 
     private val DANGER_PROGRESS_IDS = setOf(
         R.id.holdRemoveProgress,
@@ -884,6 +888,7 @@ object AppearanceController {
         R.id.updateInstallButton,
         R.id.lockPreviewButton,
         R.id.openSystemSettingsButton,
-        R.id.backupImportButton
+        R.id.backupImportButton,
+        R.id.editAllowedAppsButton
     )
 }

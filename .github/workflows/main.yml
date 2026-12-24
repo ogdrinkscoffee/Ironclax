@@ -28,6 +28,32 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Prevents build failures if versionCode in build.gradle.kts was not incremented
+      # past public/downloads/latest.json before push or workflow_dispatch.
+      - name: Ensure versionCode strictly increases over published feed
+        working-directory: ${{ github.workspace }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const feedPath = "public/downloads/latest.json";
+            const gradlePath = "android-kiosk-launcher/app/build.gradle.kts";
+            const published = fs.existsSync(feedPath)
+              ? Number(JSON.parse(fs.readFileSync(feedPath, "utf8")).versionCode || 0)
+              : 0;
+            const gradle = fs.readFileSync(gradlePath, "utf8");
+            const m = gradle.match(/versionCode\s*=\s*(\d+)/);
+            if (!m) throw new Error("Missing versionCode in build.gradle.kts");
+            const declared = Number(m[1]);
+            if (declared <= published) {
+              const next = published + 1;
+              const updated = gradle.replace(/versionCode\s*=\s*\d+/, `versionCode = ${next}`);
+              fs.writeFileSync(gradlePath, updated);
+              console.log(`Auto-bumped versionCode: ${declared} -> ${next} (published was ${published})`);
+            } else {
+              console.log(`versionCode ok: declared ${declared} > published ${published}`);
+            }
+          '
+
       # Tells the admin straight away if the token cannot publish, instead of failing
       # after a nine-minute build. A warning, not an error: the build and its artifact
       # are still useful, and the download page can be refreshed by a manual publish.
@@ -148,7 +174,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/downloads/IronclaxOS.apk public/downloads/latest.json src/generated/apkMeta.ts
+          git add android-kiosk-launcher/app/build.gradle.kts public/downloads/IronclaxOS.apk public/downloads/latest.json src/generated/apkMeta.ts
           if git diff --staged --quiet; then
             echo "Published APK already current."
             exit 0
@@ -158,7 +184,10 @@ jobs:
           git commit -m "Publish Ironclax OS APK $(node -p "require('./public/downloads/latest.json').version") [skip ci]"
           if git push origin HEAD:main; then
             echo "Published APK committed."
+          elif git pull --rebase -X theirs origin main && git push origin HEAD:main; then
+            echo "Published APK committed after rebase."
           else
+            git rebase --abort >/dev/null 2>&1 || true
             echo "::warning::Could not push the published APK. The build and its artifact" \
               "succeeded, but public/downloads was not updated. Fix by setting" \
               "Settings → Actions → General → Workflow permissions to" \
