@@ -317,24 +317,26 @@ internal fun AppCompatActivity.applyEdgeToEdge(topView: View, bottomView: View) 
                 WindowInsetsCompat.Type.ime() or
                 WindowInsetsCompat.Type.displayCutout()
         )
-        topView.setPadding(
-            topBaseLeft + topBars.left,
-            topBaseTop + topBars.top,
-            topBaseRight + topBars.right,
-            topBaseBottom
-        )
+        val safeLeft = maxOf(topBars.left, bottomBars.left)
+        val safeRight = maxOf(topBars.right, bottomBars.right)
         if (bottomView === topView) {
             bottomView.setPadding(
-                topBaseLeft + maxOf(topBars.left, bottomBars.left),
+                topBaseLeft + safeLeft,
                 topBaseTop + topBars.top,
-                topBaseRight + maxOf(topBars.right, bottomBars.right),
+                topBaseRight + safeRight,
                 bottomBaseBottom + bottomBars.bottom
             )
         } else {
+            topView.setPadding(
+                topBaseLeft + safeLeft,
+                topBaseTop + topBars.top,
+                topBaseRight + safeRight,
+                topBaseBottom
+            )
             bottomView.setPadding(
-                bottomBaseLeft + bottomBars.left,
+                bottomBaseLeft + safeLeft,
                 bottomBaseTop,
-                bottomBaseRight + bottomBars.right,
+                bottomBaseRight + safeRight,
                 bottomBaseBottom + bottomBars.bottom
             )
         }

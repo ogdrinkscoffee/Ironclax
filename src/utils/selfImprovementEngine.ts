@@ -19,6 +19,7 @@ export interface TaskItem {
   priority: TaskPriority;
   category: string;
   dueTime: string;
+  dueDate?: string;
   completed: boolean;
 }
 
@@ -45,7 +46,38 @@ export interface RichNote {
   fontSize: NoteFontSize;
   htmlContent: string;
   pinned: boolean;
+  tags?: string[];
   updatedAt: string;
+}
+
+export function normalizeNoteTags(raw?: string[]): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const clean = stripControlChars(String(item))
+      .replace(/^#+/, '')
+      .trim()
+      .toLowerCase()
+      .slice(0, 24);
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    out.push(clean);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+export function collectAllNoteTags(notes: RichNote[]): string[] {
+  const counts = new Map<string, number>();
+  for (const note of notes) {
+    for (const tag of normalizeNoteTags(note.tags)) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([tag]) => tag);
 }
 
 export interface DailyProgressPoint {
@@ -449,16 +481,19 @@ export function addTask(
   title: string,
   priority: TaskPriority = 'Medium',
   category = 'Focus',
-  dueTime = ''
+  dueTime = '',
+  dueDate = ''
 ): SelfImprovementState {
   const trimmed = title.trim();
   if (!trimmed) return state;
+  const normalizedDate = /^\d{4}-\d{2}-\d{2}$/.test(dueDate.trim()) ? dueDate.trim() : '';
   const newTask: TaskItem = {
     id: `task-${Date.now()}-${state.tasks.length}`,
     title: trimmed,
     priority,
     category: category.trim() || 'Focus',
     dueTime: dueTime.trim(),
+    ...(normalizedDate ? { dueDate: normalizedDate } : {}),
     completed: false,
   };
   return {
@@ -485,6 +520,26 @@ export function filterTasks(tasks: TaskItem[], filter: TaskFilter): TaskItem[] {
   if (filter === 'active') return tasks.filter((t) => !t.completed);
   if (filter === 'completed') return tasks.filter((t) => t.completed);
   return tasks;
+}
+
+export function groupTasksBySchedule(
+  tasks: TaskItem[],
+  todayStr = formatIsoDate()
+): { today: TaskItem[]; upcoming: TaskItem[]; completed: TaskItem[] } {
+  const today: TaskItem[] = [];
+  const upcoming: TaskItem[] = [];
+  const completed: TaskItem[] = [];
+  for (const task of tasks) {
+    if (task.completed) {
+      completed.push(task);
+    } else if (task.dueDate && task.dueDate > todayStr) {
+      upcoming.push(task);
+    } else {
+      today.push(task);
+    }
+  }
+  upcoming.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  return { today, upcoming, completed };
 }
 
 export function addGoal(
@@ -579,10 +634,12 @@ export function createNote(
   notebook: NoteNotebook = 'Diary',
   title = 'Untitled Entry',
   htmlContent = '<p>Write your reflection, goal breakdown, or notes here…</p>',
-  dateStr = formatIsoDate()
+  dateStr = formatIsoDate(),
+  tags?: string[]
 ): { nextState: SelfImprovementState; createdNoteId: string } {
   const id = `note-${Date.now()}-${state.notes.length}`;
   const cleanTitle = stripControlChars(title).trim().slice(0, 160) || 'Untitled Entry';
+  const normalizedTags = normalizeNoteTags(tags);
   const note: RichNote = {
     id,
     title: cleanTitle,
@@ -591,6 +648,7 @@ export function createNote(
     fontSize: 'base',
     htmlContent: sanitizeRichHtml(htmlContent),
     pinned: false,
+    ...(normalizedTags.length > 0 ? { tags: normalizedTags } : {}),
     updatedAt: dateStr,
   };
   return {
@@ -605,7 +663,7 @@ export function createNote(
 export function updateNote(
   state: SelfImprovementState,
   noteId: string,
-  patch: Partial<Pick<RichNote, 'title' | 'notebook' | 'fontFamily' | 'fontSize' | 'htmlContent' | 'pinned'>>,
+  patch: Partial<Pick<RichNote, 'title' | 'notebook' | 'fontFamily' | 'fontSize' | 'htmlContent' | 'pinned' | 'tags'>>,
   dateStr = formatIsoDate()
 ): SelfImprovementState {
   const safePatch: typeof patch = { ...patch };
@@ -614,6 +672,9 @@ export function updateNote(
   }
   if (typeof safePatch.htmlContent === 'string') {
     safePatch.htmlContent = sanitizeRichHtml(safePatch.htmlContent);
+  }
+  if (Array.isArray(safePatch.tags)) {
+    safePatch.tags = normalizeNoteTags(safePatch.tags);
   }
   return {
     ...state,
@@ -639,15 +700,22 @@ export function deleteNote(state: SelfImprovementState, noteId: string): SelfImp
 export function filterNotes(
   notes: RichNote[],
   notebookFilter: NoteNotebook | 'All',
-  query: string
+  query: string,
+  tagFilter?: string | null
 ): RichNote[] {
   const q = query.trim().toLowerCase();
+  const activeTag = tagFilter ? tagFilter.trim().toLowerCase() : '';
   return [...notes]
     .filter((n) => (notebookFilter === 'All' ? true : n.notebook === notebookFilter))
     .filter((n) => {
+      if (!activeTag) return true;
+      return normalizeNoteTags(n.tags).includes(activeTag);
+    })
+    .filter((n) => {
       if (!q) return true;
       const plain = n.htmlContent.replace(/<[^>]+>/g, ' ').toLowerCase();
-      return n.title.toLowerCase().includes(q) || plain.includes(q);
+      const tagText = normalizeNoteTags(n.tags).join(' ');
+      return n.title.toLowerCase().includes(q) || plain.includes(q) || tagText.includes(q);
     })
     .sort((a, b) => Number(b.pinned) - Number(a.pinned));
 }

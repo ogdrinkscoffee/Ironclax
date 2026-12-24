@@ -257,8 +257,14 @@ service cloud.firestore {
       allow update: if isValidId(userId)
         && isOwner(userId)
         && isValidUserAccount(incoming(), userId)
-        && incoming().ownerId == existing().ownerId
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAtMs']);
+        && (
+          (
+            'ownerId' in existing()
+            && incoming().ownerId == existing().ownerId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAtMs'])
+          )
+          || !('ownerId' in existing())
+        );
       allow delete: if isValidId(userId) && isOwner(userId);
 
       // Isolated Private PII Profile (/users/{userId}/private/profile)

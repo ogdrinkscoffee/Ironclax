@@ -61,3 +61,31 @@ test('buildCloudSelfImprovementDocument round-trips cleanly via applyCloudSelfIm
   assert.equal(restored.urgeVictories, 7);
   assert.equal(restored.whyIStarted, 'Reclaim focus & clarity');
 });
+
+test('parseCloudDeviceDocument resets pre-epoch release friction and preserves post-epoch choices', () => {
+  const preResetRaw = {
+    ownerId: 'uid_abc_123',
+    releaseMode: 'ironclad',
+    coolOffDelayMinutes: 1440,
+    partnerCoSignCodeHash: 'b'.repeat(64),
+    updatedAtMs: 1_700_000_000_000,
+  };
+  const preReset = parseCloudDeviceDocument(preResetRaw, 'pixel-9');
+  assert.ok(preReset);
+  assert.equal(preReset.releaseMode, 'cooldown');
+  assert.equal(preReset.coolOffDelayMinutes, 0);
+  assert.equal(preReset.partnerCoSignCodeHash, '');
+
+  const postResetRaw = {
+    ownerId: 'uid_abc_123',
+    releaseMode: 'partner_cosign',
+    coolOffDelayMinutes: 720,
+    partnerCoSignCodeHash: 'c'.repeat(64),
+    updatedAtMs: 1_798_135_200_000 + 60_000,
+  };
+  const postReset = parseCloudDeviceDocument(postResetRaw, 'pixel-9');
+  assert.ok(postReset);
+  assert.equal(postReset.releaseMode, 'partner_cosign');
+  assert.equal(postReset.coolOffDelayMinutes, 720);
+  assert.equal(postReset.partnerCoSignCodeHash, 'c'.repeat(64));
+});

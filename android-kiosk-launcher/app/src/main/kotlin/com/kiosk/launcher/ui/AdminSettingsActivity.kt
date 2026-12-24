@@ -223,6 +223,11 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var scheduleHint: TextView
 
     // Mode, Security & Owner
+    private lateinit var masterKioskSwitch: SwitchMaterial
+    private lateinit var masterKioskStatus: TextView
+    private lateinit var releaseFrictionResetBanner: View
+    private lateinit var releaseFrictionResetDismissButton: MaterialButton
+    private lateinit var releaseModeStatusText: TextView
     private lateinit var modeGroup: MaterialButtonToggleGroup
     private lateinit var modeHint: TextView
     private lateinit var clearPanicButton: View
@@ -281,6 +286,7 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     /** Guards listeners while syncing UI widgets with stored state. */
     private var syncingLauncherSwitch = false
+    private var syncingMasterKioskSwitch = false
     private var syncingHoldToRemoveSwitch = false
     private var syncingScheduleSwitch = false
     private var syncingDetoxUi = false
@@ -337,7 +343,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = KioskPreferences(this)
-        if (prefs.isDigitalDetoxActive()) {
+        if (prefs.isKioskActiveNow() && prefs.isDigitalDetoxActive()) {
             val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs())
             toast(getString(R.string.detox_admin_locked_toast_fmt, remaining))
             finish()
@@ -533,6 +539,11 @@ class AdminSettingsActivity : AppCompatActivity() {
         pendingCooldownBanner = findViewById(R.id.pendingCooldownBanner)
         pendingCooldownText = findViewById(R.id.pendingCooldownText)
         pendingCooldownCancelButton = findViewById(R.id.pendingCooldownCancelButton)
+        masterKioskSwitch = findViewById(R.id.masterKioskSwitch)
+        masterKioskStatus = findViewById(R.id.masterKioskStatus)
+        releaseFrictionResetBanner = findViewById(R.id.releaseFrictionResetBanner)
+        releaseFrictionResetDismissButton = findViewById(R.id.releaseFrictionResetDismissButton)
+        releaseModeStatusText = findViewById(R.id.releaseModeStatusText)
         releaseModeGroup = findViewById(R.id.releaseModeGroup)
         releaseModeDetail = findViewById(R.id.releaseModeDetail)
         coolOffDelayLabel = findViewById(R.id.coolOffDelayLabel)
@@ -766,7 +777,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         AppearanceController.applyGlobalTheme(this, prefs)
         selectSection(activeSectionIndex, animate = false)
         renderGlobalThemeAndAccentSelectors()
-        if (prefs.isDigitalDetoxActive()) {
+        if (prefs.isKioskActiveNow() && prefs.isDigitalDetoxActive()) {
             val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs())
             toast(getString(R.string.detox_admin_locked_toast_fmt, remaining))
             finish()
@@ -914,25 +925,7 @@ class AdminSettingsActivity : AppCompatActivity() {
             )
             AppearanceController.applyTheme(nextTheme)
         }
-        val isArabic = AppearancePolicy.isEffectiveArabic(
-            prefs.appLocale,
-            AppearanceController.currentLocale(this).language
-        )
-        addToggle(
-            displayTogglesContainer,
-            getString(R.string.display_arabic_title),
-            getString(R.string.display_arabic_desc),
-            isArabic
-        ) { enableArabic ->
-            val nextLocale = if (enableArabic) AppearancePolicy.LOCALE_AR else AppearancePolicy.LOCALE_EN
-            prefs.appLocale = nextLocale
-            prefs.logPolicy(
-                getString(
-                    if (enableArabic) R.string.log_locale_arabic else R.string.log_locale_english
-                )
-            )
-            AppearanceController.applyLocale(nextLocale)
-        }
+        addLanguageSelectorRow(displayTogglesContainer)
         addToggle(
             displayTogglesContainer,
             getString(R.string.monochrome_launcher_title),
@@ -1894,7 +1887,68 @@ class AdminSettingsActivity : AppCompatActivity() {
     }
 
     // ------------------------------------------- release friction & checklist
+    private fun renderMasterKioskSwitch() {
+        val enabled = prefs.kioskEnabled == true
+        val activeNow = prefs.isKioskActiveNow()
+        syncingMasterKioskSwitch = true
+        masterKioskSwitch.isChecked = enabled
+        syncingMasterKioskSwitch = false
+        masterKioskStatus.setText(
+            when {
+                !enabled -> R.string.master_kiosk_status_off
+                activeNow -> R.string.master_kiosk_status_on
+                else -> R.string.master_kiosk_status_scheduled_off
+            }
+        )
+    }
+
+    private fun setupMasterKioskSwitch() {
+        renderMasterKioskSwitch()
+        masterKioskSwitch.setOnCheckedChangeListener { _, checked ->
+            if (syncingMasterKioskSwitch) return@setOnCheckedChangeListener
+            if (checked) {
+                prefs.kioskEnabled = true
+                policy.applyPolicy()
+                ScreenLockService.sync(this)
+                prefs.logPolicy(getString(R.string.master_kiosk_log_on))
+                toast(getString(R.string.master_kiosk_toast_on))
+                renderMasterKioskSwitch()
+                renderOwner()
+                renderDefaultLauncher()
+                renderCustomLockScreenStatus()
+                renderReleaseFriction()
+                renderPolicyLog()
+            } else {
+                runProtectedReleaseAction(
+                    actionType = CooldownEngine.ACTION_DISABLE_DEVICE_OWNER,
+                    label = getString(R.string.master_kiosk_title),
+                    onRevertUi = { renderMasterKioskSwitch() }
+                ) {
+                    prefs.kioskEnabled = false
+                    if (policy.isInLockTaskMode()) policy.stopKiosk(this)
+                    policy.applyPolicy()
+                    ScreenLockService.sync(this)
+                    prefs.logPolicy(getString(R.string.master_kiosk_log_off))
+                    toast(getString(R.string.master_kiosk_toast_off))
+                    renderMasterKioskSwitch()
+                    renderOwner()
+                    renderDefaultLauncher()
+                    renderCustomLockScreenStatus()
+                    renderReleaseFriction()
+                    renderPolicyLog()
+                }
+            }
+        }
+    }
+
     private fun setupReleaseFrictionUi() {
+        setupMasterKioskSwitch()
+
+        releaseFrictionResetDismissButton.setOnClickListener {
+            prefs.releaseFrictionResetNoticeDismissed = true
+            releaseFrictionResetBanner.visibility = View.GONE
+        }
+
         val cancelCooldownClick = View.OnClickListener {
             CooldownEngine.cancelPending(prefs)
             renderReleaseFriction()
@@ -1921,17 +1975,53 @@ class AdminSettingsActivity : AppCompatActivity() {
                 renderReleaseFriction()
                 renderPolicyLog()
             }
-            val needsGate = policy.isDeviceOwner && prefs.kioskEnabled == true &&
-                currentMode != KioskPreferences.RELEASE_MODE_COOLDOWN
-            if (needsGate) {
-                runProtectedReleaseAction(
-                    actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
-                    label = getString(R.string.release_mode_label),
-                    onRevertUi = { renderReleaseFriction() },
-                    onAllowed = applyMode
+
+            when (
+                val decision = ReleaseFrictionPolicy.decideModeTransition(
+                    currentMode = currentMode,
+                    targetMode = targetMode,
+                    hasPartnerCode = prefs.hasPartnerCoSignCode(),
+                    isDeviceOwner = policy.isDeviceOwner,
+                    kioskActive = prefs.isKioskActiveNow()
                 )
-            } else {
-                applyMode()
+            ) {
+                is ReleaseFrictionPolicy.ModeTransition.ApplyNow -> applyMode()
+                is ReleaseFrictionPolicy.ModeTransition.RequirePartnerCodeFirst -> {
+                    renderReleaseFriction()
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.partner_require_code_title)
+                        .setMessage(R.string.partner_require_code_body)
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.partner_cosign_button_set) { _, _ ->
+                            promptSetPartnerCoSign(activatePartnerModeAfterSave = true)
+                        }
+                        .show()
+                }
+                is ReleaseFrictionPolicy.ModeTransition.ConfirmEnableHighFriction -> {
+                    val (titleRes, bodyRes) = when (decision.targetMode) {
+                        KioskPreferences.RELEASE_MODE_IRONCLAD ->
+                            R.string.release_warn_ironclad_title to R.string.release_warn_ironclad_body
+                        KioskPreferences.RELEASE_MODE_PARTNER_COSIGN ->
+                            R.string.release_warn_partner_title to R.string.release_warn_partner_body
+                        else ->
+                            R.string.release_warn_schedule_title to R.string.release_warn_schedule_body
+                    }
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(titleRes)
+                        .setMessage(bodyRes)
+                        .setNegativeButton(R.string.cancel) { _, _ -> renderReleaseFriction() }
+                        .setOnCancelListener { renderReleaseFriction() }
+                        .setPositiveButton(R.string.release_warn_confirm_enable) { _, _ -> applyMode() }
+                        .show()
+                }
+                is ReleaseFrictionPolicy.ModeTransition.RequireReleaseGate -> {
+                    runProtectedReleaseAction(
+                        actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                        label = getString(R.string.release_mode_label),
+                        onRevertUi = { renderReleaseFriction() },
+                        onAllowed = applyMode
+                    )
+                }
             }
         }
 
@@ -1944,7 +2034,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 R.id.coolOff3d -> 4320
                 R.id.coolOff7d -> 10080
                 R.id.coolOff30d -> 43200
-                else -> 1440
+                else -> 0
             }
             val curDelay = prefs.coolOffDelayMinutes
             if (nextDelay == curDelay) return@addOnButtonCheckedListener
@@ -1954,15 +2044,33 @@ class AdminSettingsActivity : AppCompatActivity() {
                 renderReleaseFriction()
                 renderPolicyLog()
             }
-            if (nextDelay < curDelay && policy.isDeviceOwner && prefs.kioskEnabled == true) {
-                runProtectedReleaseAction(
-                    actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
-                    label = getString(R.string.cooloff_delay_label),
-                    onRevertUi = { renderReleaseFriction() },
-                    onAllowed = applyDelay
+            when (
+                val decision = ReleaseFrictionPolicy.decideDelayTransition(
+                    currentMinutes = curDelay,
+                    targetMinutes = nextDelay,
+                    isDeviceOwner = policy.isDeviceOwner,
+                    kioskActive = prefs.isKioskActiveNow()
                 )
-            } else {
-                applyDelay()
+            ) {
+                is ReleaseFrictionPolicy.DelayTransition.ApplyNow -> applyDelay()
+                is ReleaseFrictionPolicy.DelayTransition.ConfirmNonZeroDelay -> {
+                    val human = CooldownEngine.formatRemaining(decision.minutes * 60_000L)
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.release_warn_timer_title)
+                        .setMessage(getString(R.string.release_warn_timer_body_fmt, human))
+                        .setNegativeButton(R.string.cancel) { _, _ -> renderReleaseFriction() }
+                        .setOnCancelListener { renderReleaseFriction() }
+                        .setPositiveButton(R.string.release_warn_confirm_enable) { _, _ -> applyDelay() }
+                        .show()
+                }
+                is ReleaseFrictionPolicy.DelayTransition.RequireReleaseGate -> {
+                    runProtectedReleaseAction(
+                        actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                        label = getString(R.string.cooloff_delay_label),
+                        onRevertUi = { renderReleaseFriction() },
+                        onAllowed = applyDelay
+                    )
+                }
             }
         }
 
@@ -1970,11 +2078,9 @@ class AdminSettingsActivity : AppCompatActivity() {
 
         trustedWifiSaveButton.setOnClickListener {
             val raw = trustedWifiInput.text?.toString().orEmpty()
-            val ssids = raw.split(',', '\n')
-                .map { it.trim().trim('"') }
-                .filter { it.isNotEmpty() }
-                .toSet()
+            val ssids = ReleaseFrictionPolicy.sanitizeTrustedSsids(raw)
             prefs.setTrustedWifiSsids(ssids)
+            trustedWifiInput.setText(ssids.sorted().joinToString(", "))
             toast(getString(R.string.trusted_wifi_saved_fmt, ssids.size))
         }
 
@@ -1985,6 +2091,10 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     private fun renderReleaseFriction() {
         syncingReleaseModeUi = true
+        renderMasterKioskSwitch()
+        releaseFrictionResetBanner.visibility =
+            if (!prefs.releaseFrictionResetNoticeDismissed) View.VISIBLE else View.GONE
+
         val mode = prefs.releaseMode
         releaseModeGroup.check(
             when (mode) {
@@ -1994,6 +2104,25 @@ class AdminSettingsActivity : AppCompatActivity() {
                 else -> R.id.releaseModeCooldown
             }
         )
+        releaseModeStatusText.text = when (mode) {
+            KioskPreferences.RELEASE_MODE_IRONCLAD -> getString(R.string.release_status_ironclad)
+            KioskPreferences.RELEASE_MODE_PARTNER_COSIGN -> getString(
+                if (prefs.hasPartnerCoSignCode()) R.string.release_status_partner_ready
+                else R.string.release_status_partner_missing
+            )
+            KioskPreferences.RELEASE_MODE_SCHEDULE_WIFI -> getString(
+                R.string.release_status_schedule_fmt,
+                prefs.trustedWifiSsids().size
+            )
+            else -> if (prefs.coolOffDelayMinutes <= 0) {
+                getString(R.string.release_status_timer_off)
+            } else {
+                getString(
+                    R.string.release_status_timer_on_fmt,
+                    CooldownEngine.formatRemaining(prefs.coolOffDelayMinutes * 60_000L)
+                )
+            }
+        }
         releaseModeDetail.setText(
             when (mode) {
                 KioskPreferences.RELEASE_MODE_IRONCLAD -> R.string.release_mode_desc_ironclad
@@ -2010,10 +2139,11 @@ class AdminSettingsActivity : AppCompatActivity() {
             when (prefs.coolOffDelayMinutes) {
                 0 -> R.id.coolOff0m
                 720 -> R.id.coolOff12h
+                1440 -> R.id.coolOff24h
                 4320 -> R.id.coolOff3d
                 10080 -> R.id.coolOff7d
                 43200 -> R.id.coolOff30d
-                else -> R.id.coolOff24h
+                else -> R.id.coolOff0m
             }
         )
 
@@ -2026,7 +2156,7 @@ class AdminSettingsActivity : AppCompatActivity() {
 
         trustedWifiLayout.visibility =
             if (mode == KioskPreferences.RELEASE_MODE_SCHEDULE_WIFI) View.VISIBLE else View.GONE
-        if (trustedWifiInput.text.isNullOrBlank()) {
+        if (!trustedWifiInput.hasFocus()) {
             trustedWifiInput.setText(prefs.trustedWifiSsids().sorted().joinToString(", "))
         }
 
@@ -2107,18 +2237,23 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun promptSetPartnerCoSign() {
+    private fun promptSetPartnerCoSign(activatePartnerModeAfterSave: Boolean = false) {
         PinGate.promptSetSecret(
             context = this,
             title = getString(R.string.partner_cosign_dialog_title),
             fieldLabel = getString(R.string.release_mode_partner),
             hint = getString(R.string.partner_cosign_dialog_hint),
-            helperText = getString(R.string.passcode_create_helper),
+            helperText = getString(R.string.partner_cosign_setup_warning),
             numericOnly = false,
             validationError = getString(R.string.passcode_length_error),
             onSave = { code ->
                 prefs.setPartnerCoSignCode(code)
-                prefs.logPolicy("Partner co-sign code updated")
+                if (activatePartnerModeAfterSave) {
+                    prefs.releaseMode = KioskPreferences.RELEASE_MODE_PARTNER_COSIGN
+                    prefs.logPolicy("Release mode -> partner_cosign (code set)")
+                } else {
+                    prefs.logPolicy("Partner co-sign code updated")
+                }
                 renderReleaseFriction()
                 renderPolicyLog()
                 toast(getString(R.string.partner_cosign_saved))
@@ -2132,22 +2267,18 @@ class AdminSettingsActivity : AppCompatActivity() {
         onAllowed: () -> Unit
     ) {
         if (!prefs.hasPartnerCoSignCode()) {
-            toast(getString(R.string.partner_cosign_button_set))
+            prefs.releaseMode = KioskPreferences.RELEASE_MODE_COOLDOWN
+            renderReleaseFriction()
+            onAllowed()
             return
         }
-        val input = EditText(this).apply {
-            hint = getString(R.string.partner_cosign_verify_hint)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setTextColor(colorOf(R.color.text_primary))
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.partner_cosign_verify_title)
-            .setMessage(label)
-            .setView(input)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.unlock) { _, _ ->
-                val entered = input.text?.toString().orEmpty()
+        PinGate.promptCustomSecret(
+            activity = this,
+            title = getString(R.string.partner_cosign_verify_title),
+            helperText = label,
+            hint = getString(R.string.partner_cosign_verify_hint),
+            invalidError = getString(R.string.partner_cosign_invalid),
+            verify = { entered ->
                 val outcome = CooldownEngine.evaluateOrStartRelease(
                     prefs = prefs,
                     actionType = actionType,
@@ -2156,15 +2287,14 @@ class AdminSettingsActivity : AppCompatActivity() {
                     currentWifiSsid = currentWifiSsidOrNull(),
                     isDeviceOwner = policy.isDeviceOwner
                 )
-                if (outcome is CooldownEngine.GateOutcome.Allowed) {
-                    renderReleaseFriction()
-                    renderPolicyLog()
-                    onAllowed()
-                } else {
-                    toast(getString(R.string.partner_cosign_invalid))
-                }
+                outcome is CooldownEngine.GateOutcome.Allowed
+            },
+            onSuccess = {
+                renderReleaseFriction()
+                renderPolicyLog()
+                onAllowed()
             }
-            .show()
+        )
     }
 
     private fun currentWifiSsidOrNull(): String? {
@@ -3245,6 +3375,74 @@ class AdminSettingsActivity : AppCompatActivity() {
     private fun applyLocks() {
         policy.applyPolicy()
         renderPolicyLog()
+    }
+
+    private fun addLanguageSelectorRow(target: LinearLayout) {
+        val outValue = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)
+
+        val currentNormalized = AppearancePolicy.normalizeLocale(prefs.appLocale)
+        val currentLabel = if (currentNormalized == AppearancePolicy.LOCALE_SYSTEM) {
+            getString(R.string.locale_system_default)
+        } else {
+            AppearancePolicy.nativeDisplayName(currentNormalized)
+        }
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, dp(10))
+            if (outValue.resourceId != 0) {
+                setBackgroundResource(outValue.resourceId)
+            }
+            isClickable = true
+            isFocusable = true
+        }
+
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setPaddingRelative(0, 0, dp(10), 0)
+        }
+        column.addView(TextView(this).apply {
+            text = getString(R.string.display_language_title)
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setTextColor(colorOf(R.color.text_primary))
+            textSize = 14f
+        })
+        column.addView(TextView(this).apply {
+            text = getString(R.string.display_language_desc)
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            setTextColor(colorOf(R.color.text_secondary))
+            textSize = 11.5f
+            setLineSpacing(dp(2).toFloat(), 1f)
+        })
+
+        val palette = AppearanceController.palette(this, prefs)
+        val openPicker = {
+            AppearanceController.showLanguagePickerDialog(this, prefs) { _, chosenLabel ->
+                toast(getString(R.string.language_changed_toast_fmt, chosenLabel))
+                renderDisplay()
+                renderPolicyLog()
+            }
+        }
+        val selectorButton = MaterialButton(
+            this,
+            null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = currentLabel
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(palette.uiAccent)
+            strokeColor = ColorStateList.valueOf(palette.uiAccent)
+            setOnClickListener { openPicker() }
+        }
+
+        row.setOnClickListener { openPicker() }
+        row.addView(column)
+        row.addView(selectorButton)
+        target.addView(row)
     }
 
     private fun addToggle(

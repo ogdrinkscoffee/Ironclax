@@ -1,9 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUpRight,
   Award,
   BookOpen,
+  Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Flame,
   Maximize2,
   Minimize2,
@@ -12,6 +16,7 @@ import {
   Plus,
   RotateCcw,
   Shield,
+  Smartphone,
   Target,
   Timer,
   Trash2,
@@ -23,7 +28,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -38,7 +42,6 @@ import {
   SvgProgressRing,
 } from './MotionPrimitives';
 import { AnimatedCountUp } from './AnimatedCountUp';
-import { RichNotesEditor } from './RichNotesEditor';
 import {
   GoalItem,
   HabitItem,
@@ -46,7 +49,6 @@ import {
   RECOVERY_MILESTONES,
   RichNote,
   SelfImprovementState,
-  TaskFilter,
   TaskPriority,
   buildLast30DaysProgress,
   buildLast7DaysFocusAndBlockedTrend,
@@ -58,7 +60,7 @@ import {
   getHabitStreak,
   getRecentDates,
   getTodayFocusSummary,
-  filterTasks,
+  groupTasksBySchedule,
 } from '../utils/selfImprovementEngine';
 import { useI18n } from '../i18n/LocaleProvider';
 import {
@@ -81,7 +83,9 @@ interface SelfImprovementWorkspaceProps {
   localKioskState?: KioskState;
   remoteDevice?: LocalDeviceSnapshot | null;
   devicesLoading?: boolean;
+  onOpenDeviceStatus?: () => void;
   onOpenPolicySimulator?: () => void;
+  onOpenNoteInTab?: (noteId: string) => void;
   onLogCleanDay: () => void;
   onResetCleanStreak: () => void;
   onRecordSlipAndReflect?: (trigger: string, reflection: string) => void;
@@ -91,7 +95,13 @@ interface SelfImprovementWorkspaceProps {
   onAddHabit: (title: string, category: HabitItem['category']) => void;
   onToggleHabitDate: (habitId: string, dateStr: string) => void;
   onDeleteHabit: (habitId: string) => void;
-  onAddTask: (title: string, priority: TaskPriority, category: string, dueTime: string) => void;
+  onAddTask: (
+    title: string,
+    priority: TaskPriority,
+    category: string,
+    dueTime: string,
+    dueDate?: string
+  ) => void;
   onToggleTask: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
   onAddGoal: (
@@ -104,15 +114,24 @@ interface SelfImprovementWorkspaceProps {
   onToggleGoalMilestone: (goalId: string, milestoneId: string) => void;
   onAddGoalMilestone: (goalId: string, title: string) => void;
   onDeleteGoal: (goalId: string) => void;
-  onCreateNote: (notebook: NoteNotebook, title?: string, htmlContent?: string) => string;
+  onCreateNote: (
+    notebook: NoteNotebook,
+    title?: string,
+    htmlContent?: string,
+    tags?: string[]
+  ) => string;
   onUpdateNote: (
     noteId: string,
-    patch: Partial<Pick<RichNote, 'title' | 'notebook' | 'fontFamily' | 'fontSize' | 'htmlContent' | 'pinned'>>
+    patch: Partial<
+      Pick<RichNote, 'title' | 'notebook' | 'fontFamily' | 'fontSize' | 'htmlContent' | 'pinned' | 'tags'>
+    >
   ) => void;
   onDeleteNote: (noteId: string) => void;
 }
 
-type SubTab = 'overview' | 'habits' | 'tasks' | 'goals' | 'notes';
+type GrowthSubTab = 'overview' | 'habits' | 'tasks' | 'goals';
+
+const FOCUS_PRESETS = [15, 25, 45, 60] as const;
 
 export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> = ({
   state,
@@ -121,7 +140,9 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   localKioskState,
   remoteDevice = null,
   devicesLoading = false,
+  onOpenDeviceStatus,
   onOpenPolicySimulator,
+  onOpenNoteInTab,
   onLogCleanDay,
   onResetCleanStreak,
   onRecordSlipAndReflect,
@@ -139,14 +160,11 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   onAddGoalMilestone,
   onDeleteGoal,
   onCreateNote,
-  onUpdateNote,
-  onDeleteNote,
 }) => {
   const { tr, pluralDays, locale } = useI18n();
-  const [subTab, setSubTab] = useState<SubTab>('overview');
-  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(state.notes[0]?.id ?? null);
+  const [subTab, setSubTab] = useState<GrowthSubTab>('overview');
 
-  // Urge grounding pause state
+  // Urge grounding & slip modal
   const [showUrgePause, setShowUrgePause] = useState(false);
   const [pauseSeconds, setPauseSeconds] = useState(60);
   const [slipModalOpen, setSlipModalOpen] = useState(false);
@@ -154,14 +172,17 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   const [slipReflection, setSlipReflection] = useState('');
   const slipDialogRef = useRef<HTMLDivElement | null>(null);
 
-  // Focus Mode Timer state
+  // Focus Mode Timer
   const [focusDurationMins, setFocusDurationMins] = useState(25);
   const [focusSecondsLeft, setFocusSecondsLeft] = useState(25 * 60);
   const [focusRunning, setFocusRunning] = useState(false);
-  const [focusFullscreen, setFocusFullscreen] = useState(false);
+  const [focusAmbientOpen, setFocusAmbientOpen] = useState(false);
   const [focusIntentionDirty, setFocusIntentionDirty] = useState(false);
-  const [focusIntention, setFocusIntention] = useState(() => tr('Deep work block (Zero distractions)'));
+  const [focusIntention, setFocusIntention] = useState(() =>
+    tr('Deep work block (Zero distractions)')
+  );
   const [focusFeedback, setFocusFeedback] = useState<string | null>(null);
+  const focusDialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!focusIntentionDirty) {
@@ -169,19 +190,29 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
     }
   }, [locale, focusIntentionDirty, tr]);
 
-  // Habit form
+  // Habit form & heatmap tooltip
   const [newHabitTitle, setNewHabitTitle] = useState('');
   const [newHabitCat, setNewHabitCat] = useState<HabitItem['category']>('Recovery');
   const [habitFormError, setHabitFormError] = useState<string | null>(null);
+  const [habitsPage, setHabitsPage] = useState(1);
+  const [hoveredCell, setHoveredCell] = useState<{
+    habitTitle: string;
+    date: string;
+    done: boolean;
+  } | null>(null);
 
-  // Task form & filter
+  // Task form & grouped lists
+  const today = formatIsoDate();
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('High');
+  const [newTaskCategory, setNewTaskCategory] = useState('Focus');
+  const [newTaskDueDate, setNewTaskDueDate] = useState(today);
   const [newTaskTime, setNewTaskTime] = useState('09:00');
-  const [taskFilter, setTaskFilter] = useState<TaskFilter>('all');
   const [taskFormError, setTaskFormError] = useState<string | null>(null);
+  const [showCompletedTasks, setShowCompletedTasks] = useState(false);
 
-  // Goal form & inline milestone inputs
+  // Goal form
+  const [showGoalForm, setShowGoalForm] = useState(false);
   const [newGoalTitle, setNewGoalTitle] = useState('');
   const [newGoalCat, setNewGoalCat] = useState<GoalItem['category']>('Recovery');
   const [newGoalTarget, setNewGoalTarget] = useState(() =>
@@ -192,13 +223,10 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   const [goalFormError, setGoalFormError] = useState<string | null>(null);
   const [milestoneInputs, setMilestoneInputs] = useState<Record<string, string>>({});
   const [milestoneErrors, setMilestoneErrors] = useState<Record<string, string | null>>({});
-  const [habitsPage, setHabitsPage] = useState(1);
-  const [tasksPage, setTasksPage] = useState(1);
-  const [goalsPage, setGoalsPage] = useState(1);
-  const submitCooldownRef = useRef<Record<string, number>>({});
-  const focusDialogRef = useRef<HTMLDivElement | null>(null);
 
-  useDialogFocusTrap(focusFullscreen, focusDialogRef, () => setFocusFullscreen(false));
+  const submitCooldownRef = useRef<Record<string, number>>({});
+
+  useDialogFocusTrap(focusAmbientOpen, focusDialogRef, () => setFocusAmbientOpen(false));
   useDialogFocusTrap(slipModalOpen, slipDialogRef, () => setSlipModalOpen(false));
 
   const canRunSubmit = (key: string, cooldownMs = 350): boolean => {
@@ -233,22 +261,13 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
     return () => window.clearInterval(timer);
   }, [focusRunning, focusDurationMins, focusIntention, onRecordFocusSession, tr]);
 
-  const today = formatIsoDate();
-  const recentDates = getRecentDates(7);
+  const recent30Dates = useMemo(() => getRecentDates(30), []);
   const dailyProgress = getDailyHabitProgress(state.habits, today);
   const checkedInToday = state.lastCleanCheckInDate === today;
-  const visibleTasks = useMemo(() => filterTasks(state.tasks, taskFilter), [state.tasks, taskFilter]);
+  const groupedTasks = useMemo(() => groupTasksBySchedule(state.tasks, today), [state.tasks, today]);
   const habitsPagination = useMemo(
     () => paginateItems(state.habits, habitsPage, DEFAULT_PAGE_SIZE),
     [state.habits, habitsPage]
-  );
-  const tasksPagination = useMemo(
-    () => paginateItems(visibleTasks, tasksPage, DEFAULT_PAGE_SIZE),
-    [visibleTasks, tasksPage]
-  );
-  const goalsPagination = useMemo(
-    () => paginateItems(state.goals, goalsPage, DEFAULT_PAGE_SIZE),
-    [state.goals, goalsPage]
   );
   const todayFocus = getTodayFocusSummary(state, today);
   const focusTotalSeconds = Math.max(60, focusDurationMins * 60);
@@ -258,6 +277,11 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   );
   const progress30Days = useMemo(() => buildLast30DaysProgress(state), [state]);
   const effectiveBlockedToday = remoteDevice?.blockedAttemptsToday ?? blockedAttemptsToday;
+  const effectiveDeviceOwner = remoteDevice?.isDeviceOwner ?? localKioskState?.isDeviceOwner ?? false;
+  const effectiveMode = remoteDevice?.kioskMode ?? localKioskState?.kioskMode ?? 'multi_app';
+  const effectiveDeviceLabel =
+    remoteDevice?.deviceLabel || localKioskState?.kioskTitle || tr('Local device simulator');
+
   const usageSummary = useMemo(
     () =>
       build7DayUsageAnalytics({
@@ -270,16 +294,13 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
       }),
     [remoteDevice, localKioskState, effectiveBlockedToday, locale]
   );
+
   const weeklyTrend = useMemo(
     () => buildLast7DaysFocusAndBlockedTrend(state, effectiveBlockedToday),
     [state, effectiveBlockedToday]
   );
   const weeklyFocusMinutes = useMemo(
     () => weeklyTrend.reduce((acc, p) => acc + p.focusMinutes, 0),
-    [weeklyTrend]
-  );
-  const weeklyFocusSessions = useMemo(
-    () => weeklyTrend.reduce((acc, p) => acc + p.focusSessions, 0),
     [weeklyTrend]
   );
   const average30DayHabitRate = useMemo(() => {
@@ -312,50 +333,246 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
     setFocusFeedback(tr('Logged {m}m focus block.', { m: loggedMinutes }));
   };
 
-  const promptContext = useMemo(
-    () => ({
-      cleanStreakDays: state.cleanStreakDays,
-      longestCleanStreakDays: state.longestCleanStreakDays,
-      urgeVictories: state.urgeVictories,
-      todayHabitPercent: dailyProgress.percent,
-      habitsCompletedToday: dailyProgress.completed,
-      habitsTotal: dailyProgress.total,
-      focusSessionsToday: todayFocus.sessions,
-      focusMinutesToday: todayFocus.minutes,
-      whyIStarted: state.whyIStarted,
-      goals: state.goals.map((g) => ({
-        title: g.title,
-        category: g.category,
-        progressPercent: getGoalProgressPercent(g),
-        targetDate: g.targetDate,
-      })),
-    }),
-    [state, dailyProgress, todayFocus]
-  );
-
   const handleOpenGoalInNotes = (goal: GoalItem) => {
     const html =
       `<h2>${escapeHtml(goal.title)}</h2>` +
-      `<p><strong>${tr('Why It Matters')}:</strong> ${escapeHtml(goal.whyItMatters || tr("Personal growth and discipline."))}</p>` +
+      `<p><strong>${tr('Why It Matters')}:</strong> ${escapeHtml(goal.whyItMatters || tr('Personal growth and discipline.'))}</p>` +
       `<p><strong>${tr('Target Date')}:</strong> ${escapeHtml(goal.targetDate)}</p>` +
       `<table><thead><tr><th>${tr('Milestone')}</th><th>${tr('Status')}</th></tr></thead><tbody>` +
       goal.milestones
-        .map((m) => `<tr><td>${escapeHtml(m.title)}</td><td>${m.done ? tr("Completed") : tr("In Progress")}</td></tr>`)
+        .map(
+          (m) =>
+            `<tr><td>${escapeHtml(m.title)}</td><td>${m.done ? tr('Completed') : tr('In Progress')}</td></tr>`
+        )
         .join('') +
       `</tbody></table>`;
-    const createdId = onCreateNote('Goals & Vision', `${tr('Goal Plan')}: ${goal.title}`, html);
-    setSelectedNoteId(createdId);
-    setSubTab('notes');
+    const createdId = onCreateNote(
+      'Goals & Vision',
+      `${tr('Goal Plan')}: ${goal.title}`,
+      html,
+      ['goals', goal.category.toLowerCase().replace(/\s+/g, '-')]
+    );
+    onOpenNoteInTab?.(createdId);
   };
 
+  const handleAddHabitSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canRunSubmit('addHabit')) return;
+    const parsed = habitFormSchema.safeParse({
+      title: newHabitTitle,
+      category: newHabitCat,
+    });
+    if (!parsed.success) {
+      setHabitFormError(tr(parsed.error.issues[0]?.message ?? 'Enter a habit title.'));
+      return;
+    }
+    setHabitFormError(null);
+    onAddHabit(parsed.data.title, parsed.data.category);
+    setNewHabitTitle('');
+  };
+
+  const handleAddTaskSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canRunSubmit('addTask')) return;
+    const parsed = taskFormSchema.safeParse({
+      title: newTaskTitle,
+      priority: newTaskPriority,
+      dueTime: newTaskTime,
+    });
+    if (!parsed.success) {
+      setTaskFormError(tr(parsed.error.issues[0]?.message ?? 'Enter a task title.'));
+      return;
+    }
+    setTaskFormError(null);
+    onAddTask(
+      parsed.data.title,
+      parsed.data.priority,
+      newTaskCategory.trim() || 'Focus',
+      parsed.data.dueTime,
+      newTaskDueDate
+    );
+    setNewTaskTitle('');
+  };
+
+  const handleAddGoalSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canRunSubmit('addGoal')) return;
+    const parsed = goalFormSchema.safeParse({
+      title: newGoalTitle,
+      category: newGoalCat,
+      targetDate: newGoalTarget,
+      whyItMatters: newGoalWhy,
+    });
+    if (!parsed.success) {
+      setGoalFormError(tr(parsed.error.issues[0]?.message ?? 'Enter a goal title.'));
+      return;
+    }
+    setGoalFormError(null);
+    const milestones = newGoalMilestones
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    onAddGoal(
+      parsed.data.title,
+      parsed.data.category,
+      parsed.data.targetDate,
+      parsed.data.whyItMatters,
+      milestones
+    );
+    setNewGoalTitle('');
+    setNewGoalWhy('');
+    setNewGoalMilestones('');
+    setShowGoalForm(false);
+  };
+
+  const handleAddMilestoneInline = (goalId: string) => {
+    if (!canRunSubmit(`ms-${goalId}`)) return;
+    const raw = milestoneInputs[goalId] ?? '';
+    const parsed = milestoneFormSchema.safeParse({ title: raw });
+    if (!parsed.success) {
+      setMilestoneErrors((prev) => ({
+        ...prev,
+        [goalId]: tr(parsed.error.issues[0]?.message ?? 'Enter a milestone.'),
+      }));
+      return;
+    }
+    setMilestoneErrors((prev) => ({ ...prev, [goalId]: null }));
+    onAddGoalMilestone(goalId, parsed.data.title);
+    setMilestoneInputs((prev) => ({ ...prev, [goalId]: '' }));
+  };
+
+  const axisColor = isDark ? '#94a3b8' : '#64748b';
+  const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)';
+  const tooltipStyle = {
+    backgroundColor: isDark ? '#0f172a' : '#ffffff',
+    border: 'none',
+    borderRadius: '14px',
+    boxShadow: isDark
+      ? '0 16px 32px -8px rgba(0,0,0,0.7)'
+      : '0 12px 28px -8px rgba(15,23,42,0.16)',
+    color: isDark ? '#f1f5f9' : '#0f172a',
+    fontSize: '13px',
+  } as const;
+
+  const modeLabel =
+    effectiveMode === 'single_app'
+      ? tr('Single-app lock')
+      : effectiveMode === 'kiosk_browser'
+      ? tr('Browser kiosk')
+      : tr('Multi-app kiosk');
+
+  const priorityTone = (p: TaskPriority) =>
+    p === 'High'
+      ? 'text-red-700 dark:text-red-400'
+      : p === 'Medium'
+      ? 'text-amber-700 dark:text-amber-400'
+      : 'text-slate-600 dark:text-slate-400';
+
+  const renderTaskRow = (task: SelfImprovementState['tasks'][number]) => (
+    <div
+      key={task.id}
+      className="group flex items-center gap-3.5 rounded-2xl bg-slate-50/80 px-4 py-3.5 transition-colors hover:bg-slate-100/90 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
+    >
+      <button
+        type="button"
+        aria-label={task.completed ? tr('Mark task active') : tr('Complete task')}
+        aria-pressed={task.completed}
+        onClick={() => onToggleTask(task.id)}
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors ${
+          task.completed
+            ? 'bg-emerald-600 text-white'
+            : 'bg-white text-transparent shadow-xs hover:text-sky-500 dark:bg-white/10 dark:hover:text-sky-300'
+        }`}
+      >
+        <Check className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <div className="min-w-0 flex-1">
+        <div
+          className={`text-[15px] font-medium ${
+            task.completed
+              ? 'text-slate-400 line-through dark:text-slate-500'
+              : 'text-slate-900 dark:text-slate-100'
+          }`}
+        >
+          {task.title}
+        </div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span className={`font-semibold ${priorityTone(task.priority)}`}>{tr(task.priority)}</span>
+          <span aria-hidden="true">/</span>
+          <span>{tr(task.category)}</span>
+          {task.dueDate && (
+            <>
+              <span aria-hidden="true">/</span>
+              <span dir="ltr" className="font-mono tabular-nums">
+                {task.dueDate}
+              </span>
+            </>
+          )}
+          {task.dueTime && (
+            <>
+              <span aria-hidden="true">/</span>
+              <span dir="ltr" className="font-mono tabular-nums">
+                {task.dueTime}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+      <button
+        type="button"
+        aria-label={tr('Delete {title}', { title: task.title })}
+        onClick={() => onDeleteTask(task.id)}
+        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+      >
+        <Trash2 className="h-4 w-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+
   return (
-    <div className="space-y-5">
-      {/* Segmented Sub-Navigation */}
+    <div className="space-y-6">
+      {/* Compact Device Status Summary Strip */}
+      <div className="surface flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <div className="inline-flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+            <Smartphone className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+            <span className="truncate">{effectiveDeviceLabel}</span>
+          </div>
+          <span className="text-slate-300 dark:text-white/15" aria-hidden="true">
+            /
+          </span>
+          <span
+            className={`text-xs font-semibold ${
+              effectiveDeviceOwner
+                ? 'text-emerald-700 dark:text-emerald-400'
+                : 'text-amber-700 dark:text-amber-400'
+            }`}
+          >
+            {effectiveDeviceOwner ? tr('Protected') : tr('Unlocked')}
+          </span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">{modeLabel}</span>
+          <span className="text-xs font-mono text-slate-600 tabular-nums dark:text-slate-300">
+            {tr('{n} blocked today', { n: effectiveBlockedToday })}
+          </span>
+        </div>
+        {onOpenDeviceStatus && (
+          <button
+            type="button"
+            onClick={onOpenDeviceStatus}
+            className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-500/10"
+          >
+            <span>{tr('Full device status')}</span>
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {/* Sub-navigation + Quick Jump to Notes */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
-          aria-label={tr("Self-improvement sections")}
-          className="relative flex max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-slate-200/80 bg-slate-100/70 p-1 dark:border-white/10 dark:bg-white/[0.04]"
+          aria-label={tr('Growth sections')}
+          className="surface-muted inline-flex max-w-full flex-wrap items-center gap-1 p-1.5"
         >
           {(
             [
@@ -363,7 +580,6 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               { id: 'habits', label: 'Habits' },
               { id: 'tasks', label: 'Tasks' },
               { id: 'goals', label: 'Goals' },
-              { id: 'notes', label: 'Notes' },
             ] as const
           ).map((tab) => {
             const active = subTab === tab.id;
@@ -373,10 +589,10 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 type="button"
                 role="tab"
                 aria-selected={active}
-                whileTap={{ scale: 0.96 }}
+                whileTap={{ scale: 0.97 }}
                 transition={{ duration: 0.12, ease: EASE_SETTLE }}
                 onClick={() => setSubTab(tab.id)}
-                className={`relative min-h-10 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors whitespace-nowrap ${
+                className={`relative min-h-10 rounded-lg px-4 py-2 text-sm font-semibold transition-colors whitespace-nowrap ${
                   active
                     ? 'text-slate-900 dark:text-white'
                     : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
@@ -384,9 +600,9 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               >
                 {active && (
                   <motion.span
-                    layoutId="si-subtab-pill"
+                    layoutId="growth-subtab-pill"
                     transition={SPRING_SNAPPY}
-                    className="absolute inset-0 rounded-lg bg-white shadow-sm dark:bg-slate-800"
+                    className="absolute inset-0 rounded-lg bg-white shadow-xs dark:bg-[#1a2538]"
                     aria-hidden="true"
                   />
                 )}
@@ -395,6 +611,23 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
             );
           })}
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const id = onCreateNote(
+              'Diary',
+              tr('Daily Reflection ({date})', { date: today }),
+              `<p>${tr('What went well today, and what deserves focus tomorrow?')}</p>`,
+              ['journal']
+            );
+            onOpenNoteInTab?.(id);
+          }}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-xs transition-colors hover:bg-sky-50 hover:text-sky-700 dark:bg-[#111926] dark:text-slate-200 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
+        >
+          <BookOpen className="h-4 w-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+          <span>{tr('Quick note')}</span>
+        </button>
       </div>
 
       <AnimatePresence mode="wait" initial={false}>
@@ -404,225 +637,1091 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.18, ease: EASE_SETTLE }}
-          className="space-y-5"
+          className="space-y-6"
         >
-      {/* Overview: streak, focus timer and analytics */}
-      {subTab === 'overview' && (<>
-      {/* Recovery & Clean Streak Anchor */}
-      <section className="surface p-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1 max-w-2xl">
-            <div className="flex items-center gap-2 text-xs font-semibold text-sky-700 dark:text-sky-400">
-              <Shield className="w-4 h-4" aria-hidden="true" />
-              <span>{tr("Recovery & Clean Focus Anchor (No Porn · No Social Media)")}</span>
-            </div>
-            <div className="flex flex-wrap items-baseline gap-6 pt-1">
-              <div>
-                <AnimatedCountUp
-                  value={state.cleanStreakDays}
-                  className="text-3xl font-bold text-slate-900 dark:text-slate-100 tabular-nums"
-                />
-                <span className="text-sm text-slate-600 dark:text-slate-400 ms-1.5">{tr("clean days")}</span>
+          {/* OVERVIEW */}
+          {subTab === 'overview' && (
+            <>
+              {/* Big Visual KPI Banner */}
+              <section className="surface-elevated p-6 sm:p-8">
+                <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] xl:items-center">
+                  <div className="space-y-6">
+                    <div className="flex flex-wrap items-center gap-6">
+                      <SvgProgressRing
+                        progress={dailyProgress.percent / 100}
+                        size={96}
+                        strokeWidth={8}
+                        trackClassName="stroke-slate-200 dark:stroke-slate-800"
+                        progressClassName="stroke-sky-600 dark:stroke-sky-400"
+                      >
+                        <span className="font-mono text-lg font-bold text-slate-900 tabular-nums dark:text-white">
+                          {dailyProgress.percent}%
+                        </span>
+                      </SvgProgressRing>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-sky-700 dark:text-sky-400">
+                          <Flame className="h-4 w-4" aria-hidden="true" />
+                          <span>{tr('Clean Streak')}</span>
+                        </div>
+                        <div className="font-display text-5xl font-bold tracking-tight text-slate-900 tabular-nums sm:text-6xl dark:text-white">
+                          <AnimatedCountUp value={state.cleanStreakDays} />{' '}
+                          <span className="text-2xl font-semibold text-slate-500 dark:text-slate-400">
+                            {tr('days')}
+                          </span>
+                        </div>
+                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                          {tr('Best: {b} days', { b: state.longestCleanStreakDays })} ·{' '}
+                          {tr('{n} urges resisted', { n: state.urgeVictories })} ·{' '}
+                          {tr('{c}/{t} habits today', {
+                            c: dailyProgress.completed,
+                            t: dailyProgress.total,
+                          })}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={onLogCleanDay}
+                        className="btn-primary min-h-11 px-5 text-sm"
+                      >
+                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                        <span>{checkedInToday ? tr('Checked in today') : tr('Check in clean day')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onLogUrgeVictory();
+                          setPauseSeconds(60);
+                          setShowUrgePause(true);
+                        }}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-50 px-5 py-2.5 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+                      >
+                        <Shield className="h-4 w-4" aria-hidden="true" />
+                        <span>{tr('I resisted an urge')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSlipModalOpen(true)}
+                        className="inline-flex min-h-11 items-center rounded-xl px-4 py-2.5 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      >
+                        {tr('Log a slip & reflect')}
+                      </button>
+                    </div>
+
+                    {showUrgePause && (
+                      <div className="surface-muted flex flex-wrap items-center justify-between gap-4 p-4">
+                        <div className="space-y-0.5">
+                          <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {tr('Urge grounding pause')}
+                          </div>
+                          <p className="text-xs text-slate-600 dark:text-slate-400">
+                            {tr('Breathe slowly for a minute. The craving wave peaks and passes.')}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono text-2xl font-bold text-sky-700 tabular-nums dark:text-sky-300">
+                            {formatCountdown(pauseSeconds)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowUrgePause(false)}
+                            aria-label={tr('Close')}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-white dark:hover:bg-white/10"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Secondary KPI Tiles + Why I Started */}
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-2">
+                      <div className="surface-muted p-4">
+                        <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {tr('Focus today')}
+                        </div>
+                        <div className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-white">
+                          {todayFocus.minutes}m
+                        </div>
+                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          {tr('{n} sessions', { n: todayFocus.sessions })}
+                        </div>
+                      </div>
+                      <div className="surface-muted p-4">
+                        <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {tr('30-day habit avg')}
+                        </div>
+                        <div className="mt-1 font-mono text-2xl font-bold text-slate-900 tabular-nums dark:text-white">
+                          {average30DayHabitRate}%
+                        </div>
+                        <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          {tr('{n} weekly mins', { n: weeklyFocusMinutes })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="why-i-started-input"
+                        className="block text-sm font-semibold text-slate-800 dark:text-slate-200"
+                      >
+                        {tr('Why I started')}
+                      </label>
+                      <textarea
+                        id="why-i-started-input"
+                        rows={3}
+                        value={state.whyIStarted}
+                        onChange={(e) => onUpdateWhyIStarted(e.target.value)}
+                        placeholder={tr('Write a short reminder of what matters most to you.')}
+                        className="w-full resize-none rounded-2xl bg-slate-100/90 px-4 py-3 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.045] dark:text-slate-100 dark:placeholder:text-slate-500"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Balanced 2-Column Grid: Focus Timer & Milestones */}
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                {/* Prominent Focus Timer Card */}
+                <section className="surface flex flex-col justify-between gap-6 p-6 sm:p-7">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2 text-sm font-semibold text-sky-700 dark:text-sky-400">
+                        <Timer className="h-4 w-4" aria-hidden="true" />
+                        <span>{tr('Focus Session')}</span>
+                      </div>
+                      <h2 className="font-display mt-1 text-xl font-bold text-slate-900 dark:text-white">
+                        {tr('Deep work timer')}
+                      </h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFocusAmbientOpen(true)}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-sky-50 hover:text-sky-700 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
+                    >
+                      <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{tr('Ambient mode')}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-5 py-2 sm:flex-row sm:justify-around">
+                    <SvgProgressRing
+                      progress={focusProgressPct / 100}
+                      size={176}
+                      strokeWidth={10}
+                      trackClassName="stroke-slate-200 dark:stroke-slate-800"
+                      progressClassName="stroke-sky-600 dark:stroke-sky-400"
+                    >
+                      <div className="text-center">
+                        <div className="font-mono text-4xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-white">
+                          {formatCountdown(focusSecondsLeft)}
+                        </div>
+                        <div className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {focusRunning ? tr('Focusing') : tr('Ready')}
+                        </div>
+                      </div>
+                    </SvgProgressRing>
+
+                    <div className="w-full max-w-xs space-y-4">
+                      <div className="flex flex-wrap gap-2">
+                        {FOCUS_PRESETS.map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => handleSelectFocusPreset(m)}
+                            className={`min-h-10 flex-1 rounded-xl px-3 text-sm font-semibold tabular-nums transition-colors ${
+                              focusDurationMins === m
+                                ? 'bg-sky-600 text-white'
+                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12]'
+                            }`}
+                          >
+                            {m}m
+                          </button>
+                        ))}
+                      </div>
+
+                      <input
+                        type="text"
+                        value={focusIntention}
+                        onChange={(e) => {
+                          setFocusIntentionDirty(true);
+                          setFocusIntention(e.target.value);
+                        }}
+                        aria-label={tr('Focus intention')}
+                        placeholder={tr('What are you focusing on?')}
+                        className="w-full rounded-xl bg-slate-100 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.05] dark:text-slate-100"
+                      />
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFocusFeedback(null);
+                            setFocusRunning((r) => !r);
+                          }}
+                          className="btn-primary min-h-11 flex-1 text-sm"
+                        >
+                          {focusRunning ? (
+                            <Pause className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Play className="h-4 w-4" aria-hidden="true" />
+                          )}
+                          <span>{focusRunning ? tr('Pause') : tr('Start')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={tr('Reset timer')}
+                          onClick={() => {
+                            setFocusRunning(false);
+                            setFocusSecondsLeft(focusDurationMins * 60);
+                          }}
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12]"
+                        >
+                          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        {focusSecondsLeft < focusTotalSeconds && (
+                          <button
+                            type="button"
+                            onClick={handleCompleteFocusEarly}
+                            className="inline-flex min-h-11 items-center rounded-xl bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300"
+                          >
+                            {tr('Log now')}
+                          </button>
+                        )}
+                      </div>
+
+                      {focusFeedback && (
+                        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                          {focusFeedback}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </section>
+
+                {/* Recovery Milestones & Reflection Log */}
+                <section className="surface flex flex-col gap-5 p-6 sm:p-7">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                        <Award className="h-4 w-4" aria-hidden="true" />
+                        <span>{tr('Recovery Milestones')}</span>
+                      </div>
+                      <h2 className="font-display mt-1 text-xl font-bold text-slate-900 dark:text-white">
+                        {tr('Streak checkpoints')}
+                      </h2>
+                    </div>
+                    <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                      {unlockedMilestoneSet.size}/{RECOVERY_MILESTONES.length}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-6 xl:grid-cols-3">
+                    {RECOVERY_MILESTONES.map((day) => {
+                      const unlocked = unlockedMilestoneSet.has(day);
+                      return (
+                        <div
+                          key={day}
+                          className={`rounded-2xl p-4 text-center transition-colors ${
+                            unlocked
+                              ? 'bg-emerald-50 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-200'
+                              : 'bg-slate-100/80 text-slate-500 dark:bg-white/[0.04] dark:text-slate-400'
+                          }`}
+                        >
+                          <div className="font-mono text-2xl font-bold tabular-nums">{day}d</div>
+                          <div className="mt-1 text-xs font-medium">
+                            {unlocked ? tr('Unlocked') : pluralDays(day)}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-white/[0.07]">
+                    <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                      {tr('Recent reflection logs')}
+                    </div>
+                    {recentSlipLogs.length === 0 ? (
+                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                        {tr('No slips logged. Keep stacking clean days.')}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {recentSlipLogs.slice(0, 3).map((entry) => (
+                          <div
+                            key={entry.id}
+                            className="rounded-xl bg-slate-50 px-4 py-3 text-sm dark:bg-white/[0.04]"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                {entry.trigger}
+                              </span>
+                              <span className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                                {entry.date}
+                              </span>
+                            </div>
+                            {entry.reflection && (
+                              <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                                {entry.reflection}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </section>
               </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400">
-                {tr("Best streak:")}{' '}
-                <strong className="text-slate-900 dark:text-slate-100 tabular-nums">
-                  {state.longestCleanStreakDays} {pluralDays(state.longestCleanStreakDays)}
-                </strong>
-                <span className="mx-2" aria-hidden="true">·</span>
-                {tr("Urges resisted:")}{' '}
-                <strong className="text-slate-900 dark:text-slate-100 tabular-nums">{state.urgeVictories}</strong>
-                <span className="mx-2" aria-hidden="true">·</span>
-                {tr("Today's habits:")}{' '}
-                <strong className="text-slate-900 dark:text-slate-100 tabular-nums">
-                  {dailyProgress.completed}/{dailyProgress.total} (<span dir="ltr" className="tabular-nums">{dailyProgress.percent}%</span>)
-                </strong>
+
+              {/* Interactive Progress Charts */}
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                <section className="surface min-w-0 p-6 sm:p-7">
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                        {tr('30-day habit completion')}
+                      </h2>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                        {tr('Daily percentage across all tracked habits')}
+                      </p>
+                    </div>
+                    <span className="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                      {average30DayHabitRate}% {tr('avg')}
+                    </span>
+                  </div>
+                  <div className="h-64 w-full" dir="ltr">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={progress30Days} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="growthHabitGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#0284c7" stopOpacity={0.28} />
+                            <stop offset="95%" stopColor="#0284c7" stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                        <XAxis dataKey="label" tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={18} />
+                        <YAxis domain={[0, 100]} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} unit="%" />
+                        <Tooltip
+                          contentStyle={tooltipStyle}
+                          formatter={(val) => [`${Array.isArray(val) ? val[0] : (val ?? 0)}%`, tr('Completion rate')]}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="habitCompletionRate"
+                          stroke="#0284c7"
+                          strokeWidth={2.5}
+                          fill="url(#growthHabitGrad)"
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </section>
+
+                <section className="surface min-w-0 p-6 sm:p-7">
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                        {tr('7-day focus & blocks')}
+                      </h2>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">
+                        {tr('Focus minutes logged beside blocked distractions')}
+                      </p>
+                    </div>
+                    <span className="font-mono text-sm font-semibold text-sky-700 tabular-nums dark:text-sky-400">
+                      {weeklyFocusMinutes}m {tr('total')}
+                    </span>
+                  </div>
+                  <div className="h-64 w-full" dir="ltr">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={weeklyTrend} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                        <XAxis dataKey="label" tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <Tooltip contentStyle={tooltipStyle} />
+                        <Bar
+                          dataKey="focusMinutes"
+                          name={tr('Focus minutes')}
+                          fill="#0284c7"
+                          radius={[8, 8, 0, 0]}
+                        />
+                        <Bar
+                          dataKey="blockedAttempts"
+                          name={tr('Blocked attempts')}
+                          fill="#f59e0b"
+                          radius={[8, 8, 0, 0]}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </section>
               </div>
-            </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onLogCleanDay}
-              disabled={checkedInToday}
-              className="min-h-10 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 disabled:bg-emerald-700 dark:disabled:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <Check className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{checkedInToday ? tr("Clean Day Logged") : tr("Log Clean Day")}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setPauseSeconds(60);
-                setShowUrgePause((prev) => !prev);
-              }}
-              className="min-h-10 px-3.5 py-2 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-900 dark:text-sky-200 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <Timer className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{tr("Urge Grounding Pause")}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSlipTrigger('');
-                setSlipReflection('');
-                setSlipModalOpen(true);
-              }}
-              className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
-            >
-              {tr('Log Slip & Reflect')}
-            </button>
-          </div>
-        </div>
-
-        {/* Emergency Urge Grounding Drawer */}
-        <AnimatePresence initial={false}>
-        {showUrgePause && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: EASE_SETTLE }}
-            className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4 items-center"
-          >
-            <div className="p-4 rounded-xl bg-slate-900 dark:bg-slate-950 border border-slate-800 text-white text-center flex flex-col items-center">
-              <div className="text-xs text-slate-300">{tr("60-Second Urge Reset")}</div>
-              <div className="mt-2 flex justify-center">
-                <SvgProgressRing
-                  progress={pauseSeconds / 60}
-                  size={84}
-                  strokeWidth={4}
-                  trackClassName="stroke-slate-800"
-                  progressClassName="stroke-sky-400"
-                >
-                  <span className="text-xl font-mono font-bold tabular-nums">
-                    00:{String(pauseSeconds).padStart(2, '0')}
-                  </span>
-                </SvgProgressRing>
-              </div>
-              <p className="text-[11px] text-slate-300 mt-2">{"\n                "}{tr("Breathe slowly for 60s before touching any app.")}{"\n              "}</p>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                transition={{ duration: 0.12, ease: EASE_SETTLE }}
-                onClick={() => {
-                  if (!canRunSubmit('urgeVictory', 600)) return;
-                  onLogUrgeVictory();
-                  setShowUrgePause(false);
-                }}
-                className="mt-3 min-h-10 w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold"
-              >
-                {tr("I Resisted — Log Victory")}
-              </motion.button>
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="why-i-started-input" className="block text-xs font-semibold text-slate-900 dark:text-slate-100">{"\n                "}{tr("Why I Locked This Device (Editable Reminder)")}{"\n              "}</label>
-              <textarea
-                id="why-i-started-input"
-                rows={3}
-                value={state.whyIStarted}
-                onChange={(e) => onUpdateWhyIStarted(e.target.value)}
-                className="w-full p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 focus:outline-2 focus:outline-sky-600"
+              <DailyUsageAnalyticsChart
+                summary={usageSummary}
+                isDark={isDark}
+                loading={devicesLoading}
+                deviceLabel={effectiveDeviceLabel}
+                onOpenPolicySimulator={onOpenPolicySimulator}
               />
+            </>
+          )}
+
+          {/* HABITS: Interactive 30-Day Heatmap Grid + Roomy List */}
+          {subTab === 'habits' && (
+            <div className="space-y-6">
+              <section className="surface p-6 sm:p-7">
+                <form onSubmit={handleAddHabitSubmit} className="flex flex-wrap items-center gap-3">
+                  <input
+                    type="text"
+                    value={newHabitTitle}
+                    onChange={(e) => setNewHabitTitle(e.target.value)}
+                    placeholder={tr('Add a daily habit (e.g. Morning walk, No phone in bed)')}
+                    aria-label={tr('Habit title')}
+                    className="min-h-12 min-w-0 flex-1 rounded-2xl bg-slate-100 px-4 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.05] dark:text-slate-100"
+                  />
+                  <select
+                    value={newHabitCat}
+                    onChange={(e) => setNewHabitCat(e.target.value as HabitItem['category'])}
+                    aria-label={tr('Habit category')}
+                    className="min-h-12 rounded-2xl bg-slate-100 px-4 text-sm font-medium text-slate-800 dark:bg-white/[0.06] dark:text-slate-100"
+                  >
+                    <option value="Recovery">{tr('Recovery')}</option>
+                    <option value="Focus">{tr('Focus')}</option>
+                    <option value="Health">{tr('Health')}</option>
+                    <option value="Discipline">{tr('Discipline')}</option>
+                  </select>
+                  <button type="submit" className="btn-primary min-h-12 px-6 text-sm">
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>{tr('Add habit')}</span>
+                  </button>
+                </form>
+                {habitFormError && (
+                  <p className="mt-2.5 text-sm font-medium text-red-600 dark:text-red-400">
+                    {habitFormError}
+                  </p>
+                )}
+              </section>
+
+              {/* 30-Day Interactive Heatmap */}
+              <section className="surface space-y-5 p-6 sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                      {tr('30-day habit heatmap')}
+                    </h2>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                      {tr('Click any square to mark or unmark that day.')}
+                    </p>
+                  </div>
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    {hoveredCell ? (
+                      <span>
+                        {hoveredCell.habitTitle} ·{' '}
+                        <span dir="ltr" className="font-mono tabular-nums">
+                          {hoveredCell.date}
+                        </span>{' '}
+                        · {hoveredCell.done ? tr('Done') : tr('Missed')}
+                      </span>
+                    ) : (
+                      <span>{tr('Hover a square for details')}</span>
+                    )}
+                  </div>
+                </div>
+
+                {state.habits.length === 0 ? (
+                  <div className="rounded-2xl bg-slate-50 p-10 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
+                    {tr('Add your first habit above to unlock the 30-day heatmap.')}
+                  </div>
+                ) : (
+                  <div className="space-y-4 overflow-x-auto pb-2">
+                    {habitsPagination.items.map((habit) => {
+                      const doneSet = new Set(habit.completedDates);
+                      const streak = getHabitStreak(habit);
+                      const doneCount30 = recent30Dates.filter((d) => doneSet.has(d)).length;
+                      const rate30 = Math.round((doneCount30 / 30) * 100);
+                      return (
+                        <div key={habit.id} className="min-w-[680px] space-y-2">
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                {habit.title}
+                              </span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400">
+                                {tr(habit.category)}
+                              </span>
+                            </div>
+                            <span className="font-mono text-xs font-semibold text-slate-600 tabular-nums dark:text-slate-300">
+                              {streak}d · {rate30}%
+                            </span>
+                          </div>
+                          <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(30, minmax(0, 1fr))' }}>
+                            {recent30Dates.map((dateIso) => {
+                              const done = doneSet.has(dateIso);
+                              const isToday = dateIso === today;
+                              return (
+                                <button
+                                  key={dateIso}
+                                  type="button"
+                                  aria-label={`${habit.title} ${dateIso}: ${done ? tr('Done') : tr('Missed')}`}
+                                  aria-pressed={done}
+                                  onClick={() => onToggleHabitDate(habit.id, dateIso)}
+                                  onMouseEnter={() =>
+                                    setHoveredCell({ habitTitle: habit.title, date: dateIso, done })
+                                  }
+                                  onMouseLeave={() => setHoveredCell(null)}
+                                  className={`aspect-square w-full rounded-[6px] transition-transform hover:scale-110 ${
+                                    done
+                                      ? 'bg-emerald-500 dark:bg-emerald-500'
+                                      : 'bg-slate-200/80 hover:bg-slate-300 dark:bg-white/[0.08] dark:hover:bg-white/[0.16]'
+                                  } ${isToday ? 'ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-[#111926]' : ''}`}
+                                />
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {/* Tap-friendly Daily Habit List */}
+              <section className="surface space-y-4 p-6 sm:p-7">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                    {tr('Today check-off')}
+                  </h2>
+                  <span className="font-mono text-sm font-semibold text-slate-600 tabular-nums dark:text-slate-300">
+                    {dailyProgress.completed}/{dailyProgress.total} ({dailyProgress.percent}%)
+                  </span>
+                </div>
+
+                {habitsPagination.items.length === 0 ? (
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    {tr('No habits tracked yet.')}
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {habitsPagination.items.map((habit) => {
+                      const doneToday = habit.completedDates.includes(today);
+                      const streak = getHabitStreak(habit);
+                      return (
+                        <div
+                          key={habit.id}
+                          className="flex items-center gap-3.5 rounded-2xl bg-slate-50/90 p-4 dark:bg-white/[0.035]"
+                        >
+                          <button
+                            type="button"
+                            aria-pressed={doneToday}
+                            aria-label={`${habit.title} ${today}`}
+                            onClick={() => onToggleHabitDate(habit.id, today)}
+                            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors ${
+                              doneToday
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-white text-slate-400 shadow-xs hover:text-sky-600 dark:bg-white/10 dark:text-slate-500 dark:hover:text-sky-300'
+                            }`}
+                          >
+                            <Check className="h-5 w-5" aria-hidden="true" />
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate text-[15px] font-semibold text-slate-900 dark:text-white">
+                              {habit.title}
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400">
+                              {tr(habit.category)} · {tr('{n}-day streak', { n: streak })}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={tr('Delete {title}', { title: habit.title })}
+                            onClick={() => onDeleteHabit(habit.id)}
+                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {habitsPagination.totalPages > 1 && (
+                  <div className="flex items-center justify-between pt-2 text-xs text-slate-600 dark:text-slate-400">
+                    <button
+                      type="button"
+                      disabled={!habitsPagination.hasPrev}
+                      onClick={() => setHabitsPage((p) => Math.max(1, p - 1))}
+                      className="btn-quiet min-h-10 px-4 disabled:opacity-40"
+                    >
+                      {tr('Previous')}
+                    </button>
+                    <span className="tabular-nums">
+                      {tr('Page {p} of {total}', {
+                        p: habitsPagination.page,
+                        total: habitsPagination.totalPages,
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!habitsPagination.hasNext}
+                      onClick={() => setHabitsPage((p) => p + 1)}
+                      className="btn-quiet min-h-10 px-4 disabled:opacity-40"
+                    >
+                      {tr('Next')}
+                    </button>
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* TASKS: Quick-Add Bar + Grouped Today / Upcoming Lists */}
+          {subTab === 'tasks' && (
+            <div className="space-y-6">
+              <section className="surface p-6 sm:p-7">
+                <form onSubmit={handleAddTaskSubmit} className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      type="text"
+                      value={newTaskTitle}
+                      onChange={(e) => setNewTaskTitle(e.target.value)}
+                      placeholder={tr('Quick-add a task...')}
+                      aria-label={tr('Task title')}
+                      className="min-h-12 min-w-0 flex-1 rounded-2xl bg-slate-100 px-4 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.05] dark:text-slate-100"
+                    />
+                    <button type="submit" className="btn-primary min-h-12 px-6 text-sm">
+                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      <span>{tr('Add task')}</span>
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <select
+                      value={newTaskPriority}
+                      onChange={(e) => setNewTaskPriority(e.target.value as TaskPriority)}
+                      aria-label={tr('Task priority')}
+                      className="min-h-10 rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200"
+                    >
+                      <option value="High">{tr('High')}</option>
+                      <option value="Medium">{tr('Medium')}</option>
+                      <option value="Low">{tr('Low')}</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={newTaskCategory}
+                      onChange={(e) => setNewTaskCategory(e.target.value)}
+                      aria-label={tr('Task category')}
+                      placeholder={tr('Category')}
+                      className="min-h-10 w-32 rounded-xl bg-slate-100 px-3 text-xs text-slate-800 dark:bg-white/[0.06] dark:text-slate-100"
+                    />
+                    <label className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">
+                      <Calendar className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                      <input
+                        type="date"
+                        value={newTaskDueDate}
+                        onChange={(e) => setNewTaskDueDate(e.target.value)}
+                        aria-label={tr('Due date')}
+                        className="bg-transparent text-xs focus:outline-none"
+                      />
+                    </label>
+                    <input
+                      type="time"
+                      value={newTaskTime}
+                      onChange={(e) => setNewTaskTime(e.target.value)}
+                      aria-label={tr('Due time')}
+                      className="min-h-10 rounded-xl bg-slate-100 px-3 text-xs font-mono text-slate-800 tabular-nums dark:bg-white/[0.06] dark:text-slate-100"
+                    />
+                  </div>
+                </form>
+                {taskFormError && (
+                  <p className="mt-2.5 text-sm font-medium text-red-600 dark:text-red-400">
+                    {taskFormError}
+                  </p>
+                )}
+              </section>
+
+              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                <section className="surface space-y-4 p-6 sm:p-7">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                      {tr('Today')}
+                    </h2>
+                    <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                      {groupedTasks.today.length}
+                    </span>
+                  </div>
+                  {groupedTasks.today.length === 0 ? (
+                    <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
+                      {tr('All clear for today. Add a task above.')}
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">{groupedTasks.today.map(renderTaskRow)}</div>
+                  )}
+                </section>
+
+                <section className="surface space-y-4 p-6 sm:p-7">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                      {tr('Upcoming')}
+                    </h2>
+                    <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums dark:text-slate-400">
+                      {groupedTasks.upcoming.length}
+                    </span>
+                  </div>
+                  {groupedTasks.upcoming.length === 0 ? (
+                    <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
+                      {tr('Pick a future date in the quick-add bar to schedule upcoming tasks.')}
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">{groupedTasks.upcoming.map(renderTaskRow)}</div>
+                  )}
+                </section>
+              </div>
+
+              {groupedTasks.completed.length > 0 && (
+                <section className="surface p-6 sm:p-7">
+                  <button
+                    type="button"
+                    onClick={() => setShowCompletedTasks((v) => !v)}
+                    aria-expanded={showCompletedTasks}
+                    className="flex w-full items-center justify-between text-start"
+                  >
+                    <span className="font-display text-base font-bold text-slate-700 dark:text-slate-300">
+                      {tr('Completed ({n})', { n: groupedTasks.completed.length })}
+                    </span>
+                    {showCompletedTasks ? (
+                      <ChevronUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                    )}
+                  </button>
+                  {showCompletedTasks && (
+                    <div className="mt-4 space-y-2.5">
+                      {groupedTasks.completed.map(renderTaskRow)}
+                    </div>
+                  )}
+                </section>
+              )}
+            </div>
+          )}
+
+          {/* GOALS: Large Goal Cards with Visual Milestone Bars */}
+          {subTab === 'goals' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+                    {tr('Long-term goals')}
+                  </h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    {tr('Track milestones visually and open any goal as a structured note.')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowGoalForm((v) => !v)}
+                  className="btn-primary min-h-11 px-5 text-sm"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>{showGoalForm ? tr('Hide form') : tr('New goal')}</span>
+                </button>
+              </div>
+
+              {showGoalForm && (
+                <section className="surface p-6 sm:p-7">
+                  <form onSubmit={handleAddGoalSubmit} className="space-y-4">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                      <input
+                        type="text"
+                        value={newGoalTitle}
+                        onChange={(e) => setNewGoalTitle(e.target.value)}
+                        placeholder={tr('Goal title')}
+                        aria-label={tr('Goal title')}
+                        className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm text-slate-900 focus:outline-2 focus:outline-sky-500 md:col-span-2 dark:bg-white/[0.05] dark:text-slate-100"
+                      />
+                      <select
+                        value={newGoalCat}
+                        onChange={(e) => setNewGoalCat(e.target.value as GoalItem['category'])}
+                        aria-label={tr('Goal category')}
+                        className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm text-slate-800 dark:bg-white/[0.06] dark:text-slate-100"
+                      >
+                        <option value="Recovery">{tr('Recovery')}</option>
+                        <option value="Fitness">{tr('Fitness')}</option>
+                        <option value="Career & Study">{tr('Career & Study')}</option>
+                        <option value="Mindset">{tr('Mindset')}</option>
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                      <input
+                        type="date"
+                        value={newGoalTarget}
+                        onChange={(e) => setNewGoalTarget(e.target.value)}
+                        aria-label={tr('Target date')}
+                        className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm text-slate-800 dark:bg-white/[0.06] dark:text-slate-100"
+                      />
+                      <input
+                        type="text"
+                        value={newGoalWhy}
+                        onChange={(e) => setNewGoalWhy(e.target.value)}
+                        placeholder={tr('Why it matters')}
+                        aria-label={tr('Why it matters')}
+                        className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm text-slate-900 md:col-span-2 dark:bg-white/[0.05] dark:text-slate-100"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={newGoalMilestones}
+                      onChange={(e) => setNewGoalMilestones(e.target.value)}
+                      placeholder={tr('Initial milestones separated by commas')}
+                      aria-label={tr('Initial milestones')}
+                      className="min-h-11 w-full rounded-xl bg-slate-100 px-4 text-sm text-slate-900 dark:bg-white/[0.05] dark:text-slate-100"
+                    />
+                    {goalFormError && (
+                      <p className="text-sm font-medium text-red-600 dark:text-red-400">
+                        {goalFormError}
+                      </p>
+                    )}
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowGoalForm(false)}
+                        className="btn-quiet min-h-10 px-4 text-sm"
+                      >
+                        {tr('Cancel')}
+                      </button>
+                      <button type="submit" className="btn-primary min-h-10 px-5 text-sm">
+                        {tr('Save goal')}
+                      </button>
+                    </div>
+                  </form>
+                </section>
+              )}
+
+              {state.goals.length === 0 ? (
+                <section className="surface p-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                  {tr('No goals yet. Create your first goal to track milestones visually.')}
+                </section>
+              ) : (
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                  {state.goals.map((goal) => {
+                    const pct = getGoalProgressPercent(goal);
+                    return (
+                      <article key={goal.id} className="surface flex flex-col gap-5 p-6 sm:p-7">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                              <Target className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                              <span className="font-semibold text-sky-700 dark:text-sky-400">
+                                {tr(goal.category)}
+                              </span>
+                              <span aria-hidden="true">/</span>
+                              <span dir="ltr" className="font-mono tabular-nums">
+                                {goal.targetDate}
+                              </span>
+                            </div>
+                            <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white">
+                              {goal.title}
+                            </h3>
+                            {goal.whyItMatters && (
+                              <p className="text-sm text-slate-600 dark:text-slate-400">
+                                {goal.whyItMatters}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={tr('Delete {title}', { title: goal.title })}
+                            onClick={() => onDeleteGoal(goal.id)}
+                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        {/* Visual Milestone Progress Bar */}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-xs font-semibold">
+                            <span className="text-slate-600 dark:text-slate-400">
+                              {tr('{d} of {t} milestones complete', {
+                                d: goal.milestones.filter((m) => m.done).length,
+                                t: goal.milestones.length,
+                              })}
+                            </span>
+                            <span className="font-mono text-sky-700 tabular-nums dark:text-sky-400">
+                              {pct}%
+                            </span>
+                          </div>
+                          <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/[0.07]">
+                            <div
+                              className="h-full rounded-full bg-sky-600 transition-all duration-300 dark:bg-sky-500"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          {goal.milestones.map((ms) => (
+                            <button
+                              key={ms.id}
+                              type="button"
+                              aria-pressed={ms.done}
+                              onClick={() => onToggleGoalMilestone(goal.id, ms.id)}
+                              className="flex w-full items-center gap-3 rounded-xl bg-slate-50/90 px-3.5 py-2.5 text-start text-sm transition-colors hover:bg-slate-100 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
+                            >
+                              <span
+                                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+                                  ms.done
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-white text-transparent shadow-xs dark:bg-white/10'
+                                }`}
+                              >
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                              </span>
+                              <span
+                                className={
+                                  ms.done
+                                    ? 'text-slate-400 line-through dark:text-slate-500'
+                                    : 'text-slate-800 dark:text-slate-200'
+                                }
+                              >
+                                {ms.title}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
+                          <input
+                            type="text"
+                            value={milestoneInputs[goal.id] ?? ''}
+                            onChange={(e) =>
+                              setMilestoneInputs((prev) => ({
+                                ...prev,
+                                [goal.id]: e.target.value,
+                              }))
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleAddMilestoneInline(goal.id);
+                              }
+                            }}
+                            placeholder={tr('Add milestone...')}
+                            aria-label={tr('Add milestone')}
+                            className="min-h-10 min-w-0 flex-1 rounded-xl bg-slate-100 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.05] dark:text-slate-100"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleAddMilestoneInline(goal.id)}
+                            className="btn-quiet min-h-10 px-3.5 text-xs"
+                          >
+                            {tr('Add')}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenGoalInNotes(goal)}
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-50 px-3.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25"
+                          >
+                            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{tr('Open in Notes')}</span>
+                          </button>
+                        </div>
+                        {milestoneErrors[goal.id] && (
+                          <p className="text-xs font-medium text-red-600 dark:text-red-400">
+                            {milestoneErrors[goal.id]}
+                          </p>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
+
+      {/* Ambient Focus Mode Fullscreen Overlay */}
+      <AnimatePresence>
+        {focusAmbientOpen && (
+          <motion.div
+            key="ambient-focus-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: EASE_SETTLE }}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#070d16] p-6 text-white"
+          >
+            <div
+              ref={focusDialogRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-label={tr('Ambient focus mode')}
+              className="flex w-full max-w-lg flex-col items-center gap-8 text-center"
+            >
+              <button
+                type="button"
+                onClick={() => setFocusAmbientOpen(false)}
+                className="inline-flex min-h-10 items-center gap-2 self-end rounded-xl bg-white/10 px-4 text-xs font-semibold text-white/90 hover:bg-white/20"
+              >
+                <Minimize2 className="h-4 w-4" aria-hidden="true" />
+                <span>{tr('Exit ambient mode')}</span>
+              </button>
+
+              <p className="text-lg font-medium text-sky-200/90">{focusIntention}</p>
+
+              <SvgProgressRing
+                progress={focusProgressPct / 100}
+                size={272}
+                strokeWidth={12}
+                trackClassName="stroke-white/15"
+                progressClassName="stroke-sky-400"
+              >
+                <div className="font-mono text-6xl font-bold tracking-tight tabular-nums sm:text-7xl">
+                  {formatCountdown(focusSecondsLeft)}
+                </div>
+              </SvgProgressRing>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFocusRunning((r) => !r)}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-sky-500 px-8 text-base font-semibold text-white transition-colors hover:bg-sky-400"
+                >
+                  {focusRunning ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+                  <span>{focusRunning ? tr('Pause') : tr('Start')}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={tr('Reset timer')}
+                  onClick={() => {
+                    setFocusRunning(false);
+                    setFocusSecondsLeft(focusDurationMins * 60);
+                  }}
+                  className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-white hover:bg-white/20"
+                >
+                  <RotateCcw className="h-5 w-5" />
+                </button>
+              </div>
             </div>
           </motion.div>
         )}
-        </AnimatePresence>
-      </section>
+      </AnimatePresence>
 
-      {/* Recovery Milestones & 7-Day Insight */}
-      <section className="surface p-5 space-y-4" aria-label={tr('Recovery Milestones')}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
-            <Award className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-            <span>{tr('Recovery Milestones')}</span>
-          </div>
-          <span className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-            {tr('{n} of {total} unlocked', {
-              n: unlockedMilestoneSet.size,
-              total: RECOVERY_MILESTONES.length,
-            })}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-          {RECOVERY_MILESTONES.map((day) => {
-            const unlocked = unlockedMilestoneSet.has(day);
-            return (
-              <div
-                key={day}
-                className={`rounded-lg border p-2.5 text-center transition-colors ${
-                  unlocked
-                    ? 'border-sky-300 bg-sky-50/70 text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100'
-                    : 'border-slate-200 bg-slate-50/50 text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400'
-                }`}
-              >
-                <div className="font-mono text-sm font-bold tabular-nums">{day}d</div>
-                <div className="mt-0.5 text-[11px] font-medium">
-                  {unlocked ? tr('Earned') : tr('Target')}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-3">
-            <div className="text-slate-600 dark:text-slate-400">{tr('7-Day Deep Focus')}</div>
-            <div className="mt-0.5 font-mono text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-              <AnimatedCountUp value={weeklyFocusMinutes} formatter={(v) => `${v}m`} /> · {weeklyFocusSessions} {tr('sessions')}
-            </div>
-          </div>
-          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-3">
-            <div className="text-slate-600 dark:text-slate-400">{tr('Urge Defeats Logged')}</div>
-            <div className="mt-0.5 font-mono text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-              {state.urgeVictories}
-            </div>
-          </div>
-          <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 p-3">
-            <div className="text-slate-600 dark:text-slate-400">{tr('Slip Reflections')}</div>
-            <div className="mt-0.5 font-mono text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-              {recentSlipLogs.length}
-            </div>
-          </div>
-        </div>
-
-        {recentSlipLogs.length > 0 && (
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-            <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-              {tr('Recent Slip Reflections')}
-            </h4>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {recentSlipLogs.slice(0, 4).map((slip) => (
-                <div key={slip.id} className="py-2 text-xs flex flex-wrap items-baseline justify-between gap-2">
-                  <div>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">{slip.trigger}</span>
-                    <span className="mx-1.5 text-slate-400" aria-hidden="true">·</span>
-                    <span className="text-slate-600 dark:text-slate-300">{slip.reflection}</span>
-                  </div>
-                  <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                    {slip.date} · {tr('Best kept: {d}d', { d: slip.keptBestStreak })}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
-
+      {/* Slip Reflection Modal */}
       <AnimatePresence>
         {slipModalOpen && (
           <motion.div
+            key="slip-modal-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16, ease: EASE_SETTLE }}
             onClick={() => setSlipModalOpen(false)}
-            role="presentation"
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
           >
             <motion.div
@@ -630,82 +1729,54 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               tabIndex={-1}
               role="dialog"
               aria-modal="true"
-              aria-labelledby="slip-reflect-title"
-              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              aria-labelledby="slip-modal-title"
+              initial={{ opacity: 0, scale: 0.96, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               transition={SPRING_MODAL}
               onClick={(e) => e.stopPropagation()}
-              className="surface w-full max-w-md p-6 space-y-4"
+              className="surface w-full max-w-md space-y-4 p-6"
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 id="slip-reflect-title" className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    {tr('Log Slip & Reset Clean Streak')}
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                    {tr('Your best streak ({best}d) and {urges} urge victories stay preserved. Name the trigger so your shields can stop it next time.', {
-                      best: state.longestCleanStreakDays,
-                      urges: state.urgeVictories,
-                    })}
+                  <h2
+                    id="slip-modal-title"
+                    className="font-display text-lg font-bold text-slate-900 dark:text-white"
+                  >
+                    {tr('Log a slip & reflect')}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {tr('Your best streak is preserved so you can learn and restart immediately.')}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSlipModalOpen(false)}
-                  aria-label={tr('Close dialog')}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                  aria-label={tr('Close')}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
-
-              <div className="space-y-2">
-                <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  {tr('Primary Trigger')}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {['Boredom', 'Late-night fatigue', 'Stress', 'Lonely / idle'].map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setSlipTrigger(tr(preset))}
-                      className="min-h-8 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                      {tr(preset)}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={slipTrigger}
-                  onChange={(e) => setSlipTrigger(e.target.value)}
-                  placeholder={tr('Or type what triggered the slip…')}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div>
-                <label htmlFor="slip-reflection-input" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {tr('Next Environment Fix')}
-                </label>
-                <textarea
-                  id="slip-reflection-input"
-                  rows={3}
-                  maxLength={600}
-                  value={slipReflection}
-                  onChange={(e) => setSlipReflection(e.target.value)}
-                  placeholder={tr('e.g., Charge phone in kitchen after 22:00 and block the browser domain.')}
-                  className="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2">
+              <input
+                type="text"
+                value={slipTrigger}
+                onChange={(e) => setSlipTrigger(e.target.value)}
+                placeholder={tr('What triggered it? (e.g. Late night boredom)')}
+                className="w-full rounded-xl bg-slate-100 px-3.5 py-2.5 text-sm text-slate-900 dark:bg-white/[0.06] dark:text-slate-100"
+              />
+              <textarea
+                rows={3}
+                value={slipReflection}
+                onChange={(e) => setSlipReflection(e.target.value)}
+                placeholder={tr('What safeguard will help next time?')}
+                className="w-full resize-none rounded-xl bg-slate-100 px-3.5 py-2.5 text-sm text-slate-900 dark:bg-white/[0.06] dark:text-slate-100"
+              />
+              <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setSlipModalOpen(false)}
-                  className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300"
+                  className="btn-quiet min-h-10 px-4 text-xs"
                 >
                   {tr('Cancel')}
                 </button>
@@ -713,1189 +1784,25 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                   type="button"
                   onClick={() => {
                     if (onRecordSlipAndReflect) {
-                      onRecordSlipAndReflect(slipTrigger, slipReflection);
+                      onRecordSlipAndReflect(
+                        slipTrigger.trim() || tr('Unplanned trigger'),
+                        slipReflection.trim()
+                      );
                     } else {
                       onResetCleanStreak();
                     }
+                    setSlipTrigger('');
+                    setSlipReflection('');
                     setSlipModalOpen(false);
                   }}
-                  className="min-h-10 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-semibold whitespace-nowrap"
+                  className="btn-primary min-h-10 px-4 text-xs"
                 >
-                  {tr('Save Reflection & Reset Streak')}
+                  {tr('Save reflection & restart')}
                 </button>
               </div>
             </motion.div>
           </motion.div>
         )}
-      </AnimatePresence>
-
-      {/* Focus Mode Timer */}
-      <section
-        aria-label={tr("Focus Mode Timer")}
-        className="surface p-5 space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-700 dark:text-sky-400">
-              <Timer className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{tr("Focus Mode Timer")}</span>
-            </div>
-            <div className="flex flex-wrap items-baseline gap-4">
-              <div
-                data-testid="focus-timer-display"
-                className="text-3xl sm:text-4xl font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums"
-              >
-                {formatCountdown(focusSecondsLeft)}
-              </div>
-              <div className="text-xs text-slate-600 dark:text-slate-400">
-                {tr("Today:")}{' '}
-                <strong className="text-slate-900 dark:text-slate-100 tabular-nums">{todayFocus.sessions}</strong>{' '}
-                {tr('sessions')} ·{' '}
-                <strong dir="ltr" className="text-slate-900 dark:text-slate-100 tabular-nums">{todayFocus.minutes}m</strong>{' '}
-                {tr("deep focus")}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {[15, 25, 45, 60].map((mins) => (
-              <button
-                key={mins}
-                type="button"
-                aria-pressed={focusDurationMins === mins}
-                onClick={() => handleSelectFocusPreset(mins)}
-                className={`min-h-10 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold border transition-colors ${
-                  focusDurationMins === mins
-                    ? 'bg-slate-900 dark:bg-sky-600 border-slate-900 dark:border-sky-500 text-white'
-                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
-                }`}
-              >
-                {tr('{m}m', { m: mins })}
-              </button>
-            ))}
-
-            <button
-              type="button"
-              onClick={() => setFocusFullscreen(true)}
-              aria-label={tr("Open full-screen focus mode")}
-              className="min-h-10 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{tr("Distraction-Free View")}</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-          <motion.div
-            className="h-full w-full origin-left rtl:origin-right rounded-full bg-sky-600 dark:bg-sky-500"
-            initial={false}
-            animate={{ scaleX: Math.max(0, Math.min(1, focusProgressPct / 100)) }}
-            transition={{ duration: 0.28, ease: EASE_SETTLE }}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex-1 min-w-[200px]">
-            <label htmlFor="focus-intention-input" className="sr-only">{"\n              "}{tr("Focus session intention")}{"\n            "}</label>
-            <input
-              id="focus-intention-input"
-              type="text"
-              value={focusIntention}
-              onChange={(e) => {
-                setFocusIntentionDirty(true);
-                setFocusIntention(e.target.value);
-              }}
-              placeholder={tr("What single goal or task are you focusing on?")}
-              className="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setFocusFeedback(null);
-              setFocusRunning((prev) => !prev);
-            }}
-            className="min-h-10 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            {focusRunning ? (
-              <>
-                <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{tr("Pause Focus")}</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{tr("Start Focus")}</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setFocusRunning(false);
-              setFocusSecondsLeft(focusDurationMins * 60);
-              setFocusFeedback(null);
-            }}
-            className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{tr("Reset")}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCompleteFocusEarly}
-            className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap"
-          >{"\n            "}{tr("Complete & Log")}{"\n          "}</button>
-        </div>
-
-        {focusFeedback && (
-          <p role="status" className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-            {focusFeedback}
-          </p>
-        )}
-      </section>
-
-      <AnimatePresence>
-      {focusFullscreen && (
-        <motion.div
-          role="dialog"
-          aria-modal="true"
-          aria-label={tr("Distraction-Free Focus Mode")}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.18, ease: EASE_SETTLE }}
-          className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md text-white flex flex-col items-center justify-center p-6"
-        >
-          <motion.div
-            ref={focusDialogRef}
-            tabIndex={-1}
-            initial={{ opacity: 0, scale: 0.96, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={SPRING_MODAL}
-            className="max-w-lg w-full text-center space-y-6 flex flex-col items-center focus:outline-none"
-          >
-            <div className="text-xs font-semibold text-sky-400">{"\n              "}{tr("Focus Mode ·")}{" "}{focusIntention || tr("Deep Work")}
-            </div>
-            <SvgProgressRing
-              progress={focusProgressPct / 100}
-              size={210}
-              strokeWidth={5}
-              trackClassName="stroke-slate-800"
-              progressClassName="stroke-sky-400"
-            >
-              <div className="text-5xl sm:text-6xl font-mono font-bold tabular-nums tracking-tight">
-                {formatCountdown(focusSecondsLeft)}
-              </div>
-            </SvgProgressRing>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              {tr("Stay present. Complete one focused block at a time.")}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                transition={{ duration: 0.12, ease: EASE_SETTLE }}
-                onClick={() => setFocusRunning((prev) => !prev)}
-                className="min-h-[44px] px-5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold inline-flex items-center gap-2"
-              >
-                {focusRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                <span>{focusRunning ? tr("Pause") : tr("Resume Focus")}</span>
-              </motion.button>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                transition={{ duration: 0.12, ease: EASE_SETTLE }}
-                onClick={() => {
-                  handleCompleteFocusEarly();
-                  setFocusFullscreen(false);
-                }}
-                className="min-h-[44px] px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
-              >{"\n                "}{tr("Complete & Log")}{"\n              "}</motion.button>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.96 }}
-                transition={{ duration: 0.12, ease: EASE_SETTLE }}
-                onClick={() => setFocusFullscreen(false)}
-                className="min-h-[44px] px-4 py-2.5 rounded-lg border border-slate-700 hover:bg-slate-800 text-slate-200 text-sm font-medium inline-flex items-center gap-1.5"
-              >
-                <Minimize2 className="w-4 h-4" aria-hidden="true" />
-                <span>{tr("Exit View")}</span>
-              </motion.button>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-      </AnimatePresence>
-
-      {/* 7-Day Daily Usage Analytics Combo Chart */}
-      <DailyUsageAnalyticsChart
-        summary={usageSummary}
-        isDark={isDark}
-        loading={devicesLoading && !remoteDevice}
-        deviceLabel={remoteDevice?.deviceLabel}
-        onOpenPolicySimulator={onOpenPolicySimulator}
-      />
-
-      {/* 30-Day Progress Charts (Recharts) */}
-      <section
-        aria-label={tr("30-Day Recovery and Habit Progress Charts")}
-        className="grid grid-cols-1 lg:grid-cols-2 gap-5"
-      >
-        <div className="surface p-5 min-w-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{tr("Clean Streak Progress (Last 30 Days)")}</h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                {tr("Consecutive porn-free & social-media-free days logged")}
-              </p>
-            </div>
-            <span className="text-xs font-mono font-semibold text-sky-700 dark:text-sky-400 tabular-nums">
-              {tr("Current:")} {state.cleanStreakDays} {pluralDays(state.cleanStreakDays)}
-            </span>
-          </div>
-          <div dir="ltr" className="w-full h-[220px]" data-testid="clean-streak-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={progress30Days} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="cleanStreakGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={isDark ? '#38bdf8' : '#0284c7'} stopOpacity={0.32} />
-                    <stop offset="95%" stopColor={isDark ? '#38bdf8' : '#0284c7'} stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#e2e8f0'} vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
-                  tickLine={false}
-                  axisLine={{ stroke: isDark ? '#1e293b' : '#e2e8f0' }}
-                  minTickGap={20}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
-                  tickLine={false}
-                  axisLine={false}
-                  unit="d"
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                    borderColor: isDark ? '#334155' : '#cbd5e1',
-                    color: isDark ? '#f8fafc' : '#0f172a',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                  }}
-                  itemStyle={{ color: isDark ? '#38bdf8' : '#0284c7' }}
-                  labelStyle={{ color: isDark ? '#cbd5e1' : '#334155' }}
-                  formatter={(value) => {
-                    const count = Number(value ?? 0);
-                    return [`${count} ${pluralDays(count)}`, tr('Clean Streak')];
-                  }}
-                  labelFormatter={(label) => `${tr('Date:')} ${String(label)}`}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="cleanStreakDay"
-                  stroke={isDark ? '#38bdf8' : '#0284c7'}
-                  strokeWidth={2}
-                  fill="url(#cleanStreakGradient)"
-                  activeDot={{ r: 4, fill: isDark ? '#38bdf8' : '#0284c7' }}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="surface p-5 min-w-0">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{tr("Habit Completion Rate (Last 30 Days)")}</h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                {tr("Daily percentage of habits completed across all routines")}
-              </p>
-            </div>
-            <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
-              {tr("30d Avg:")} <span dir="ltr" className="tabular-nums">{average30DayHabitRate}%</span>
-            </span>
-          </div>
-          <div dir="ltr" className="w-full h-[220px]" data-testid="habit-completion-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={progress30Days} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#e2e8f0'} vertical={false} />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
-                  tickLine={false}
-                  axisLine={{ stroke: isDark ? '#1e293b' : '#e2e8f0' }}
-                  minTickGap={20}
-                />
-                <YAxis
-                  domain={[0, 100]}
-                  tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
-                  tickLine={false}
-                  axisLine={false}
-                  unit="%"
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                    borderColor: isDark ? '#334155' : '#cbd5e1',
-                    color: isDark ? '#f8fafc' : '#0f172a',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                  }}
-                  itemStyle={{ color: isDark ? '#34d399' : '#059669' }}
-                  labelStyle={{ color: isDark ? '#cbd5e1' : '#334155' }}
-                  formatter={(value, _name, item) => {
-                    const p = item?.payload as { completedHabits?: number; totalHabits?: number } | undefined;
-                    const detail = p ? ` (${p.completedHabits ?? 0}/${p.totalHabits ?? 0})` : '';
-                    return [`${String(value ?? 0)}%${detail}`, tr('Habit Rate')];
-                  }}
-                  labelFormatter={(label) => `${tr('Date:')} ${String(label)}`}
-                />
-                <ReferenceLine y={80} stroke={isDark ? '#e2e8f0' : '#0f172a'} strokeDasharray="3 3" strokeOpacity={0.35} />
-                <Bar
-                  dataKey="habitCompletionRate"
-                  fill={isDark ? '#10b981' : '#059669'}
-                  radius={[3, 3, 0, 0]}
-                  maxBarSize={14}
-                  isAnimationActive={false}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      </section>
-
-      {/* 7-Day Focus Minutes & Blocked Attempts Trend */}
-      <section className="surface p-5 min-w-0" aria-label={tr('7-Day Focus & Blocked Attempts Trend')}>
-        <div className="flex flex-wrap items-baseline justify-between gap-3 mb-4">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              {tr('7-Day Focus & Blocked Attempts Trend')}
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              {tr('Completed deep-focus minutes compared against distraction blocks enforced today')}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 text-xs font-mono font-semibold tabular-nums">
-            <span className="text-sky-700 dark:text-sky-400">
-              {tr('7d Focus:')}{' '}
-              <span dir="ltr">
-                <AnimatedCountUp value={weeklyFocusMinutes} formatter={(v) => `${v}m`} /> ({weeklyFocusSessions})
-              </span>
-            </span>
-            <span className="text-rose-700 dark:text-rose-400">
-              {tr('Blocked Today:')}{' '}
-              <span dir="ltr">{blockedAttemptsToday}</span>
-            </span>
-          </div>
-        </div>
-
-        <div dir="ltr" className="w-full h-[220px]" data-testid="focus-blocked-trend-chart">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={weeklyTrend} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#1e293b' : '#e2e8f0'} vertical={false} />
-              <XAxis
-                dataKey="label"
-                tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
-                tickLine={false}
-                axisLine={{ stroke: isDark ? '#1e293b' : '#e2e8f0' }}
-              />
-              <YAxis
-                allowDecimals={false}
-                tick={{ fontSize: 11, fill: isDark ? '#94a3b8' : '#475569' }}
-                tickLine={false}
-                axisLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: isDark ? '#0f172a' : '#ffffff',
-                  borderColor: isDark ? '#334155' : '#cbd5e1',
-                  color: isDark ? '#f8fafc' : '#0f172a',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                }}
-                labelStyle={{ color: isDark ? '#cbd5e1' : '#334155' }}
-                formatter={(value, name) => [
-                  name === 'focusMinutes' ? `${String(value ?? 0)}m` : String(value ?? 0),
-                  name === 'focusMinutes' ? tr('Focus Minutes') : tr('Blocked Attempts'),
-                ]}
-                labelFormatter={(label) => `${tr('Date:')} ${String(label)}`}
-              />
-              <Bar
-                dataKey="focusMinutes"
-                name="focusMinutes"
-                fill={isDark ? '#38bdf8' : '#0284c7'}
-                radius={[3, 3, 0, 0]}
-                maxBarSize={24}
-                isAnimationActive={false}
-              />
-              <Bar
-                dataKey="blockedAttempts"
-                name="blockedAttempts"
-                fill={isDark ? '#fb7185' : '#e11d48'}
-                radius={[3, 3, 0, 0]}
-                maxBarSize={24}
-                isAnimationActive={false}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      </>)}
-
-      {/* 1. HABIT TRACKER */}
-      {subTab === 'habits' && (
-        <section className="surface p-5 space-y-5">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!canRunSubmit('addHabit')) return;
-              const parsed = habitFormSchema.safeParse({
-                title: newHabitTitle,
-                category: newHabitCat,
-              });
-              if (!parsed.success) {
-                setHabitFormError(tr(parsed.error.issues[0]?.message ?? 'Enter a valid habit title.'));
-                return;
-              }
-              setHabitFormError(null);
-              onAddHabit(parsed.data.title, parsed.data.category);
-              setNewHabitTitle('');
-            }}
-            className="space-y-2 pb-4 border-b border-slate-200 dark:border-slate-800"
-          >
-            <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-2.5">
-              <div className="sm:flex-1 min-w-0 sm:min-w-[200px]">
-                <label htmlFor="new-habit-title" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {tr("New Daily Habit")}
-                </label>
-                <input
-                  id="new-habit-title"
-                  type="text"
-                  maxLength={100}
-                  value={newHabitTitle}
-                  onChange={(e) => {
-                    setHabitFormError(null);
-                    setNewHabitTitle(e.target.value);
-                  }}
-                  placeholder={tr("e.g., Cold shower, 10 pages reading, No screens after 22:00")}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
-                />
-              </div>
-              <div className="w-full sm:w-auto">
-                <label htmlFor="new-habit-cat" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {tr("Category")}
-                </label>
-                <select
-                  id="new-habit-cat"
-                  value={newHabitCat}
-                  onChange={(e) => setNewHabitCat(e.target.value as HabitItem['category'])}
-                  className="w-full sm:w-auto h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                >
-                  <option value="Recovery">{tr("Recovery")}</option>
-                  <option value="Discipline">{tr("Discipline")}</option>
-                  <option value="Focus">{tr("Focus")}</option>
-                  <option value="Health">{tr("Health")}</option>
-                </select>
-              </div>
-              <button
-                type="submit"
-                disabled={!newHabitTitle.trim()}
-                className="min-h-10 w-full sm:w-auto px-4 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{tr("Add Habit")}</span>
-              </button>
-            </div>
-            {habitFormError && (
-              <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
-                {habitFormError}
-              </p>
-            )}
-          </form>
-
-          {habitsPagination.totalItems === 0 ? (
-            <div className="py-8 text-center rounded-xl border border-dashed border-slate-200 dark:border-slate-800 space-y-1">
-              <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                {tr("No daily habits yet")}
-              </p>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
-                {tr("Add your first daily routine above to start tracking streaks.")}
-              </p>
-            </div>
-          ) : (
-          <>
-          {/* Mobile Stacked Habit Cards */}
-          <div className="space-y-3 sm:hidden">
-            {habitsPagination.items.map((habit) => {
-              const streak = getHabitStreak(habit);
-              return (
-                <div
-                  key={habit.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3.5 space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-snug">
-                        {tr(habit.title)}
-                      </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
-                        <span>{tr(habit.category)}</span>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
-                          <Flame className="w-3 h-3 text-amber-500" aria-hidden="true" />
-                          {streak} {pluralDays(streak)}
-                        </span>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={tr('Delete habit {title}', { title: habit.title })}
-                      onClick={() => onDeleteHabit(habit.id)}
-                      className="min-h-10 min-w-10 shrink-0 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-7 gap-1">
-                    {recentDates.map((dateStr) => {
-                      const done = habit.completedDates.includes(dateStr);
-                      return (
-                        <div key={dateStr} className="flex flex-col items-center gap-1">
-                          <span className="font-mono text-[9px] tabular-nums text-slate-500 dark:text-slate-400">
-                            {dateStr.slice(5)}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={tr('Mark {title} for {date}', { title: habit.title, date: dateStr })}
-                            aria-pressed={done}
-                            onClick={() => onToggleHabitDate(habit.id, dateStr)}
-                            className={`min-h-10 w-full rounded-lg border inline-flex items-center justify-center transition-colors ${
-                              done
-                                ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-transparent hover:border-sky-500'
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Tablet & Desktop Table */}
-          <div className="hidden sm:block overflow-x-auto">
-            <table className="w-full text-start border-collapse">
-              <caption className="sr-only">{tr("Daily habits and 7-day completion tracker")}</caption>
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                  <th className="py-2 pe-4 text-start min-w-[9rem]">{tr("Habit")}</th>
-                  <th className="py-2 px-2 text-end">{tr("Streak")}</th>
-                  {recentDates.map((d) => (
-                    <th key={d} className="py-2 px-1.5 text-center font-mono tabular-nums">
-                      {d.slice(5)}
-                    </th>
-                  ))}
-                  <th className="py-2 ps-2 text-end">{tr("Remove")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {habitsPagination.items.map((habit) => {
-                  const streak = getHabitStreak(habit);
-                  return (
-                    <tr key={habit.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/50">
-                      <td className="py-3 pe-4 min-w-[9rem]">
-                        <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{tr(habit.title)}</div>
-                        <div className="text-[11px] text-slate-600 dark:text-slate-400">{tr(habit.category)}</div>
-                      </td>
-                      <td className="py-3 px-2 text-end font-mono text-xs font-semibold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1">
-                          <Flame className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
-                          {streak} {pluralDays(streak)}
-                        </span>
-                      </td>
-                      {recentDates.map((dateStr) => {
-                        const done = habit.completedDates.includes(dateStr);
-                        return (
-                          <td key={dateStr} className="py-3 px-1.5 text-center">
-                            <button
-                              type="button"
-                              aria-label={tr('Mark {title} for {date}', { title: habit.title, date: dateStr })}
-                              aria-pressed={done}
-                              onClick={() => onToggleHabitDate(habit.id, dateStr)}
-                              className={`w-10 h-10 rounded-lg border inline-flex items-center justify-center transition-colors ${
-                                done
-                                  ? 'bg-emerald-600 border-emerald-600 text-white'
-                                  : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-transparent hover:border-sky-500'
-                              }`}
-                            >
-                              <Check className="w-4 h-4" />
-                            </button>
-                          </td>
-                        );
-                      })}
-                      <td className="py-3 ps-2 text-end">
-                        <button
-                          type="button"
-                          aria-label={tr('Delete habit {title}', { title: habit.title })}
-                          onClick={() => onDeleteHabit(habit.id)}
-                          className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          </>
-          )}
-          {habitsPagination.totalPages > 1 && (
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
-              <button
-                type="button"
-                disabled={!habitsPagination.hasPrev}
-                onClick={() => setHabitsPage(habitsPagination.page - 1)}
-                className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
-              >
-                {tr("Previous")}
-              </button>
-              <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
-                {tr('Page {p} of {total}', { p: habitsPagination.page, total: habitsPagination.totalPages })}
-              </span>
-              <button
-                type="button"
-                disabled={!habitsPagination.hasNext}
-                onClick={() => setHabitsPage(habitsPagination.page + 1)}
-                className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
-              >
-                {tr("Next")}
-              </button>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* 2. TASK TRACKER */}
-      {subTab === 'tasks' && (
-        <section className="surface p-5 space-y-5">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!canRunSubmit('addTask')) return;
-              const parsed = taskFormSchema.safeParse({
-                title: newTaskTitle,
-                priority: newTaskPriority,
-                dueTime: newTaskTime,
-              });
-              if (!parsed.success) {
-                setTaskFormError(tr(parsed.error.issues[0]?.message ?? 'Enter a valid task.'));
-                return;
-              }
-              setTaskFormError(null);
-              onAddTask(parsed.data.title, parsed.data.priority, 'Focus', parsed.data.dueTime);
-              setNewTaskTitle('');
-            }}
-            className="space-y-2 pb-4 border-b border-slate-200 dark:border-slate-800"
-          >
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="flex-1 min-w-0 sm:min-w-[200px]">
-                <label htmlFor="new-task-title" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {tr("New Action Task")}
-                </label>
-                <input
-                  id="new-task-title"
-                  type="text"
-                  maxLength={140}
-                  value={newTaskTitle}
-                  onChange={(e) => {
-                    setTaskFormError(null);
-                    setNewTaskTitle(e.target.value);
-                  }}
-                  placeholder={tr("e.g., Study Kotlin coroutines for 45 mins")}
-                  className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
-                />
-              </div>
-              <div>
-                <label htmlFor="new-task-priority" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {tr("Priority")}
-                </label>
-                <select
-                  id="new-task-priority"
-                  value={newTaskPriority}
-                  onChange={(e) => setNewTaskPriority(e.target.value as TaskPriority)}
-                  className="h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                >
-                  <option value="High">{tr("High")}</option>
-                  <option value="Medium">{tr("Medium")}</option>
-                  <option value="Low">{tr("Low")}</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="new-task-time" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {tr("Target Time")}
-                </label>
-                <input
-                  id="new-task-time"
-                  type="time"
-                  value={newTaskTime}
-                  onChange={(e) => {
-                    setTaskFormError(null);
-                    setNewTaskTime(e.target.value);
-                  }}
-                  className="h-10 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={!newTaskTitle.trim()}
-                className="h-10 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{tr("Add Task")}</span>
-              </button>
-            </div>
-            {taskFormError && (
-              <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
-                {taskFormError}
-              </p>
-            )}
-          </form>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
-              {(['all', 'active', 'completed'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  aria-pressed={taskFilter === f}
-                  onClick={() => {
-                    setTaskFilter(f);
-                    setTasksPage(1);
-                  }}
-                  className={`min-h-10 px-3 py-2 rounded text-xs font-medium capitalize ${
-                    taskFilter === f
-                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white'
-                      : 'text-slate-600 dark:text-slate-400'
-                  }`}
-                >
-                  {tr(f)}
-                </button>
-              ))}
-            </div>
-            <span className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-              {state.tasks.filter((t) => t.completed).length}/{state.tasks.length} {tr("completed")}
-            </span>
-          </div>
-
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {tasksPagination.totalItems === 0 ? (
-              <p className="text-xs text-slate-600 dark:text-slate-400 py-6 text-center">
-                {tr("No tasks in this filter. Add a focused action above.")}
-              </p>
-            ) : (
-              tasksPagination.items.map((task) => (
-                <div key={task.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <button
-                      type="button"
-                      data-no-keycap="true"
-                      aria-label={tr('Toggle task {title}', { title: task.title })}
-                      aria-pressed={task.completed}
-                      onClick={() => onToggleTask(task.id)}
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-slate-100/80 dark:hover:bg-slate-800/70"
-                    >
-                      <span
-                        className={`flex h-6 w-6 items-center justify-center rounded border transition-colors ${
-                          task.completed
-                            ? 'bg-emerald-600 border-emerald-600 text-white'
-                            : 'bg-white dark:bg-slate-950 border-slate-300 dark:border-slate-700 text-transparent'
-                        }`}
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </span>
-                    </button>
-                    <div className="min-w-0">
-                      <div
-                        className={`text-xs font-semibold ${
-                          task.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'
-                        }`}
-                      >
-                        {tr(task.title)}
-                      </div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                        {tr(task.priority)} {tr('priority')} · {tr(task.category)}
-                        {task.dueTime ? ` · ${task.dueTime}` : ''}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={tr('Delete task {title}', { title: task.title })}
-                    onClick={() => onDeleteTask(task.id)}
-                    className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60 shrink-0"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-          {tasksPagination.totalPages > 1 && (
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
-              <button
-                type="button"
-                disabled={!tasksPagination.hasPrev}
-                onClick={() => setTasksPage(tasksPagination.page - 1)}
-                className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
-              >
-                {tr("Previous")}
-              </button>
-              <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
-                {tr('Page {p} of {total}', { p: tasksPagination.page, total: tasksPagination.totalPages })}
-              </span>
-              <button
-                type="button"
-                disabled={!tasksPagination.hasNext}
-                onClick={() => setTasksPage(tasksPagination.page + 1)}
-                className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
-              >
-                {tr("Next")}
-              </button>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* 3. GOAL SETTER */}
-      {subTab === 'goals' && (
-        <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-6 items-start">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!canRunSubmit('addGoal')) return;
-              const parsed = goalFormSchema.safeParse({
-                title: newGoalTitle,
-                category: newGoalCat,
-                targetDate: newGoalTarget,
-                whyItMatters: newGoalWhy,
-                milestones: newGoalMilestones
-                  .split('\n')
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-              });
-              if (!parsed.success) {
-                setGoalFormError(tr(parsed.error.issues[0]?.message ?? 'Enter a valid goal.'));
-                return;
-              }
-              setGoalFormError(null);
-              onAddGoal(
-                parsed.data.title,
-                parsed.data.category,
-                parsed.data.targetDate || 'Ongoing',
-                parsed.data.whyItMatters,
-                parsed.data.milestones
-              );
-              setNewGoalTitle('');
-              setNewGoalWhy('');
-              setNewGoalMilestones('');
-            }}
-            className="surface p-5 space-y-3 min-w-0"
-          >
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{tr("Create New Goal")}</h3>
-            <div>
-              <label htmlFor="goal-title-input" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{"\n                "}{tr("Goal Title")}{"\n              "}</label>
-              <input
-                id="goal-title-input"
-                type="text"
-                maxLength={140}
-                value={newGoalTitle}
-                onChange={(e) => {
-                  setGoalFormError(null);
-                  setNewGoalTitle(e.target.value);
-                }}
-                placeholder={tr("e.g., 90 Days Clean + Launch Side Project")}
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-2 focus:outline-sky-600"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label htmlFor="goal-cat-select" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{"\n                  "}{tr("Category")}{"\n                "}</label>
-                <select
-                  id="goal-cat-select"
-                  value={newGoalCat}
-                  onChange={(e) => setNewGoalCat(e.target.value as GoalItem['category'])}
-                  className="w-full h-10 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                >
-                  <option value="Recovery">{tr("Recovery")}</option>
-                  <option value="Fitness">{tr("Fitness")}</option>
-                  <option value="Career & Study">{tr("Career & Study")}</option>
-                  <option value="Mindset">{tr("Mindset")}</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="goal-date-input" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{"\n                  "}{tr("Target Date")}{"\n                "}</label>
-                <input
-                  id="goal-date-input"
-                  type="date"
-                  value={newGoalTarget}
-                  onChange={(e) => {
-                    setGoalFormError(null);
-                    setNewGoalTarget(e.target.value);
-                  }}
-                  className="w-full h-10 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-mono text-slate-900 dark:text-slate-100"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="goal-why-input" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{"\n                "}{tr("Why This Matters")}{"\n              "}</label>
-              <input
-                id="goal-why-input"
-                type="text"
-                maxLength={500}
-                value={newGoalWhy}
-                onChange={(e) => setNewGoalWhy(e.target.value)}
-                placeholder={tr("Personal reason that keeps you grounded")}
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="goal-milestones-input" className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{"\n                "}{tr("Milestones (one per line)")}{"\n              "}</label>
-              <textarea
-                id="goal-milestones-input"
-                rows={3}
-                maxLength={3000}
-                value={newGoalMilestones}
-                onChange={(e) => setNewGoalMilestones(e.target.value)}
-                placeholder={tr('Week 1 clean\nFinish module 1\nComplete 30-day review')}
-                className="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-              />
-            </div>
-
-            {goalFormError && (
-              <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
-                {goalFormError}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={!newGoalTitle.trim()}
-              className="w-full h-10 rounded-lg bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
-            >
-              <Target className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{tr("Save Goal")}</span>
-            </button>
-          </form>
-
-          <div className="space-y-4 min-w-0">
-            {goalsPagination.totalItems === 0 ? (
-              <div className="surface p-8 text-center space-y-1.5">
-                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  {tr("No goals added yet")}
-                </p>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
-                  {tr("Define a measurable target and milestones on the left to start tracking progress.")}
-                </p>
-              </div>
-            ) : (
-            goalsPagination.items.map((goal) => {
-              const pct = getGoalProgressPercent(goal);
-              const draftMilestone = milestoneInputs[goal.id] ?? '';
-              return (
-                <div key={goal.id} className="surface p-5 space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                        {tr(goal.category)} {tr("· Target")}{' '}
-                        <span className="font-mono tabular-nums">{goal.targetDate}</span>
-                      </div>
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 mt-0.5">{tr(goal.title)}</h4>
-                      {goal.whyItMatters && (
-                        <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{tr(goal.whyItMatters)}</p>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenGoalInNotes(goal)}
-                        className="min-h-10 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5"
-                      >
-                        <BookOpen className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                        <span>{tr("Open in Notes")}</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={tr('Delete goal {title}', { title: goal.title })}
-                        onClick={() => onDeleteGoal(goal.id)}
-                        className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/60"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Progress Bar */}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-600 dark:text-slate-400">{tr("Milestone progress")}</span>
-                      <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
-                        <span dir="ltr">{pct}%</span>
-                      </span>
-                    </div>
-                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <motion.div
-                        className="h-full w-full origin-left rtl:origin-right rounded-full bg-sky-600 dark:bg-sky-500"
-                        initial={false}
-                        animate={{ scaleX: Math.max(0, Math.min(1, pct / 100)) }}
-                        transition={{ duration: 0.25, ease: EASE_SETTLE }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Milestones */}
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {goal.milestones.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        data-no-keycap="true"
-                        onClick={() => onToggleGoalMilestone(goal.id, m.id)}
-                        className="w-full min-h-10 py-2 flex items-center gap-2.5 text-start hover:bg-slate-50/70 dark:hover:bg-slate-800/60 rounded px-1.5"
-                      >
-                        <CheckCircle2
-                          className={`w-4 h-4 shrink-0 ${
-                            m.done ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-300 dark:text-slate-600'
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span
-                          className={`text-xs ${
-                            m.done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-200'
-                          }`}
-                        >
-                          {tr(m.title)}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (!canRunSubmit(`milestone-${goal.id}`)) return;
-                      const parsed = milestoneFormSchema.safeParse({ title: draftMilestone });
-                      if (!parsed.success) {
-                        setMilestoneErrors((prev) => ({
-                          ...prev,
-                          [goal.id]: tr(parsed.error.issues[0]?.message ?? 'Enter a milestone.'),
-                        }));
-                        return;
-                      }
-                      setMilestoneErrors((prev) => ({ ...prev, [goal.id]: null }));
-                      onAddGoalMilestone(goal.id, parsed.data.title);
-                      setMilestoneInputs((prev) => ({ ...prev, [goal.id]: '' }));
-                    }}
-                    className="space-y-1.5 pt-1"
-                  >
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        maxLength={140}
-                        aria-label={tr('Add milestone to {title}', { title: goal.title })}
-                        value={draftMilestone}
-                        onChange={(e) => {
-                          setMilestoneErrors((prev) => ({ ...prev, [goal.id]: null }));
-                          setMilestoneInputs((prev) => ({ ...prev, [goal.id]: e.target.value }));
-                        }}
-                        placeholder={tr("Add another milestone...")}
-                        className="flex-1 min-w-0 h-10 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!draftMilestone.trim()}
-                        className="h-10 px-3.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-xs font-medium text-slate-700 dark:text-slate-200 shrink-0"
-                      >
-                        {tr("Add")}
-                      </button>
-                    </div>
-                    {milestoneErrors[goal.id] && (
-                      <p role="alert" className="text-[11px] font-medium text-red-600 dark:text-red-400">
-                        {milestoneErrors[goal.id]}
-                      </p>
-                    )}
-                  </form>
-                </div>
-              );
-            }))}
-            {goalsPagination.totalPages > 1 && (
-              <div className="surface p-3 flex items-center justify-between gap-2 text-xs">
-                <button
-                  type="button"
-                  disabled={!goalsPagination.hasPrev}
-                  onClick={() => setGoalsPage(goalsPagination.page - 1)}
-                  className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
-                >
-                  {tr("Previous")}
-                </button>
-                <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
-                  {tr('Page {p} of {total}', { p: goalsPagination.page, total: goalsPagination.totalPages })}
-                </span>
-                <button
-                  type="button"
-                  disabled={!goalsPagination.hasNext}
-                  onClick={() => setGoalsPage(goalsPagination.page + 1)}
-                  className="min-h-10 px-3.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40"
-                >
-                  {tr("Next")}
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 4. NOTION-STYLE NOTES & DIARY */}
-      {subTab === 'notes' && (
-        <RichNotesEditor
-          notes={state.notes}
-          selectedNoteId={selectedNoteId}
-          promptContext={promptContext}
-          onSelectNote={setSelectedNoteId}
-          onCreateNote={(nb, title, html) => {
-            const id = onCreateNote(nb, title, html);
-            setSelectedNoteId(id);
-          }}
-          onUpdateNote={onUpdateNote}
-          onDeleteNote={(id) => {
-            onDeleteNote(id);
-            if (selectedNoteId === id) {
-              setSelectedNoteId(null);
-            }
-          }}
-        />
-      )}
-        </motion.div>
       </AnimatePresence>
     </div>
   );

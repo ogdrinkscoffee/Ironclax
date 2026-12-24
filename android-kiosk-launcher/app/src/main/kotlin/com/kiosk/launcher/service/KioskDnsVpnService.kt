@@ -27,7 +27,7 @@ class KioskDnsVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val prefs = KioskPreferences(this)
-        if (!prefs.vpnDnsEnabled || prefs.isAdminTemporarilyUnlocked() || prefs.kioskEnabled != true) {
+        if (!prefs.vpnDnsEnabled || prefs.isAdminTemporarilyUnlocked() || !prefs.isKioskActiveNow()) {
             stopVpnLoop()
             stopSelf()
             return START_NOT_STICKY

@@ -4,6 +4,7 @@ import android.content.Context
 import com.kiosk.launcher.data.KioskPreferences
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Calendar
 import java.util.UUID
 
 /**
@@ -21,6 +22,8 @@ class SelfImprovementRepository(
     private val prefs = KioskPreferences(context)
 
     fun today(): Long = todayProvider()
+
+    fun todayIso(): String = TaskScheduler.todayIso(today())
 
     // ---------------------------------------------------------- clean day streak
     /** Every clean day ever logged, used by the streak chart. */
@@ -97,33 +100,73 @@ class SelfImprovementRepository(
 
     // ------------------------------------------------------------ focus sessions
     fun recordFocusSession(minutes: Int) {
+        recordFocusSession(minutes, FocusModes.PRESET, "")
+    }
+
+    fun recordFocusSession(
+        minutes: Int,
+        mode: String = FocusModes.PRESET,
+        linkedTaskId: String = ""
+    ) {
         if (minutes <= 0) return
+        val nowMs = System.currentTimeMillis()
+        val hour = Calendar.getInstance().apply { timeInMillis = nowMs }.get(Calendar.HOUR_OF_DAY)
         val array = JSONArray(prefs.raw(KEY_FOCUS_SESSIONS) ?: "[]")
         array.put(
             JSONObject()
                 .put("day", today())
+                .put("hourOfDay", hour)
                 .put("minutes", minutes)
-                .put("at", System.currentTimeMillis())
+                .put("mode", mode)
+                .put("linkedTaskId", linkedTaskId.trim().take(80))
+                .put("at", nowMs)
         )
-        // Keep the most recent 120 sessions.
+        // Keep the most recent 240 sessions.
         val trimmed = JSONArray()
-        val start = (array.length() - 120).coerceAtLeast(0)
+        val start = (array.length() - 240).coerceAtLeast(0)
         for (i in start until array.length()) {
             trimmed.put(array.get(i))
         }
         prefs.putRaw(KEY_FOCUS_SESSIONS, trimmed.toString())
+        if (linkedTaskId.isNotBlank()) {
+            addTaskFocusMinutes(linkedTaskId, minutes)
+        }
+    }
+
+    fun focusSessions(): List<FocusSessionEntry> = objects(KEY_FOCUS_SESSIONS).map { item ->
+        val atMs = item.optLong("at", 0L)
+        val fallbackHour = if (atMs > 0L) {
+            Calendar.getInstance().apply { timeInMillis = atMs }.get(Calendar.HOUR_OF_DAY)
+        } else {
+            12
+        }
+        FocusSessionEntry(
+            day = item.optLong("day", -1L),
+            hourOfDay = item.optInt("hourOfDay", fallbackHour).coerceIn(0, 23),
+            minutes = item.optInt("minutes", 0).coerceAtLeast(0),
+            mode = item.optString("mode", FocusModes.PRESET),
+            linkedTaskId = item.optString("linkedTaskId", ""),
+            atMs = atMs
+        )
     }
 
     fun todayFocusMinutes(): Int {
         val day = today()
-        return objects(KEY_FOCUS_SESSIONS)
-            .filter { it.optLong("day", -1L) == day }
-            .sumOf { it.optInt("minutes", 0) }
+        return focusSessions()
+            .filter { it.day == day }
+            .sumOf { it.minutes }
     }
 
     fun todayFocusSessionsCount(): Int {
         val day = today()
-        return objects(KEY_FOCUS_SESSIONS).count { it.optLong("day", -1L) == day }
+        return focusSessions().count { it.day == day }
+    }
+
+    fun weeklyFocusMinutes(): Int {
+        val end = today()
+        return focusSessions()
+            .filter { it.day in (end - 6)..end }
+            .sumOf { it.minutes }
     }
 
     // ------------------------------------------------------------------- habits
@@ -133,28 +176,48 @@ class SelfImprovementRepository(
             title = item.optString("title"),
             category = item.optString("category", HabitCategories.RECOVERY),
             days = item.optJSONArray("days")?.let { array ->
-                (0 until array.length()).mapNotNull { array.optLong(it, Long.MIN_VALUE).takeIf { d -> d != Long.MIN_VALUE } }
-            } ?: emptyList()
+                (0 until array.length()).mapNotNull {
+                    array.optLong(it, Long.MIN_VALUE).takeIf { d -> d != Long.MIN_VALUE }
+                }
+            } ?: emptyList(),
+            weeklyTarget = item.optInt("weeklyTarget", 7).coerceIn(1, 7),
+            reminderHour = item.optInt("reminderHour", -1).coerceIn(-1, 23),
+            reminderMinute = item.optInt("reminderMinute", 0).coerceIn(0, 59),
+            graceDayEpochDay = item.optLong("graceDayEpochDay", 0L).coerceAtLeast(0L)
         )
     }
 
-    fun addHabit(title: String, category: String = HabitCategories.RECOVERY) {
-        if (title.isBlank()) return
+    fun addHabit(
+        title: String,
+        category: String = HabitCategories.RECOVERY,
+        weeklyTarget: Int = 7,
+        reminderHour: Int = -1,
+        reminderMinute: Int = 0
+    ): String? {
+        if (title.isBlank()) return null
+        val id = UUID.randomUUID().toString()
         mutate(KEY_HABITS) { list ->
             list.add(
                 JSONObject()
-                    .put("id", UUID.randomUUID().toString())
+                    .put("id", id)
                     .put("title", title.trim())
                     .put("category", category)
                     .put("days", JSONArray())
+                    .put("weeklyTarget", weeklyTarget.coerceIn(1, 7))
+                    .put("reminderHour", reminderHour.coerceIn(-1, 23))
+                    .put("reminderMinute", reminderMinute.coerceIn(0, 59))
+                    .put("graceDayEpochDay", 0L)
             )
         }
+        return id
     }
 
     fun toggleHabitDay(habitId: String, day: Long = today()) {
         update(KEY_HABITS, habitId) { item ->
             val days = item.optJSONArray("days")?.let { array ->
-                (0 until array.length()).mapNotNull { array.optLong(it, Long.MIN_VALUE).takeIf { d -> d != Long.MIN_VALUE } }
+                (0 until array.length()).mapNotNull {
+                    array.optLong(it, Long.MIN_VALUE).takeIf { d -> d != Long.MIN_VALUE }
+                }
             }?.toMutableSet() ?: mutableSetOf()
             if (!days.add(day)) days.remove(day)
             val array = JSONArray()
@@ -163,24 +226,36 @@ class SelfImprovementRepository(
         }
     }
 
+    fun useHabitGraceDay(habitId: String, day: Long = today()): Boolean {
+        val target = habits().firstOrNull { it.id == habitId } ?: return false
+        if (!HabitAnalytics.canUseGraceToday(target, day)) return false
+        update(KEY_HABITS, habitId) { item ->
+            item.put("graceDayEpochDay", day)
+        }
+        return true
+    }
+
+    fun updateHabitReminder(habitId: String, hour: Int, minute: Int) {
+        update(KEY_HABITS, habitId) { item ->
+            item.put("reminderHour", hour.coerceIn(-1, 23))
+            item.put("reminderMinute", minute.coerceIn(0, 59))
+        }
+    }
+
     fun removeHabit(id: String) = remove(KEY_HABITS, id)
 
     fun todayHabitProgress(): HabitProgress {
         val habits = habits()
-        return HabitProgress(habits.count { it.days.contains(today()) }, habits.size)
+        val day = today()
+        return HabitProgress(
+            habits.count { it.days.contains(day) || it.graceDayEpochDay == day },
+            habits.size
+        )
     }
 
     /** Consecutive completed days ending today (or yesterday when today is still open). */
-    fun habitStreak(habit: Habit, anchor: Long = today()): Int {
-        val days = habit.days.toSet()
-        var cursor = if (days.contains(anchor)) anchor else anchor - 1
-        var streak = 0
-        while (days.contains(cursor)) {
-            streak += 1
-            cursor -= 1
-        }
-        return streak
-    }
+    fun habitStreak(habit: Habit, anchor: Long = today()): Int =
+        HabitAnalytics.streakWithGrace(habit, anchor)
 
     // -------------------------------------------------------------------- tasks
     fun tasks(): List<Task> = objects(KEY_TASKS).map { item ->
@@ -189,7 +264,11 @@ class SelfImprovementRepository(
             title = item.optString("title"),
             priority = item.optString("priority", TaskPriorities.MEDIUM),
             dueTime = item.optString("dueTime", ""),
-            done = item.optBoolean("done", false)
+            done = item.optBoolean("done", false),
+            dueDate = item.optString("dueDate", ""),
+            category = item.optString("category", TaskCategories.GENERAL),
+            recurrence = item.optString("recurrence", TaskRecurrence.NONE),
+            focusedMinutes = item.optInt("focusedMinutes", 0).coerceAtLeast(0)
         )
     }
 
@@ -202,27 +281,87 @@ class SelfImprovementRepository(
         }
     }
 
+    fun groupedTasks(): GroupedTasks = TaskScheduler.groupTasks(tasks(), todayIso())
+
     fun openTasks(): Int = tasks().count { !it.done }
 
     fun completedTasks(): Int = tasks().count { it.done }
 
-    fun addTask(title: String, priority: String = TaskPriorities.MEDIUM, dueTime: String = "") {
-        if (title.isBlank()) return
+    fun addTask(
+        title: String,
+        priority: String = TaskPriorities.MEDIUM,
+        dueTime: String = "",
+        dueDate: String = "",
+        category: String = TaskCategories.GENERAL,
+        recurrence: String = TaskRecurrence.NONE
+    ): String? {
+        if (title.isBlank()) return null
+        val id = UUID.randomUUID().toString()
         mutate(KEY_TASKS) { list ->
             list.add(
                 0,
                 JSONObject()
-                    .put("id", UUID.randomUUID().toString())
+                    .put("id", id)
                     .put("title", title.trim())
                     .put("priority", priority)
                     .put("dueTime", dueTime.trim())
+                    .put("dueDate", dueDate.trim())
+                    .put("category", category)
+                    .put("recurrence", recurrence)
+                    .put("focusedMinutes", 0)
                     .put("done", false)
             )
         }
+        return id
     }
 
     fun setTaskDone(id: String, done: Boolean) {
-        update(KEY_TASKS, id) { it.put("done", done) }
+        if (!done) {
+            update(KEY_TASKS, id) { it.put("done", false) }
+            return
+        }
+        val existing = tasks().firstOrNull { it.id == id } ?: return
+        update(KEY_TASKS, id) { it.put("done", true) }
+        if (!existing.done && existing.recurrence != TaskRecurrence.NONE) {
+            val nextDate = TaskScheduler.nextDueDateIso(existing.dueDate, existing.recurrence, todayIso())
+            if (nextDate != null) {
+                addTask(
+                    title = existing.title,
+                    priority = existing.priority,
+                    dueTime = existing.dueTime,
+                    dueDate = nextDate,
+                    category = existing.category,
+                    recurrence = existing.recurrence
+                )
+            }
+        }
+    }
+
+    fun restoreTask(task: Task) {
+        mutate(KEY_TASKS) { list ->
+            if (list.none { it.optString("id") == task.id }) {
+                list.add(
+                    0,
+                    JSONObject()
+                        .put("id", task.id)
+                        .put("title", task.title)
+                        .put("priority", task.priority)
+                        .put("dueTime", task.dueTime)
+                        .put("dueDate", task.dueDate)
+                        .put("category", task.category)
+                        .put("recurrence", task.recurrence)
+                        .put("focusedMinutes", task.focusedMinutes)
+                        .put("done", task.done)
+                )
+            }
+        }
+    }
+
+    fun addTaskFocusMinutes(id: String, minutes: Int) {
+        if (minutes <= 0) return
+        update(KEY_TASKS, id) { item ->
+            item.put("focusedMinutes", item.optInt("focusedMinutes", 0) + minutes)
+        }
     }
 
     fun removeTask(id: String) = remove(KEY_TASKS, id)
@@ -313,30 +452,45 @@ class SelfImprovementRepository(
 
     // -------------------------------------------------------------------- notes
     fun notes(): List<Note> = objects(KEY_NOTES).map { item ->
+        val tagsArr = item.optJSONArray("tags")?.let { array ->
+            (0 until array.length()).mapNotNull { array.optString(it, "").takeIf { s -> s.isNotBlank() } }
+        } ?: emptyList()
         Note(
             id = item.optString("id"),
             title = item.optString("title"),
             body = item.optString("body"),
             notebook = item.optString("notebook", Notebooks.DIARY),
             pinned = item.optBoolean("pinned", false),
-            updatedDay = item.optLong("updatedDay", 0L)
+            updatedDay = item.optLong("updatedDay", 0L),
+            tags = NoteHelpers.normalizeTags(tagsArr)
         )
     }.sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedDay })
 
-    fun notes(notebook: String, query: String = ""): List<Note> {
+    fun notes(notebook: String, query: String = "", tagFilter: String = ""): List<Note> {
         val needle = query.trim().lowercase()
+        val tagNeedle = tagFilter.trim().lowercase()
         return notes().filter { note ->
             (notebook.isBlank() || note.notebook == notebook) &&
+                (tagNeedle.isEmpty() || note.tags.any { it.equals(tagNeedle, ignoreCase = true) }) &&
                 (needle.isEmpty() ||
                     note.title.lowercase().contains(needle) ||
-                    note.body.lowercase().contains(needle))
+                    note.body.lowercase().contains(needle) ||
+                    note.tags.any { it.lowercase().contains(needle) })
         }
     }
 
-    fun addNote(title: String, body: String, notebook: String, fallbackTitle: String = "Untitled"): String? {
+    fun addNote(
+        title: String,
+        body: String,
+        notebook: String,
+        fallbackTitle: String = "Untitled",
+        tags: List<String> = emptyList()
+    ): String? {
         if (title.isBlank() && body.isBlank()) return null
         val id = UUID.randomUUID().toString()
         val now = today()
+        val cleanTags = NoteHelpers.normalizeTags(tags)
+        val tagsJson = JSONArray().apply { cleanTags.forEach { put(it) } }
         mutate(KEY_NOTES) { list ->
             list.add(
                 0,
@@ -347,6 +501,7 @@ class SelfImprovementRepository(
                     .put("notebook", notebook)
                     .put("pinned", false)
                     .put("updatedDay", now)
+                    .put("tags", tagsJson)
             )
         }
         return id
@@ -358,7 +513,8 @@ class SelfImprovementRepository(
         body: String,
         notebook: String,
         pinned: Boolean,
-        fallbackTitle: String = "Untitled"
+        fallbackTitle: String = "Untitled",
+        tags: List<String>? = null
     ) {
         update(KEY_NOTES, id) { note ->
             note.put("title", title.ifBlank { fallbackTitle })
@@ -366,6 +522,10 @@ class SelfImprovementRepository(
             note.put("notebook", notebook)
             note.put("pinned", pinned)
             note.put("updatedDay", today())
+            if (tags != null) {
+                val tagsJson = JSONArray().apply { NoteHelpers.normalizeTags(tags).forEach { put(it) } }
+                note.put("tags", tagsJson)
+            }
         }
     }
 
@@ -395,7 +555,7 @@ class SelfImprovementRepository(
                 // Today is not logged yet: keep yesterday's streak visible.
                 running = currentStreak
             }
-            val done = habits.count { it.days.contains(day) }
+            val done = habits.count { it.days.contains(day) || (it.graceDayEpochDay > 0L && it.graceDayEpochDay == day) }
             DayProgress(
                 day = day,
                 cleanStreakDay = running,
@@ -478,6 +638,10 @@ class SelfImprovementRepository(
                     .put("title", h.title.trim().take(120))
                     .put("category", h.category.ifBlank { HabitCategories.RECOVERY })
                     .put("days", daysArr)
+                    .put("weeklyTarget", h.weeklyTarget.coerceIn(1, 7))
+                    .put("reminderHour", h.reminderHour.coerceIn(-1, 23))
+                    .put("reminderMinute", h.reminderMinute.coerceIn(0, 59))
+                    .put("graceDayEpochDay", h.graceDayEpochDay.coerceAtLeast(0L))
             )
         }
         prefs.putRaw(KEY_HABITS, habitsArr.toString())
@@ -490,6 +654,10 @@ class SelfImprovementRepository(
                     .put("title", t.title.trim().take(160))
                     .put("priority", t.priority.ifBlank { TaskPriorities.MEDIUM })
                     .put("dueTime", t.dueTime.trim().take(16))
+                    .put("dueDate", t.dueDate.trim().take(16))
+                    .put("category", t.category.ifBlank { TaskCategories.GENERAL })
+                    .put("recurrence", t.recurrence.ifBlank { TaskRecurrence.NONE })
+                    .put("focusedMinutes", t.focusedMinutes.coerceAtLeast(0))
                     .put("done", t.done)
             )
         }
@@ -520,6 +688,7 @@ class SelfImprovementRepository(
 
         val notesArr = JSONArray()
         notes.take(100).forEach { n ->
+            val tagsArr = JSONArray().apply { NoteHelpers.normalizeTags(n.tags).forEach { put(it) } }
             notesArr.put(
                 JSONObject()
                     .put("id", n.id.ifBlank { UUID.randomUUID().toString() })
@@ -528,6 +697,7 @@ class SelfImprovementRepository(
                     .put("notebook", n.notebook.ifBlank { Notebooks.NOTES })
                     .put("pinned", n.pinned)
                     .put("updatedDay", n.updatedDay.coerceAtLeast(0L))
+                    .put("tags", tagsArr)
             )
         }
         prefs.putRaw(KEY_NOTES, notesArr.toString())

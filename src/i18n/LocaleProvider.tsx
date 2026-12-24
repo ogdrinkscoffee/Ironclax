@@ -15,6 +15,20 @@ import {
   type MessageKey,
 } from './messages';
 import { panelAr } from './panelAr';
+import { panelDe } from './panelDe';
+import { panelEs } from './panelEs';
+import { panelFr } from './panelFr';
+import { panelIt } from './panelIt';
+import { panelRu } from './panelRu';
+
+const PANEL_DICTIONARIES: Partial<Record<Locale, Record<string, string>>> = {
+  ar: panelAr,
+  es: panelEs,
+  de: panelDe,
+  fr: panelFr,
+  it: panelIt,
+  ru: panelRu,
+};
 
 export type Direction = 'ltr' | 'rtl';
 
@@ -72,19 +86,33 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   const tr = useCallback(
     (text: string, vars?: Record<string, string | number>) =>
-      interpolate((locale === 'ar' ? panelAr[text] : undefined) ?? text, vars),
+      interpolate(PANEL_DICTIONARIES[locale]?.[text] ?? text, vars),
     [locale]
   );
 
   const pluralDays = useCallback(
     (count: number) => {
-      if (locale !== 'ar') return count === 1 ? 'day' : 'days';
-      const n = Math.abs(count) % 100;
-      if (count === 1) return 'يوم';
-      if (count === 2) return 'يومين';
-      if (n >= 3 && n <= 10) return 'أيام';
-      if (n >= 11 && n <= 99) return 'يوم';
-      return 'يوم';
+      const abs = Math.abs(count);
+      if (locale === 'ar') {
+        const n = abs % 100;
+        if (count === 1) return 'يوم';
+        if (count === 2) return 'يومين';
+        if (n >= 3 && n <= 10) return 'أيام';
+        if (n >= 11 && n <= 99) return 'يوم';
+        return 'يوم';
+      }
+      if (locale === 'es') return abs === 1 ? 'día' : 'días';
+      if (locale === 'de') return abs === 1 ? 'Tag' : 'Tage';
+      if (locale === 'fr') return abs < 2 ? 'jour' : 'jours';
+      if (locale === 'it') return abs === 1 ? 'giorno' : 'giorni';
+      if (locale === 'ru') {
+        const mod10 = abs % 10;
+        const mod100 = abs % 100;
+        if (mod10 === 1 && mod100 !== 11) return 'день';
+        if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'дня';
+        return 'дней';
+      }
+      return abs === 1 ? 'day' : 'days';
     },
     [locale]
   );

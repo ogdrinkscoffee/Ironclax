@@ -19,6 +19,7 @@ import {
   SlipLogEntry,
   TaskItem,
   createInitialSelfImprovementState,
+  normalizeNoteTags,
 } from './selfImprovementEngine';
 import { sanitizeRichHtml, stripControlChars } from './validation';
 
@@ -47,6 +48,12 @@ export interface CloudSelfImprovementDocument {
 }
 
 export const WEB_CONSOLE_DEVICE_ID = 'web-console';
+
+/**
+ * UTC epoch (2026-12-24T18:00:00Z) matching Android ReleaseFrictionPolicy.RESET_EPOCH_MS.
+ * Pre-reset cloud snapshots automatically reset Release Friction to Cooldown (Timer off).
+ */
+export const RELEASE_FRICTION_RESET_EPOCH_MS = 1_798_135_200_000;
 
 export function normalizeCloudDeviceId(rawId: string | undefined): string {
   const cleaned = (rawId ?? '')
@@ -208,21 +215,32 @@ export function parseCloudDeviceDocument(raw: Record<string, unknown>, docId: st
       raw.tamperEscalationTier === 1 || raw.tamperEscalationTier === 2 ? raw.tamperEscalationTier : 0,
     pinLockedUntilMs: typeof raw.pinLockedUntilMs === 'number' ? Math.max(0, Math.floor(raw.pinLockedUntilMs)) : 0,
     releaseMode:
-      raw.releaseMode === 'ironclad' ||
-      raw.releaseMode === 'partner_cosign' ||
-      raw.releaseMode === 'schedule_wifi'
-        ? raw.releaseMode
-        : 'cooldown',
+      (typeof raw.updatedAtMs === 'number' ? Math.max(0, Math.floor(raw.updatedAtMs)) : 0) <
+      RELEASE_FRICTION_RESET_EPOCH_MS
+        ? 'cooldown'
+        : raw.releaseMode === 'ironclad' ||
+            raw.releaseMode === 'partner_cosign' ||
+            raw.releaseMode === 'schedule_wifi'
+          ? raw.releaseMode
+          : 'cooldown',
     coolOffDelayMinutes:
-      typeof raw.coolOffDelayMinutes === 'number'
-        ? (raw.coolOffDelayMinutes as LocalDeviceSnapshot['coolOffDelayMinutes'])
-        : 1440,
+      (typeof raw.updatedAtMs === 'number' ? Math.max(0, Math.floor(raw.updatedAtMs)) : 0) <
+      RELEASE_FRICTION_RESET_EPOCH_MS
+        ? 0
+        : typeof raw.coolOffDelayMinutes === 'number'
+          ? (raw.coolOffDelayMinutes as LocalDeviceSnapshot['coolOffDelayMinutes'])
+          : 0,
     vpnDnsEnabled: raw.vpnDnsEnabled !== false,
     essentialUtilityExemptions: raw.essentialUtilityExemptions !== false,
     monochromeLauncher: Boolean(raw.monochromeLauncher),
     trustedWifiSsids: safeStringArray(raw.trustedWifiSsids, 20),
     partnerCoSignCodeHash:
-      typeof raw.partnerCoSignCodeHash === 'string' ? raw.partnerCoSignCodeHash.slice(0, 64) : '',
+      (typeof raw.updatedAtMs === 'number' ? Math.max(0, Math.floor(raw.updatedAtMs)) : 0) <
+      RELEASE_FRICTION_RESET_EPOCH_MS
+        ? ''
+        : typeof raw.partnerCoSignCodeHash === 'string'
+          ? raw.partnerCoSignCodeHash.slice(0, 64)
+          : '',
     lastHeartbeatMs: typeof raw.lastHeartbeatMs === 'number' ? Math.max(0, Math.floor(raw.lastHeartbeatMs)) : 0,
     auditEvents: Array.isArray(raw.auditEvents) ? (raw.auditEvents.slice(0, 60) as LocalDeviceSnapshot['auditEvents']) : [],
     dailyUsageHistory: normalizeDailyUsageHistory(
@@ -264,6 +282,7 @@ export function buildCloudSelfImprovementDocument(params: {
       priority: t.priority,
       category: stripControlChars(t.category).slice(0, 40),
       dueTime: t.dueTime.slice(0, 16),
+      ...(t.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDate) ? { dueDate: t.dueDate } : {}),
       completed: Boolean(t.completed),
     })),
     goals: (state.goals ?? []).slice(0, 40).map((g) => ({
@@ -278,16 +297,20 @@ export function buildCloudSelfImprovementDocument(params: {
         done: Boolean(m.done),
       })),
     })),
-    notes: (state.notes ?? []).slice(0, 100).map((n) => ({
-      id: n.id.slice(0, 80),
-      title: stripControlChars(n.title).slice(0, 160),
-      notebook: n.notebook,
-      fontFamily: n.fontFamily,
-      fontSize: n.fontSize,
-      htmlContent: sanitizeRichHtml(n.htmlContent).slice(0, 16000),
-      pinned: Boolean(n.pinned),
-      updatedAt: n.updatedAt.slice(0, 40),
-    })),
+    notes: (state.notes ?? []).slice(0, 100).map((n) => {
+      const normalizedTags = normalizeNoteTags(n.tags);
+      return {
+        id: n.id.slice(0, 80),
+        title: stripControlChars(n.title).slice(0, 160),
+        notebook: n.notebook,
+        fontFamily: n.fontFamily,
+        fontSize: n.fontSize,
+        htmlContent: sanitizeRichHtml(n.htmlContent).slice(0, 16000),
+        pinned: Boolean(n.pinned),
+        ...(normalizedTags.length > 0 ? { tags: normalizedTags } : {}),
+        updatedAt: n.updatedAt.slice(0, 40),
+      };
+    }),
     slipLogs: (state.slipLogs ?? []).slice(0, 100).map((s) => ({
       id: s.id.slice(0, 80),
       date: s.date.slice(0, 32),

@@ -680,7 +680,7 @@ class QuickControlsSheet(
                 else mainHandler.postDelayed({ refreshState() }, 250L)
             }
             ActionKind.BLOCKED_LOCK_TASK ->
-                toast(activity.getString(R.string.qc_err_lock_task_panel))
+                showLockTaskBlockedNotice()
             ActionKind.OPEN_PANEL -> openPanelIntent(panelIntent)
             else -> Unit
         }
@@ -718,7 +718,7 @@ class QuickControlsSheet(
                 else mainHandler.postDelayed({ refreshState() }, 300L)
             }
             ActionKind.BLOCKED_LOCK_TASK ->
-                toast(activity.getString(R.string.qc_err_lock_task_panel))
+                showLockTaskBlockedNotice()
             ActionKind.OPEN_PANEL -> openPanelIntent(panelIntent)
             else -> Unit
         }
@@ -815,7 +815,7 @@ class QuickControlsSheet(
                 }
             }
             ActionKind.BLOCKED_LOCK_TASK ->
-                toast(activity.getString(R.string.qc_err_lock_task_panel))
+                showLockTaskBlockedNotice()
             ActionKind.OPEN_PANEL -> launchPanelGuarded(intent)
             else -> Unit
         }
@@ -1109,7 +1109,7 @@ class QuickControlsSheet(
         )
         when (action) {
             ActionKind.UNAVAILABLE -> toast(activity.getString(R.string.qc_err_no_panel))
-            ActionKind.BLOCKED_LOCK_TASK -> toast(activity.getString(R.string.qc_err_lock_task_panel))
+            ActionKind.BLOCKED_LOCK_TASK -> showLockTaskBlockedNotice()
             ActionKind.OPEN_PANEL -> chosenIntent?.let { openPanelIntent(it) }
             else -> Unit
         }
@@ -1128,7 +1128,20 @@ class QuickControlsSheet(
     }.getOrNull()
 
     private fun isStrictlyInLockTask(): Boolean =
-        policy.isInLockTaskMode() && !prefs.isAdminTemporarilyUnlocked()
+        prefs.isKioskActiveNow() && policy.isInLockTaskMode() && !prefs.isAdminTemporarilyUnlocked()
+
+    private fun showLockTaskBlockedNotice() {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(activity)
+            .setTitle(R.string.qc_blocked_title)
+            .setMessage(R.string.qc_err_lock_task_panel)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.qc_open_admin_action) { _, _ ->
+                runCatching {
+                    activity.startActivity(Intent(activity, AdminSettingsActivity::class.java))
+                }
+            }
+            .show()
+    }
 
     private fun isPackageAllowedInLockTask(pkg: String?): Boolean {
         if (!isStrictlyInLockTask()) return true

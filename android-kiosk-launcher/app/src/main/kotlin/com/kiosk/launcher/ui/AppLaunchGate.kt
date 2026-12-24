@@ -24,6 +24,12 @@ object AppLaunchGate {
         onLaunched: () -> Unit = {}
     ) {
         val prefs = KioskPreferences(activity)
+        // When the master Kiosk Mode switch is off (or outside scheduled kiosk hours),
+        // pause all app launch locks, allowlists, passwords, and mindful pauses.
+        if (!prefs.isKioskActiveNow()) {
+            launch(activity, entry, apps, onLaunched)
+            return
+        }
         if (prefs.isPanicLocked()) {
             prefs.recordBlockedEvent()
             toast(activity, activity.getString(R.string.panic_app_blocked))

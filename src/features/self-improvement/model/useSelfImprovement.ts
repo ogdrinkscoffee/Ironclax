@@ -99,8 +99,8 @@ export function useSelfImprovement() {
   }, []);
 
   const handleAddTask = useCallback(
-    (title: string, priority: TaskPriority, category: string, dueTime: string) => {
-      setSelfImprovement((prev) => addTask(prev, title, priority, category, dueTime));
+    (title: string, priority: TaskPriority, category: string, dueTime: string, dueDate = '') => {
+      setSelfImprovement((prev) => addTask(prev, title, priority, category, dueTime, dueDate));
     },
     []
   );
@@ -139,12 +139,14 @@ export function useSelfImprovement() {
   }, []);
 
   const handleCreateNote = useCallback(
-    (notebook: NoteNotebook, title?: string, htmlContent?: string): string => {
+    (notebook: NoteNotebook, title?: string, htmlContent?: string, tags?: string[]): string => {
       const { nextState, createdNoteId } = createNote(
         selfImprovementRef.current,
         notebook,
         title,
-        htmlContent
+        htmlContent,
+        formatIsoDate(),
+        tags
       );
       setSelfImprovement(nextState);
       return createdNoteId;
@@ -155,7 +157,7 @@ export function useSelfImprovement() {
   const handleUpdateNote = useCallback(
     (
       noteId: string,
-      patch: Partial<Pick<RichNote, 'title' | 'notebook' | 'fontFamily' | 'fontSize' | 'htmlContent' | 'pinned'>>
+      patch: Partial<Pick<RichNote, 'title' | 'notebook' | 'fontFamily' | 'fontSize' | 'htmlContent' | 'pinned' | 'tags'>>
     ) => {
       setSelfImprovement((prev) => updateNote(prev, noteId, patch));
     },

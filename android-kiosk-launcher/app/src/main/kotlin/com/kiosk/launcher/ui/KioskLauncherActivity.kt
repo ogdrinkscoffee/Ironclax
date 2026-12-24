@@ -545,7 +545,7 @@ class KioskLauncherActivity : AppCompatActivity() {
             startActivity(Intent(this, KioskBrowserActivity::class.java))
         }
         themeToggleButton.setOnClickListener { toggleThemeMode() }
-        localeToggleButton.setOnClickListener { toggleLocaleMode() }
+        localeToggleButton.setOnClickListener { openLanguagePicker() }
         quickControlsButton.setOnClickListener { openQuickControls() }
         findViewById<View>(R.id.markCleanDay).setOnClickListener {
             val logged = prefs.markTodayClean()
@@ -923,7 +923,7 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     private fun showDigitalDetoxLockIfActive(): Boolean {
         val now = System.currentTimeMillis()
-        if (!prefs.isDigitalDetoxActive(now)) return false
+        if (!prefs.isKioskActiveNow(now) || !prefs.isDigitalDetoxActive(now)) return false
         val remaining = DigitalDetoxPolicy.formatRemaining(prefs.digitalDetoxRemainingMs(now))
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.detox_admin_locked_title)
@@ -1003,14 +1003,21 @@ class KioskLauncherActivity : AppCompatActivity() {
             themeToggleButton.contentDescription = getString(R.string.theme_switch_to_dark_desc)
         }
 
-        val isArabic = AppearanceController.isEffectiveArabic(this, prefs)
-        if (isArabic) {
-            localeToggleButton.setText(R.string.locale_switch_to_english)
-            localeToggleButton.contentDescription = getString(R.string.locale_switch_to_english_desc)
-        } else {
-            localeToggleButton.setText(R.string.locale_switch_to_arabic)
-            localeToggleButton.contentDescription = getString(R.string.locale_switch_to_arabic_desc)
+        val activeLocale = AppearanceController.effectiveLocale(this, prefs)
+        val shortLabelRes = when (activeLocale) {
+            AppearancePolicy.LOCALE_AR -> R.string.locale_short_ar
+            AppearancePolicy.LOCALE_ES -> R.string.locale_short_es
+            AppearancePolicy.LOCALE_DE -> R.string.locale_short_de
+            AppearancePolicy.LOCALE_FR -> R.string.locale_short_fr
+            AppearancePolicy.LOCALE_IT -> R.string.locale_short_it
+            AppearancePolicy.LOCALE_RU -> R.string.locale_short_ru
+            else -> R.string.locale_short_en
         }
+        localeToggleButton.setText(shortLabelRes)
+        localeToggleButton.contentDescription = getString(
+            R.string.locale_button_desc_fmt,
+            AppearancePolicy.nativeDisplayName(activeLocale)
+        )
     }
 
     private fun toggleThemeMode() {
@@ -1027,17 +1034,10 @@ class KioskLauncherActivity : AppCompatActivity() {
         AppearanceController.applyTheme(next)
     }
 
-    private fun toggleLocaleMode() {
-        val currentLang = AppearanceController.currentLocale(this).language
-        val next = AppearancePolicy.nextToggledLocale(prefs.appLocale, currentLang)
-        prefs.appLocale = next
-        prefs.logPolicy(
-            getString(
-                if (next == AppearancePolicy.LOCALE_AR) R.string.log_locale_arabic else R.string.log_locale_english
-            )
-        )
-        hasAutoLaunchedMode = true
-        AppearanceController.applyLocale(next)
+    private fun openLanguagePicker() {
+        AppearanceController.showLanguagePickerDialog(this, prefs) { _, _ ->
+            hasAutoLaunchedMode = true
+        }
     }
 
     private fun renderPanicBanner() {

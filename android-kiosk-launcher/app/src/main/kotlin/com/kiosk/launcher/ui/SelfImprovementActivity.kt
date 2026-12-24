@@ -1,154 +1,175 @@
 package com.kiosk.launcher.ui
 
+import android.Manifest
 import android.app.DatePickerDialog
-import android.app.Dialog
+import android.app.TimePickerDialog
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Paint
+import android.os.Build
 import android.os.Bundle
+import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
-import android.util.Log
-import android.util.TypedValue
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.ImageButton
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.widget.NestedScrollView
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.progressindicator.LinearProgressIndicator
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.snackbar.Snackbar
 import com.kiosk.launcher.R
 import com.kiosk.launcher.data.KioskPreferences
-import com.kiosk.launcher.selfimprovement.HabitCategories
+import com.kiosk.launcher.selfimprovement.ActiveFocusSession
+import com.kiosk.launcher.selfimprovement.AmbientSounds
+import com.kiosk.launcher.selfimprovement.FocusAnalytics
+import com.kiosk.launcher.selfimprovement.FocusModes
+import com.kiosk.launcher.selfimprovement.FocusPhases
+import com.kiosk.launcher.selfimprovement.FocusReminderScheduler
+import com.kiosk.launcher.selfimprovement.Goal
 import com.kiosk.launcher.selfimprovement.GoalCategories
+import com.kiosk.launcher.selfimprovement.Habit
+import com.kiosk.launcher.selfimprovement.HabitAnalytics
+import com.kiosk.launcher.selfimprovement.HabitCategories
 import com.kiosk.launcher.selfimprovement.Note
+import com.kiosk.launcher.selfimprovement.NoteHelpers
 import com.kiosk.launcher.selfimprovement.Notebooks
 import com.kiosk.launcher.selfimprovement.RecoveryMilestones
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
-import com.kiosk.launcher.selfimprovement.TaskFilters
+import com.kiosk.launcher.selfimprovement.Task
+import com.kiosk.launcher.selfimprovement.TaskCategories
 import com.kiosk.launcher.selfimprovement.TaskPriorities
+import com.kiosk.launcher.selfimprovement.TaskRecurrence
+import com.kiosk.launcher.service.FocusTimerService
 import com.kiosk.launcher.usage.DailyUsagePoint
 import com.kiosk.launcher.usage.DailyUsageTracker
-import java.text.SimpleDateFormat
+import com.kiosk.launcher.widget.StreakWidgetProvider
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
-import kotlin.math.min
 
 /**
- * The Focus & Growth workspace. Mirrors the self-improvement features of the
- * Ironclax OS web app (streak, urge grounding, focus timer, habits with history,
- * prioritised tasks, milestone goals, notebook notes and 30-day analytics)
- * and adapts its column width to phones and tablets.
+ * Upgraded Focus & Growth workspace organized into 5 calm Material 3 tabs:
+ * Today, Habits, Tasks, Goals, and Notes.
  */
 class SelfImprovementActivity : AppCompatActivity() {
 
     private lateinit var prefs: KioskPreferences
     private lateinit var repo: SelfImprovementRepository
+    private lateinit var bottomNav: BottomNavigationView
+    private lateinit var scrollView: NestedScrollView
 
-    private lateinit var overviewSection: View
+    private lateinit var todaySection: View
     private lateinit var habitsSection: View
     private lateinit var tasksSection: View
     private lateinit var goalsSection: View
     private lateinit var notesSection: View
 
-    private lateinit var habitsContainer: LinearLayout
-    private lateinit var tasksContainer: LinearLayout
-    private lateinit var goalsContainer: LinearLayout
-    private lateinit var notesContainer: LinearLayout
-
-    private lateinit var habitsEmpty: TextView
-    private lateinit var tasksEmpty: TextView
-    private lateinit var goalsEmpty: TextView
-    private lateinit var notesEmpty: TextView
-
-    private lateinit var timerText: TextView
-    private lateinit var focusTodayLabel: TextView
-    private lateinit var timerBar: LinearProgressIndicator
-    private lateinit var focusIntentionInput: EditText
-    private lateinit var timerStartButton: MaterialButton
-    private lateinit var thumbLogCleanButton: MaterialButton
-    private lateinit var thumbFocusToggleButton: MaterialButton
-
+    // Today views
+    private lateinit var activeBanner: View
+    private lateinit var activeBannerTitle: TextView
+    private lateinit var activeBannerClock: TextView
+    private lateinit var scoreRing: FocusTimerRingView
+    private lateinit var scoreValue: TextView
+    private lateinit var streakLine: TextView
+    private lateinit var todayHabitsLine: TextView
+    private lateinit var todayFocusLine: TextView
+    private lateinit var todayBestLine: TextView
     private lateinit var urgePanel: View
+    private lateinit var urgeWhyPreview: TextView
     private lateinit var urgeCountdown: TextView
-    private lateinit var whyInput: EditText
-    private lateinit var milestonesRow: LinearLayout
-    private lateinit var insightSummary: TextView
-    private lateinit var slipHistorySection: View
-    private lateinit var slipHistoryContainer: LinearLayout
-
-    private lateinit var taskCountLabel: TextView
-    private lateinit var noteSearch: EditText
-    private lateinit var noteNotebook: Spinner
-
-    private lateinit var cleanChart: GrowthChartView
-    private lateinit var habitChart: GrowthChartView
+    private lateinit var kpiWeeklyFocus: TextView
+    private lateinit var kpiUrges: TextView
+    private lateinit var kpiOpenTasks: TextView
+    private lateinit var peakHoursChart: PeakHoursBarView
+    private lateinit var peakHourBadge: TextView
+    private lateinit var peakHourHint: TextView
+    private lateinit var usagePermissionBanner: View
     private lateinit var usageAnalyticsChart: UsageAnalyticsChartView
+    private lateinit var usageSelectedDayReadout: TextView
     private lateinit var usageKpiTotalScreen: TextView
     private lateinit var usageKpiDailyAvg: TextView
     private lateinit var usageKpiTotalBlocks: TextView
-    private lateinit var usageKpiTodayBlocks: TextView
-    private lateinit var usageSelectedDayReadout: TextView
-    private lateinit var usagePermissionBanner: View
-    private lateinit var usagePermissionGrantButton: MaterialButton
+    private lateinit var cleanChart: GrowthChartView
+    private lateinit var habitChart: GrowthChartView
+    private lateinit var milestonesRow: LinearLayout
+    private lateinit var whyInput: EditText
 
-    private var totalSeconds = 25 * 60
-    private var secondsLeft = 25 * 60
-    private var running = false
+    // Habits
+    private lateinit var habitsSummary: TextView
+    private lateinit var habitsEmpty: View
+    private lateinit var habitsContainer: LinearLayout
 
-    private var urgeSecondsLeft = URGE_SECONDS
-    private var urgeRunning = false
+    // Tasks
+    private lateinit var tasksSummary: TextView
+    private lateinit var tasksEmpty: View
+    private lateinit var tasksTodayHeader: View
+    private lateinit var tasksTodayContainer: LinearLayout
+    private lateinit var tasksUpcomingHeader: View
+    private lateinit var tasksUpcomingContainer: LinearLayout
+    private lateinit var tasksCompletedToggle: MaterialButton
+    private lateinit var tasksCompletedContainer: LinearLayout
+    private var completedExpanded = false
 
-    private var taskFilter = TaskFilters.ALL
-    private var noteNotebookFilter = ""
-    private var noteQuery = ""
-    private var selectedSectionId = R.id.chipOverview
+    // Goals
+    private lateinit var goalsSummary: TextView
+    private lateinit var goalsEmpty: View
+    private lateinit var goalsContainer: LinearLayout
 
-    private var focusDialog: Dialog? = null
+    // Notes
+    private lateinit var notesSummary: TextView
+    private lateinit var notesReminderBtn: MaterialButton
+    private lateinit var notesSearchInput: EditText
+    private lateinit var notesNotebookGroup: ChipGroup
+    private lateinit var notesTagScroll: View
+    private lateinit var notesTagGroup: ChipGroup
+    private lateinit var notesEmpty: View
+    private lateinit var notesContainer: LinearLayout
+    private var selectedNotebookFilter: String = ""
+    private var selectedTagFilter: String = ""
+    private var ignoreTagCallback = false
 
-    private val handler = Handler(Looper.getMainLooper())
-    private val ticker = object : Runnable {
-        override fun run() {
-            if (!running) return
-            secondsLeft -= 1
-            if (secondsLeft <= 0) {
-                secondsLeft = 0
-                running = false
-                val completedMins = (totalSeconds / 60).coerceAtLeast(1)
-                repo.recordFocusSession(completedMins)
-                toast(getString(R.string.focus_complete_toast, completedMins))
-                timerStartButton.hapticConfirm()
-                renderFocusToday()
-                timerStartButton.text = getString(R.string.timer_start)
-            }
-            renderTimer()
-            if (running) handler.postDelayed(this, 1_000L)
+    private var urgeTimer: CountDownTimer? = null
+    private val uiHandler = Handler(Looper.getMainLooper())
+
+    private val notifPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* optional — timer still runs cleanly inside app */ }
+
+    private val focusStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            renderActiveSessionBanner()
         }
     }
 
-    private val urgeTicker = object : Runnable {
+    private val bannerTicker = object : Runnable {
         override fun run() {
-            if (!urgeRunning) return
-            urgeSecondsLeft = (urgeSecondsLeft - 1).coerceAtLeast(0)
-            renderUrgeCountdown()
-            if (urgeSecondsLeft <= 0) {
-                urgeRunning = false
-                return
+            renderActiveSessionBanner()
+            if (ActiveFocusSession.load(prefs)?.running == true) {
+                uiHandler.postDelayed(this, 1000L)
             }
-            handler.postDelayed(this, 1_000L)
         }
     }
 
@@ -160,466 +181,491 @@ class SelfImprovementActivity : AppCompatActivity() {
         repo = SelfImprovementRepository(this)
 
         val toolbar = findViewById<MaterialToolbar>(R.id.toolbar)
-        toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
+        toolbar.setNavigationIcon(R.drawable.ic_chevron_down)
         toolbar.setNavigationOnClickListener { finish() }
-        applyEdgeToEdge(toolbar, findViewById(R.id.siBottomBar))
+
+        bottomNav = findViewById(R.id.focusBottomNav)
+        scrollView = findViewById(R.id.siScroll)
+        applyEdgeToEdge(toolbar, bottomNav)
+        applyResponsiveMaxWidth(findViewById(R.id.siContent), R.dimen.si_max_content_width)
 
         bindViews()
-        applyResponsiveWidth()
-
-        if (savedInstanceState != null) {
-            totalSeconds = savedInstanceState.getInt(STATE_TOTAL, totalSeconds)
-            secondsLeft = savedInstanceState.getInt(STATE_LEFT, secondsLeft)
-            running = savedInstanceState.getBoolean(STATE_RUNNING, false)
-            urgeSecondsLeft = savedInstanceState.getInt(STATE_URGE_LEFT, urgeSecondsLeft)
-            selectedSectionId = savedInstanceState.getInt(STATE_SECTION, R.id.chipOverview)
-            if (savedInstanceState.getBoolean(STATE_URGE_OPEN, false)) {
-                openUrgePanel(reset = false)
-            }
-        }
-        // The intention field restores its own text; only seed the default when empty.
-        if (focusIntentionInput.text.isNullOrBlank()) {
-            focusIntentionInput.setText(getString(R.string.focus_deep_work))
-        }
-        if (running) {
-            handler.postDelayed(ticker, 1_000L)
-            timerStartButton.text = getString(R.string.timer_pause)
-        }
-
-        wireOverview()
+        wireToday()
         wireHabits()
         wireTasks()
         wireGoals()
         wireNotes()
+        wireBottomNav()
 
-        val sectionChips = findViewById<ChipGroup>(R.id.sectionChips)
-        sectionChips.setOnCheckedStateChangeListener { _, checkedIds ->
-            showSection(checkedIds.firstOrNull() ?: R.id.chipOverview)
-        }
-        // The chip row and the visible section must agree after a restore.
-        val restoredSection = selectedSectionId
-            .takeIf { sectionChips.findViewById<View>(it) != null }
-            ?: R.id.chipOverview
-        sectionChips.check(restoredSection)
-        showSection(restoredSection)
-        renderAll()
-        AppearanceController.applyGlobalTheme(this, prefs)
+        val initialTab = intent.getIntExtra(EXTRA_INITIAL_TAB, TAB_TODAY)
+        selectTab(initialTab)
+        refreshAll()
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putInt(STATE_TOTAL, totalSeconds)
-        outState.putInt(STATE_LEFT, secondsLeft)
-        outState.putBoolean(STATE_RUNNING, running)
-        outState.putInt(STATE_URGE_LEFT, urgeSecondsLeft)
-        outState.putInt(STATE_SECTION, selectedSectionId)
-        outState.putBoolean(STATE_URGE_OPEN, urgePanel.visibility == View.VISIBLE)
+    override fun onStart() {
+        super.onStart()
+        ContextCompat.registerReceiver(
+            this,
+            focusStateReceiver,
+            IntentFilter(FocusTimerService.ACTION_FOCUS_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        uiHandler.post(bannerTicker)
     }
 
     override fun onResume() {
         super.onResume()
-        if (running) {
-            handler.removeCallbacks(ticker)
-            handler.postDelayed(ticker, 1_000L)
-        }
-        if (urgeRunning) {
-            handler.removeCallbacks(urgeTicker)
-            handler.postDelayed(urgeTicker, 1_000L)
-        }
-        renderCharts()
-        AppearanceController.applyGlobalTheme(this, prefs)
+        refreshAll()
     }
 
-    override fun onPause() {
-        handler.removeCallbacks(ticker)
-        handler.removeCallbacks(urgeTicker)
-        com.kiosk.launcher.sync.CloudSyncManager.syncIfSignedInBackground(this, "self_improvement_pause")
-        super.onPause()
+    override fun onStop() {
+        runCatching { unregisterReceiver(focusStateReceiver) }
+        uiHandler.removeCallbacks(bannerTicker)
+        super.onStop()
     }
 
     override fun onDestroy() {
-        handler.removeCallbacks(ticker)
-        handler.removeCallbacks(urgeTicker)
-        focusDialog?.dismiss()
-        focusDialog = null
+        urgeTimer?.cancel()
+        urgeTimer = null
         super.onDestroy()
     }
 
-    // --------------------------------------------------------------------- setup
     private fun bindViews() {
-        overviewSection = findViewById(R.id.overviewSection)
+        todaySection = findViewById(R.id.todaySection)
         habitsSection = findViewById(R.id.habitsSection)
         tasksSection = findViewById(R.id.tasksSection)
         goalsSection = findViewById(R.id.goalsSection)
         notesSection = findViewById(R.id.notesSection)
 
-        habitsContainer = findViewById(R.id.habitsContainer)
-        tasksContainer = findViewById(R.id.tasksContainer)
-        goalsContainer = findViewById(R.id.goalsContainer)
-        notesContainer = findViewById(R.id.notesContainer)
-
-        habitsEmpty = findViewById<TextView>(R.id.habitsEmpty)
-        tasksEmpty = findViewById<TextView>(R.id.tasksEmpty)
-        goalsEmpty = findViewById<TextView>(R.id.goalsEmpty)
-        notesEmpty = findViewById<TextView>(R.id.notesEmpty)
-
-        timerText = findViewById(R.id.timerText)
-        focusTodayLabel = findViewById(R.id.focusTodayLabel)
-        timerBar = findViewById(R.id.timerBar)
-        timerStartButton = findViewById(R.id.timerStart)
-        thumbLogCleanButton = findViewById(R.id.siThumbLogClean)
-        thumbFocusToggleButton = findViewById(R.id.siThumbFocusToggle)
-        focusIntentionInput = findViewById(R.id.focusIntentionInput)
-
+        activeBanner = findViewById(R.id.siActiveSessionBanner)
+        activeBannerTitle = findViewById(R.id.siActiveBannerTitle)
+        activeBannerClock = findViewById(R.id.siActiveBannerClock)
+        scoreRing = findViewById(R.id.siScoreRing)
+        scoreValue = findViewById(R.id.siScoreValue)
+        streakLine = findViewById(R.id.siStreakLine)
+        todayHabitsLine = findViewById(R.id.siTodayHabitsLine)
+        todayFocusLine = findViewById(R.id.siTodayFocusLine)
+        todayBestLine = findViewById(R.id.siTodayBestLine)
         urgePanel = findViewById(R.id.siUrgePanel)
+        urgeWhyPreview = findViewById(R.id.siUrgeWhyPreview)
         urgeCountdown = findViewById(R.id.siUrgeCountdown)
-        whyInput = findViewById(R.id.siWhyInput)
-        milestonesRow = findViewById(R.id.siMilestonesRow)
-        insightSummary = findViewById(R.id.siInsightSummary)
-        slipHistorySection = findViewById(R.id.siSlipHistorySection)
-        slipHistoryContainer = findViewById(R.id.siSlipHistoryContainer)
-
-        taskCountLabel = findViewById(R.id.taskCountLabel)
-        noteSearch = findViewById(R.id.noteSearch)
-        noteNotebook = findViewById(R.id.noteNotebook)
-
+        kpiWeeklyFocus = findViewById(R.id.siKpiWeeklyFocus)
+        kpiUrges = findViewById(R.id.siKpiUrges)
+        kpiOpenTasks = findViewById(R.id.siKpiOpenTasks)
+        peakHoursChart = findViewById(R.id.siPeakHoursChart)
+        peakHourBadge = findViewById(R.id.siPeakHourBadge)
+        peakHourHint = findViewById(R.id.siPeakHourHint)
+        usagePermissionBanner = findViewById(R.id.usagePermissionBanner)
+        usageAnalyticsChart = findViewById(R.id.usageAnalyticsChart)
+        usageSelectedDayReadout = findViewById(R.id.usageSelectedDayReadout)
+        usageKpiTotalScreen = findViewById(R.id.usageKpiTotalScreen)
+        usageKpiDailyAvg = findViewById(R.id.usageKpiDailyAvg)
+        usageKpiTotalBlocks = findViewById(R.id.usageKpiTotalBlocks)
         cleanChart = findViewById(R.id.cleanChart)
         habitChart = findViewById(R.id.habitChart)
         habitChart.barMode = true
         habitChart.fixedMax = 100f
+        milestonesRow = findViewById(R.id.siMilestonesRow)
+        whyInput = findViewById(R.id.siWhyInput)
 
-        usageAnalyticsChart = findViewById(R.id.usageAnalyticsChart)
-        usageKpiTotalScreen = findViewById(R.id.usageKpiTotalScreen)
-        usageKpiDailyAvg = findViewById(R.id.usageKpiDailyAvg)
-        usageKpiTotalBlocks = findViewById(R.id.usageKpiTotalBlocks)
-        usageKpiTodayBlocks = findViewById(R.id.usageKpiTodayBlocks)
-        usageSelectedDayReadout = findViewById(R.id.usageSelectedDayReadout)
-        usagePermissionBanner = findViewById(R.id.usagePermissionBanner)
-        usagePermissionGrantButton = findViewById(R.id.usagePermissionGrantButton)
-        findViewById<TextView>(R.id.usageLegendScreen).text =
-            "■ " + getString(R.string.usage_legend_screen)
-        findViewById<TextView>(R.id.usageLegendBlocks).text =
-            "● " + getString(R.string.usage_legend_blocks)
+        habitsSummary = findViewById(R.id.habitsSummarySubtitle)
+        habitsEmpty = findViewById(R.id.habitsEmpty)
+        habitsContainer = findViewById(R.id.habitsContainer)
 
-        usageAnalyticsChart.onDaySelected = { pt ->
-            updateSelectedUsageDayReadout(pt)
-        }
+        tasksSummary = findViewById(R.id.tasksSummarySubtitle)
+        tasksEmpty = findViewById(R.id.tasksEmpty)
+        tasksTodayHeader = findViewById(R.id.tasksTodayHeader)
+        tasksTodayContainer = findViewById(R.id.tasksTodayContainer)
+        tasksUpcomingHeader = findViewById(R.id.tasksUpcomingHeader)
+        tasksUpcomingContainer = findViewById(R.id.tasksUpcomingContainer)
+        tasksCompletedToggle = findViewById(R.id.tasksCompletedToggle)
+        tasksCompletedContainer = findViewById(R.id.tasksCompletedContainer)
 
-        whyInput.setText(repo.whyIStarted)
-        setUpNotebookSpinner()
+        goalsSummary = findViewById(R.id.goalsSummarySubtitle)
+        goalsEmpty = findViewById(R.id.goalsEmpty)
+        goalsContainer = findViewById(R.id.goalsContainer)
+
+        notesSummary = findViewById(R.id.notesSummarySubtitle)
+        notesReminderBtn = findViewById(R.id.notesReminderBtn)
+        notesSearchInput = findViewById(R.id.notesSearchInput)
+        notesNotebookGroup = findViewById(R.id.notesNotebookGroup)
+        notesTagScroll = findViewById(R.id.notesTagScroll)
+        notesTagGroup = findViewById(R.id.notesTagGroup)
+        notesEmpty = findViewById(R.id.notesEmpty)
+        notesContainer = findViewById(R.id.notesContainer)
+
+        scoreRing.setStrokeDp(9)
+        scoreRing.setRingColors(
+            track = colorOf(R.color.surface_alt),
+            active = colorOf(R.color.accent)
+        )
     }
 
-    /**
-     * Keeps the content column readable on tablets: the layout is a single
-     * column on phones and a centered, wider column on 600dp+ screens.
-     */
-    private fun applyResponsiveWidth() {
-        applyResponsiveMaxWidth(findViewById(R.id.siContent), R.dimen.si_max_content_width)
-        applyResponsiveMaxWidth(findViewById(R.id.siBottomInner), R.dimen.si_max_content_width)
-    }
-
-    private fun wireOverview() {
-        val onLogCleanDay: (View) -> Unit = { view ->
-            val logged = repo.markCleanDay()
-            if (logged) {
-                view.hapticConfirm()
-            } else {
-                view.hapticTick()
+    private fun wireBottomNav() {
+        bottomNav.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_today -> { showSection(todaySection); true }
+                R.id.nav_habits -> { showSection(habitsSection); true }
+                R.id.nav_tasks -> { showSection(tasksSection); true }
+                R.id.nav_goals -> { showSection(goalsSection); true }
+                R.id.nav_notes -> { showSection(notesSection); true }
+                else -> false
             }
-            toast(getString(if (logged) R.string.streak_logged_today else R.string.streak_already_logged))
-            renderOverview()
-            renderCharts()
         }
-        findViewById<View>(R.id.siMarkClean).setOnClickListener(onLogCleanDay)
-        thumbLogCleanButton.setOnClickListener(onLogCleanDay)
+    }
 
-        findViewById<View>(R.id.siResetStreak).setOnClickListener { confirmResetStreak() }
+    private fun selectTab(tabIndex: Int) {
+        val id = when (tabIndex) {
+            TAB_HABITS -> R.id.nav_habits
+            TAB_TASKS -> R.id.nav_tasks
+            TAB_GOALS -> R.id.nav_goals
+            TAB_NOTES -> R.id.nav_notes
+            else -> R.id.nav_today
+        }
+        bottomNav.selectedItemId = id
+        showSection(
+            when (tabIndex) {
+                TAB_HABITS -> habitsSection
+                TAB_TASKS -> tasksSection
+                TAB_GOALS -> goalsSection
+                TAB_NOTES -> notesSection
+                else -> todaySection
+            }
+        )
+    }
 
-        findViewById<View>(R.id.siUrgePauseToggle).setOnClickListener { toggleUrgePanel() }
-        findViewById<View>(R.id.siUrgeClose).setOnClickListener { closeUrgePanel() }
-        findViewById<View>(R.id.siLogVictory).setOnClickListener {
+    private fun showSection(target: View) {
+        listOf(todaySection, habitsSection, tasksSection, goalsSection, notesSection).forEach { v ->
+            v.visibility = if (v === target) View.VISIBLE else View.GONE
+        }
+        scrollView.scrollTo(0, 0)
+    }
+
+    // ------------------------------------------------------------------ TODAY
+    private fun wireToday() {
+        findViewById<View>(R.id.siActiveBannerOpenBtn).setOnClickListener {
+            it.hapticLightTap()
+            startActivity(Intent(this, FocusSessionActivity::class.java))
+        }
+        activeBanner.setOnClickListener {
+            startActivity(Intent(this, FocusSessionActivity::class.java))
+        }
+        findViewById<View>(R.id.siStartFocusBtn).setOnClickListener {
+            it.hapticConfirm()
+            val existing = ActiveFocusSession.load(prefs)
+            if (existing != null) {
+                startActivity(Intent(this, FocusSessionActivity::class.java))
+            } else {
+                openFocusLauncherSheet(preselectedTask = null)
+            }
+        }
+        findViewById<View>(R.id.siMarkCleanBtn).setOnClickListener { view ->
+            val logged = repo.markCleanDay()
+            if (logged) view.hapticConfirm() else view.hapticTick()
+            toast(getString(if (logged) R.string.streak_logged_today else R.string.streak_already_logged))
+            StreakWidgetProvider.refreshAll(this)
+            refreshToday()
+        }
+        findViewById<View>(R.id.siSlipReflectBtn).setOnClickListener {
+            it.hapticTick()
+            openSlipReflectionDialog()
+        }
+
+        findViewById<View>(R.id.toolbarSosBtn).setOnClickListener {
+            it.hapticTick()
+            selectTab(TAB_TODAY)
+            openUrgePanel()
+        }
+        findViewById<View>(R.id.siUrgeCloseBtn).setOnClickListener { closeUrgePanel() }
+        findViewById<View>(R.id.siUrgeVictoryBtn).setOnClickListener {
             it.hapticConfirm()
             repo.logUrgeVictory()
             toast(getString(R.string.urge_logged))
             closeUrgePanel()
-            renderOverview()
+            refreshToday()
         }
 
-        findViewById<View>(R.id.siWhySave).setOnClickListener {
+        findViewById<View>(R.id.siWhySaveBtn).setOnClickListener {
             it.hapticConfirm()
             repo.whyIStarted = whyInput.text.toString()
             toast(getString(R.string.reminder_saved))
         }
 
-        findViewById<View>(R.id.preset15m).setOnClickListener { it.hapticTick(); selectFocusPreset(15) }
-        findViewById<View>(R.id.preset25m).setOnClickListener { it.hapticTick(); selectFocusPreset(25) }
-        findViewById<View>(R.id.preset45m).setOnClickListener { it.hapticTick(); selectFocusPreset(45) }
-        findViewById<View>(R.id.preset60m).setOnClickListener { it.hapticTick(); selectFocusPreset(60) }
+        peakHoursChart.onSelectHour = { hour, mins ->
+            peakHourHint.text = getString(R.string.focus_peak_hour_selected_fmt, hour, mins)
+        }
 
-        val onToggleFocus: (View) -> Unit = { view ->
-            if (secondsLeft <= 0) secondsLeft = totalSeconds
-            running = !running
-            view.hapticConfirm()
-            timerStartButton.text =
-                getString(if (running) R.string.timer_pause else R.string.timer_start)
-            if (running) {
-                handler.removeCallbacks(ticker)
-                handler.postDelayed(ticker, 1_000L)
-            }
-            renderTimer()
-        }
-        timerStartButton.setOnClickListener(onToggleFocus)
-        thumbFocusToggleButton.setOnClickListener(onToggleFocus)
-        findViewById<View>(R.id.timerPause).setOnClickListener {
-            running = false
-            timerStartButton.text = getString(R.string.timer_start)
-            renderTimer()
-        }
-        findViewById<View>(R.id.timerReset).setOnClickListener {
-            running = false
-            timerStartButton.text = getString(R.string.timer_start)
-            secondsLeft = totalSeconds
-            renderTimer()
-        }
-        findViewById<View>(R.id.timerComplete).setOnClickListener { completeFocusEarly() }
-        findViewById<View>(R.id.focusFullscreen).setOnClickListener { openFocusDialog() }
-        usagePermissionGrantButton.setOnClickListener {
-            try {
+        usageAnalyticsChart.onDaySelected = { pt -> updateUsageDayReadout(pt) }
+        findViewById<View>(R.id.usagePermissionGrantButton).setOnClickListener {
+            runCatching {
                 startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            } catch (e: Exception) {
-                Log.w("SelfImprovementActivity", "Unable to open Usage Access settings: ${e.message}")
+            }.onFailure {
                 toast(getString(R.string.usage_permission_open_failed))
             }
         }
     }
 
-    private fun wireHabits() {
-        findViewById<View>(R.id.habitAdd).setOnClickListener {
-            val input = findViewById<EditText>(R.id.habitInput)
-            val spinner = findViewById<Spinner>(R.id.habitCategory)
-            val category = HabitCategories.ALL.getOrElse(spinner.selectedItemPosition) {
-                HabitCategories.RECOVERY
+    private fun openUrgePanel() {
+        urgePanel.visibility = View.VISIBLE
+        val why = repo.whyIStarted
+        urgeWhyPreview.text = if (why.isNotBlank()) why else getString(R.string.focus_sos_default_why)
+        urgeTimer?.cancel()
+        urgeCountdown.text = "60"
+        urgeTimer = object : CountDownTimer(60_000L, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                urgeCountdown.text = ((millisUntilFinished + 999L) / 1000L).toInt().toString()
             }
-            if (input.text.isBlank()) {
-                toast(getString(R.string.habit_title_required))
-                return@setOnClickListener
+
+            override fun onFinish() {
+                urgeCountdown.text = "0"
             }
-            repo.addHabit(input.text.toString(), category)
-            input.setText("")
-            renderHabits()
-            renderOverview()
-            renderCharts()
+        }.start()
+        scrollView.smoothScrollTo(0, 0)
+    }
+
+    private fun closeUrgePanel() {
+        urgeTimer?.cancel()
+        urgeTimer = null
+        urgePanel.visibility = View.GONE
+    }
+
+    private fun openSlipReflectionDialog() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(12), dp(20), dp(4))
         }
-    }
-
-    private fun wireTasks() {
-        findViewById<View>(R.id.taskAdd).setOnClickListener {
-            val input = findViewById<EditText>(R.id.taskInput)
-            val prioritySpinner = findViewById<Spinner>(R.id.taskPriority)
-            val timeInput = findViewById<EditText>(R.id.taskTime)
-            if (input.text.isBlank()) {
-                toast(getString(R.string.task_title_required))
-                return@setOnClickListener
-            }
-            val priority = TaskPriorities.ALL.getOrElse(prioritySpinner.selectedItemPosition) {
-                TaskPriorities.MEDIUM
-            }
-            repo.addTask(input.text.toString(), priority, timeInput.text.toString())
-            input.setText("")
-            timeInput.setText("")
-            renderTasks()
-            renderOverview()
+        val triggerInput = EditText(this).apply {
+            hint = getString(R.string.focus_slip_trigger_hint)
+            setSingleLine(true)
         }
-
-        findViewById<ChipGroup>(R.id.taskFilterChips).setOnCheckedStateChangeListener { _, ids ->
-            taskFilter = when (ids.firstOrNull()) {
-                R.id.chipTaskActive -> TaskFilters.ACTIVE
-                R.id.chipTaskCompleted -> TaskFilters.COMPLETED
-                else -> TaskFilters.ALL
-            }
-            renderTasks()
+        val reflectInput = EditText(this).apply {
+            hint = getString(R.string.focus_slip_reflection_hint)
+            minLines = 3
+            gravity = Gravity.TOP or Gravity.START
         }
-    }
-
-    private fun wireGoals() {
-        findViewById<View>(R.id.goalAdd).setOnClickListener { showGoalDialog() }
-    }
-
-    private fun wireNotes() {
-        findViewById<View>(R.id.noteAdd).setOnClickListener { showNoteDialog(null) }
-        noteSearch.addTextChangedListener(object : SimpleTextWatcher() {
-            override fun onTextChanged(text: String) {
-                noteQuery = text
-                renderNotes()
+        box.addView(triggerInput)
+        box.addView(reflectInput)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.focus_slip_dialog_title)
+            .setMessage(R.string.focus_slip_dialog_body)
+            .setView(box)
+            .setNegativeButton(R.string.btn_cancel, null)
+            .setPositiveButton(R.string.focus_slip_confirm) { _, _ ->
+                repo.recordSlipAndReflect(triggerInput.text.toString(), reflectInput.text.toString())
+                toast(getString(R.string.focus_slip_saved))
+                StreakWidgetProvider.refreshAll(this)
+                refreshToday()
             }
-        })
+            .show()
     }
 
-    private fun setUpNotebookSpinner() {
-        val labels = mutableListOf(getString(R.string.filter_all))
-        labels.addAll(Notebooks.ALL)
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        noteNotebook.adapter = adapter
-        noteNotebook.onItemSelectedListener = object : SimpleItemSelectedListener() {
-            override fun onSelected(position: Int) {
-                noteNotebookFilter = Notebooks.ALL.getOrNull(position - 1) ?: ""
-                renderNotes()
-            }
-        }
-    }
+    private fun openFocusLauncherSheet(preselectedTask: Task?) {
+        maybeRequestNotificationPermission()
+        val sheet = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.bottom_sheet_focus_launcher, null)
+        sheet.setContentView(view)
 
-    // -------------------------------------------------------------------- render
-    private fun renderAll() {
-        renderOverview()
-        renderHabits()
-        renderTasks()
-        renderGoals()
-        renderNotes()
-        renderCharts()
-        renderTimer()
-    }
+        val modeGroup = view.findViewById<ChipGroup>(R.id.flModeGroup)
+        val durationScroll = view.findViewById<View>(R.id.flDurationScroll)
+        val durationGroup = view.findViewById<ChipGroup>(R.id.flDurationGroup)
+        val pomodoroGroup = view.findViewById<ChipGroup>(R.id.flPomodoroGroup)
+        val intentionInput = view.findViewById<EditText>(R.id.flIntentionInput)
+        val taskSpinner = view.findViewById<Spinner>(R.id.flTaskSpinner)
+        val ambientGroup = view.findViewById<ChipGroup>(R.id.flAmbientGroup)
+        val lockSwitch = view.findViewById<MaterialSwitch>(R.id.flLockAppsSwitch)
+        val strictSwitch = view.findViewById<MaterialSwitch>(R.id.flStrictSwitch)
 
-    private fun renderOverview() {
-        val progress = repo.todayHabitProgress()
-        val siStreak = findViewById<TextView>(R.id.siStreakValue)
-        val currentStreak = prefs.streak
-        val prevStreak = siStreak.text?.toString()?.toIntOrNull() ?: 0
-        siStreak.animateCountUp(targetValue = currentStreak, fromValue = prevStreak)
-        findViewById<TextView>(R.id.siStreakMeta).text =
-            getString(R.string.streak_meta_si_fmt, prefs.bestStreak, lastCleanDayText())
-        findViewById<TextView>(R.id.siUrgeStat).text =
-            getString(R.string.urge_stat_fmt, repo.urgeVictories)
-
-        findViewById<TextView>(R.id.statHabits).text = "${progress.completed}/${progress.total}"
-        findViewById<TextView>(R.id.statTasks).text = repo.openTasks().toString()
-        findViewById<TextView>(R.id.statGoals).text = "${repo.goalProgress()}%"
-        findViewById<TextView>(R.id.statUrges).text = repo.urgeVictories.toString()
-
-        renderMilestonesAndSlips()
-        renderFocusToday()
-    }
-
-    private fun renderMilestonesAndSlips() {
-        val unlocked = repo.unlockedMilestones().toSet()
-        milestonesRow.removeAllViews()
-        val gapPx = dp(4)
-        RecoveryMilestones.ALL.forEachIndexed { idx, day ->
-            val earned = unlocked.contains(day)
-            val badge = TextView(this).apply {
-                text = getString(
-                    if (earned) R.string.milestone_badge_unlocked_fmt else R.string.milestone_badge_locked_fmt,
-                    day
-                )
-                gravity = Gravity.CENTER
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                typeface = android.graphics.Typeface.MONOSPACE
-                setBackgroundResource(if (earned) R.drawable.bg_day_on else R.drawable.bg_day_off)
-                setTextColor(
-                    ContextCompat.getColor(
-                        this@SelfImprovementActivity,
-                        if (earned) R.color.white else R.color.text_secondary
-                    )
-                )
-            }
-            val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (idx > 0) marginStart = gapPx
-            }
-            milestonesRow.addView(badge, lp)
+        val openTasks = repo.tasks().filter { !it.done }
+        val spinnerItems = listOf(getString(R.string.focus_no_linked_task)) + openTasks.map { it.title }
+        taskSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, spinnerItems)
+        if (preselectedTask != null) {
+            intentionInput.setText(preselectedTask.title)
+            val idx = openTasks.indexOfFirst { it.id == preselectedTask.id }
+            if (idx >= 0) taskSpinner.setSelection(idx + 1)
         }
 
-        val slips = repo.slipLogs()
-        insightSummary.text = getString(
-            R.string.insight_7d_fmt,
-            repo.todayFocusMinutes(),
-            repo.urgeVictories,
-            slips.size
-        )
-
-        slipHistoryContainer.removeAllViews()
-        if (slips.isEmpty()) {
-            slipHistorySection.visibility = View.GONE
-        } else {
-            slipHistorySection.visibility = View.VISIBLE
-            slips.take(4).forEach { slip ->
-                val row = TextView(this).apply {
-                    text = getString(
-                        R.string.slip_history_entry_fmt,
-                        slip.trigger.ifBlank { "Trigger" },
-                        slip.previousStreakDays,
-                        slip.reflection
-                    )
-                    setTextColor(ContextCompat.getColor(this@SelfImprovementActivity, R.color.text_secondary))
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                    setPadding(0, dp(3), 0, dp(3))
+        modeGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            when (checkedIds.firstOrNull()) {
+                R.id.flModePomodoro -> {
+                    durationScroll.visibility = View.GONE
+                    pomodoroGroup.visibility = View.VISIBLE
                 }
-                slipHistoryContainer.addView(row)
+                R.id.flModeFlowtime -> {
+                    durationScroll.visibility = View.GONE
+                    pomodoroGroup.visibility = View.GONE
+                }
+                else -> {
+                    durationScroll.visibility = View.VISIBLE
+                    pomodoroGroup.visibility = View.GONE
+                }
+            }
+        }
+
+        view.findViewById<View>(R.id.flStartBtn).setOnClickListener {
+            val mode = when (modeGroup.checkedChipId) {
+                R.id.flModePomodoro -> FocusModes.POMODORO
+                R.id.flModeFlowtime -> FocusModes.FLOWTIME
+                else -> FocusModes.PRESET
+            }
+            val focusMins: Int
+            val breakMins: Int
+            if (mode == FocusModes.POMODORO) {
+                if (pomodoroGroup.checkedChipId == R.id.flPomo50) {
+                    focusMins = 50; breakMins = 10
+                } else {
+                    focusMins = 25; breakMins = 5
+                }
+            } else {
+                focusMins = when (durationGroup.checkedChipId) {
+                    R.id.flDur15 -> 15
+                    R.id.flDur45 -> 45
+                    R.id.flDur60 -> 60
+                    R.id.flDur90 -> 90
+                    else -> 25
+                }
+                breakMins = 5
+            }
+            val sound = when (ambientGroup.checkedChipId) {
+                R.id.flSoundRain -> AmbientSounds.RAIN
+                R.id.flSoundBrown -> AmbientSounds.BROWN
+                R.id.flSoundWhite -> AmbientSounds.WHITE
+                else -> AmbientSounds.OFF
+            }
+            val selectedTask = openTasks.getOrNull(taskSpinner.selectedItemPosition - 1)
+            val rawIntention = intentionInput.text?.toString()?.trim().orEmpty()
+            val intention = rawIntention.ifBlank { selectedTask?.title.orEmpty() }
+
+            val session = ActiveFocusSession.create(
+                mode = mode,
+                focusMinutes = focusMins,
+                breakMinutes = breakMins,
+                intention = intention,
+                linkedTaskId = selectedTask?.id.orEmpty(),
+                lockApps = lockSwitch.isChecked,
+                strictMode = strictSwitch.isChecked,
+                ambientSound = sound,
+                nowElapsedMs = SystemClock.elapsedRealtime(),
+                nowWallMs = System.currentTimeMillis()
+            )
+            it.hapticConfirm()
+            FocusTimerService.startSession(this, session)
+            sheet.dismiss()
+            startActivity(Intent(this, FocusSessionActivity::class.java))
+        }
+        sheet.show()
+    }
+
+    private fun maybeRequestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }
 
-    private fun renderFocusToday() {
-        val minutes = repo.todayFocusMinutes()
-        val sessions = repo.todayFocusSessionsCount()
-        val prevMinutes = (focusTodayLabel.getTag(R.id.focusTodayLabel) as? Int) ?: 0
-        focusTodayLabel.setTag(R.id.focusTodayLabel, minutes)
-        focusTodayLabel.animateCountUp(
-            targetValue = minutes,
-            fromValue = prevMinutes,
-            formatter = { animatedMins ->
-                getString(R.string.focus_today_fmt, animatedMins, sessions)
-            }
-        )
+    private fun renderActiveSessionBanner() {
+        val session = ActiveFocusSession.load(prefs)
+        if (session == null) {
+            activeBanner.visibility = View.GONE
+            return
+        }
+        activeBanner.visibility = View.VISIBLE
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val nowWall = System.currentTimeMillis()
+        val ms = if (session.isFlowtime) session.elapsedMs(nowElapsed, nowWall)
+        else session.remainingMs(nowElapsed, nowWall)
+        activeBannerClock.text = ActiveFocusSession.formatClock(ms)
+        activeBannerTitle.text = when {
+            !session.running -> getString(R.string.focus_notif_paused)
+            session.phase == FocusPhases.BREAK -> getString(R.string.focus_phase_break)
+            session.intention.isNotBlank() -> session.intention
+            else -> getString(R.string.focus_notif_focusing)
+        }
     }
 
-    private fun renderTimer() {
-        timerText.text = String.format(Locale.US, "%02d:%02d", secondsLeft / 60, secondsLeft % 60)
-        timerBar.progress = if (totalSeconds > 0) {
-            (totalSeconds - secondsLeft) * 100 / totalSeconds
+    private fun refreshToday() {
+        renderActiveSessionBanner()
+        val habitProg = repo.todayHabitProgress()
+        val habitPct = if (habitProg.total == 0) 0 else Math.round(habitProg.completed * 100f / habitProg.total)
+        val focusToday = repo.todayFocusMinutes()
+        val score = FocusAnalytics.focusScore(
+            streakDays = prefs.streak,
+            habitPercentToday = habitPct,
+            focusMinutesToday = focusToday,
+            urgeVictories = repo.urgeVictories
+        )
+
+        scoreRing.setProgress(score / 100f)
+        scoreValue.text = score.toString()
+        streakLine.text = getString(R.string.focus_streak_line_fmt, prefs.streak.coerceAtLeast(0))
+        todayHabitsLine.text = getString(R.string.focus_habits_ratio_fmt, habitProg.completed, habitProg.total)
+        todayFocusLine.text = getString(R.string.focus_minutes_today_fmt, focusToday)
+        todayBestLine.text = getString(R.string.focus_best_streak_fmt, maxOf(prefs.bestStreak, prefs.streak))
+
+        kpiWeeklyFocus.text = getString(R.string.focus_minutes_short_fmt, repo.weeklyFocusMinutes())
+        kpiUrges.text = repo.urgeVictories.toString()
+        kpiOpenTasks.text = repo.openTasks().toString()
+
+        val sessions = repo.focusSessions()
+        val bins = FocusAnalytics.peakHourMinutes(sessions).toList()
+        peakHoursChart.hourlyMinutes = bins
+        val bestHour = FocusAnalytics.bestFocusHour(sessions)
+        peakHourBadge.text = if (bestHour != null) {
+            String.format(Locale.US, "%02d:00", bestHour)
         } else {
-            0
+            getString(R.string.focus_peak_none)
         }
-        val toggleLabel = getString(if (running) R.string.timer_pause else R.string.timer_start)
-        timerStartButton.text = toggleLabel
-        thumbFocusToggleButton.text = toggleLabel
-        focusDialog?.findViewById<TextView>(R.id.focusDialogTimer)?.text = timerText.text
-        focusDialog?.findViewById<TextView>(R.id.focusDialogIntention)?.text = getString(
-            R.string.focus_mode_label_fmt,
-            focusIntentionInput.text.toString().ifBlank { getString(R.string.focus_deep_work) }
-        )
-        focusDialog?.findViewById<MaterialButton>(R.id.focusDialogToggle)?.text = toggleLabel
-    }
 
-    private fun renderCharts() {
         val summary = DailyUsageTracker.buildWeeklySummary(this, prefs)
         usageKpiTotalScreen.text = DailyUsageTracker.formatDurationCompact(summary.totalScreenTimeSeconds)
         usageKpiDailyAvg.text = DailyUsageTracker.formatDurationCompact(summary.averageScreenTimeSeconds)
         usageKpiTotalBlocks.text = summary.totalBlockedEvents.toString()
-        usageKpiTodayBlocks.text = summary.blockedToday.toString()
         usageAnalyticsChart.points = summary.days
-        updateSelectedUsageDayReadout(summary.days.getOrNull(usageAnalyticsChart.selectedIndex) ?: summary.days.lastOrNull())
+        updateUsageDayReadout(summary.days.getOrNull(usageAnalyticsChart.selectedIndex) ?: summary.days.lastOrNull())
         usagePermissionBanner.visibility = if (summary.hasUsagePermission) View.GONE else View.VISIBLE
 
         val days = repo.last30Days()
-        val labels = days.map { dayLabel(it.day) }
+        val labels = days.map { dayShortLabel(it.day) }
         cleanChart.labels = labels
         cleanChart.values = days.map { it.cleanStreakDay.toFloat() }
         habitChart.labels = labels
         habitChart.values = days.map { it.habitPercent.toFloat() }
-
-        findViewById<TextView>(R.id.cleanChartCaption).text =
-            getString(R.string.chart_current_fmt, prefs.streak)
+        findViewById<TextView>(R.id.cleanChartCaption).text = getString(R.string.chart_current_fmt, prefs.streak)
         findViewById<TextView>(R.id.habitChartCaption).text =
-            getString(R.string.chart_avg_fmt, days.sumOf { it.habitPercent } / days.size)
+            getString(R.string.chart_avg_fmt, days.sumOf { it.habitPercent } / days.size.coerceAtLeast(1))
+
+        val unlocked = repo.unlockedMilestones().toSet()
+        milestonesRow.removeAllViews()
+        RecoveryMilestones.ALL.forEach { day ->
+            val earned = unlocked.contains(day)
+            val badge = TextView(this).apply {
+                text = getString(R.string.milestone_badge_fmt, day)
+                textSize = 12.5f
+                setTextColor(colorOf(if (earned) R.color.lock_accent_text else R.color.text_secondary))
+                setBackgroundResource(R.drawable.bg_input_rounded)
+                backgroundTintList = ContextCompat.getColorStateList(
+                    this@SelfImprovementActivity,
+                    if (earned) R.color.accent else R.color.surface_alt
+                )
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = dp(8) }
+                layoutParams = lp
+            }
+            milestonesRow.addView(badge)
+        }
+
+        if (whyInput.text.isNullOrEmpty() && repo.whyIStarted.isNotBlank()) {
+            whyInput.setText(repo.whyIStarted)
+        }
     }
 
-    private fun updateSelectedUsageDayReadout(point: DailyUsagePoint?) {
-        if (point == null) {
-            usageSelectedDayReadout.text = ""
-            return
-        }
-        usageSelectedDayReadout.text = getString(
+    private fun updateUsageDayReadout(point: DailyUsagePoint?) {
+        usageSelectedDayReadout.text = if (point == null) "" else getString(
             R.string.usage_selected_day_fmt,
             point.date,
             DailyUsageTracker.formatDurationCompact(point.screenTimeSeconds),
@@ -627,511 +673,933 @@ class SelfImprovementActivity : AppCompatActivity() {
         )
     }
 
-    private fun renderHabits() {
-        habitsContainer.removeAllViews()
+    // ----------------------------------------------------------------- HABITS
+    private fun wireHabits() {
+        findViewById<View>(R.id.habitOpenSheetBtn).setOnClickListener {
+            it.hapticLightTap()
+            openHabitEditorSheet()
+        }
+    }
+
+    private fun openHabitEditorSheet() {
+        val sheet = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.bottom_sheet_habit_editor, null)
+        sheet.setContentView(view)
+
+        val titleInput = view.findViewById<EditText>(R.id.heTitleInput)
+        val catSpinner = view.findViewById<Spinner>(R.id.heCategorySpinner)
+        val targetSpinner = view.findViewById<Spinner>(R.id.heWeeklyTargetSpinner)
+        val reminderBtn = view.findViewById<MaterialButton>(R.id.heReminderBtn)
+
+        catSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, HabitCategories.ALL)
+        val targets = (7 downTo 1).map { getString(R.string.habit_weekly_target_item_fmt, it) }
+        targetSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, targets)
+
+        var remHour = -1
+        var remMin = 0
+        reminderBtn.setOnClickListener {
+            TimePickerDialog(
+                this,
+                { _, h, m ->
+                    remHour = h; remMin = m
+                    reminderBtn.text = getString(R.string.habit_reminder_set_fmt, h, m)
+                },
+                if (remHour >= 0) remHour else 8,
+                remMin,
+                false
+            ).show()
+        }
+
+        view.findViewById<View>(R.id.heSaveBtn).setOnClickListener {
+            val title = titleInput.text?.toString()?.trim().orEmpty()
+            if (title.isEmpty()) {
+                toast(getString(R.string.habit_title_required))
+                return@setOnClickListener
+            }
+            val cat = HabitCategories.ALL.getOrElse(catSpinner.selectedItemPosition) { HabitCategories.RECOVERY }
+            val weeklyTarget = 7 - targetSpinner.selectedItemPosition
+            val newId = repo.addHabit(title, cat, weeklyTarget, remHour, remMin)
+            if (newId != null && remHour >= 0) {
+                maybeRequestNotificationPermission()
+                repo.habits().firstOrNull { it.id == newId }?.let {
+                    FocusReminderScheduler.scheduleHabitReminder(this, it)
+                }
+            }
+            it.hapticConfirm()
+            sheet.dismiss()
+            refreshHabits()
+            refreshToday()
+        }
+        sheet.show()
+    }
+
+    private fun refreshHabits() {
         val habits = repo.habits()
+        val today = repo.today()
+        val prog = repo.todayHabitProgress()
+        habitsSummary.text = getString(R.string.focus_habits_ratio_fmt, prog.completed, prog.total)
         habitsEmpty.visibility = if (habits.isEmpty()) View.VISIBLE else View.GONE
-        val end = repo.today()
-        val days = (6 downTo 0).map { end - it }
+        habitsContainer.removeAllViews()
 
         habits.forEach { habit ->
-            val row = layoutInflater.inflate(R.layout.item_habit_row, habitsContainer, false)
-            row.findViewById<TextView>(R.id.rowTitle).text = habit.title
-            row.findViewById<TextView>(R.id.rowMeta).text =
-                getString(R.string.habit_meta_fmt, habit.category, repo.habitStreak(habit))
+            habitsContainer.addView(buildHabitCard(habit, today))
+        }
+    }
 
-            val daysRow = row.findViewById<LinearLayout>(R.id.rowDays)
-            days.forEach { day ->
-                val done = habit.days.contains(day)
-                val toggle = TextView(this).apply {
-                    text = dayOfMonth(day).toString()
-                    gravity = Gravity.CENTER
-                    setTextColor(
-                        ContextCompat.getColor(
-                            this@SelfImprovementActivity,
-                            if (done) R.color.white else R.color.text_secondary
-                        )
-                    )
-                    setTextSize(
-                        TypedValue.COMPLEX_UNIT_PX,
-                        resources.getDimension(R.dimen.si_day_cell_text)
-                    )
-                    setBackgroundResource(if (done) R.drawable.bg_day_on else R.drawable.bg_day_off)
-                    contentDescription = getString(
-                        R.string.habit_day_desc_fmt,
-                        habit.title,
-                        dayLabel(day)
-                    )
-                    isClickable = true
-                    setOnClickListener {
+    private fun buildHabitCard(habit: Habit, today: Long): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_tonal_card)
+            setPadding(dp(16), dp(16), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+
+        val doneToday = habit.days.contains(today)
+        val graceToday = habit.graceDayEpochDay == today
+        val streak = repo.habitStreak(habit, today)
+        val weekCount = HabitAnalytics.completedThisWeek(habit, today)
+        val rate30 = HabitAnalytics.completionRate30(habit, today)
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        titleCol.addView(TextView(this).apply {
+            text = habit.title
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(colorOf(R.color.text_primary))
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        })
+        titleCol.addView(TextView(this).apply {
+            text = getString(R.string.habit_card_meta_fmt, habit.category, streak, weekCount, habit.weeklyTarget, rate30)
+            textSize = 12f
+            setTextColor(colorOf(R.color.text_secondary))
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        })
+        header.addView(titleCol)
+
+        val toggleBtn = MaterialButton(this).apply {
+            text = getString(
+                when {
+                    doneToday -> R.string.habit_done_today
+                    graceToday -> R.string.habit_grace_active
+                    else -> R.string.habit_mark_done
+                }
+            )
+            isAllCaps = false
+            minimumHeight = dp(42)
+            cornerRadius = dp(12)
+            setTextColor(colorOf(if (doneToday) R.color.lock_accent_text else R.color.text_primary))
+            backgroundTintList = ContextCompat.getColorStateList(
+                this@SelfImprovementActivity,
+                if (doneToday) R.color.accent else if (graceToday) R.color.warning_soft else R.color.surface_alt
+            )
+            setOnClickListener {
+                it.hapticConfirm()
+                repo.toggleHabitDay(habit.id, today)
+                StreakWidgetProvider.refreshAll(this@SelfImprovementActivity)
+                refreshHabits()
+                refreshToday()
+            }
+        }
+        header.addView(toggleBtn)
+        card.addView(header)
+
+        val heatmap = HabitHeatmapView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+            cells = HabitAnalytics.cells30(habit, today)
+            onToggleDay = { epochDay ->
+                repo.toggleHabitDay(habit.id, epochDay)
+                StreakWidgetProvider.refreshAll(this@SelfImprovementActivity)
+                refreshHabits()
+                refreshToday()
+            }
+        }
+        card.addView(heatmap)
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        if (HabitAnalytics.canUseGraceToday(habit, today)) {
+            actions.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                text = getString(R.string.habit_use_grace)
+                isAllCaps = false
+                setTextColor(colorOf(R.color.warning))
+                setOnClickListener {
+                    if (repo.useHabitGraceDay(habit.id, today)) {
                         it.hapticConfirm()
-                        repo.toggleHabitDay(habit.id, day)
-                        renderHabits()
-                        renderOverview()
-                        renderCharts()
+                        toast(getString(R.string.habit_grace_saved))
+                        refreshHabits()
+                        refreshToday()
                     }
                 }
-                val params = LinearLayout.LayoutParams(
-                    0,
-                    resources.getDimensionPixelSize(R.dimen.si_day_cell_height),
-                    1f
-                ).apply {
-                    marginEnd = resources.getDimensionPixelSize(R.dimen.si_day_cell_gap)
-                }
-                daysRow.addView(toggle, params)
+            })
+        }
+        val remText = if (habit.reminderHour >= 0) {
+            getString(R.string.habit_reminder_set_fmt, habit.reminderHour, habit.reminderMinute)
+        } else {
+            getString(R.string.habit_set_reminder)
+        }
+        actions.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = remText
+            isAllCaps = false
+            setTextColor(colorOf(R.color.text_secondary))
+            setOnClickListener {
+                TimePickerDialog(
+                    this@SelfImprovementActivity,
+                    { _, h, m ->
+                        repo.updateHabitReminder(habit.id, h, m)
+                        maybeRequestNotificationPermission()
+                        repo.habits().firstOrNull { it.id == habit.id }?.let { updated ->
+                            FocusReminderScheduler.scheduleHabitReminder(this@SelfImprovementActivity, updated)
+                        }
+                        refreshHabits()
+                    },
+                    if (habit.reminderHour >= 0) habit.reminderHour else 8,
+                    habit.reminderMinute,
+                    false
+                ).show()
             }
-
-            row.findViewById<View>(R.id.rowDelete).setOnClickListener {
+        })
+        actions.addView(View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        })
+        actions.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.btn_delete)
+            isAllCaps = false
+            setTextColor(colorOf(R.color.danger))
+            setOnClickListener {
+                FocusReminderScheduler.cancelHabitReminder(this@SelfImprovementActivity, habit.id)
                 repo.removeHabit(habit.id)
-                renderHabits()
-                renderOverview()
-                renderCharts()
+                refreshHabits()
+                refreshToday()
             }
-            habitsContainer.addView(row)
+        })
+        card.addView(actions)
+        return card
+    }
+
+    // ------------------------------------------------------------------ TASKS
+    private fun wireTasks() {
+        findViewById<View>(R.id.taskOpenSheetBtn).setOnClickListener {
+            it.hapticLightTap()
+            openTaskEditorSheet()
+        }
+        tasksCompletedToggle.setOnClickListener {
+            it.hapticTick()
+            completedExpanded = !completedExpanded
+            tasksCompletedContainer.visibility = if (completedExpanded) View.VISIBLE else View.GONE
+            updateCompletedToggleLabel(repo.groupedTasks().completed.size)
         }
     }
 
-    private fun renderTasks() {
-        tasksContainer.removeAllViews()
-        val all = repo.tasks()
-        val visible = repo.tasks(taskFilter)
-        tasksEmpty.visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
-        tasksEmpty.text = getString(
-            if (all.isEmpty()) R.string.tasks_empty else R.string.tasks_empty_filter
+    private fun openTaskEditorSheet() {
+        val sheet = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.bottom_sheet_task_editor, null)
+        sheet.setContentView(view)
+
+        val titleInput = view.findViewById<EditText>(R.id.teTitleInput)
+        val prioritySpinner = view.findViewById<Spinner>(R.id.tePrioritySpinner)
+        val categorySpinner = view.findViewById<Spinner>(R.id.teCategorySpinner)
+        val recurrenceSpinner = view.findViewById<Spinner>(R.id.teRecurrenceSpinner)
+        val dateBtn = view.findViewById<MaterialButton>(R.id.teDateBtn)
+        val timeBtn = view.findViewById<MaterialButton>(R.id.teTimeBtn)
+
+        prioritySpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, TaskPriorities.ALL)
+        prioritySpinner.setSelection(1)
+        categorySpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, TaskCategories.ALL)
+        val recLabels = listOf(
+            getString(R.string.task_rec_none),
+            getString(R.string.task_rec_daily),
+            getString(R.string.task_rec_weekdays),
+            getString(R.string.task_rec_weekly)
         )
-        taskCountLabel.text = getString(
-            R.string.task_count_fmt,
-            repo.completedTasks(),
-            all.size
-        )
+        recurrenceSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, recLabels)
 
-        visible.forEach { task ->
-            val row = layoutInflater.inflate(R.layout.item_task_row, tasksContainer, false)
-            val check = row.findViewById<MaterialCheckBox>(R.id.rowCheck)
-            val title = row.findViewById<TextView>(R.id.rowTitle)
-            val meta = row.findViewById<TextView>(R.id.rowMeta)
+        var chosenDate = repo.todayIso()
+        var chosenTime = ""
+        dateBtn.text = chosenDate
 
-            title.text = task.title
-            meta.text = getString(
-                R.string.task_meta_fmt,
-                task.priority,
-                if (task.dueTime.isBlank()) "" else " · ${task.dueTime}"
-            )
-            check.isChecked = task.done
-            strike(title, task.done)
-
-            check.setOnCheckedChangeListener { buttonView, checked ->
-                buttonView.hapticConfirm()
-                repo.setTaskDone(task.id, checked)
-                strike(title, checked)
-                renderOverview()
-                renderTasks()
-            }
-            row.findViewById<View>(R.id.rowDelete).setOnClickListener {
-                repo.removeTask(task.id)
-                renderTasks()
-                renderOverview()
-            }
-            tasksContainer.addView(row)
-        }
-    }
-
-    private fun renderGoals() {
-        goalsContainer.removeAllViews()
-        val goals = repo.goals()
-        goalsEmpty.visibility = if (goals.isEmpty()) View.VISIBLE else View.GONE
-
-        goals.forEach { goal ->
-            val card = layoutInflater.inflate(R.layout.item_goal_card, goalsContainer, false)
-            card.findViewById<TextView>(R.id.goalMeta).text =
-                getString(R.string.goal_meta_fmt, goal.category, goal.targetDate)
-            card.findViewById<TextView>(R.id.goalTitle).text = goal.title
-            val why = card.findViewById<TextView>(R.id.goalWhy)
-            if (goal.why.isBlank()) {
-                why.visibility = View.GONE
-            } else {
-                why.text = goal.why
-            }
-            card.findViewById<TextView>(R.id.goalPercent).text = "${goal.progressPercent}%"
-            card.findViewById<LinearProgressIndicator>(R.id.goalProgress).progress =
-                goal.progressPercent
-
-            val milestones = card.findViewById<LinearLayout>(R.id.goalMilestones)
-            goal.milestones.forEach { milestone ->
-                val row = layoutInflater.inflate(R.layout.item_milestone_row, milestones, false)
-                val check = row.findViewById<MaterialCheckBox>(R.id.msCheck)
-                val title = row.findViewById<TextView>(R.id.msTitle)
-                title.text = milestone.title
-                check.isChecked = milestone.done
-                strike(title, milestone.done)
-                check.setOnCheckedChangeListener { _, _ ->
-                    repo.toggleMilestone(goal.id, milestone.id)
-                    renderGoals()
-                    renderOverview()
-                }
-                milestones.addView(row)
-            }
-
-            val milestoneInput = card.findViewById<EditText>(R.id.goalMilestoneInput)
-            card.findViewById<View>(R.id.goalMilestoneAdd).setOnClickListener {
-                if (milestoneInput.text.isBlank()) return@setOnClickListener
-                repo.addMilestone(goal.id, milestoneInput.text.toString())
-                renderGoals()
-                renderOverview()
-            }
-            card.findViewById<View>(R.id.goalDelete).setOnClickListener {
-                repo.removeGoal(goal.id)
-                renderGoals()
-                renderOverview()
-            }
-            goalsContainer.addView(card)
-        }
-    }
-
-    private fun renderNotes() {
-        notesContainer.removeAllViews()
-        val notes = repo.notes(noteNotebookFilter, noteQuery)
-        notesEmpty.visibility = if (notes.isEmpty()) View.VISIBLE else View.GONE
-
-        notes.forEach { note ->
-            val card = layoutInflater.inflate(R.layout.item_note_card, notesContainer, false)
-            card.findViewById<TextView>(R.id.noteTitle).text = note.title
-            card.findViewById<TextView>(R.id.noteMeta).text =
-                getString(R.string.note_meta_fmt, note.notebook, dayLabel(note.updatedDay))
-            val body = card.findViewById<TextView>(R.id.noteBody)
-            if (note.body.isBlank()) {
-                body.visibility = View.GONE
-            } else {
-                body.text = note.body
-            }
-
-            val pin = card.findViewById<ImageButton>(R.id.notePin)
-            pin.setImageResource(
-                if (note.pinned) android.R.drawable.star_on else android.R.drawable.star_off
-            )
-            pin.imageTintList = ContextCompat.getColorStateList(
+        dateBtn.setOnClickListener {
+            val cal = Calendar.getInstance()
+            DatePickerDialog(
                 this,
-                if (note.pinned) R.color.accent else R.color.text_secondary
-            )
-            pin.setOnClickListener {
-                repo.toggleNotePinned(note.id)
-                renderNotes()
+                { _, y, m, d ->
+                    chosenDate = String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, d)
+                    dateBtn.text = chosenDate
+                },
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH),
+                cal.get(Calendar.DAY_OF_MONTH)
+            ).show()
+        }
+        timeBtn.setOnClickListener {
+            TimePickerDialog(
+                this,
+                { _, h, m ->
+                    chosenTime = String.format(Locale.US, "%02d:%02d", h, m)
+                    timeBtn.text = chosenTime
+                },
+                9,
+                0,
+                false
+            ).show()
+        }
+
+        view.findViewById<View>(R.id.teSaveBtn).setOnClickListener {
+            val title = titleInput.text?.toString()?.trim().orEmpty()
+            if (title.isEmpty()) {
+                toast(getString(R.string.task_title_required))
+                return@setOnClickListener
             }
-
-            card.setOnClickListener { showNoteDialog(note) }
-            card.findViewById<View>(R.id.noteDelete).setOnClickListener {
-                repo.removeNote(note.id)
-                renderNotes()
-            }
-            notesContainer.addView(card)
+            val pri = TaskPriorities.ALL.getOrElse(prioritySpinner.selectedItemPosition) { TaskPriorities.MEDIUM }
+            val cat = TaskCategories.ALL.getOrElse(categorySpinner.selectedItemPosition) { TaskCategories.GENERAL }
+            val rec = TaskRecurrence.ALL.getOrElse(recurrenceSpinner.selectedItemPosition) { TaskRecurrence.NONE }
+            repo.addTask(title, pri, chosenTime, chosenDate, cat, rec)
+            it.hapticConfirm()
+            sheet.dismiss()
+            refreshTasks()
+            refreshToday()
         }
+        sheet.show()
     }
 
-    // ------------------------------------------------------------------ sections
-    private fun showSection(chipId: Int) {
-        selectedSectionId = chipId
-        overviewSection.visibility = if (chipId == R.id.chipOverview) View.VISIBLE else View.GONE
-        habitsSection.visibility = if (chipId == R.id.chipHabits) View.VISIBLE else View.GONE
-        tasksSection.visibility = if (chipId == R.id.chipTasks) View.VISIBLE else View.GONE
-        goalsSection.visibility = if (chipId == R.id.chipGoals) View.VISIBLE else View.GONE
-        notesSection.visibility = if (chipId == R.id.chipNotes) View.VISIBLE else View.GONE
-        val active = when (chipId) {
-            R.id.chipHabits -> habitsSection
-            R.id.chipTasks -> tasksSection
-            R.id.chipGoals -> goalsSection
-            R.id.chipNotes -> notesSection
-            else -> overviewSection
-        } as? android.view.ViewGroup
-        if (active != null) {
-            active.post { animateChildrenEntrance(active, baseDelayMs = 32L) }
-        } else {
-            val target = when (chipId) {
-                R.id.chipHabits -> habitsSection
-                R.id.chipTasks -> tasksSection
-                R.id.chipGoals -> goalsSection
-                R.id.chipNotes -> notesSection
-                else -> overviewSection
-            }
-            target.post { animateEntrance3D(listOf(target), baseDelayMs = 32L) }
-        }
+    private fun refreshTasks() {
+        val grouped = repo.groupedTasks()
+        val totalOpen = grouped.today.size + grouped.upcoming.size
+        tasksSummary.text = getString(R.string.focus_tasks_summary_fmt, totalOpen, grouped.completed.size)
+        tasksEmpty.visibility = if (totalOpen == 0 && grouped.completed.isEmpty()) View.VISIBLE else View.GONE
+
+        tasksTodayHeader.visibility = if (grouped.today.isEmpty()) View.GONE else View.VISIBLE
+        tasksTodayContainer.removeAllViews()
+        grouped.today.forEach { tasksTodayContainer.addView(buildTaskRow(it)) }
+
+        tasksUpcomingHeader.visibility = if (grouped.upcoming.isEmpty()) View.GONE else View.VISIBLE
+        tasksUpcomingContainer.removeAllViews()
+        grouped.upcoming.forEach { tasksUpcomingContainer.addView(buildTaskRow(it)) }
+
+        tasksCompletedToggle.visibility = if (grouped.completed.isEmpty()) View.GONE else View.VISIBLE
+        updateCompletedToggleLabel(grouped.completed.size)
+        tasksCompletedContainer.visibility = if (completedExpanded && grouped.completed.isNotEmpty()) View.VISIBLE else View.GONE
+        tasksCompletedContainer.removeAllViews()
+        grouped.completed.forEach { tasksCompletedContainer.addView(buildTaskRow(it)) }
     }
 
-    // -------------------------------------------------------------- focus helpers
-    private fun selectFocusPreset(minutes: Int) {
-        running = false
-        handler.removeCallbacks(ticker)
-        totalSeconds = minutes * 60
-        secondsLeft = totalSeconds
-        timerStartButton.text = getString(R.string.timer_start)
-        renderTimer()
-    }
-
-    private fun completeFocusEarly() {
-        running = false
-        handler.removeCallbacks(ticker)
-        val elapsedMinutes = ((totalSeconds - secondsLeft) / 60).takeIf { it > 0 }
-            ?: (totalSeconds / 60)
-        repo.recordFocusSession(elapsedMinutes)
-        secondsLeft = totalSeconds
-        timerStartButton.text = getString(R.string.timer_start)
-        renderTimer()
-        renderFocusToday()
-        toast(getString(R.string.focus_logged_fmt, elapsedMinutes))
-    }
-
-    private fun openFocusDialog() {
-        val dialog = Dialog(this, android.R.style.Theme_NoTitleBar_Fullscreen)
-        val focusRoot = layoutInflater.inflate(R.layout.dialog_focus, null)
-        dialog.setContentView(focusRoot)
-        dialog.window?.setLayout(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        )
-        val palette = AppearanceController.palette(this, prefs)
-        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.focusStartArgb))
-        AppearanceController.applyFocusDialogTheme(focusRoot, prefs)
-        dialog.findViewById<MaterialButton>(R.id.focusDialogToggle)?.setOnClickListener {
-            if (secondsLeft <= 0) secondsLeft = totalSeconds
-            running = !running
-            if (running) {
-                handler.removeCallbacks(ticker)
-                handler.postDelayed(ticker, 1_000L)
-            }
-            timerStartButton.text =
-                getString(if (running) R.string.timer_pause else R.string.timer_start)
-            renderTimer()
-        }
-        dialog.findViewById<MaterialButton>(R.id.focusDialogComplete)?.setOnClickListener {
-            completeFocusEarly()
-            dialog.dismiss()
-        }
-        dialog.findViewById<MaterialButton>(R.id.focusDialogExit)?.setOnClickListener {
-            dialog.dismiss()
-        }
-        dialog.setOnDismissListener { focusDialog = null }
-        focusDialog = dialog
-        renderTimer()
-        dialog.show()
-    }
-
-    // ---------------------------------------------------------------- urge reset
-    private fun toggleUrgePanel() {
-        if (urgePanel.visibility == View.VISIBLE) {
-            closeUrgePanel()
-        } else {
-            openUrgePanel(reset = true)
-        }
-    }
-
-    /** Shows the grounding countdown, resuming a restored countdown when reset is false. */
-    private fun openUrgePanel(reset: Boolean) {
-        if (reset) urgeSecondsLeft = URGE_SECONDS
-        urgePanel.visibility = View.VISIBLE
-        renderUrgeCountdown()
-        handler.removeCallbacks(urgeTicker)
-        if (urgeSecondsLeft > 0) {
-            urgeRunning = true
-            handler.postDelayed(urgeTicker, 1_000L)
-        }
-    }
-
-    private fun closeUrgePanel() {
-        urgeRunning = false
-        handler.removeCallbacks(urgeTicker)
-        urgePanel.visibility = View.GONE
-    }
-
-    private fun renderUrgeCountdown() {
-        urgeCountdown.text = String.format(
-            Locale.US,
-            "%02d:%02d",
-            urgeSecondsLeft / 60,
-            urgeSecondsLeft % 60
+    private fun updateCompletedToggleLabel(count: Int) {
+        tasksCompletedToggle.text = getString(
+            if (completedExpanded) R.string.tasks_hide_completed_fmt else R.string.tasks_show_completed_fmt,
+            count
         )
     }
 
-    private fun confirmResetStreak() {
-        val padH = dp(20)
-        val padV = dp(8)
-        val container = LinearLayout(this).apply {
+    private fun buildTaskRow(task: Task): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_tonal_card)
+            setPadding(dp(12), dp(12), dp(10), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+
+        val check = CheckBox(this).apply {
+            isChecked = task.done
+            minimumWidth = dp(44)
+            minimumHeight = dp(44)
+            setOnClickListener {
+                hapticConfirm()
+                val newDone = isChecked
+                repo.setTaskDone(task.id, newDone)
+                refreshTasks()
+                refreshToday()
+                if (newDone) {
+                    Snackbar.make(findViewById(R.id.siRoot), R.string.task_completed_toast, Snackbar.LENGTH_LONG)
+                        .setAction(R.string.btn_undo) {
+                            repo.setTaskDone(task.id, false)
+                            refreshTasks()
+                            refreshToday()
+                        }
+                        .show()
+                }
+            }
+        }
+        row.addView(check)
+
+        val textCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(padH, padV, padH, 0)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(4)
+            }
         }
-        val triggerInput = EditText(this).apply {
-            hint = getString(R.string.slip_trigger_hint)
+        textCol.addView(TextView(this).apply {
+            text = task.title
+            textSize = 15f
+            setTextColor(colorOf(if (task.done) R.color.text_secondary else R.color.text_primary))
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            if (task.done) {
+                paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            }
+        })
+        val metaParts = mutableListOf(task.priority, task.category)
+        if (task.dueDate.isNotBlank()) metaParts.add(task.dueDate)
+        if (task.dueTime.isNotBlank()) metaParts.add(task.dueTime)
+        if (task.recurrence != TaskRecurrence.NONE) metaParts.add(task.recurrence)
+        if (task.focusedMinutes > 0) metaParts.add(getString(R.string.focus_minutes_short_fmt, task.focusedMinutes))
+        textCol.addView(TextView(this).apply {
+            text = metaParts.joinToString("  ")
+            textSize = 11.5f
+            setTextColor(
+                colorOf(
+                    when {
+                        task.done -> R.color.text_secondary
+                        task.priority == TaskPriorities.HIGH -> R.color.danger
+                        else -> R.color.text_secondary
+                    }
+                )
+            )
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        })
+        row.addView(textCol)
+
+        if (!task.done) {
+            row.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                text = getString(R.string.task_focus_btn)
+                isAllCaps = false
+                minimumWidth = dp(48)
+                setTextColor(colorOf(R.color.accent))
+                setOnClickListener {
+                    it.hapticTick()
+                    openFocusLauncherSheet(preselectedTask = task)
+                }
+            })
+        }
+        row.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = "×"
+            textSize = 18f
+            minimumWidth = dp(40)
+            setTextColor(colorOf(R.color.text_secondary))
+            setOnClickListener {
+                repo.removeTask(task.id)
+                refreshTasks()
+                refreshToday()
+                Snackbar.make(findViewById(R.id.siRoot), R.string.task_deleted_toast, Snackbar.LENGTH_LONG)
+                    .setAction(R.string.btn_undo) {
+                        repo.restoreTask(task)
+                        refreshTasks()
+                        refreshToday()
+                    }
+                    .show()
+            }
+        })
+        return row
+    }
+
+    // ------------------------------------------------------------------ GOALS
+    private fun wireGoals() {
+        findViewById<View>(R.id.goalOpenSheetBtn).setOnClickListener {
+            it.hapticLightTap()
+            openGoalEditorSheet()
+        }
+    }
+
+    private fun openGoalEditorSheet() {
+        val sheet = BottomSheetDialog(this)
+        val view = layoutInflater.inflate(R.layout.bottom_sheet_goal_editor, null)
+        sheet.setContentView(view)
+
+        val titleInput = view.findViewById<EditText>(R.id.geTitleInput)
+        val catSpinner = view.findViewById<Spinner>(R.id.geCategorySpinner)
+        val dateBtn = view.findViewById<MaterialButton>(R.id.geTargetDateBtn)
+        val whyInput = view.findViewById<EditText>(R.id.geWhyInput)
+        val msInput = view.findViewById<EditText>(R.id.geMilestonesInput)
+
+        catSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, GoalCategories.ALL)
+        var targetDate = ""
+        dateBtn.setOnClickListener {
+            val cal = Calendar.getInstance()
+            DatePickerDialog(
+                this,
+                { _, y, m, d ->
+                    targetDate = String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, d)
+                    dateBtn.text = targetDate
+                },
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH),
+                cal.get(Calendar.DAY_OF_MONTH)
+            ).show()
+        }
+
+        view.findViewById<View>(R.id.geSaveBtn).setOnClickListener {
+            val title = titleInput.text?.toString()?.trim().orEmpty()
+            if (title.isEmpty()) {
+                toast(getString(R.string.goal_title_required))
+                return@setOnClickListener
+            }
+            val cat = GoalCategories.ALL.getOrElse(catSpinner.selectedItemPosition) { GoalCategories.RECOVERY }
+            val ms = msInput.text?.toString().orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
+            repo.addGoal(title, cat, targetDate, whyInput.text?.toString().orEmpty(), ms)
+            it.hapticConfirm()
+            sheet.dismiss()
+            refreshGoals()
+        }
+        sheet.show()
+    }
+
+    private fun refreshGoals() {
+        val goals = repo.goals()
+        goalsSummary.text = getString(R.string.goals_summary_fmt, goals.size, repo.goalProgress())
+        goalsEmpty.visibility = if (goals.isEmpty()) View.VISIBLE else View.GONE
+        goalsContainer.removeAllViews()
+        goals.forEach { goalsContainer.addView(buildGoalCard(it)) }
+    }
+
+    private fun buildGoalCard(goal: Goal): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_tonal_card)
+            setPadding(dp(18), dp(18), dp(18), dp(16))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val ringHolder = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(64), dp(64))
+        }
+        ringHolder.addView(FocusTimerRingView(this).apply {
+            setStrokeDp(6)
+            setRingColors(colorOf(R.color.surface_alt), colorOf(R.color.accent))
+            setProgress(goal.progressPercent / 100f)
+        })
+        ringHolder.addView(TextView(this).apply {
+            text = "${goal.progressPercent}%"
+            textSize = 13f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(colorOf(R.color.text_primary))
+            gravity = Gravity.CENTER
+            textDirection = View.TEXT_DIRECTION_LTR
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        })
+        top.addView(ringHolder)
+
+        val metaCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(14)
+            }
+        }
+        metaCol.addView(TextView(this).apply {
+            text = goal.title
+            textSize = 17f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(colorOf(R.color.text_primary))
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        })
+        val daysLeft = FocusAnalytics.daysUntilTarget(goal.targetDate, repo.todayIso())
+        val sub = if (daysLeft != null) {
+            if (daysLeft >= 0) getString(R.string.goal_countdown_fmt, goal.category, daysLeft)
+            else getString(R.string.goal_overdue_fmt, goal.category, -daysLeft)
+        } else goal.category
+        metaCol.addView(TextView(this).apply {
+            text = sub
+            textSize = 12.5f
+            setTextColor(colorOf(R.color.accent))
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        })
+        top.addView(metaCol)
+        card.addView(top)
+
+        if (goal.why.isNotBlank()) {
+            card.addView(TextView(this).apply {
+                text = goal.why
+                textSize = 13f
+                setTextColor(colorOf(R.color.text_secondary))
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(10) }
+            })
+        }
+
+        goal.milestones.forEach { ms ->
+            val msCheck = CheckBox(this).apply {
+                text = ms.title
+                isChecked = ms.done
+                textSize = 14f
+                setTextColor(colorOf(if (ms.done) R.color.text_secondary else R.color.text_primary))
+                minimumHeight = dp(42)
+                if (ms.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                setOnClickListener {
+                    hapticConfirm()
+                    repo.toggleMilestone(goal.id, ms.id)
+                    refreshGoals()
+                }
+            }
+            card.addView(msCheck)
+        }
+
+        val addMsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        val msInput = EditText(this).apply {
+            hint = getString(R.string.goal_inline_ms_hint)
+            setBackgroundResource(R.drawable.bg_input_rounded)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            textSize = 13f
             setSingleLine(true)
+            layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
         }
-        val reflectionInput = EditText(this).apply {
-            hint = getString(R.string.slip_reflection_hint)
-            minLines = 2
+        addMsRow.addView(msInput)
+        addMsRow.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.goal_add_ms_btn)
+            isAllCaps = false
+            setTextColor(colorOf(R.color.accent))
+            setOnClickListener {
+                val txt = msInput.text?.toString()?.trim().orEmpty()
+                if (txt.isNotEmpty()) {
+                    repo.addMilestone(goal.id, txt)
+                    refreshGoals()
+                }
+            }
+        })
+        card.addView(addMsRow)
+
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
         }
-        container.addView(triggerInput)
-        container.addView(reflectionInput)
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.slip_dialog_title)
-            .setMessage(getString(R.string.slip_dialog_subtitle, prefs.bestStreak, repo.urgeVictories))
-            .setView(container)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.slip_reflect_action) { _, _ ->
-                repo.recordSlipAndReflect(
-                    triggerInput.text.toString(),
-                    reflectionInput.text.toString()
-                )
-                toast(getString(R.string.slip_logged_toast))
-                renderOverview()
-                renderCharts()
-            }
-            .create()
-        dialog.setOnShowListener { AppearanceController.applyToDialog(dialog, prefs) }
-        dialog.show()
-    }
-
-    // ------------------------------------------------------------------ dialogs
-    private fun showGoalDialog() {
-        val view = layoutInflater.inflate(R.layout.dialog_goal, null)
-        val titleInput = view.findViewById<EditText>(R.id.goalTitleInput)
-        val categorySpinner = view.findViewById<Spinner>(R.id.goalCategory)
-        val targetButton = view.findViewById<MaterialButton>(R.id.goalTargetButton)
-        val whyInput = view.findViewById<EditText>(R.id.goalWhyInput)
-        val milestonesInput = view.findViewById<EditText>(R.id.goalMilestonesInput)
-
-        var targetDate = formatDate(offsetDate(30))
-        targetButton.text = getString(R.string.goal_target_fmt, targetDate)
-        targetButton.setOnClickListener {
-            val calendar = Calendar.getInstance()
-            DatePickerDialog(this, { _, year, month, day ->
-                val picked = Calendar.getInstance().apply {
-                    set(year, month, day)
+        footer.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.goal_open_in_notes)
+            isAllCaps = false
+            setTextColor(colorOf(R.color.text_primary))
+            setOnClickListener {
+                val body = buildString {
+                    if (goal.why.isNotBlank()) {
+                        append("## ").append(getString(R.string.goal_why_heading)).append("\n")
+                        append(goal.why).append("\n\n")
+                    }
+                    if (goal.milestones.isNotEmpty()) {
+                        append("## ").append(getString(R.string.goal_milestones_heading)).append("\n")
+                        goal.milestones.forEach { ms ->
+                            append(if (ms.done) "[x] " else "[ ] ").append(ms.title).append("\n")
+                        }
+                    }
                 }
-                targetDate = formatDate(picked.time)
-                targetButton.text = getString(R.string.goal_target_fmt, targetDate)
-            }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH))
-                .show()
-        }
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.create_goal)
-            .setView(view)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.save) { _, _ ->
-                if (titleInput.text.isBlank()) {
-                    toast(getString(R.string.goal_title_required))
-                    return@setPositiveButton
-                }
-                val category = GoalCategories.ALL.getOrElse(categorySpinner.selectedItemPosition) {
-                    GoalCategories.RECOVERY
-                }
-                repo.addGoal(
-                    titleInput.text.toString(),
-                    category,
-                    targetDate,
-                    whyInput.text.toString(),
-                    milestonesInput.text.toString().split("\n")
-                )
-                renderGoals()
-                renderOverview()
-            }
-            .show()
-    }
-
-    private fun showNoteDialog(existing: Note?) {
-        val view = layoutInflater.inflate(R.layout.dialog_note, null)
-        val titleInput = view.findViewById<EditText>(R.id.noteTitleInput)
-        val notebookSpinner = view.findViewById<Spinner>(R.id.noteNotebookInput)
-        val bodyInput = view.findViewById<EditText>(R.id.noteBodyInput)
-
-        if (existing != null) {
-            titleInput.setText(existing.title)
-            bodyInput.setText(existing.body)
-            Notebooks.ALL.indexOf(existing.notebook).takeIf { it >= 0 }?.let {
-                notebookSpinner.setSelection(it)
-            }
-        } else if (noteNotebookFilter.isNotBlank()) {
-            Notebooks.ALL.indexOf(noteNotebookFilter).takeIf { it >= 0 }?.let {
-                notebookSpinner.setSelection(it)
-            }
-        }
-
-        MaterialAlertDialogBuilder(this)
-            .setTitle(if (existing == null) R.string.new_note_title else R.string.edit_note_title)
-            .setView(view)
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.save) { _, _ ->
-                val notebook = Notebooks.ALL.getOrElse(notebookSpinner.selectedItemPosition) {
-                    Notebooks.DIARY
-                }
-                if (existing == null) {
-                    repo.addNote(
-                        titleInput.text.toString(),
-                        bodyInput.text.toString(),
-                        notebook,
-                        getString(R.string.note_untitled)
+                startActivity(
+                    NoteEditorActivity.createIntent(
+                        this@SelfImprovementActivity,
+                        notebook = Notebooks.GOALS,
+                        title = goal.title,
+                        body = body,
+                        tags = "goals"
                     )
-                } else {
-                    repo.updateNote(
-                        existing.id,
-                        titleInput.text.toString(),
-                        bodyInput.text.toString(),
-                        notebook,
-                        existing.pinned,
-                        getString(R.string.note_untitled)
-                    )
-                }
-                renderNotes()
-                renderOverview()
+                )
             }
-            .show()
+        })
+        footer.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+        footer.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.btn_delete)
+            isAllCaps = false
+            setTextColor(colorOf(R.color.danger))
+            setOnClickListener {
+                repo.removeGoal(goal.id)
+                refreshGoals()
+            }
+        })
+        card.addView(footer)
+        return card
     }
 
-    // ------------------------------------------------------------------ helpers
-    private fun strike(view: TextView, done: Boolean) {
-        view.paintFlags = if (done) {
-            view.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+    // ------------------------------------------------------------------ NOTES
+    private fun wireNotes() {
+        findViewById<View>(R.id.noteNewBtn).setOnClickListener {
+            it.hapticLightTap()
+            startActivity(
+                NoteEditorActivity.createIntent(
+                    this,
+                    notebook = selectedNotebookFilter.ifBlank { Notebooks.DIARY }
+                )
+            )
+        }
+        findViewById<View>(R.id.notesQuickJournalBtn).setOnClickListener {
+            startActivity(
+                NoteEditorActivity.createIntent(
+                    this,
+                    notebook = Notebooks.DIARY,
+                    title = getString(R.string.note_tpl_journal_title, repo.todayIso()),
+                    body = getString(R.string.note_tpl_journal_body),
+                    tags = "journal"
+                )
+            )
+        }
+        findViewById<View>(R.id.notesQuickGoalsBtn).setOnClickListener {
+            startActivity(
+                NoteEditorActivity.createIntent(
+                    this,
+                    notebook = Notebooks.GOALS,
+                    title = getString(R.string.note_tpl_goals_title),
+                    body = getString(R.string.note_tpl_goals_body),
+                    tags = "goals"
+                )
+            )
+        }
+        findViewById<View>(R.id.notesQuickReflectionBtn).setOnClickListener {
+            startActivity(
+                NoteEditorActivity.createIntent(
+                    this,
+                    notebook = Notebooks.URGE,
+                    title = getString(R.string.note_tpl_reflection_title, repo.todayIso()),
+                    body = getString(R.string.note_tpl_reflection_body),
+                    tags = "reflection"
+                )
+            )
+        }
+        notesReminderBtn.setOnClickListener {
+            val enabled = FocusReminderScheduler.isJournalReminderEnabled(this)
+            if (enabled) {
+                FocusReminderScheduler.setJournalReminder(this, false)
+                toast(getString(R.string.journal_reminder_disabled_toast))
+                updateJournalReminderButton()
+            } else {
+                TimePickerDialog(
+                    this,
+                    { _, h, m ->
+                        maybeRequestNotificationPermission()
+                        FocusReminderScheduler.setJournalReminder(this, true, h, m)
+                        toast(getString(R.string.journal_reminder_enabled_fmt, h, m))
+                        updateJournalReminderButton()
+                    },
+                    FocusReminderScheduler.journalReminderHour(this),
+                    FocusReminderScheduler.journalReminderMinute(this),
+                    false
+                ).show()
+            }
+        }
+        notesSearchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = renderNotesList()
+        })
+
+        buildNotebookFilterChips()
+        updateJournalReminderButton()
+    }
+
+    private fun updateJournalReminderButton() {
+        val enabled = FocusReminderScheduler.isJournalReminderEnabled(this)
+        notesReminderBtn.text = if (enabled) {
+            getString(
+                R.string.journal_reminder_on_fmt,
+                FocusReminderScheduler.journalReminderHour(this),
+                FocusReminderScheduler.journalReminderMinute(this)
+            )
         } else {
-            view.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+            getString(R.string.journal_reminder_off)
         }
+    }
+
+    private fun buildNotebookFilterChips() {
+        notesNotebookGroup.removeAllViews()
+        val entries = listOf("" to getString(R.string.notes_filter_all)) +
+            Notebooks.ALL.map { nb -> nb to notebookLabel(nb) }
+        entries.forEach { (key, label) ->
+            val chip = Chip(this).apply {
+                id = View.generateViewId()
+                isCheckable = true
+                text = label
+                tag = key
+                isChecked = key == selectedNotebookFilter
+                minHeight = dp(40)
+            }
+            notesNotebookGroup.addView(chip)
+        }
+        notesNotebookGroup.setOnCheckedStateChangeListener { group, checkedIds ->
+            val chip = checkedIds.firstOrNull()?.let { group.findViewById<Chip>(it) }
+            selectedNotebookFilter = (chip?.tag as? String).orEmpty()
+            renderNotesList()
+        }
+    }
+
+    private fun notebookLabel(nb: String): String = when (nb) {
+        Notebooks.DIARY -> getString(R.string.nb_diary)
+        Notebooks.GOALS -> getString(R.string.nb_goals)
+        Notebooks.URGE -> getString(R.string.nb_urge)
+        else -> getString(R.string.nb_notes)
+    }
+
+    private fun refreshNotes() {
+        updateJournalReminderButton()
+        val allNotes = repo.notes()
+        val allTags = NoteHelpers.collectAllTags(allNotes)
+        if (allTags.isEmpty()) {
+            notesTagScroll.visibility = View.GONE
+            selectedTagFilter = ""
+        } else {
+            notesTagScroll.visibility = View.VISIBLE
+            ignoreTagCallback = true
+            notesTagGroup.removeAllViews()
+            allTags.forEach { t ->
+                val chip = Chip(this).apply {
+                    id = View.generateViewId()
+                    isCheckable = true
+                    text = "#$t"
+                    tag = t
+                    isChecked = t == selectedTagFilter
+                    minHeight = dp(38)
+                }
+                notesTagGroup.addView(chip)
+            }
+            ignoreTagCallback = false
+            notesTagGroup.setOnCheckedStateChangeListener { group, checkedIds ->
+                if (ignoreTagCallback) return@setOnCheckedStateChangeListener
+                val chip = checkedIds.firstOrNull()?.let { group.findViewById<Chip>(it) }
+                selectedTagFilter = (chip?.tag as? String).orEmpty()
+                renderNotesList()
+            }
+        }
+        renderNotesList()
+    }
+
+    private fun renderNotesList() {
+        val query = notesSearchInput.text?.toString().orEmpty()
+        val filtered = repo.notes(selectedNotebookFilter, query, selectedTagFilter)
+        notesSummary.text = getString(R.string.notes_summary_fmt, filtered.size)
+        notesEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        notesContainer.removeAllViews()
+        filtered.forEach { note -> notesContainer.addView(buildNoteCard(note)) }
+    }
+
+    private fun buildNoteCard(note: Note): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_tonal_card)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+            setOnClickListener {
+                startActivity(NoteEditorActivity.createIntent(this@SelfImprovementActivity, noteId = note.id))
+            }
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = note.title
+            textSize = 16f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(colorOf(R.color.text_primary))
+            maxLines = 1
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        if (note.pinned) {
+            header.addView(TextView(this).apply {
+                text = getString(R.string.note_pinned_badge)
+                textSize = 11f
+                setTextColor(colorOf(R.color.accent))
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+        }
+        card.addView(header)
+
+        if (note.body.isNotBlank()) {
+            card.addView(TextView(this).apply {
+                text = note.body.trim()
+                textSize = 13.5f
+                maxLines = 3
+                setTextColor(colorOf(R.color.text_secondary))
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(4) }
+            })
+        }
+
+        val meta = buildString {
+            append(notebookLabel(note.notebook))
+            if (note.tags.isNotEmpty()) {
+                append("   ")
+                append(note.tags.joinToString(" ") { "#$it" })
+            }
+        }
+        card.addView(TextView(this).apply {
+            text = meta
+            textSize = 11.5f
+            setTextColor(colorOf(R.color.accent))
+            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        })
+        return card
+    }
+
+    private fun refreshAll() {
+        refreshToday()
+        refreshHabits()
+        refreshTasks()
+        refreshGoals()
+        refreshNotes()
+    }
+
+    private fun dayShortLabel(epochDay: Long): String {
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = epochDay * 86_400_000L
+        }
+        return cal.get(Calendar.DAY_OF_MONTH).toString()
     }
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
-    private fun dayLabel(day: Long): String =
-        SimpleDateFormat("MM-dd", Locale.US).format(epochDayToDate(day))
-
-    private fun dayOfMonth(day: Long): Int {
-        val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-        calendar.timeInMillis = day * 86_400_000L
-        return calendar.get(Calendar.DAY_OF_MONTH)
-    }
-
-    private fun epochDayToDate(day: Long): Date {
-        val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-        calendar.timeInMillis = day * 86_400_000L
-        return calendar.time
-    }
-
-    private fun offsetDate(days: Int): Date =
-        Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, days) }.time
-
-    private fun formatDate(date: Date): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date)
-
-    private fun lastCleanDayText(): String {
-        if (prefs.lastCleanDay == 0L) return getString(R.string.clean_never)
-        return getString(
-            if (prefs.lastCleanDay == prefs.today()) R.string.clean_today else R.string.clean_earlier
-        )
-    }
-
     companion object {
-        private const val STATE_TOTAL = "si_total_seconds"
-        private const val STATE_LEFT = "si_seconds_left"
-        private const val STATE_RUNNING = "si_running"
-        private const val STATE_URGE_LEFT = "si_urge_left"
-        private const val STATE_URGE_OPEN = "si_urge_open"
-        private const val STATE_SECTION = "si_section"
-        private const val URGE_SECONDS = 60
+        const val EXTRA_INITIAL_TAB = "initial_tab"
+        const val TAB_TODAY = 0
+        const val TAB_HABITS = 1
+        const val TAB_TASKS = 2
+        const val TAB_GOALS = 3
+        const val TAB_NOTES = 4
     }
 }

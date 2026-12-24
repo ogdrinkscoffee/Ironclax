@@ -59,6 +59,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
             .onFailure { Log.w(TAG, "ScreenLockService sync failed", it) }
         runCatching { KioskHealthWorker.schedule(context) }
             .onFailure { Log.w(TAG, "KioskHealthWorker schedule failed", it) }
+        runCatching { com.kiosk.launcher.selfimprovement.FocusReminderScheduler.rescheduleAll(context) }
+            .onFailure { Log.w(TAG, "FocusReminderScheduler rescheduleAll failed", it) }
 
         // Bring the kiosk back to the front after a reboot or update, but only when the
         // kiosk is enabled and owns Home: an un-opted or turned-off install must not

@@ -4,6 +4,8 @@ import android.animation.ObjectAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.DialogInterface
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -19,6 +21,7 @@ import android.widget.TextView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.ClipboardGuardPolicy
+import com.kiosk.launcher.admin.CredentialInputPolicy
 import com.kiosk.launcher.admin.LockUnlockPolicy
 import com.kiosk.launcher.data.KioskPreferences
 
@@ -35,6 +38,8 @@ object PinGate {
             purpose = ClipboardGuardPolicy.EntryPurpose.UNLOCK_ADMIN,
             title = title,
             helperText = activity.getString(R.string.pin_helper_default),
+            hint = null,
+            invalidError = activity.getString(R.string.pin_error_incorrect),
             blockUnlockClipboard = prefs.blockPasswordClipboard,
             lockoutSeconds = { prefs.pinLockoutRemainingSeconds() },
             verifyPin = { prefs.checkPin(it) },
@@ -60,11 +65,44 @@ object PinGate {
             purpose = ClipboardGuardPolicy.EntryPurpose.UNLOCK_APP,
             title = activity.getString(R.string.app_pin_title_fmt, appLabel),
             helperText = activity.getString(helperRes),
+            hint = null,
+            invalidError = activity.getString(R.string.pin_error_incorrect),
             blockUnlockClipboard = prefs.blockPasswordClipboard,
             lockoutSeconds = { prefs.appPinLockoutRemainingSeconds() },
             verifyPin = { prefs.checkAppAccessPin(it) },
             onSuccessVerified = { prefs.resetAppPinFailures() },
             onFailedAttempt = { prefs.recordFailedAppPinAttempt() },
+            onSuccess = onSuccess
+        )
+    }
+
+    /**
+     * Reusable secret verification prompt (e.g., Accountability Partner Co-Sign) with
+     * show/hide toggle, character counter, auto-unlock on exact match, inline error,
+     * and full Enter/Done/Go/Next/Send keyboard submit support.
+     */
+    fun promptCustomSecret(
+        activity: Activity,
+        title: String,
+        helperText: String,
+        hint: String,
+        invalidError: String,
+        verify: (String) -> Boolean,
+        onSuccess: () -> Unit
+    ) {
+        val prefs = KioskPreferences(activity)
+        showDialog(
+            activity = activity,
+            purpose = ClipboardGuardPolicy.EntryPurpose.UNLOCK_ADMIN,
+            title = title,
+            helperText = helperText,
+            hint = hint,
+            invalidError = invalidError,
+            blockUnlockClipboard = prefs.blockPasswordClipboard,
+            lockoutSeconds = { 0 },
+            verifyPin = verify,
+            onSuccessVerified = {},
+            onFailedAttempt = { 0 },
             onSuccess = onSuccess
         )
     }
@@ -156,9 +194,7 @@ object PinGate {
                 onSave(secret)
             }
             input.setOnEditorActionListener { _, actionId, event ->
-                val isDone = actionId == EditorInfo.IME_ACTION_DONE ||
-                    (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
-                if (isDone) {
+                if (CredentialInputPolicy.isSubmitAction(actionId, event?.keyCode, event?.action)) {
                     confirm.performClick()
                     true
                 } else {
@@ -176,6 +212,8 @@ object PinGate {
         purpose: ClipboardGuardPolicy.EntryPurpose,
         title: String,
         helperText: String,
+        hint: String?,
+        invalidError: String,
         blockUnlockClipboard: Boolean,
         lockoutSeconds: () -> Int,
         verifyPin: (String) -> Boolean,
@@ -195,6 +233,7 @@ object PinGate {
         input.configureClipboardAndSelection(
             ClipboardGuardPolicy.allowsClipboardAndSelection(purpose, blockUnlockClipboard)
         )
+        if (!hint.isNullOrBlank()) input.hint = hint
         helper.text = helperText
         attachCharCounter(activity, input, charCount, KioskPreferences.MAX_PIN_LENGTH)
 
@@ -213,6 +252,7 @@ object PinGate {
         }
 
         var revealed = false
+        var unlocked = false
         applyInputType(false)
         toggle.setOnClickListener {
             revealed = !revealed
@@ -220,7 +260,20 @@ object PinGate {
             toggle.setText(if (revealed) R.string.hide else R.string.show)
         }
 
-        val initialLockSecs = lockoutSeconds()
+        val lockoutHandler = Handler(Looper.getMainLooper())
+        val lockoutTick = object : Runnable {
+            override fun run() {
+                val secs = CredentialInputPolicy.clampedLockoutSeconds(lockoutSeconds())
+                if (secs > 0) {
+                    error.text = activity.getString(R.string.pin_error_locked_fmt, secs)
+                    error.visibility = View.VISIBLE
+                    lockoutHandler.postDelayed(this, 1_000L)
+                } else if (error.visibility == View.VISIBLE && error.text?.toString()?.contains("locked", ignoreCase = true) == true) {
+                    error.visibility = View.GONE
+                }
+            }
+        }
+        val initialLockSecs = CredentialInputPolicy.clampedLockoutSeconds(lockoutSeconds())
         if (initialLockSecs > 0) {
             error.text = activity.getString(R.string.pin_error_locked_fmt, initialLockSecs)
             error.visibility = View.VISIBLE
@@ -233,23 +286,61 @@ object PinGate {
             .setPositiveButton(R.string.unlock, null)
             .create()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.setOnDismissListener { lockoutHandler.removeCallbacks(lockoutTick) }
 
         dialog.setOnShowListener {
             AppearanceController.applyToDialog(dialog, KioskPreferences(activity))
             val confirm = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+            confirm.minHeight = (48 * activity.resources.displayMetrics.density).toInt()
+            if (initialLockSecs > 0) lockoutHandler.postDelayed(lockoutTick, 1_000L)
+
+            fun finishUnlocked() {
+                if (unlocked) return
+                unlocked = true
+                lockoutHandler.removeCallbacks(lockoutTick)
+                inputRow.hapticConfirm()
+                onSuccessVerified()
+                dialog.dismiss()
+                onSuccess()
+            }
+
+            // Auto-unlock on exact match while typing — never increments failures or leaks length.
+            input.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    if (unlocked) return
+                    val entered = s?.toString().orEmpty()
+                    if (CredentialInputPolicy.shouldAutoUnlock(
+                            entered = entered,
+                            lockoutRemainingSeconds = lockoutSeconds(),
+                            minLength = KioskPreferences.MIN_PIN_LENGTH,
+                            maxLength = KioskPreferences.MAX_PIN_LENGTH,
+                            verify = verifyPin
+                        )
+                    ) {
+                        finishUnlocked()
+                    }
+                }
+            })
+
             confirm.setOnClickListener {
-                val lockSecs = lockoutSeconds()
+                if (unlocked) return@setOnClickListener
+                val lockSecs = CredentialInputPolicy.clampedLockoutSeconds(lockoutSeconds())
                 if (lockSecs > 0) {
                     error.text = activity.getString(R.string.pin_error_locked_fmt, lockSecs)
                     error.visibility = View.VISIBLE
                     shake(inputRow)
+                    lockoutHandler.removeCallbacks(lockoutTick)
+                    lockoutHandler.postDelayed(lockoutTick, 1_000L)
                     return@setOnClickListener
                 }
 
-                val pin = input.text?.toString().orEmpty()
-                if (pin.length < KioskPreferences.MIN_PIN_LENGTH ||
-                    pin.length > KioskPreferences.MAX_PIN_LENGTH ||
-                    pin.isBlank()
+                val rawPin = input.text?.toString().orEmpty()
+                val trimmedPin = CredentialInputPolicy.normalizeOnSubmit(rawPin)
+                if (trimmedPin.length < KioskPreferences.MIN_PIN_LENGTH ||
+                    rawPin.length > KioskPreferences.MAX_PIN_LENGTH ||
+                    trimmedPin.isBlank()
                 ) {
                     error.setText(R.string.pin_error_length)
                     error.visibility = View.VISIBLE
@@ -257,17 +348,16 @@ object PinGate {
                     return@setOnClickListener
                 }
 
-                if (verifyPin(pin)) {
-                    inputRow.hapticConfirm()
-                    onSuccessVerified()
-                    dialog.dismiss()
-                    onSuccess()
+                if (verifyPin(rawPin) || (trimmedPin != rawPin && verifyPin(trimmedPin))) {
+                    finishUnlocked()
                 } else {
-                    val lockedFor = onFailedAttempt()
+                    val lockedFor = CredentialInputPolicy.clampedLockoutSeconds(onFailedAttempt())
                     error.text = if (lockedFor > 0) {
+                        lockoutHandler.removeCallbacks(lockoutTick)
+                        lockoutHandler.postDelayed(lockoutTick, 1_000L)
                         activity.getString(R.string.pin_error_locked_fmt, lockedFor)
                     } else {
-                        activity.getString(R.string.pin_error_incorrect)
+                        invalidError
                     }
                     error.visibility = View.VISIBLE
                     shake(inputRow)
@@ -276,9 +366,7 @@ object PinGate {
                 }
             }
             input.setOnEditorActionListener { _, actionId, event ->
-                val isDone = actionId == EditorInfo.IME_ACTION_DONE ||
-                    (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
-                if (isDone) {
+                if (CredentialInputPolicy.isSubmitAction(actionId, event?.keyCode, event?.action)) {
                     confirm.performClick()
                     true
                 } else {

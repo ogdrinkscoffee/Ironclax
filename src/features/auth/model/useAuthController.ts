@@ -68,33 +68,47 @@ function mapFirebaseAuthError(err: unknown): string {
 async function ensureUserDocuments(user: User): Promise<boolean> {
   if (!db) return false;
   const uid = user.uid;
-  const nowMs = Date.now();
+  const nowMs = Math.floor(Date.now());
   const displayName = (user.displayName || user.email?.split('@')[0] || 'Ironclax User')
     .trim()
     .slice(0, 80);
 
   const userPath = `users/${uid}`;
   const userRef = doc(db, 'users', uid);
+  const canonicalUser = {
+    ownerId: uid,
+    displayName,
+    updatedAtMs: nowMs,
+  };
+  let userOp: OperationType = OperationType.GET;
   try {
     const snap = await getDoc(userRef);
     if (!snap.exists()) {
-      await setDoc(userRef, {
-        ownerId: uid,
-        displayName,
-        updatedAtMs: nowMs,
-      });
+      userOp = OperationType.CREATE;
+      await setDoc(userRef, canonicalUser);
     } else {
-      await updateDoc(userRef, {
-        displayName,
-        updatedAtMs: nowMs,
-      });
+      const existingData = snap.data() as Record<string, unknown>;
+      const existingKeys = Object.keys(existingData);
+      const hasExactSchema =
+        existingData.ownerId === uid &&
+        existingKeys.every((k) => k === 'ownerId' || k === 'displayName' || k === 'updatedAtMs');
+      if (hasExactSchema) {
+        userOp = OperationType.UPDATE;
+        await updateDoc(userRef, {
+          displayName,
+          updatedAtMs: nowMs,
+        });
+      } else {
+        userOp = OperationType.UPDATE;
+        await setDoc(userRef, canonicalUser);
+      }
     }
   } catch (err) {
     if (isNetworkUnavailableError(err)) {
       logRecoverableError('auth:ensureUserRootOffline', err);
       return false;
     }
-    handleFirestoreError(err, OperationType.WRITE, userPath);
+    handleFirestoreError(err, userOp, userPath);
   }
 
   const profilePath = `users/${uid}/private/profile`;
@@ -106,30 +120,47 @@ async function ensureUserDocuments(user: User): Promise<boolean> {
         .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
     )
   ).slice(0, 8);
+  const email = (user.email ?? '').trim().slice(0, 254);
+  const safeProviderIds = providerIds.length > 0 ? providerIds : ['password'];
+  const canonicalProfile = {
+    ownerId: uid,
+    email,
+    providerIds: safeProviderIds,
+    updatedAtMs: nowMs,
+  };
 
+  let profileOp: OperationType = OperationType.GET;
   try {
     const profSnap = await getDoc(profileRef);
-    const email = (user.email ?? '').trim().slice(0, 254);
     if (!profSnap.exists()) {
-      await setDoc(profileRef, {
-        ownerId: uid,
-        email,
-        providerIds: providerIds.length > 0 ? providerIds : ['password'],
-        updatedAtMs: nowMs,
-      });
+      profileOp = OperationType.CREATE;
+      await setDoc(profileRef, canonicalProfile);
     } else {
-      await updateDoc(profileRef, {
-        email,
-        providerIds: providerIds.length > 0 ? providerIds : ['password'],
-        updatedAtMs: nowMs,
-      });
+      const existingProf = profSnap.data() as Record<string, unknown>;
+      const existingKeys = Object.keys(existingProf);
+      const hasExactSchema =
+        existingProf.ownerId === uid &&
+        existingKeys.every(
+          (k) => k === 'ownerId' || k === 'email' || k === 'providerIds' || k === 'updatedAtMs'
+        );
+      if (hasExactSchema) {
+        profileOp = OperationType.UPDATE;
+        await updateDoc(profileRef, {
+          email,
+          providerIds: safeProviderIds,
+          updatedAtMs: nowMs,
+        });
+      } else {
+        profileOp = OperationType.UPDATE;
+        await setDoc(profileRef, canonicalProfile);
+      }
     }
   } catch (err) {
     if (isNetworkUnavailableError(err)) {
       logRecoverableError('auth:ensurePrivateProfileOffline', err);
       return false;
     }
-    handleFirestoreError(err, OperationType.WRITE, profilePath);
+    handleFirestoreError(err, profileOp, profilePath);
   }
 
   return true;

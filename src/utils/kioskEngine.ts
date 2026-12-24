@@ -528,7 +528,7 @@ export function createInitialKioskState(): KioskState {
     kioskTitle: 'Kiosk Home',
     activeProfile: null,
     releaseMode: 'cooldown',
-    coolOffDelayMinutes: 1440,
+    coolOffDelayMinutes: 0,
     pendingProtectionDisable: null,
     vpnDnsEnabled: true,
     essentialUtilityExemptions: true,
@@ -540,7 +540,7 @@ export function createInitialKioskState(): KioskState {
       {
         id: 'audit-init-1',
         type: 'policy',
-        detail: 'Device Owner shield & 24h Cooldown policy armed.',
+        detail: 'Device Owner shield armed (Release timer off).',
         atMs: 1_700_000_000_000,
       },
     ],
@@ -3108,8 +3108,8 @@ export function setCoolOffDelayMinutes(
   timestamp = '08:41:00',
   nowMs = Date.now()
 ): { nextState: KioskState; ok: boolean; error?: string } {
-  const valid = COOL_OFF_DELAY_OPTIONS.includes(minutes) ? minutes : 1440;
-  const current = state.coolOffDelayMinutes ?? 1440;
+  const valid = COOL_OFF_DELAY_OPTIONS.includes(minutes) ? minutes : 0;
+  const current = state.coolOffDelayMinutes ?? 0;
   const strictRemaining = getStrictShieldRemainingMinutes(state, nowMs);
   if (valid < current && strictRemaining > 0) {
     return {

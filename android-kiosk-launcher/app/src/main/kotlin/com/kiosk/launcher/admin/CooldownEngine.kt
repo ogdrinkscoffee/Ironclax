@@ -116,8 +116,8 @@ object CooldownEngine {
         nowWallMs: Long = System.currentTimeMillis(),
         nowElapsedMs: Long = SystemClock.elapsedRealtime()
     ): GateOutcome {
-        if (!isDeviceOwner && prefs.kioskEnabled != true) {
-            return GateOutcome.Allowed("Preview mode")
+        if (!isDeviceOwner || prefs.kioskEnabled != true) {
+            return GateOutcome.Allowed("Kiosk Mode is off")
         }
 
         return when (prefs.releaseMode) {
@@ -130,19 +130,23 @@ object CooldownEngine {
 
             KioskPreferences.RELEASE_MODE_PARTNER_COSIGN -> {
                 if (!prefs.hasPartnerCoSignCode()) {
-                    GateOutcome.RequiresPartnerCoSign(
-                        "No partner co-sign code is set. Configure one in Admin or switch release mode."
-                    )
-                } else if (!partnerCode.isNullOrBlank() && prefs.checkPartnerCoSignCode(partnerCode)) {
-                    prefs.clearPartnerCoSignCode()
-                    prefs.pendingProtectionDisableJson = null
-                    prefs.appendAuditEvent("partner_cosign_ok", "Partner co-sign approved: $label")
-                    GateOutcome.Allowed("Partner co-sign verified")
+                    // Never soft-lock the user when no partner code has been configured.
+                    prefs.releaseMode = KioskPreferences.RELEASE_MODE_COOLDOWN
+                    prefs.appendAuditEvent("partner_cosign_recovered", "Reset unconfigured Partner Co-Sign to Cooldown: $label")
+                    GateOutcome.Allowed("No partner co-sign code configured")
                 } else {
-                    prefs.appendAuditEvent("partner_cosign_denied", "Missing or invalid partner code for: $label")
-                    GateOutcome.RequiresPartnerCoSign(
-                        "Enter your accountability partner's single-use co-sign code to proceed."
-                    )
+                    val trimmed = CredentialInputPolicy.normalizeOnSubmit(partnerCode)
+                    if (trimmed.isNotEmpty() && (prefs.checkPartnerCoSignCode(partnerCode.orEmpty()) || prefs.checkPartnerCoSignCode(trimmed))) {
+                        prefs.clearPartnerCoSignCode()
+                        prefs.pendingProtectionDisableJson = null
+                        prefs.appendAuditEvent("partner_cosign_ok", "Partner co-sign approved: $label")
+                        GateOutcome.Allowed("Partner co-sign verified")
+                    } else {
+                        prefs.appendAuditEvent("partner_cosign_denied", "Missing or invalid partner code for: $label")
+                        GateOutcome.RequiresPartnerCoSign(
+                            "Enter your accountability partner's single-use co-sign code to proceed."
+                        )
+                    }
                 }
             }
 

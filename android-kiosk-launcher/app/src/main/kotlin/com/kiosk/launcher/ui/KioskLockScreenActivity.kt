@@ -1119,6 +1119,25 @@ class KioskLockScreenActivity : AppCompatActivity() {
         showProgress: (Int) -> Unit,
         showFooter: (String) -> Unit
     ) {
+        val active = com.kiosk.launcher.selfimprovement.ActiveFocusSession.load(prefs)
+        if (active != null) {
+            val nowElapsed = android.os.SystemClock.elapsedRealtime()
+            val nowWall = System.currentTimeMillis()
+            val ms = if (active.isFlowtime) active.elapsedMs(nowElapsed, nowWall)
+            else active.remainingMs(nowElapsed, nowWall)
+            val pct = (active.progressFraction(nowElapsed, nowWall) * 100f).toInt().coerceIn(0, 100)
+            value.text = com.kiosk.launcher.selfimprovement.ActiveFocusSession.formatClock(ms)
+            detail.text = active.intention.ifBlank {
+                getString(if (active.running) R.string.focus_notif_focusing else R.string.focus_notif_paused)
+            }
+            showBadge(getString(if (active.running) R.string.lock_focus_live_badge else R.string.focus_notif_paused))
+            showProgress(pct)
+            if (size == LockWidgetSize.LARGE) {
+                showFooter(getString(R.string.focus_minutes_today_fmt, focus.todayFocusMinutes()))
+            }
+            return
+        }
+
         val minutes = focus.todayFocusMinutes()
         val sessions = focus.todayFocusSessionsCount()
         val dailyTarget = 60
@@ -1429,18 +1448,122 @@ class KioskLockScreenActivity : AppCompatActivity() {
             LockWidgetSize.LARGE -> 196
         }
 
-        val widgetView = ExternalWidgetHostController.createWidgetView(this, appWidgetId, widthDp, heightDp)
-        if (widgetView == null) {
-            value.setText(R.string.lock_ext_widget_unavailable_title)
-            detail.setText(R.string.lock_ext_widget_unavailable_desc)
+        val cornerPx = dp(18).toFloat()
+        val result = ExternalWidgetHostController.createWidgetViewResult(
+            activity = this,
+            appWidgetId = appWidgetId,
+            widthDp = widthDp,
+            heightDp = heightDp,
+            cornerRadiusPx = cornerPx
+        )
+        if (result !is ExternalWidgetHostController.WidgetCreateResult.Ready) {
+            val isMissing = result is ExternalWidgetHostController.WidgetCreateResult.ProviderMissing
+            value.visibility = View.GONE
+            detail.visibility = View.GONE
+            bottomSpacer.visibility = View.GONE
+            externalContainer.visibility = View.VISIBLE
+            externalContainer.removeAllViews()
             showBadge(getString(R.string.lock_ext_widget_slot_fmt, slotIndex + 1))
-            return { openCustomizer() }
+
+            val fallbackCard = android.widget.LinearLayout(this).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER_HORIZONTAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                addView(
+                    TextView(this@KioskLockScreenActivity).apply {
+                        setText(
+                            if (isMissing) R.string.lock_ext_widget_unavailable_title
+                            else R.string.lock_ext_widget_error_title
+                        )
+                        setTextColor(0xFFFFFFFF.toInt())
+                        textSize = 13f
+                        setTypeface(typeface, android.graphics.Typeface.BOLD)
+                        gravity = android.view.Gravity.CENTER
+                    }
+                )
+                addView(
+                    TextView(this@KioskLockScreenActivity).apply {
+                        text = if (isMissing) {
+                            getString(R.string.lock_ext_widget_unavailable_desc)
+                        } else {
+                            val label = (result as ExternalWidgetHostController.WidgetCreateResult.InflateFailed).providerLabel
+                            getString(R.string.lock_ext_widget_error_desc_fmt, label)
+                        }
+                        setTextColor(0xB3FFFFFF.toInt())
+                        textSize = 11f
+                        gravity = android.view.Gravity.CENTER
+                        setPadding(0, dp(2), 0, dp(8))
+                    }
+                )
+                val actions = android.widget.LinearLayout(this@KioskLockScreenActivity).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER
+                    addView(
+                        com.google.android.material.button.MaterialButton(this@KioskLockScreenActivity).apply {
+                            text = getString(R.string.lock_ext_widget_retry)
+                            textSize = 11f
+                            minHeight = dp(36)
+                            minWidth = 0
+                            setPadding(dp(10), 0, dp(10), 0)
+                            setOnClickListener {
+                                ExternalWidgetHostController.startListening(this@KioskLockScreenActivity)
+                                renderWidgets()
+                            }
+                        }
+                    )
+                    addView(
+                        com.google.android.material.button.MaterialButton(this@KioskLockScreenActivity).apply {
+                            text = getString(R.string.lock_ext_widget_rebind)
+                            textSize = 11f
+                            minHeight = dp(36)
+                            minWidth = 0
+                            setPadding(dp(10), 0, dp(10), 0)
+                            layoutParams = android.widget.LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT
+                            ).apply { marginStart = dp(6) }
+                            setOnClickListener { openCustomizer() }
+                        }
+                    )
+                    addView(
+                        com.google.android.material.button.MaterialButton(this@KioskLockScreenActivity).apply {
+                            text = getString(R.string.lock_ext_widget_remove)
+                            textSize = 11f
+                            minHeight = dp(36)
+                            minWidth = 0
+                            setPadding(dp(10), 0, dp(10), 0)
+                            setTextColor(0xFFFCA5A5.toInt())
+                            layoutParams = android.widget.LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT
+                            ).apply { marginStart = dp(6) }
+                            setOnClickListener {
+                                ExternalWidgetHostController.deleteWidgetId(this@KioskLockScreenActivity, appWidgetId)
+                                prefs.clearExternalWidget(slotIndex)
+                                renderWidgets()
+                            }
+                        }
+                    )
+                }
+                addView(actions)
+            }
+            externalContainer.addView(
+                fallbackCard,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+            return null
         }
 
+        val widgetView = result.view
         value.visibility = View.GONE
         detail.visibility = View.GONE
         bottomSpacer.visibility = View.GONE
         externalContainer.visibility = View.VISIBLE
+        externalContainer.clipChildren = true
+        externalContainer.clipToPadding = true
         if (requireUnlock) {
             showBadge(getString(R.string.lock_ext_widget_locked_badge))
         }
@@ -1741,7 +1864,23 @@ class KioskLockScreenActivity : AppCompatActivity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
-                updateLockUnlockCharCount(s?.length ?: 0)
+                val entered = s?.toString().orEmpty()
+                updateLockUnlockCharCount(entered.length)
+                if (lockPasswordOverlay.visibility != View.VISIBLE || unlocking) return
+                // Auto-unlock on exact match while typing — never increments failures.
+                if (com.kiosk.launcher.admin.CredentialInputPolicy.shouldAutoUnlock(
+                        entered = entered,
+                        lockoutRemainingSeconds = prefs.lockPasscodeLockoutRemainingSeconds(),
+                        minLength = LockUnlockPolicy.MIN_SECRET_LENGTH,
+                        maxLength = LockUnlockPolicy.MAX_SECRET_LENGTH,
+                        verify = { prefs.checkLockPasscode(it) }
+                    )
+                ) {
+                    lockPasswordInputRow.hapticConfirm()
+                    prefs.resetLockPasscodeFailures()
+                    hideLockPasswordOverlay()
+                    performUnlockToLauncher()
+                }
             }
         })
 
@@ -1753,9 +1892,12 @@ class KioskLockScreenActivity : AppCompatActivity() {
         lockUnlockCancel.setOnClickListener { hideLockPasswordOverlay() }
         lockUnlockSubmit.setOnClickListener { submitLockUnlockCredential() }
         lockUnlockInput.setOnEditorActionListener { _, actionId, event ->
-            val isDone = actionId == EditorInfo.IME_ACTION_DONE ||
-                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
-            if (isDone) {
+            if (com.kiosk.launcher.admin.CredentialInputPolicy.isSubmitAction(
+                    actionId,
+                    event?.keyCode,
+                    event?.action
+                )
+            ) {
                 submitLockUnlockCredential()
                 true
             } else {
@@ -1867,10 +2009,11 @@ class KioskLockScreenActivity : AppCompatActivity() {
             return
         }
 
-        val secret = lockUnlockInput.text?.toString().orEmpty()
-        if (secret.length < LockUnlockPolicy.MIN_SECRET_LENGTH ||
-            secret.length > LockUnlockPolicy.MAX_SECRET_LENGTH ||
-            secret.isBlank()
+        val rawSecret = lockUnlockInput.text?.toString().orEmpty()
+        val trimmedSecret = com.kiosk.launcher.admin.CredentialInputPolicy.normalizeOnSubmit(rawSecret)
+        if (trimmedSecret.length < LockUnlockPolicy.MIN_SECRET_LENGTH ||
+            rawSecret.length > LockUnlockPolicy.MAX_SECRET_LENGTH ||
+            trimmedSecret.isBlank()
         ) {
             lockUnlockError.setText(R.string.pin_error_length)
             lockUnlockError.visibility = View.VISIBLE
@@ -1879,7 +2022,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
             return
         }
 
-        if (prefs.checkLockPasscode(secret)) {
+        if (prefs.checkLockPasscode(rawSecret) || (trimmedSecret != rawSecret && prefs.checkLockPasscode(trimmedSecret))) {
             lockPasswordInputRow.hapticConfirm()
             prefs.resetLockPasscodeFailures()
             hideLockPasswordOverlay()

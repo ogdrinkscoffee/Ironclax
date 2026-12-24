@@ -95,26 +95,61 @@ object ExternalWidgetHostController {
         }
     }
 
+    sealed class WidgetCreateResult {
+        data class Ready(val view: View, val info: AppWidgetProviderInfo) : WidgetCreateResult()
+        data class ProviderMissing(val appWidgetId: Int) : WidgetCreateResult()
+        data class InflateFailed(val appWidgetId: Int, val providerLabel: String) : WidgetCreateResult()
+    }
+
+    fun createWidgetViewResult(
+        activity: Activity,
+        appWidgetId: Int,
+        widthDp: Int,
+        heightDp: Int,
+        cornerRadiusPx: Float = 0f
+    ): WidgetCreateResult {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            return WidgetCreateResult.ProviderMissing(appWidgetId)
+        }
+        val mgr = manager(activity)
+        val info = runCatching { mgr.getAppWidgetInfo(appWidgetId) }.getOrNull()
+            ?: return WidgetCreateResult.ProviderMissing(appWidgetId)
+        val safeW = widthDp.coerceAtLeast(100)
+        val safeH = heightDp.coerceAtLeast(64)
+        return runCatching {
+            val view: AppWidgetHostView = host(activity).createView(activity, appWidgetId, info)
+            view.setAppWidget(appWidgetId, info)
+            view.clipChildren = true
+            view.clipToPadding = true
+            if (cornerRadiusPx > 0f) {
+                view.outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(v: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, v.width, v.height, cornerRadiusPx)
+                    }
+                }
+                view.clipToOutline = true
+            }
+            val opts = Bundle().apply {
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, safeW)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, safeW)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, safeH)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, safeH)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    val sizes = arrayListOf(android.util.SizeF(safeW.toFloat(), safeH.toFloat()))
+                    putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, sizes)
+                }
+            }
+            view.updateAppWidgetOptions(opts)
+            WidgetCreateResult.Ready(view, info) as WidgetCreateResult
+        }.getOrElse {
+            WidgetCreateResult.InflateFailed(appWidgetId, providerLabel(activity, info))
+        }
+    }
+
     fun createWidgetView(
         activity: Activity,
         appWidgetId: Int,
         widthDp: Int,
         heightDp: Int
-    ): View? {
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return null
-        val mgr = manager(activity)
-        val info = runCatching { mgr.getAppWidgetInfo(appWidgetId) }.getOrNull() ?: return null
-        return runCatching {
-            val view: AppWidgetHostView = host(activity).createView(activity, appWidgetId, info)
-            view.setAppWidget(appWidgetId, info)
-            val opts = Bundle().apply {
-                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, widthDp)
-                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, widthDp)
-                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, heightDp)
-                putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, heightDp)
-            }
-            view.updateAppWidgetOptions(opts)
-            view
-        }.getOrNull()
-    }
+    ): View? = (createWidgetViewResult(activity, appWidgetId, widthDp, heightDp) as? WidgetCreateResult.Ready)?.view
 }

@@ -18,7 +18,7 @@ import { generatePinSalt } from './utils/pinHash';
 
 export default function App() {
   const [activeView, setActiveView] = useState<'welcome' | 'console'>('welcome');
-  const [activeSection, setActiveSection] = useState<DashboardSection>('status');
+  const [activeSection, setActiveSection] = useState<DashboardSection>('growth');
   const [themeMode, setThemeMode] = useState<ThemeMode>(loadInitialTheme);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const isDark = themeMode === 'dark';
@@ -98,7 +98,7 @@ export default function App() {
               handleOpenAuth();
               return;
             }
-            setActiveSection('status');
+            setActiveSection('growth');
             setActiveView('console');
           }}
           authUser={auth.user}

@@ -32,9 +32,10 @@
             document.documentElement.classList.add('dark');
           }
           var locale = localStorage.getItem('kioskos_locale_v1');
-          if (locale !== 'ar' && locale !== 'en') {
-            var nav = (navigator.language || 'en').toLowerCase();
-            locale = nav.indexOf('ar') === 0 ? 'ar' : 'en';
+          var supported = ['en', 'ar', 'es', 'de', 'fr', 'it', 'ru'];
+          if (supported.indexOf(locale) === -1) {
+            var nav = (navigator.language || 'en').toLowerCase().split(/[-_]/)[0];
+            locale = supported.indexOf(nav) !== -1 ? nav : 'en';
           }
           document.documentElement.lang = locale;
           document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';

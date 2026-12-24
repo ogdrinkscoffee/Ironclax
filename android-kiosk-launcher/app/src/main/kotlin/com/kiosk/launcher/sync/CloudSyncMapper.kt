@@ -12,10 +12,12 @@ import com.kiosk.launcher.selfimprovement.Habit
 import com.kiosk.launcher.selfimprovement.HabitCategories
 import com.kiosk.launcher.selfimprovement.Milestone
 import com.kiosk.launcher.selfimprovement.Note
+import com.kiosk.launcher.selfimprovement.NoteHelpers
 import com.kiosk.launcher.selfimprovement.Notebooks
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.selfimprovement.SlipLog
 import com.kiosk.launcher.selfimprovement.Task
+import com.kiosk.launcher.selfimprovement.TaskCategories
 import com.kiosk.launcher.selfimprovement.TaskPriorities
 import com.kiosk.launcher.usage.DailyUsageTracker
 import java.util.Calendar
@@ -305,8 +307,9 @@ object CloudSyncMapper {
                 "id" to t.id.take(80),
                 "title" to t.title.trim().take(160),
                 "priority" to t.priority.ifBlank { TaskPriorities.MEDIUM },
-                "category" to "General",
+                "category" to t.category.ifBlank { TaskCategories.GENERAL },
                 "dueTime" to t.dueTime.trim().take(16),
+                "dueDate" to t.dueDate.trim().take(16),
                 "completed" to t.done
             )
         }
@@ -337,6 +340,7 @@ object CloudSyncMapper {
                 "fontSize" to "md",
                 "htmlContent" to n.body.take(16000),
                 "pinned" to n.pinned,
+                "tags" to NoteHelpers.normalizeTags(n.tags),
                 "updatedAt" to epochDayToIso(n.updatedDay)
             )
         }
@@ -458,8 +462,10 @@ object CloudSyncMapper {
         (remote["vpnDnsEnabled"] as? Boolean)?.let { prefs.vpnDnsEnabled = it }
         (remote["essentialUtilityExemptions"] as? Boolean)?.let { prefs.essentialUtilityExemptions = it }
         (remote["monochromeLauncher"] as? Boolean)?.let { prefs.monochromeLauncher = it }
-        (remote["releaseMode"] as? String)?.let { prefs.releaseMode = it }
-        (remote["coolOffDelayMinutes"] as? Number)?.toInt()?.let { prefs.coolOffDelayMinutes = it }
+        if (!com.kiosk.launcher.admin.ReleaseFrictionPolicy.isRemotePreReset(remoteUpdated)) {
+            (remote["releaseMode"] as? String)?.let { prefs.releaseMode = it }
+            (remote["coolOffDelayMinutes"] as? Number)?.toInt()?.let { prefs.coolOffDelayMinutes = it }
+        }
         (remote["trustedWifiSsids"] as? List<*>)
             ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
             ?.toSet()
@@ -511,7 +517,9 @@ object CloudSyncMapper {
                 title = title,
                 priority = (m["priority"] as? String) ?: TaskPriorities.MEDIUM,
                 dueTime = (m["dueTime"] as? String).orEmpty(),
-                done = (m["completed"] as? Boolean) ?: false
+                done = (m["completed"] as? Boolean) ?: false,
+                dueDate = (m["dueDate"] as? String).orEmpty(),
+                category = (m["category"] as? String)?.ifBlank { TaskCategories.GENERAL } ?: TaskCategories.GENERAL
             )
         } ?: repo.tasks()
 
@@ -545,13 +553,17 @@ object CloudSyncMapper {
             val body = (m["htmlContent"] as? String).orEmpty()
             val plainBody = body.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
             if (title.isEmpty() && plainBody.isEmpty()) return@mapNotNull null
+            val remoteTags = (m["tags"] as? List<*>)
+                ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
+                ?: emptyList()
             Note(
                 id = (m["id"] as? String).orEmpty(),
                 title = title.ifEmpty { "Untitled" },
                 body = plainBody,
                 notebook = (m["notebook"] as? String) ?: Notebooks.NOTES,
                 pinned = (m["pinned"] as? Boolean) ?: false,
-                updatedDay = isoToEpochDay(m["updatedAt"] as? String) ?: prefs.today()
+                updatedDay = isoToEpochDay(m["updatedAt"] as? String) ?: prefs.today(),
+                tags = NoteHelpers.normalizeTags(remoteTags)
             )
         } ?: repo.notes()
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
+  BookOpen,
   Check,
   Cloud,
   Home,
@@ -9,6 +10,8 @@ import {
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -23,14 +26,13 @@ import type { User } from 'firebase/auth';
 import type { CloudSyncStatus } from '../features/cloud-sync/model/useCloudSync';
 import type { CloudDeviceDocument } from '../utils/cloudSyncEngine';
 import { APK_META, APK_META_VARS } from '../generated/apkMeta';
-import { Locale } from '../i18n/messages';
+import { LOCALE_OPTIONS } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
 import { useDialogFocusTrap } from '../shared/lib/useDialogFocusTrap';
 import { AdbProvisioningView } from './AdbProvisioningView';
 import { DeviceQrModal } from './DeviceQrModal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LegalFooter } from './LegalFooter';
-import { QuickSettingsMenu } from './QuickSettingsMenu';
 import {
   EASE_SETTLE,
   MotionWorkspacePanel,
@@ -40,6 +42,7 @@ import {
 } from './MotionPrimitives';
 import { PcRemoteWorkspace } from './PcRemoteWorkspace';
 import { PolicyInspectorPanel } from './PolicyInspectorPanel';
+import { DailyPromptContext, RichNotesEditor } from './RichNotesEditor';
 import { SelfImprovementWorkspace } from './SelfImprovementWorkspace';
 import {
   AllyConfig,
@@ -61,9 +64,12 @@ import {
   RichNote,
   SelfImprovementState,
   TaskPriority,
+  getDailyHabitProgress,
+  getGoalProgressPercent,
+  getTodayFocusSummary,
 } from '../utils/selfImprovementEngine';
 
-export type DashboardSection = 'status' | 'growth' | 'policy' | 'adb';
+export type DashboardSection = 'growth' | 'notes' | 'status' | 'policy' | 'adb';
 
 interface SignedInDashboardProps {
   activeSection: DashboardSection;
@@ -131,7 +137,7 @@ interface SignedInDashboardProps {
   onAddHabit: (title: string, category: HabitItem['category']) => void;
   onToggleHabitDate: (habitId: string, dateIso: string) => void;
   onDeleteHabit: (habitId: string) => void;
-  onAddTask: (title: string, priority: TaskPriority, category: string, dueTime: string) => void;
+  onAddTask: (title: string, priority: TaskPriority, category: string, dueTime: string, dueDate?: string) => void;
   onToggleTask: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
   onAddGoal: (
@@ -144,10 +150,10 @@ interface SignedInDashboardProps {
   onToggleGoalMilestone: (goalId: string, milestoneId: string) => void;
   onAddGoalMilestone: (goalId: string, title: string) => void;
   onDeleteGoal: (goalId: string) => void;
-  onCreateNote: (notebook: NoteNotebook, title?: string, htmlContent?: string) => string;
+  onCreateNote: (notebook: NoteNotebook, title?: string, htmlContent?: string, tags?: string[]) => string;
   onUpdateNote: (
     noteId: string,
-    patch: Partial<Pick<RichNote, 'title' | 'notebook' | 'fontFamily' | 'fontSize' | 'htmlContent' | 'pinned'>>
+    patch: Partial<Pick<RichNote, 'title' | 'notebook' | 'fontFamily' | 'fontSize' | 'htmlContent' | 'pinned' | 'tags'>>
   ) => void;
   onDeleteNote: (noteId: string) => void;
   onToggleHabitToday: (habitId: string) => void;
@@ -191,6 +197,57 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [wipeCloudToo, setWipeCloudToo] = useState(false);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(
+    selfImprovement.notes[0]?.id ?? null
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('ironclax_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('ironclax_sidebar_collapsed', sidebarCollapsed ? '1' : '0');
+    } catch {
+      // Ignore storage quota errors in private browsing.
+    }
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    if (!selectedNoteId && selfImprovement.notes.length > 0) {
+      setSelectedNoteId(selfImprovement.notes[0].id);
+    } else if (
+      selectedNoteId &&
+      !selfImprovement.notes.some((n) => n.id === selectedNoteId)
+    ) {
+      setSelectedNoteId(selfImprovement.notes[0]?.id ?? null);
+    }
+  }, [selectedNoteId, selfImprovement.notes]);
+
+  const dailyPromptContext: DailyPromptContext = React.useMemo(() => {
+    const dailyProgress = getDailyHabitProgress(selfImprovement.habits);
+    const todayFocus = getTodayFocusSummary(selfImprovement);
+    return {
+      cleanStreakDays: selfImprovement.cleanStreakDays,
+      longestCleanStreakDays: selfImprovement.longestCleanStreakDays,
+      urgeVictories: selfImprovement.urgeVictories,
+      todayHabitPercent: dailyProgress.percent,
+      habitsCompletedToday: dailyProgress.completed,
+      habitsTotal: dailyProgress.total,
+      focusSessionsToday: todayFocus.sessions,
+      focusMinutesToday: todayFocus.minutes,
+      whyIStarted: selfImprovement.whyIStarted,
+      goals: selfImprovement.goals.slice(0, 5).map((g) => ({
+        title: g.title,
+        category: g.category,
+        progressPercent: getGoalProgressPercent(g),
+        targetDate: g.targetDate,
+      })),
+    };
+  }, [selfImprovement]);
 
   const closeResetModal = useCallback(() => {
     setResetModalOpen(false);
@@ -240,8 +297,9 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
     shortLabel: string;
     Icon: typeof Smartphone;
   }[] = [
+    { id: 'growth', label: tr('Growth'), shortLabel: tr('Growth'), Icon: TrendingUp },
+    { id: 'notes', label: tr('Notes'), shortLabel: tr('Notes'), Icon: BookOpen },
     { id: 'status', label: tr('Device Status'), shortLabel: tr('Status'), Icon: Smartphone },
-    { id: 'growth', label: tr('Growth & Notes'), shortLabel: tr('Growth'), Icon: TrendingUp },
     { id: 'policy', label: tr('Policy Simulator'), shortLabel: tr('Policy'), Icon: ShieldCheck },
     { id: 'adb', label: tr('ADB Setup'), shortLabel: tr('ADB'), Icon: Terminal },
   ];
@@ -276,7 +334,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
         ref={mobileHeaderRef}
         className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl dark:border-white/10 dark:bg-[#070b11]/92"
       >
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
+        <div className="flex h-16 w-full items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
               type="button"
@@ -333,12 +391,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <QuickSettingsMenu
-              isDark={isDark}
-              onToggleTheme={onToggleTheme}
-            />
-
-            <div className="relative hidden sm:block" ref={langMenuRef}>
+            <div className="relative" ref={langMenuRef}>
               <button
                 type="button"
                 data-testid="locale-toggle-button"
@@ -347,7 +400,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                 aria-expanded={langMenuOpen}
                 title={t('lang.label')}
                 onClick={() => setLangMenuOpen((open) => !open)}
-                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors sm:h-10 sm:w-10 ${
                   langMenuOpen
                     ? 'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300'
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]'
@@ -365,14 +418,9 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -4, scale: 0.96 }}
                     transition={{ duration: 0.15, ease: EASE_SETTLE }}
-                    className="absolute end-0 top-full z-40 mt-1.5 min-w-36 origin-top-right rtl:origin-top-left overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-[#0d131b]"
+                    className="absolute end-0 top-full z-40 mt-1.5 min-w-44 origin-top-right rtl:origin-top-left overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-[#0d131b]"
                   >
-                    {(
-                      [
-                        { code: 'en', label: t('lang.toEnglish') },
-                        { code: 'ar', label: t('lang.toArabic') },
-                      ] as { code: Locale; label: string }[]
-                    ).map((option) => (
+                    {LOCALE_OPTIONS.map((option) => (
                       <button
                         key={option.code}
                         type="button"
@@ -389,10 +437,13 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                             : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-white/[0.06]'
                         }`}
                       >
-                        <span>{option.label}</span>
-                        {locale === option.code && (
-                          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        )}
+                        <span>{option.nativeName}</span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] opacity-65">{option.shortCode}</span>
+                          {locale === option.code && (
+                            <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                        </span>
                       </button>
                     ))}
                   </motion.div>
@@ -407,7 +458,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               aria-label={isDark ? t('theme.toLight') : t('theme.toDark')}
               title={isDark ? t('theme.lightMode') : t('theme.darkMode')}
               onClick={onToggleTheme}
-              className="hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 sm:h-10 sm:w-10 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
             >
               {isDark ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -610,11 +661,39 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
         <ScrollProgressBar />
       </header>
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 gap-7 px-4 py-5 sm:px-6 sm:py-8">
-        {/* Desktop 240px Left Sidebar */}
-        <aside className="hidden w-60 shrink-0 lg:block">
-          <div className="sticky top-24 space-y-5">
-            <nav aria-label={tr('Dashboard navigation')} className="space-y-1">
+      <div className="flex w-full flex-1 gap-6 px-4 py-5 pb-24 sm:px-6 sm:py-7 lg:gap-8 lg:px-8 lg:pb-10">
+        {/* Desktop Collapsible Slim Left Sidebar */}
+        <aside
+          className={`hidden shrink-0 transition-[width] duration-200 lg:block ${
+            sidebarCollapsed ? 'w-[72px]' : 'w-60'
+          }`}
+        >
+          <div className="sticky top-24 flex flex-col gap-5">
+            <div className="flex items-center justify-between">
+              {!sidebarCollapsed && (
+                <span className="px-3 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {tr('Workspace')}
+                </span>
+              )}
+              <button
+                type="button"
+                data-testid="sidebar-collapse-button"
+                aria-label={sidebarCollapsed ? tr('Expand sidebar') : tr('Collapse sidebar')}
+                title={sidebarCollapsed ? tr('Expand sidebar') : tr('Collapse sidebar')}
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-white ${
+                  sidebarCollapsed ? 'mx-auto' : ''
+                }`}
+              >
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+
+            <nav aria-label={tr('Dashboard navigation')} className="space-y-1.5">
               {navItems.map(({ id, label, Icon }) => {
                 const active = activeSection === id;
                 return (
@@ -624,181 +703,169 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     data-testid={`sidebar-nav-${id}`}
                     onClick={() => handleSelectNav(id)}
                     aria-current={active ? 'page' : undefined}
-                    className={`flex min-h-11 w-full items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-start text-sm font-semibold transition-colors ${
+                    aria-label={sidebarCollapsed ? label : undefined}
+                    title={sidebarCollapsed ? label : undefined}
+                    className={`flex min-h-11 w-full items-center whitespace-nowrap rounded-xl text-sm font-semibold transition-colors ${
+                      sidebarCollapsed ? 'justify-center px-0' : 'gap-3 px-3.5 text-start'
+                    } ${
                       active
-                        ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-950'
-                        : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white'
+                        ? 'bg-sky-600 text-white shadow-sm dark:bg-sky-500 dark:text-white'
+                        : 'text-slate-600 hover:bg-white/90 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.07] dark:hover:text-white'
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{label}</span>
+                    <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                    {!sidebarCollapsed && <span className="truncate">{label}</span>}
                   </button>
                 );
               })}
             </nav>
 
-            <div className="surface space-y-3 p-4 text-xs">
-              <div className="min-w-0">
-                <div className="truncate font-semibold text-slate-900 dark:text-white">
-                  {authUser
-                    ? authUser.displayName || authUser.email || tr('Cloud Account')
-                    : tr('Local Browser Console')}
-                </div>
-                <div
-                  className={`text-[11px] font-medium ${
-                    cloudSyncStatus === 'error'
-                      ? 'text-red-700 dark:text-red-400'
-                      : cloudSyncStatus === 'offline_paused'
-                      ? 'text-amber-700 dark:text-amber-400'
-                      : 'text-emerald-700 dark:text-emerald-400'
-                  }`}
-                >
-                  {authUser
-                    ? cloudSyncStatus === 'syncing'
-                      ? tr('Syncing with ironclaxos...')
-                      : cloudSyncStatus === 'offline_paused'
-                      ? tr('Offline · Local Fallback Active')
-                      : cloudSyncStatus === 'error'
-                      ? tr('Sync paused · Check rules/config')
-                      : tr('Synced · ironclaxos')
-                    : isFirebaseConfigured
-                    ? tr('Local Only · Sign in to sync')
-                    : tr('Local Only · Offline Safe')}
-                </div>
-              </div>
-
-              {syncError && (
-                <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
-                  {syncError}
-                </p>
-              )}
-
-              {authUser && cloudDevices.length > 0 && onSelectDevice && (
-                <div className="space-y-1 border-t border-slate-200/80 pt-2.5 dark:border-white/10">
-                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                    {tr('Synced Device')}
-                  </label>
-                  <select
-                    value={selectedDevice?.deviceId ?? ''}
-                    onChange={(e) => onSelectDevice(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white"
+            {!sidebarCollapsed && (
+              <div className="surface space-y-3 p-4 text-xs">
+                <div className="min-w-0">
+                  <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-white">
+                    {authUser
+                      ? authUser.displayName || authUser.email || tr('Cloud Account')
+                      : tr('Local Browser Console')}
+                  </div>
+                  <div
+                    className={`mt-0.5 text-xs font-medium ${
+                      cloudSyncStatus === 'error'
+                        ? 'text-red-700 dark:text-red-400'
+                        : cloudSyncStatus === 'offline_paused'
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-emerald-700 dark:text-emerald-400'
+                    }`}
                   >
-                    {cloudDevices.map((d) => (
-                      <option key={d.deviceId} value={d.deviceId}>
-                        {d.deviceLabel} ({d.platform === 'android' ? 'Android' : 'Web'})
-                      </option>
-                    ))}
-                  </select>
+                    {authUser
+                      ? cloudSyncStatus === 'syncing'
+                        ? tr('Syncing with ironclaxos...')
+                        : cloudSyncStatus === 'offline_paused'
+                        ? tr('Offline fallback active')
+                        : cloudSyncStatus === 'error'
+                        ? tr('Sync paused')
+                        : tr('Synced to cloud')
+                      : isFirebaseConfigured
+                      ? tr('Local only')
+                      : tr('Offline safe')}
+                  </div>
                 </div>
-              )}
 
-              {onOpenAuth && (
-                <div className="border-t border-slate-200/80 pt-2.5 dark:border-white/10">
-                  {authUser ? (
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void onSyncNow?.()}
-                        className="btn-quiet min-h-8 flex-1 text-[11px]"
-                      >
-                        <RefreshCw className="h-3 w-3" aria-hidden="true" />
-                        <span>{tr('Sync')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void onSignOut?.()}
-                        className="btn-quiet min-h-8 px-2.5 text-[11px]"
-                        title={tr('Sign Out')}
-                      >
-                        <LogOut className="h-3 w-3" aria-hidden="true" />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      data-testid="sidebar-auth-button"
-                      onClick={onOpenAuth}
-                      className="btn-primary min-h-9 w-full text-[11px]"
+                {syncError && (
+                  <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-300">
+                    {syncError}
+                  </p>
+                )}
+
+                {authUser && cloudDevices.length > 0 && onSelectDevice && (
+                  <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-white/[0.07]">
+                    <label className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                      {tr('Synced Device')}
+                    </label>
+                    <select
+                      value={selectedDevice?.deviceId ?? ''}
+                      onChange={(e) => onSelectDevice(e.target.value)}
+                      className="w-full rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-900 dark:bg-white/[0.06] dark:text-white"
                     >
-                      <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{tr('Sign In / Cloud Sync')}</span>
-                    </button>
-                  )}
-                </div>
-              )}
+                      {cloudDevices.map((d) => (
+                        <option key={d.deviceId} value={d.deviceId}>
+                          {d.deviceLabel} ({d.platform === 'android' ? 'Android' : 'Web'})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
-              <div
-                className="border-t border-slate-200/80 pt-2.5 font-mono text-[11px] text-slate-500 tabular-nums dark:border-white/10 dark:text-slate-400"
-                data-testid="sidebar-apk-version"
-              >
-                {tr('Published APK: v{v} · {s} MB', { v: APK_META.version, s: APK_META.sizeMb })}
-              </div>
-              <div className="border-t border-slate-200/80 pt-2.5 dark:border-white/10">
+                {onOpenAuth && (
+                  <div className="border-t border-slate-100 pt-3 dark:border-white/[0.07]">
+                    {authUser ? (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void onSyncNow?.()}
+                          className="btn-quiet min-h-9 flex-1 text-xs"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{tr('Sync')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void onSignOut?.()}
+                          className="btn-quiet min-h-9 px-3 text-xs"
+                          title={tr('Sign Out')}
+                          aria-label={tr('Sign Out')}
+                        >
+                          <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="sidebar-auth-button"
+                        onClick={onOpenAuth}
+                        className="btn-primary min-h-10 w-full text-xs"
+                      >
+                        <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tr('Sign In / Cloud Sync')}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  className="border-t border-slate-100 pt-3 font-mono text-[11px] text-slate-500 tabular-nums dark:border-white/[0.07] dark:text-slate-400"
+                  data-testid="sidebar-apk-version"
+                >
+                  {tr('APK v{v} · {s} MB', { v: APK_META.version, s: APK_META.sizeMb })}
+                </div>
                 <button
                   type="button"
                   data-testid="sidebar-reset-data-button"
                   onClick={() => setResetModalOpen(true)}
-                  className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50/70 px-2.5 text-[11px] font-semibold text-red-700 transition-colors hover:bg-red-100/80 dark:border-red-900/60 dark:bg-red-950/35 dark:text-red-300 dark:hover:bg-red-950/60"
+                  className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-red-50 px-3 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 dark:bg-red-950/35 dark:text-red-300 dark:hover:bg-red-950/60"
                 >
                   <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{tr('Reset Local Data')}</span>
                 </button>
               </div>
-            </div>
+            )}
+
+            {sidebarCollapsed && (
+              <div className="flex flex-col items-center gap-2 pt-2">
+                {authUser && onSyncNow && (
+                  <button
+                    type="button"
+                    onClick={() => void onSyncNow()}
+                    title={tr('Sync Now')}
+                    aria-label={tr('Sync Now')}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-white hover:text-sky-600 dark:text-slate-400 dark:hover:bg-white/[0.08] dark:hover:text-sky-400"
+                  >
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setResetModalOpen(true)}
+                  title={tr('Reset Local Data')}
+                  aria-label={tr('Reset Local Data')}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-red-50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
         </aside>
 
-        {/* Main Dashboard Workspace */}
-        <main id="dashboard-main" className="min-w-0 flex-1 space-y-5">
-          {/* Mobile & Tablet 1-Tap Section Switcher */}
-          <nav
-            aria-label={tr('Dashboard sections')}
-            className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200/80 bg-white/80 p-1.5 shadow-xs sm:grid-cols-4 lg:hidden dark:border-white/10 dark:bg-[#0d131b]/85"
-          >
-            {navItems.map(({ id, shortLabel, Icon }) => {
-              const active = activeSection === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => handleSelectNav(id)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors ${
-                    active
-                      ? 'bg-slate-900 text-white shadow-xs dark:bg-sky-600 dark:text-white'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{shortLabel}</span>
-                </button>
-              );
-            })}
-          </nav>
-
+        {/* Full-Width Main Dashboard Workspace */}
+        <main id="dashboard-main" className="min-w-0 flex-1 space-y-6">
           <ErrorBoundary
             resetKey={activeSection}
             sectionName={activeNav.label}
-            onReset={() => onSelectSection('status')}
+            onReset={() => onSelectSection('growth')}
           >
             <AnimatePresence mode="wait" initial={false}>
               <MotionWorkspacePanel key={activeSection}>
-                {activeSection === 'status' && (
-                  <PcRemoteWorkspace
-                    isDark={isDark}
-                    localKioskState={localKioskState}
-                    selfImprovement={selfImprovement}
-                    remoteDevice={selectedDevice}
-                    devicesLoading={devicesLoading}
-                    onLocalUpdateSettings={onLocalUpdateSettings}
-                    onToggleHabitToday={onToggleHabitToday}
-                    onLogCleanDay={onLogCleanDay}
-                    onLogUrgeVictory={onLogUrgeVictory}
-                    onOpenSelfImprovementTab={() => onSelectSection('growth')}
-                    onOpenPolicySimulator={() => onSelectSection('policy')}
-                  />
-                )}
-
                 {activeSection === 'growth' && (
                   <SelfImprovementWorkspace
                     state={selfImprovement}
@@ -807,7 +874,12 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     localKioskState={localKioskState}
                     remoteDevice={selectedDevice}
                     devicesLoading={devicesLoading}
+                    onOpenDeviceStatus={() => onSelectSection('status')}
                     onOpenPolicySimulator={() => onSelectSection('policy')}
+                    onOpenNoteInTab={(noteId) => {
+                      setSelectedNoteId(noteId);
+                      onSelectSection('notes');
+                    }}
                     onLogCleanDay={onLogCleanDay}
                     onResetCleanStreak={props.onResetCleanStreak}
                     onRecordSlipAndReflect={props.onRecordSlipAndReflect}
@@ -827,6 +899,43 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     onCreateNote={props.onCreateNote}
                     onUpdateNote={props.onUpdateNote}
                     onDeleteNote={props.onDeleteNote}
+                  />
+                )}
+
+                {activeSection === 'notes' && (
+                  <RichNotesEditor
+                    notes={selfImprovement.notes}
+                    selectedNoteId={selectedNoteId}
+                    promptContext={dailyPromptContext}
+                    onSelectNote={setSelectedNoteId}
+                    onCreateNote={(notebook, title, htmlContent, tags) => {
+                      const createdId = props.onCreateNote(notebook, title, htmlContent, tags);
+                      setSelectedNoteId(createdId);
+                    }}
+                    onUpdateNote={props.onUpdateNote}
+                    onDeleteNote={(noteId) => {
+                      props.onDeleteNote(noteId);
+                      if (selectedNoteId === noteId) {
+                        const next = selfImprovement.notes.find((n) => n.id !== noteId);
+                        setSelectedNoteId(next?.id ?? null);
+                      }
+                    }}
+                  />
+                )}
+
+                {activeSection === 'status' && (
+                  <PcRemoteWorkspace
+                    isDark={isDark}
+                    localKioskState={localKioskState}
+                    selfImprovement={selfImprovement}
+                    remoteDevice={selectedDevice}
+                    devicesLoading={devicesLoading}
+                    onLocalUpdateSettings={onLocalUpdateSettings}
+                    onToggleHabitToday={onToggleHabitToday}
+                    onLogCleanDay={onLogCleanDay}
+                    onLogUrgeVictory={onLogUrgeVictory}
+                    onOpenSelfImprovementTab={() => onSelectSection('growth')}
+                    onOpenPolicySimulator={() => onSelectSection('policy')}
                   />
                 )}
 
@@ -872,26 +981,60 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
             </AnimatePresence>
           </ErrorBoundary>
 
-          <RevealSection className="pt-2">
-            <div className="flex items-start gap-3 rounded-2xl border border-amber-300/70 bg-amber-50/80 p-4 dark:border-amber-500/25 dark:bg-amber-500/[0.07]">
-              <AlertTriangle
-                className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="text-[13px] font-semibold text-amber-900 dark:text-amber-200">
-                  {t('notice.title')}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-200/80">
-                  {t('notice.body')}
-                </p>
+          {activeSection !== 'notes' && (
+            <RevealSection className="pt-2">
+              <div className="flex items-start gap-3 rounded-2xl bg-amber-50/90 p-5 dark:bg-amber-500/[0.08]">
+                <AlertTriangle
+                  className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                    {t('notice.title')}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-200/80">
+                    {t('notice.body')}
+                  </p>
+                </div>
               </div>
-            </div>
-          </RevealSection>
+            </RevealSection>
+          )}
         </main>
       </div>
 
-      <LegalFooter />
+      {/* Fixed Mobile Bottom Tab Bar */}
+      <nav
+        aria-label={tr('Dashboard sections')}
+        data-testid="mobile-bottom-tabs"
+        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 px-2 pt-1.5 backdrop-blur-xl lg:hidden dark:border-white/10 dark:bg-[#090f18]/95"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
+          {navItems.map(({ id, shortLabel, Icon }) => {
+            const active = activeSection === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                data-testid={`mobile-tab-${id}`}
+                onClick={() => handleSelectNav(id)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-semibold transition-colors ${
+                  active
+                    ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                }`}
+              >
+                <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                <span className="max-w-full truncate">{shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <div className="pb-20 lg:pb-0">
+        <LegalFooter />
+      </div>
 
       <DeviceQrModal
         open={qrModalOpen}

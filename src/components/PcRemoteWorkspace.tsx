@@ -424,7 +424,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
     label: string,
     shieldKey?: BlockerShieldToggleKey
   ) => {
-    const delayMinutes = effectiveKioskForReadout.coolOffDelayMinutes ?? 1440;
+    const delayMinutes = effectiveKioskForReadout.coolOffDelayMinutes ?? 0;
     const now = Date.now();
     let requestedAtMs = now;
     let readyAtMs = now + delayMinutes * 60_000;
@@ -1062,7 +1062,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
 
                   <div className="flex flex-wrap items-center gap-1.5">
                     {COOL_OFF_DELAY_OPTIONS.map((mins) => {
-                      const currentMins = effectiveKioskForReadout.coolOffDelayMinutes ?? 1440;
+                      const currentMins = effectiveKioskForReadout.coolOffDelayMinutes ?? 0;
                       const active = currentMins === mins;
                       return (
                         <button
@@ -1144,7 +1144,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                             toggle.key === 'vpnDnsEnabled' &&
                             toggle.active &&
                             (effectiveKioskForReadout.releaseMode ?? 'cooldown') === 'cooldown' &&
-                            (effectiveKioskForReadout.coolOffDelayMinutes ?? 1440) > 0
+                            (effectiveKioskForReadout.coolOffDelayMinutes ?? 0) > 0
                           ) {
                             void scheduleRemoteCooldown('disable_dns', 'Disable Always-On DNS VPN');
                             return;
@@ -1367,7 +1367,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                               if (!canModifyWeakeningPolicy('Disable Family Private DNS')) return;
                               if (
                                 (effectiveKioskForReadout.releaseMode ?? 'cooldown') === 'cooldown' &&
-                                (effectiveKioskForReadout.coolOffDelayMinutes ?? 1440) > 0
+                                (effectiveKioskForReadout.coolOffDelayMinutes ?? 0) > 0
                               ) {
                                 void scheduleRemoteCooldown('disable_dns', 'Disable Family Private DNS');
                                 return;
@@ -1421,7 +1421,7 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
                                 if (!canModifyWeakeningPolicy(`Disable ${shield.label}`)) return;
                                 if (
                                   (effectiveKioskForReadout.releaseMode ?? 'cooldown') === 'cooldown' &&
-                                  (effectiveKioskForReadout.coolOffDelayMinutes ?? 1440) > 0
+                                  (effectiveKioskForReadout.coolOffDelayMinutes ?? 0) > 0
                                 ) {
                                   void scheduleRemoteCooldown(
                                     'weaken_shield',

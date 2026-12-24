@@ -244,6 +244,10 @@ class KioskBrowserActivity : AppCompatActivity() {
             )
             return true
         }
+        if (!prefs.isKioskActiveNow()) {
+            banner.visibility = View.GONE
+            return false
+        }
         val full = uri.toString().lowercase()
         val host = uri.host?.lowercase()?.takeIf { it.isNotBlank() } ?: return true
 

@@ -670,7 +670,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
             </div>
             <div className="flex flex-wrap items-center gap-1.5" data-testid="cooloff-delay-options">
               {COOL_OFF_DELAY_OPTIONS.map((mins) => {
-                const active = (state.coolOffDelayMinutes ?? 1440) === mins;
+                const active = (state.coolOffDelayMinutes ?? 0) === mins;
                 return (
                   <button
                     key={mins}

@@ -737,11 +737,11 @@ test('Accountability Ally records uninstall, panic, and tamper alerts and format
   assert.equal(cleared.allyAlertLog.length, 0);
 });
 
-test('v2 defaults to 24h cooldown and enforces ironclad, partner_cosign, schedule_wifi, and v2 toggles', () => {
+test('v2 defaults to timer off (0m) and enforces ironclad, partner_cosign, schedule_wifi, and v2 toggles', () => {
   const nowMs = 1_700_000_000_000;
   let state = createInitialKioskState();
   assert.equal(state.releaseMode, 'cooldown');
-  assert.equal(state.coolOffDelayMinutes, 1440);
+  assert.equal(state.coolOffDelayMinutes, 0);
   assert.equal(state.vpnDnsEnabled, true);
   assert.equal(state.essentialUtilityExemptions, true);
 

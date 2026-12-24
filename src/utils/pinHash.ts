@@ -247,10 +247,10 @@ export function buildLocalDeviceSnapshot(params: {
     pinLockedUntilMs: Math.max(0, Math.floor(state.pinLockedUntilMs ?? 0)),
     releaseMode: state.releaseMode ?? 'cooldown',
     coolOffDelayMinutes: (COOL_OFF_DELAY_OPTIONS as readonly number[]).includes(
-      state.coolOffDelayMinutes ?? 1440
+      state.coolOffDelayMinutes ?? 0
     )
       ? state.coolOffDelayMinutes
-      : 1440,
+      : 0,
     pendingProtectionDisable: state.pendingProtectionDisable ?? null,
     vpnDnsEnabled: Boolean(state.vpnDnsEnabled ?? true),
     essentialUtilityExemptions: Boolean(state.essentialUtilityExemptions ?? true),

@@ -23,10 +23,9 @@ import {
   ZapOff,
 } from 'lucide-react';
 import { APK_META_VARS } from '../generated/apkMeta';
-import { Locale } from '../i18n/messages';
+import { LOCALE_OPTIONS } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
 import { LegalFooter } from './LegalFooter';
-import { QuickSettingsMenu } from './QuickSettingsMenu';
 import type { User } from 'firebase/auth';
 import {
   EASE_SETTLE,
@@ -182,14 +181,8 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
           </a>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Quick-Settings Menu (Appearance, Language, Low Battery Mode, Button Style) */}
-            <QuickSettingsMenu
-              isDark={isDark}
-              onToggleTheme={onToggleTheme}
-            />
-
-            {/* Tablet & Desktop Dedicated Toggles */}
-            <div className="relative hidden sm:block" ref={langMenuRef}>
+            {/* Language & Theme Toggles */}
+            <div className="relative" ref={langMenuRef}>
               <button
                 type="button"
                 data-testid="locale-toggle-button"
@@ -198,7 +191,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 aria-expanded={langMenuOpen}
                 title={t('lang.label')}
                 onClick={() => setLangMenuOpen((open) => !open)}
-                className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors ${
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors sm:h-10 sm:w-10 ${
                   langMenuOpen
                     ? 'border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300'
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]'
@@ -216,14 +209,9 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -4, scale: 0.96 }}
                     transition={{ duration: 0.15, ease: EASE_SETTLE }}
-                    className="absolute end-0 top-full z-40 mt-1.5 min-w-36 origin-top-right rtl:origin-top-left overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-[#0d131b]"
+                    className="absolute end-0 top-full z-40 mt-1.5 min-w-44 origin-top-right rtl:origin-top-left overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-white/10 dark:bg-[#0d131b]"
                   >
-                    {(
-                      [
-                        { code: 'en', label: t('lang.toEnglish') },
-                        { code: 'ar', label: t('lang.toArabic') },
-                      ] as { code: Locale; label: string }[]
-                    ).map((option) => (
+                    {LOCALE_OPTIONS.map((option) => (
                       <button
                         key={option.code}
                         type="button"
@@ -240,10 +228,13 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                             : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-white/[0.06]'
                         }`}
                       >
-                        <span>{option.label}</span>
-                        {locale === option.code && (
-                          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        )}
+                        <span>{option.nativeName}</span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] opacity-65">{option.shortCode}</span>
+                          {locale === option.code && (
+                            <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          )}
+                        </span>
                       </button>
                     ))}
                   </motion.div>
@@ -258,7 +249,7 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
               aria-label={isDark ? t('theme.toLight') : t('theme.toDark')}
               title={isDark ? t('theme.lightMode') : t('theme.darkMode')}
               onClick={onToggleTheme}
-              className="hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 sm:h-10 sm:w-10 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.08]"
             >
               {isDark ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -275,18 +266,6 @@ export const WelcomeScrollPage: React.FC<WelcomeScrollPageProps> = ({
                 className="btn-quiet inline-flex min-h-9 px-2.5 sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
               >
                 <span>{authUser ? (authUser.displayName || authUser.email?.split('@')[0] || tr('Synced')) : tr('Sign In')}</span>
-              </button>
-            )}
-
-            {authUser && (
-              <button
-                type="button"
-                data-testid="header-console-button"
-                onClick={onOpenConsole}
-                className="btn-quiet min-h-9 px-2.5 sm:min-h-10 sm:px-3 text-xs sm:text-[13px] whitespace-nowrap"
-              >
-                <Terminal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{tr('Web Console')}</span>
               </button>
             )}
 

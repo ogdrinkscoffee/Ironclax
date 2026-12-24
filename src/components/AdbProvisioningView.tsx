@@ -224,7 +224,7 @@ export const AdbProvisioningView: React.FC = () => {
   };
 
   return (
-    <section aria-labelledby="adb-provisioning-heading" className="mx-auto max-w-4xl space-y-6">
+    <section aria-labelledby="adb-provisioning-heading" className="w-full space-y-6">
       <div>
         <h2 id="adb-provisioning-heading" className="font-display text-xl font-bold text-slate-900 dark:text-white">
           {tr('Device Owner Provisioning & Safe Exit')}

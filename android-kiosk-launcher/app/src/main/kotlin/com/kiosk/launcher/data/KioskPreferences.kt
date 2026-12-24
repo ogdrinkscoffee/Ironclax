@@ -391,15 +391,58 @@ class KioskPreferences(context: Context) {
         get() = bool(KEY_MONOCHROME_LAUNCHER, false)
         set(value) = setBool(KEY_MONOCHROME_LAUNCHER, value)
 
-    /** Release friction mode: "cooldown" (24h default), "ironclad", "partner_cosign", or "schedule_wifi". */
+    /** Release friction mode: "cooldown" (Timer off default), "ironclad", "partner_cosign", or "schedule_wifi". */
     var releaseMode: String
         get() = normalizeReleaseMode(prefs.getString(KEY_RELEASE_MODE, RELEASE_MODE_COOLDOWN))
         set(value) { prefs.edit().putString(KEY_RELEASE_MODE, normalizeReleaseMode(value)).apply() }
 
-    /** Cooldown duration in minutes for protection loosening / safe exit. Default 1440 (24h). */
+    /** Cooldown duration in minutes for protection loosening / safe exit. Default 0 (Timer off). */
     var coolOffDelayMinutes: Int
         get() = clampCoolOffMinutes(prefs.getInt(KEY_COOL_OFF_DELAY_MINUTES, DEFAULT_COOL_OFF_MINUTES))
         set(value) { prefs.edit().putInt(KEY_COOL_OFF_DELAY_MINUTES, clampCoolOffMinutes(value)).apply() }
+
+    var releaseFrictionResetVersion: Int
+        get() = prefs.getInt(KEY_RELEASE_FRICTION_RESET_VERSION, 0)
+        set(value) { prefs.edit().putInt(KEY_RELEASE_FRICTION_RESET_VERSION, value).apply() }
+
+    var releaseFrictionResetNoticeDismissed: Boolean
+        get() = bool(KEY_RELEASE_FRICTION_RESET_NOTICE_DISMISSED, true)
+        set(value) = setBool(KEY_RELEASE_FRICTION_RESET_NOTICE_DISMISSED, value)
+
+    /**
+     * Runs strictly once per device for this update: resets Release Friction back to
+     * Cooldown with Timer off (0m), clears any pending unlock timer and stored partner
+     * co-sign code, and flags the one-time notice banner.
+     *
+     * Returns true if the reset ran now, false if it had already been applied.
+     */
+    fun applyReleaseFrictionResetV1Once(): Boolean {
+        if (!com.kiosk.launcher.admin.ReleaseFrictionPolicy.shouldRunOneTimeReset(releaseFrictionResetVersion)) {
+            return false
+        }
+        val hadNonDefault =
+            releaseMode != RELEASE_MODE_COOLDOWN ||
+                coolOffDelayMinutes != 0 ||
+                !pendingProtectionDisableJson.isNullOrBlank() ||
+                hasPartnerCoSignCode()
+        prefs.edit()
+            .putString(KEY_RELEASE_MODE, RELEASE_MODE_COOLDOWN)
+            .putInt(KEY_COOL_OFF_DELAY_MINUTES, 0)
+            .remove(KEY_PENDING_PROTECTION_DISABLE)
+            .remove(KEY_PARTNER_COSIGN_HASH)
+            .remove(KEY_PARTNER_COSIGN_SALT)
+            .putInt(KEY_RELEASE_FRICTION_RESET_VERSION, com.kiosk.launcher.admin.ReleaseFrictionPolicy.RESET_MIGRATION_VERSION)
+            .putBoolean(KEY_RELEASE_FRICTION_RESET_NOTICE_DISMISSED, !hadNonDefault)
+            .commit()
+        if (hadNonDefault) {
+            appendAuditEvent(
+                type = "release_friction_reset",
+                detail = "One-time update reset: Release Friction set to Cooldown (Timer off)"
+            )
+            logPolicy("Release Friction reset to Timer off for this update")
+        }
+        return true
+    }
 
     var pendingProtectionDisableJson: String?
         get() = prefs.getString(KEY_PENDING_PROTECTION_DISABLE, null)
@@ -1858,6 +1901,8 @@ class KioskPreferences(context: Context) {
         private const val KEY_TRUSTED_WIFI_SSIDS = "trusted_wifi_ssids"
         private const val KEY_PARTNER_COSIGN_HASH = "partner_cosign_hash"
         private const val KEY_PARTNER_COSIGN_SALT = "partner_cosign_salt"
+        private const val KEY_RELEASE_FRICTION_RESET_VERSION = "release_friction_reset_version"
+        private const val KEY_RELEASE_FRICTION_RESET_NOTICE_DISMISSED = "release_friction_reset_notice_dismissed"
         private const val KEY_ANCHOR_WALL_MS = "monotonic_anchor_wall_ms"
         private const val KEY_ANCHOR_ELAPSED_MS = "monotonic_anchor_elapsed_ms"
         private const val KEY_AUDIT_EVENTS = "audit_events_json"
@@ -1887,7 +1932,7 @@ class KioskPreferences(context: Context) {
         const val RELEASE_MODE_IRONCLAD = "ironclad"
         const val RELEASE_MODE_PARTNER_COSIGN = "partner_cosign"
         const val RELEASE_MODE_SCHEDULE_WIFI = "schedule_wifi"
-        const val DEFAULT_COOL_OFF_MINUTES = 1440
+        const val DEFAULT_COOL_OFF_MINUTES = 0
 
         fun normalizeReleaseMode(raw: String?): String = when (raw?.trim()?.lowercase()) {
             RELEASE_MODE_IRONCLAD -> RELEASE_MODE_IRONCLAD

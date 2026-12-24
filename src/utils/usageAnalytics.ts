@@ -92,7 +92,15 @@ export function build7DayUsageAnalytics(options: {
   const { remoteDevice = null, localKioskState, anchorDate = new Date(), locale = 'en' } = options;
   const dates = getRecentDates(7, anchorDate);
   const todayIso = dates[dates.length - 1];
-  const intlLocale = locale === 'ar' ? 'ar-EG' : 'en-US';
+  const intlLocaleMap: Record<string, string> = {
+    ar: 'ar-EG',
+    es: 'es-ES',
+    de: 'de-DE',
+    fr: 'fr-FR',
+    it: 'it-IT',
+    ru: 'ru-RU',
+  };
+  const intlLocale = intlLocaleMap[locale] ?? 'en-US';
 
   const sourceKind: 'android_synced' | 'web_simulator' =
     remoteDevice?.platform === 'android' ? 'android_synced' : 'web_simulator';

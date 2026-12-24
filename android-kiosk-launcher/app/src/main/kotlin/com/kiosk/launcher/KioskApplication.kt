@@ -76,6 +76,10 @@ class KioskApplication : Application() {
             }
         }
 
+        // Run the one-time Release Friction reset strictly once per device so upgraded
+        // installs start at Cooldown (Timer off) with pending locks & partner codes cleared.
+        prefs.applyReleaseFrictionResetV1Once()
+
         if (!prefs.migrateKioskState(homeIsKiosk = policy.isDefaultLauncher).enabled) {
             policy.clearHomeLauncher()
         }

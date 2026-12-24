@@ -24,6 +24,23 @@ object TaskPriorities {
     val ALL = listOf(HIGH, MEDIUM, LOW)
 }
 
+object TaskCategories {
+    const val GENERAL = "General"
+    const val RECOVERY = "Recovery"
+    const val WORK = "Work"
+    const val HEALTH = "Health"
+    const val LEARNING = "Learning"
+    val ALL = listOf(GENERAL, RECOVERY, WORK, HEALTH, LEARNING)
+}
+
+object TaskRecurrence {
+    const val NONE = "none"
+    const val DAILY = "daily"
+    const val WEEKDAYS = "weekdays"
+    const val WEEKLY = "weekly"
+    val ALL = listOf(NONE, DAILY, WEEKDAYS, WEEKLY)
+}
+
 object TaskFilters {
     const val ALL = "all"
     const val ACTIVE = "active"
@@ -38,12 +55,38 @@ object Notebooks {
     val ALL = listOf(DIARY, GOALS, URGE, NOTES)
 }
 
+object FocusModes {
+    const val PRESET = "preset"
+    const val POMODORO = "pomodoro"
+    const val FLOWTIME = "flowtime"
+    val ALL = listOf(PRESET, POMODORO, FLOWTIME)
+}
+
+object FocusPhases {
+    const val FOCUS = "focus"
+    const val BREAK = "break"
+}
+
+object AmbientSounds {
+    const val OFF = "off"
+    const val RAIN = "rain"
+    const val BROWN = "brown"
+    const val WHITE = "white"
+    val ALL = listOf(OFF, RAIN, BROWN, WHITE)
+}
+
 data class Habit(
     val id: String,
     val title: String,
     val category: String,
     /** Local calendar epoch days this habit was completed. */
-    val days: List<Long>
+    val days: List<Long>,
+    val weeklyTarget: Int = 7,
+    /** 0..23 when scheduled, or -1 when reminders are off. */
+    val reminderHour: Int = -1,
+    val reminderMinute: Int = 0,
+    /** Local epoch day protected by a weekly grace/freeze day (0 if unused). */
+    val graceDayEpochDay: Long = 0L
 )
 
 data class Task(
@@ -51,7 +94,12 @@ data class Task(
     val title: String,
     val priority: String,
     val dueTime: String,
-    val done: Boolean
+    val done: Boolean,
+    /** ISO local date (YYYY-MM-DD), empty when unscheduled (shown in Today). */
+    val dueDate: String = "",
+    val category: String = TaskCategories.GENERAL,
+    val recurrence: String = TaskRecurrence.NONE,
+    val focusedMinutes: Int = 0
 )
 
 data class Milestone(val id: String, val title: String, val done: Boolean)
@@ -75,7 +123,17 @@ data class Note(
     val body: String,
     val notebook: String,
     val pinned: Boolean,
-    val updatedDay: Long
+    val updatedDay: Long,
+    val tags: List<String> = emptyList()
+)
+
+data class FocusSessionEntry(
+    val day: Long,
+    val hourOfDay: Int,
+    val minutes: Int,
+    val mode: String = FocusModes.PRESET,
+    val linkedTaskId: String = "",
+    val atMs: Long = 0L
 )
 
 /** One day of the 30-day progress charts. */
@@ -100,4 +158,3 @@ data class SlipLog(
     val reflection: String,
     val previousStreakDays: Int
 )
-

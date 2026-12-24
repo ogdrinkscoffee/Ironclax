@@ -36,7 +36,7 @@ import com.kiosk.launcher.data.LockScreenConfig
 import java.util.Locale
 
 /**
- * Applies persisted Day/Night theme, English / Egyptian Arabic locale, global lock-screen
+ * Applies persisted Day/Night theme, multi-language locale selection, global lock-screen
  * [LockTheme] surface tinting and [LockAccent] colors across all screens and dialogs.
  */
 object AppearanceController {
@@ -85,6 +85,46 @@ object AppearanceController {
     fun isEffectiveArabic(context: Context, prefs: KioskPreferences): Boolean {
         val sysLang = currentLocale(context).language
         return AppearancePolicy.isEffectiveArabic(prefs.appLocale, sysLang)
+    }
+
+    fun effectiveLocale(context: Context, prefs: KioskPreferences): String {
+        val sysLang = currentLocale(context).language
+        return AppearancePolicy.effectiveLocale(prefs.appLocale, sysLang)
+    }
+
+    fun showLanguagePickerDialog(
+        activity: Activity,
+        prefs: KioskPreferences,
+        onSelected: (chosenLocale: String, displayName: String) -> Unit = { _, _ -> }
+    ) {
+        val optionCodes = listOf(AppearancePolicy.LOCALE_SYSTEM) + AppearancePolicy.SUPPORTED_LOCALES
+        val optionLabels = arrayOf(
+            activity.getString(R.string.locale_system_default),
+            "English",
+            "العربية (مصر)",
+            "Español",
+            "Deutsch",
+            "Français",
+            "Italiano",
+            "Русский",
+        )
+        val currentNormalized = AppearancePolicy.normalizeLocale(prefs.appLocale)
+        val checkedIdx = optionCodes.indexOf(currentNormalized).coerceAtLeast(0)
+
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.locale_picker_title)
+            .setSingleChoiceItems(optionLabels, checkedIdx) { dlg, which ->
+                val chosenCode = optionCodes[which]
+                val chosenLabel = optionLabels[which]
+                prefs.appLocale = chosenCode
+                prefs.logPolicy(activity.getString(R.string.log_locale_changed_fmt, chosenLabel))
+                onSelected(chosenCode, chosenLabel)
+                applyLocale(chosenCode)
+                dlg.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        applyToDialog(dialog, prefs)
     }
 
     fun currentLocale(context: Context): Locale =
