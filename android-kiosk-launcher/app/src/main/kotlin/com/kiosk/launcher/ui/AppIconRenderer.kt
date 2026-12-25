@@ -108,8 +108,15 @@ object AppIconRenderer {
         val palette = AppearanceController.palette(context, prefs)
         return "${prefs.minimalistIconsEnabled}|${prefs.monochromeLauncher}|" +
             "${prefs.globalIconStyle.id}|${prefs.globalIconShape.id}|${prefs.globalIconAccent.orEmpty()}|" +
-            "${palette.isDark}|${palette.theme.id}|${palette.accent.id}"
+            "${prefs.homeIconSizeDp}|${prefs.homeLayoutMode}|" +
+            "${prefs.appIconOverrides().hashCode()}|${prefs.folderIconOverrides().hashCode()}|" +
+            "${palette.isDark}|${palette.isAmoled}|${palette.theme.id}|${palette.accent.id}|" +
+            "${palette.uiAccent}|${palette.iconTileBg}"
     }
+
+    private fun paletteCacheToken(palette: AppThemePalette.ResolvedPalette): String =
+        "${palette.isDark}|${palette.isAmoled}|${palette.theme.id}|${palette.accent.id}|" +
+            "${palette.iconTileBg}|${palette.iconTileAccent}"
 
     fun renderAppIconFastOrPlaceholder(
         context: Context,
@@ -126,7 +133,7 @@ object AppIconRenderer {
             val palette = AppearanceController.palette(context, prefs)
             val clean = override.normalized()
             val key = "auto_ov|${entry.packageName}|${clean.styleMode.id}|${clean.shape.id}|" +
-                "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+                "${clean.customAccentId.orEmpty()}|${paletteCacheToken(palette)}|$mono|$sizePx"
             cache.get(key)?.let { return BitmapDrawable(context.resources, it) }
             return entry.icon
         }
@@ -139,7 +146,7 @@ object AppIconRenderer {
         val palette = AppearanceController.palette(context, prefs)
         val g = globalAutoOverride(prefs)
         val key = "auto|${entry.packageName}|${g.styleMode.id}|${g.shape.id}|" +
-            "${g.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+            "${g.customAccentId.orEmpty()}|${paletteCacheToken(palette)}|$mono|$sizePx"
         cache.get(key)?.let { return BitmapDrawable(context.resources, it) }
         return entry.icon
     }
@@ -154,6 +161,7 @@ object AppIconRenderer {
         val mono = prefs.monochromeLauncher
         val minimalist = prefs.minimalistIconsEnabled
         val palette = AppearanceController.palette(context, prefs)
+        val paletteToken = paletteCacheToken(palette)
         val overrides = prefs.appIconOverrides()
         val g = globalAutoOverride(prefs)
 
@@ -166,16 +174,16 @@ object AppIconRenderer {
                 ov != null && ov.autoMinimal -> {
                     val clean = ov.normalized()
                     "auto_ov|${entry.packageName}|${clean.styleMode.id}|${clean.shape.id}|" +
-                        "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+                        "${clean.customAccentId.orEmpty()}|$paletteToken|$mono|$sizePx"
                 }
                 ov != null -> {
                     val clean = ov.normalized()
                     "preset|${clean.presetId}|${clean.styleMode.id}|${clean.shape.id}|" +
-                        "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+                        "${clean.customAccentId.orEmpty()}|$paletteToken|$mono|$sizePx"
                 }
                 !minimalist && mono -> "raw_mono|${entry.packageName}|$sizePx"
                 minimalist -> "auto|${entry.packageName}|${g.styleMode.id}|${g.shape.id}|" +
-                    "${g.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+                    "${g.customAccentId.orEmpty()}|$paletteToken|$mono|$sizePx"
                 else -> null
             } ?: continue
             if (cache.get(key) == null) {
@@ -190,7 +198,7 @@ object AppIconRenderer {
             val readyIds = LinkedHashSet<String>()
             for (entry in pending) {
                 if (prewarmGeneration.get() != generation) return@execute
-                runCatching { renderAppIcon(appCtx, prefs, entry, sizePx) }
+                runCatching { renderAppIconWithPalette(appCtx, prefs, palette, entry, sizePx) }
                 readyIds.add("app:${entry.packageName}")
                 if (readyIds.size >= 8) {
                     val batch = readyIds.toSet()
@@ -219,13 +227,24 @@ object AppIconRenderer {
         entry: AppEntry,
         sizePx: Int = context.dp(52)
     ): Drawable {
+        val palette = AppearanceController.palette(context, prefs)
+        return renderAppIconWithPalette(context, prefs, palette, entry, sizePx)
+    }
+
+    private fun renderAppIconWithPalette(
+        context: Context,
+        prefs: KioskPreferences,
+        palette: AppThemePalette.ResolvedPalette,
+        entry: AppEntry,
+        sizePx: Int
+    ): Drawable {
         val mono = prefs.monochromeLauncher
         val override = prefs.appIconOverride(entry.packageName)
         if (override != null) {
             return if (override.autoMinimal) {
-                renderAutoMinimalApp(context, prefs, entry.packageName, entry.icon, override, sizePx)
+                renderAutoMinimalAppWithPalette(context, palette, mono, entry.packageName, entry.icon, override, sizePx)
             } else {
-                renderOverride(context, prefs, override, sizePx)
+                renderOverrideWithPalette(context, palette, mono, override, sizePx)
             }
         }
         if (!prefs.minimalistIconsEnabled) {
@@ -239,10 +258,9 @@ object AppIconRenderer {
             cache.put(key, bitmap)
             return BitmapDrawable(context.resources, bitmap)
         }
-        val palette = AppearanceController.palette(context, prefs)
         val g = globalAutoOverride(prefs)
         val key = "auto|${entry.packageName}|${g.styleMode.id}|${g.shape.id}|" +
-            "${g.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+            "${g.customAccentId.orEmpty()}|${paletteCacheToken(palette)}|$mono|$sizePx"
         val cached = cache.get(key)
         if (cached != null) {
             return BitmapDrawable(context.resources, cached)
@@ -259,11 +277,20 @@ object AppIconRenderer {
         override: AppIconOverride,
         sizePx: Int = context.dp(52)
     ): Drawable {
-        val mono = prefs.monochromeLauncher
         val palette = AppearanceController.palette(context, prefs)
+        return renderOverrideWithPalette(context, palette, prefs.monochromeLauncher, override, sizePx)
+    }
+
+    private fun renderOverrideWithPalette(
+        context: Context,
+        palette: AppThemePalette.ResolvedPalette,
+        mono: Boolean,
+        override: AppIconOverride,
+        sizePx: Int
+    ): Drawable {
         val clean = override.normalized()
         val key = "preset|${clean.presetId}|${clean.styleMode.id}|${clean.shape.id}|" +
-            "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+            "${clean.customAccentId.orEmpty()}|${paletteCacheToken(palette)}|$mono|$sizePx"
         val cached = cache.get(key)
         if (cached != null) {
             return BitmapDrawable(context.resources, cached)
@@ -291,8 +318,7 @@ object AppIconRenderer {
             val palette = AppearanceController.palette(context, prefs)
             val clean = override.normalized()
             val key = "folder_override|${clean.presetId}|${clean.styleMode.id}|${clean.shape.id}|" +
-                "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|" +
-                "$mono|$sizePx|$isLocked"
+                "${clean.customAccentId.orEmpty()}|${paletteCacheToken(palette)}|$mono|$sizePx|$isLocked"
             val cached = cache.get(key)
             if (cached != null) {
                 return BitmapDrawable(context.resources, cached)
@@ -312,7 +338,7 @@ object AppIconRenderer {
         val palette = AppearanceController.palette(context, prefs)
         val g = globalAutoOverride(prefs)
         val key = "folder|${g.styleMode.id}|${g.shape.id}|${g.customAccentId.orEmpty()}|" +
-            "${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|${itemCount.coerceAtMost(4)}|$sizePx"
+            "${paletteCacheToken(palette)}|$mono|${itemCount.coerceAtMost(4)}|$sizePx"
         val cached = cache.get(key)
         if (cached != null) {
             return BitmapDrawable(context.resources, cached)
@@ -488,19 +514,18 @@ object AppIconRenderer {
         return BitmapDrawable(context.resources, finalBmp)
     }
 
-    private fun renderAutoMinimalApp(
+    private fun renderAutoMinimalAppWithPalette(
         context: Context,
-        prefs: KioskPreferences,
+        palette: AppThemePalette.ResolvedPalette,
+        mono: Boolean,
         packageName: String,
         sourceDrawable: Drawable,
         override: AppIconOverride,
         sizePx: Int
     ): Drawable {
-        val mono = prefs.monochromeLauncher
-        val palette = AppearanceController.palette(context, prefs)
         val clean = override.normalized()
         val key = "auto_ov|$packageName|${clean.styleMode.id}|${clean.shape.id}|" +
-            "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|$mono|$sizePx"
+            "${clean.customAccentId.orEmpty()}|${paletteCacheToken(palette)}|$mono|$sizePx"
         val cached = cache.get(key)
         if (cached != null) {
             return BitmapDrawable(context.resources, cached)
@@ -523,7 +548,7 @@ object AppIconRenderer {
         val palette = AppearanceController.palette(context, prefs)
         val clean = override.normalized()
         val key = "folder_auto_ov|${clean.styleMode.id}|${clean.shape.id}|" +
-            "${clean.customAccentId.orEmpty()}|${palette.isDark}|${palette.theme.id}|${palette.accent.id}|" +
+            "${clean.customAccentId.orEmpty()}|${paletteCacheToken(palette)}|" +
             "$mono|${itemCount.coerceAtMost(4)}|$sizePx|$isLocked"
         val cached = cache.get(key)
         if (cached != null) {

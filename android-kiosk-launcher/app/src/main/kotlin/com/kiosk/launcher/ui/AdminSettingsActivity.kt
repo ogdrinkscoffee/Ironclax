@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
@@ -925,25 +924,6 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     private fun renderDisplay() {
         displayTogglesContainer.removeAllViews()
-        val systemIsNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
-        val isDark = AppearancePolicy.isEffectiveDark(prefs.themeMode, systemIsNight)
-        addToggle(
-            displayTogglesContainer,
-            getString(R.string.display_light_mode_title),
-            getString(R.string.display_light_mode_desc),
-            !isDark
-        ) { enableLight ->
-            val nextTheme = if (enableLight) AppearancePolicy.THEME_LIGHT else AppearancePolicy.THEME_DARK
-            prefs.themeMode = nextTheme
-            if (enableLight) prefs.amoledEnabled = false
-            prefs.logPolicy(
-                getString(
-                    if (enableLight) R.string.log_theme_light else R.string.log_theme_dark
-                )
-            )
-            AppearanceController.applyTheme(nextTheme)
-        }
         addLanguageSelectorRow(displayTogglesContainer)
         addToggle(
             displayTogglesContainer,

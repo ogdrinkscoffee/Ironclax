@@ -1,13 +1,19 @@
 package com.kiosk.launcher.data
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
 import androidx.test.core.app.ApplicationProvider
+import com.kiosk.launcher.admin.HomeLayoutPolicy
 import com.kiosk.launcher.admin.KioskConfigBackup
 import com.kiosk.launcher.data.AppIconPresets.AppIconOverride
 import com.kiosk.launcher.data.AppIconPresets.IconShape
 import com.kiosk.launcher.data.AppIconPresets.IconStyleMode
 import com.kiosk.launcher.data.LockScreenConfig.LockAccent
 import com.kiosk.launcher.data.LockScreenConfig.LockTheme
+import com.kiosk.launcher.ui.AppIconRenderer
+import com.kiosk.launcher.ui.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -217,5 +223,34 @@ class AppIconPresetsTest {
         assertEquals(IconShape.CIRCLE, prefs.globalIconShape)
         assertEquals(LockAccent.CRIMSON.id, prefs.globalIconAccent)
         assertTrue(prefs.minimalistIconsEnabled)
+    }
+
+    @Test
+    fun `general icon settings render minimalist bitmap at default home size and update appearanceSignature`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = KioskPreferences(context)
+        AppIconRenderer.clearCache()
+
+        val rawIcon = ColorDrawable(Color.BLUE)
+        val entry = AppEntry("com.example.homeapp", "Home App", rawIcon)
+        val defaultSizePx = context.dp(HomeLayoutPolicy.DEFAULT_ICON_SIZE_DP)
+
+        val defaultSig = AppIconRenderer.appearanceSignature(context, prefs)
+        val defaultDrawable = AppIconRenderer.renderAppIconFastOrPlaceholder(context, prefs, entry, defaultSizePx)
+        assertEquals(rawIcon, defaultDrawable)
+
+        prefs.minimalistIconsEnabled = true
+        prefs.globalIconStyle = IconStyleMode.ACCENT_SOLID
+        prefs.globalIconShape = IconShape.CIRCLE
+        prefs.globalIconAccent = LockAccent.CORAL.id
+
+        val styledSig = AppIconRenderer.appearanceSignature(context, prefs)
+        assertFalse(defaultSig == styledSig)
+
+        val rendered = AppIconRenderer.renderAppIcon(context, prefs, entry, defaultSizePx)
+        assertTrue(rendered is BitmapDrawable)
+
+        val fastHit = AppIconRenderer.renderAppIconFastOrPlaceholder(context, prefs, entry, defaultSizePx)
+        assertTrue(fastHit is BitmapDrawable)
     }
 }

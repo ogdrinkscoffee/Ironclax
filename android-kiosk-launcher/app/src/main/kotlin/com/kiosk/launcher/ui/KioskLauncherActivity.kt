@@ -77,17 +77,28 @@ class KioskLauncherActivity : AppCompatActivity() {
         onAppClick = { open(it) },
         onFolderClick = { openFolder(it) },
         onMoveStep = { pos, delta -> moveHomeTileByStep(pos, delta) },
-        appIconProvider = { entry -> AppIconRenderer.renderAppIconFastOrPlaceholder(this, prefs, entry) },
+        appIconProvider = { entry -> AppIconRenderer.renderAppIconFastOrPlaceholder(this, prefs, entry, homeIconSizePx()) },
         folderIconProvider = { folderItem ->
             AppIconRenderer.renderFolderIcon(
                 this,
                 prefs,
                 folderItem.entries.size,
+                sizePx = homeIconSizePx(),
                 isLocked = folderItem.folder.isLocked,
                 folderId = folderItem.folder.id
             )
         }
     )
+
+    private fun homeIconSizePx(): Int {
+        val baseDp = HomeLayoutPolicy.clampIconSizeDp(prefs.homeIconSizeDp)
+        val resolvedDp = if (HomeLayoutPolicy.isListMode(prefs.homeLayoutMode)) {
+            HomeLayoutPolicy.listIconSizeDp(baseDp)
+        } else {
+            baseDp
+        }
+        return dp(resolvedDp)
+    }
 
     private lateinit var clock: TextView
     private lateinit var dateLabel: TextView
@@ -1394,7 +1405,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         val kioskActive = prefs.isKioskActiveNow()
         val appearanceToken = AppIconRenderer.appearanceSignature(this, prefs)
         adapter.submitItems(displayedItems, appearanceToken)
-        val iconPx = dp(HomeLayoutPolicy.clampIconSizeDp(prefs.homeIconSizeDp))
+        val iconPx = homeIconSizePx()
         AppIconRenderer.prewarmHomeIconsAsync(this, prefs, displayedItems, iconPx) { updatedIds ->
             if (!isFinishing && !isDestroyed) {
                 adapter.notifyItemsIconsChanged(updatedIds)
@@ -1652,7 +1663,7 @@ class KioskLauncherActivity : AppCompatActivity() {
                 folderDialog.dismiss()
                 open(app)
             },
-            appIconProvider = { entry -> AppIconRenderer.renderAppIcon(this, prefs, entry) }
+            appIconProvider = { entry -> AppIconRenderer.renderAppIcon(this, prefs, entry, homeIconSizePx()) }
         )
         gridView.layoutManager = GridLayoutManager(this, gridColumns())
         gridView.adapter = folderAdapter

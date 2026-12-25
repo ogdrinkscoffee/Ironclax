@@ -166,18 +166,24 @@ object GeneralIconSettingsDialog {
         }
 
         // Toggle: Minimalize all app & folder icons
-        root.addView(
-            switchRow(
-                activity = activity,
-                titleRes = R.string.general_icon_minimalize_all_title,
-                descRes = R.string.general_icon_minimalize_all_desc,
-                initial = selectedMinimalist,
-                palette = palette
-            ) { checked ->
-                selectedMinimalist = checked
-                updatePreview()
+        val (minimalizeRow, minimalizeSwitch) = switchRowWithControl(
+            activity = activity,
+            titleRes = R.string.general_icon_minimalize_all_title,
+            descRes = R.string.general_icon_minimalize_all_desc,
+            initial = selectedMinimalist,
+            palette = palette
+        ) { checked ->
+            selectedMinimalist = checked
+            updatePreview()
+        }
+        root.addView(minimalizeRow)
+
+        fun ensureMinimalistEnabledOnCustomization() {
+            if (!selectedMinimalist) {
+                selectedMinimalist = true
+                minimalizeSwitch.isChecked = true
             }
-        )
+        }
 
         // Toggle: Monochrome launcher
         root.addView(
@@ -233,6 +239,7 @@ object GeneralIconSettingsDialog {
                 cornerRadius = activity.dp(10)
                 setOnClickListener {
                     it.hapticTick()
+                    ensureMinimalistEnabledOnCustomization()
                     selectedStyle = mode
                     syncStyleButtons()
                     updatePreview()
@@ -276,6 +283,7 @@ object GeneralIconSettingsDialog {
                 cornerRadius = activity.dp(10)
                 setOnClickListener {
                     it.hapticTick()
+                    ensureMinimalistEnabledOnCustomization()
                     selectedShape = shape
                     syncShapeButtons()
                     updatePreview()
@@ -347,6 +355,7 @@ object GeneralIconSettingsDialog {
                 chipLayout.addView(label)
                 chipLayout.setOnClickListener {
                     it.hapticTick()
+                    ensureMinimalistEnabledOnCustomization()
                     selectedAccentId = accent?.id
                     renderAccentOptions()
                     updatePreview()
@@ -499,41 +508,54 @@ object GeneralIconSettingsDialog {
         initial: Boolean,
         palette: AppThemePalette.ResolvedPalette,
         onToggle: (Boolean) -> Unit
-    ): LinearLayout = LinearLayout(activity).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            topMargin = activity.dp(10)
-        }
-        setPadding(0, activity.dp(4), 0, activity.dp(4))
-        val textCol = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = activity.dp(10)
+    ): LinearLayout = switchRowWithControl(activity, titleRes, descRes, initial, palette, onToggle).first
+
+    private fun switchRowWithControl(
+        activity: Activity,
+        titleRes: Int,
+        descRes: Int,
+        initial: Boolean,
+        palette: AppThemePalette.ResolvedPalette,
+        onToggle: (Boolean) -> Unit
+    ): Pair<LinearLayout, SwitchMaterial> {
+        lateinit var sw: SwitchMaterial
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = activity.dp(10)
             }
+            setPadding(0, activity.dp(4), 0, activity.dp(4))
+            val textCol = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = activity.dp(10)
+                }
+            }
+            textCol.addView(TextView(activity).apply {
+                text = activity.getString(titleRes)
+                textSize = 13f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(palette.primaryText)
+            })
+            textCol.addView(TextView(activity).apply {
+                text = activity.getString(descRes)
+                textSize = 11f
+                setTextColor(palette.secondaryText)
+                setPadding(0, activity.dp(2), 0, 0)
+            })
+            sw = SwitchMaterial(activity).apply {
+                isChecked = initial
+                AppearanceController.applySwitchPalette(this, palette)
+                setOnCheckedChangeListener { _, checked -> onToggle(checked) }
+            }
+            setOnClickListener { sw.toggle() }
+            addView(textCol)
+            addView(sw)
         }
-        textCol.addView(TextView(activity).apply {
-            text = activity.getString(titleRes)
-            textSize = 13f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(palette.primaryText)
-        })
-        textCol.addView(TextView(activity).apply {
-            text = activity.getString(descRes)
-            textSize = 11f
-            setTextColor(palette.secondaryText)
-            setPadding(0, activity.dp(2), 0, 0)
-        })
-        val sw = SwitchMaterial(activity).apply {
-            isChecked = initial
-            AppearanceController.applySwitchPalette(this, palette)
-            setOnCheckedChangeListener { _, checked -> onToggle(checked) }
-        }
-        setOnClickListener { sw.toggle() }
-        addView(textCol)
-        addView(sw)
+        return row to sw
     }
 }
