@@ -63,7 +63,7 @@ object UpdateDialogHelper {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(14) }
+            ).apply { topMargin = dp(12) }
         }
         container.addView(notesHeader)
 
@@ -71,7 +71,7 @@ object UpdateDialogHelper {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
+            ).apply { topMargin = dp(6) }
         }
         container.addView(notesSkeleton)
 
@@ -84,7 +84,7 @@ object UpdateDialogHelper {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
+            ).apply { topMargin = dp(6) }
         }
         container.addView(notesText)
 
@@ -110,7 +110,7 @@ object UpdateDialogHelper {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(16) }
+            ).apply { topMargin = dp(12) }
         }
         container.addView(progressBar)
 
@@ -153,12 +153,16 @@ object UpdateDialogHelper {
         dialog.setOnShowListener {
             AppearanceController.applyToDialog(dialog, prefs)
             val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            val negative = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
 
             positive.setOnClickListener {
                 downloadStarted = true
-                positive.isEnabled = false
-                negative.isEnabled = false
+                applyUpdatingChromeState(
+                    dialog = dialog,
+                    container = container,
+                    updating = true,
+                    idleBottomPaddingPx = dp(8),
+                    updatingBottomPaddingPx = dp(18)
+                )
                 dialog.setCancelable(false)
                 progressBar.visibility = View.VISIBLE
                 progressBar.isIndeterminate = true
@@ -201,8 +205,13 @@ object UpdateDialogHelper {
                         is UpdateInstaller.Event.NeedsUserAction -> {
                             allowSkipOnDismiss = false
                             dialog.setCancelable(true)
-                            positive.isEnabled = true
-                            negative.isEnabled = true
+                            applyUpdatingChromeState(
+                                dialog = dialog,
+                                container = container,
+                                updating = false,
+                                idleBottomPaddingPx = dp(8),
+                                updatingBottomPaddingPx = dp(18)
+                            )
                             progressBar.visibility = View.GONE
                             progressLabel.setText(R.string.update_needs_confirm_detail)
                         }
@@ -213,8 +222,13 @@ object UpdateDialogHelper {
                         is UpdateInstaller.Event.Failed -> {
                             allowSkipOnDismiss = false
                             dialog.setCancelable(true)
-                            positive.isEnabled = true
-                            negative.isEnabled = true
+                            applyUpdatingChromeState(
+                                dialog = dialog,
+                                container = container,
+                                updating = false,
+                                idleBottomPaddingPx = dp(8),
+                                updatingBottomPaddingPx = dp(18)
+                            )
                             progressBar.visibility = View.GONE
                             progressLabel.text = activity.getString(
                                 R.string.update_failed_detail_fmt,
@@ -228,5 +242,69 @@ object UpdateDialogHelper {
 
         dialog.show()
         return dialog
+    }
+
+    /**
+     * Hides the dialog's Update/Later buttons and collapses the AlertDialog button bar panel
+     * while updating so no empty bottom gap remains; restores both if retry/confirmation is needed.
+     */
+    internal fun applyUpdatingChromeState(
+        dialog: AlertDialog,
+        container: View,
+        updating: Boolean,
+        idleBottomPaddingPx: Int,
+        updatingBottomPaddingPx: Int
+    ) {
+        val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        val negative = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+        val neutral = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+        val buttonVisibility = if (updating) View.GONE else View.VISIBLE
+
+        positive?.apply {
+            isEnabled = !updating
+            visibility = buttonVisibility
+        }
+        negative?.apply {
+            isEnabled = !updating
+            visibility = buttonVisibility
+        }
+        neutral?.apply {
+            isEnabled = !updating
+            if (updating) {
+                visibility = View.GONE
+            }
+        }
+
+        findDialogButtonContainer(container, positive ?: negative)?.visibility = buttonVisibility
+
+        container.setPadding(
+            container.paddingLeft,
+            container.paddingTop,
+            container.paddingRight,
+            if (updating) updatingBottomPaddingPx else idleBottomPaddingPx
+        )
+        container.requestLayout()
+        dialog.window?.decorView?.requestLayout()
+    }
+
+    internal fun findDialogButtonContainer(contentRoot: View, actionButton: View?): View? {
+        actionButton ?: return null
+        val contentAncestors = HashSet<View>()
+        var contentCursor: View? = contentRoot
+        while (contentCursor != null) {
+            contentAncestors.add(contentCursor)
+            contentCursor = contentCursor.parent as? View
+        }
+
+        var topButtonAncestor: View? = null
+        var cursor: View? = actionButton.parent as? View
+        while (cursor != null) {
+            if (cursor in contentAncestors) {
+                return topButtonAncestor
+            }
+            topButtonAncestor = cursor
+            cursor = cursor.parent as? View
+        }
+        return null
     }
 }
