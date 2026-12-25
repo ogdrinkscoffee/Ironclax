@@ -214,7 +214,7 @@ object HiddenAppsSheet {
         onChanged: () -> Unit
     ) {
         val allowed = allApps
-            .filter { !prefs.isKioskActiveNow() || prefs.isAllowed(it.packageName) }
+            .filter { prefs.isAllowed(it.packageName) }
             .sortedBy { it.label.lowercase() }
         if (allowed.isEmpty()) {
             Toast.makeText(context, R.string.no_allowlisted_apps, Toast.LENGTH_SHORT).show()

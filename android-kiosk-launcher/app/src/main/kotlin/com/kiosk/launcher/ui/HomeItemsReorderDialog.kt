@@ -26,16 +26,13 @@ import java.util.Collections
  */
 object HomeItemsReorderDialog {
 
+    @Suppress("UNUSED_PARAMETER")
     fun buildOrderedItems(
         prefs: KioskPreferences,
         allApps: List<AppEntry>,
         respectKioskActiveState: Boolean = true
     ): MutableList<HomeItem> {
-        val visible = if (respectKioskActiveState && !prefs.isKioskActiveNow()) {
-            allApps
-        } else {
-            allApps.filter { prefs.isAllowed(it.packageName) }
-        }
+        val visible = allApps.filter { prefs.isAllowed(it.packageName) }
         val appMap = visible.associateBy { it.packageName }
         val folders = prefs.homeFolders()
         val folderItems = mutableListOf<HomeItem>()

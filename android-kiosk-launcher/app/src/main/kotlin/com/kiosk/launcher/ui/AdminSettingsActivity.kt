@@ -216,6 +216,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var appPinStatus: TextView
     private lateinit var appsSummaryHint: TextView
     private lateinit var editAllowedAppsButton: MaterialButton
+    private lateinit var generalIconSettingsButton: MaterialButton
     private lateinit var allowAllSwitch: SwitchMaterial
     private lateinit var holdToRemoveSwitch: SwitchMaterial
     private lateinit var allowListDayGroup: MaterialButtonToggleGroup
@@ -290,6 +291,7 @@ class AdminSettingsActivity : AppCompatActivity() {
     private var syncingLauncherSwitch = false
     private var syncingMasterKioskSwitch = false
     private var syncingHoldToRemoveSwitch = false
+    private var syncingAllowAllSwitch = false
     private var syncingScheduleSwitch = false
     private var syncingDetoxUi = false
     private var syncingDisplayTimeout = false
@@ -530,6 +532,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         appPinStatus = findViewById(R.id.appPinStatus)
         appsSummaryHint = findViewById(R.id.appsSummaryHint)
         editAllowedAppsButton = findViewById(R.id.editAllowedAppsButton)
+        generalIconSettingsButton = findViewById(R.id.generalIconSettingsButton)
         allowAllSwitch = findViewById(R.id.allowAllSwitch)
         holdToRemoveSwitch = findViewById(R.id.holdToRemoveSwitch)
         allowListDayGroup = findViewById(R.id.allowListDayGroup)
@@ -674,6 +677,15 @@ class AdminSettingsActivity : AppCompatActivity() {
             it.hapticTick()
             openAllowedAppsPopup()
         }
+        generalIconSettingsButton.setOnClickListener {
+            it.hapticTick()
+            GeneralIconSettingsDialog.show(this, prefs) {
+                renderDisplay()
+                renderHomeLayoutSection()
+                if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
+                renderPolicyLog()
+            }
+        }
 
         editingWeekendAllowlist = KioskSchedule.isWeekend(System.currentTimeMillis())
 
@@ -692,6 +704,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
 
         allowAllSwitch.setOnCheckedChangeListener { _, checked ->
+            if (syncingAllowAllSwitch) return@setOnCheckedChangeListener
             prefs.allowAllApps = checked
             policy.applyPolicy()
             if (loadedApps.isEmpty()) renderAllowList() else renderAllowListRows(loadedApps)
@@ -3978,7 +3991,9 @@ class AdminSettingsActivity : AppCompatActivity() {
 
     private fun renderAllowList() {
         val request = ++allowListRequest
+        syncingAllowAllSwitch = true
         allowAllSwitch.isChecked = prefs.allowAllApps
+        syncingAllowAllSwitch = false
         syncingHoldToRemoveSwitch = true
         holdToRemoveSwitch.isChecked = prefs.holdToRemoveApps
         syncingHoldToRemoveSwitch = false
@@ -4022,6 +4037,15 @@ class AdminSettingsActivity : AppCompatActivity() {
     }
 
     private fun openAllowedAppsPopup() {
+        val syncSummaryAndDisplay: () -> Unit = {
+            syncingAllowAllSwitch = true
+            allowAllSwitch.isChecked = prefs.allowAllApps
+            syncingAllowAllSwitch = false
+            if (loadedApps.isNotEmpty()) updateAppsSummaryHint(loadedApps)
+            updateQuickAppsButtonLabel()
+            renderDisplay()
+            renderHomeLayoutSection()
+        }
         val showPopup: (List<AppEntry>) -> Unit = { apps ->
             AllowedAppsPopupDialog.show(
                 activity = this,
@@ -4030,10 +4054,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 editingWeekendAllowlist = editingWeekendAllowlist,
                 isRowAllowed = { pkg -> isRowAllowed(pkg) },
                 onPolicyChanged = { policy.applyPolicy() },
-                onSummaryUpdated = {
-                    if (loadedApps.isNotEmpty()) updateAppsSummaryHint(loadedApps)
-                    updateQuickAppsButtonLabel()
-                }
+                onSummaryUpdated = syncSummaryAndDisplay
             )
         }
         if (loadedApps.isNotEmpty()) {

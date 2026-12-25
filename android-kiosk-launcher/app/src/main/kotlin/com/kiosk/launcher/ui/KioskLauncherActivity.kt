@@ -1346,7 +1346,7 @@ class KioskLauncherActivity : AppCompatActivity() {
             }
         }
         val allowedHiddenApps = all.filter {
-            it.packageName in hiddenSet && (!prefs.isKioskActiveNow() || prefs.isAllowed(it.packageName))
+            it.packageName in hiddenSet && prefs.isAllowed(it.packageName)
         }
         val needle = filterQuery.lowercase(Locale.getDefault())
         val displayedItems = if (needle.isEmpty()) {
@@ -1400,7 +1400,8 @@ class KioskLauncherActivity : AppCompatActivity() {
                 adapter.notifyItemsIconsChanged(updatedIds)
             }
         }
-        appCount.text = if (!kioskActive || prefs.allowAllApps) {
+        val showingAllApps = prefs.allowAllApps || (prefs.scheduleEnabled && !prefs.isWithinKioskHours())
+        appCount.text = if (showingAllApps) {
             getString(R.string.apps_count_all_fmt, visibleCount)
         } else {
             getString(R.string.apps_count_allowed_fmt, visibleCount, all.size)
@@ -1438,8 +1439,7 @@ class KioskLauncherActivity : AppCompatActivity() {
 
     private fun openHiddenAppsDrawer() {
         val allowedHiddenApps = lastLoadedApps.filter {
-            it.packageName in prefs.hiddenHomePackages &&
-                (!prefs.isKioskActiveNow() || prefs.isAllowed(it.packageName))
+            it.packageName in prefs.hiddenHomePackages && prefs.isAllowed(it.packageName)
         }
         val showDrawer = {
             HiddenAppsSheet.show(

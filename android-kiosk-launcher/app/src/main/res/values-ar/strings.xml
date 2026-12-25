@@ -1570,4 +1570,25 @@
     <string name="lock_ext_widget_error_desc_fmt">تعذّر عرض %1$s. أعد المحاولة أو أعد ربطه.</string>
     <string name="lock_ext_widget_retry">إعادة المحاولة</string>
     <string name="lock_ext_widget_rebind">إعادة الربط</string>
+    <string name="allowed_apps_remove_all_btn">إزالة الكل</string>
+    <string name="allowed_apps_removed_all_toast">تمت إزالة جميع التطبيقات من شاشة الكشك</string>
+    <string name="general_icon_settings_btn">إعدادات الأيقونات العامة</string>
+    <string name="general_icon_settings_title">إعدادات أيقونات التطبيقات العامة</string>
+    <string name="general_icon_minimalize_all_title">تبسيط جميع أيقونات التطبيقات والمجلدات</string>
+    <string name="general_icon_minimalize_all_desc">تحويل كل التطبيقات والمجلدات بدون تخصيص فردي إلى أيقونات بسيطة موحدة</string>
+    <string name="general_icon_style_label">نمط الأيقونات العام</string>
+    <string name="general_icon_shape_label">شكل الأيقونات العام</string>
+    <string name="general_icon_accent_label">لون التمييز العام</string>
+    <string name="general_icon_style_hint">ينطبق على كل الأيقونات المبسطة ويحدد الإعداد الافتراضي للتخصيصات الجديدة.</string>
+    <string name="general_icon_custom_count_fmt">%1$d أيقونة مخصصة لتطبيق أو مجلد نشطة</string>
+    <string name="general_icon_custom_none">كل أيقونات التطبيقات والمجلدات تتبع الإعدادات العامة</string>
+    <string name="general_icon_reset_custom_btn">تطبيق العام على الكل (مسح %1$d مخصصة)</string>
+    <string name="general_icon_reset_custom_done">تم مسح التخصيصات الفردية — كل الأيقونات تتبع الإعدادات العامة</string>
+    <string name="general_icon_settings_saved">تم تطبيق إعدادات الأيقونات العامة</string>
+    <string name="general_icon_preview_app">تطبيق تجريبي</string>
+    <string name="general_icon_preview_folder">مجلد</string>
+    <string name="general_icon_summary_minimal_fmt">الأيقونات: بسيطة · %1$s · %2$s</string>
+    <string name="general_icon_summary_default">الأيقونات: أيقونات النظام الأصلية</string>
+    <string name="general_icon_mono_suffix">أحادي اللون</string>
+    <string name="log_general_icons_updated">تم تحديث إعدادات الأيقونات العامة</string>
 </resources>

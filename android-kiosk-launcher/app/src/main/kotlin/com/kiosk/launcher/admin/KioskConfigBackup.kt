@@ -49,6 +49,9 @@ object KioskConfigBackup {
             put("appLocale", prefs.appLocale)
             put("buttonStyle", prefs.buttonStyle)
             put("minimalistIconsEnabled", prefs.minimalistIconsEnabled)
+            put("globalIconStyle", prefs.globalIconStyle.id)
+            put("globalIconShape", prefs.globalIconShape.id)
+            put("globalIconAccent", prefs.globalIconAccent.orEmpty())
             put("appIconOverrides", JSONObject(AppIconPresets.encodeOverrides(prefs.appIconOverrides())))
             put("folderIconOverrides", JSONObject(AppIconPresets.encodeOverrides(prefs.folderIconOverrides())))
             put("customLockScreenEnabled", prefs.customLockScreenEnabled)
@@ -163,6 +166,18 @@ object KioskConfigBackup {
             count++
         }
         applyBool("minimalistIconsEnabled") { prefs.minimalistIconsEnabled = it }
+        if (obj.has("globalIconStyle")) {
+            prefs.globalIconStyle = AppIconPresets.IconStyleMode.fromId(obj.optString("globalIconStyle"))
+            count++
+        }
+        if (obj.has("globalIconShape")) {
+            prefs.globalIconShape = AppIconPresets.IconShape.fromId(obj.optString("globalIconShape"))
+            count++
+        }
+        if (obj.has("globalIconAccent")) {
+            prefs.globalIconAccent = obj.optString("globalIconAccent").takeIf { it.isNotBlank() }
+            count++
+        }
         obj.optJSONObject("appIconOverrides")?.let { mapObj ->
             prefs.setAppIconOverrides(AppIconPresets.decodeOverrides(mapObj.toString()))
             count++

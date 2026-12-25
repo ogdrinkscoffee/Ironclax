@@ -259,6 +259,37 @@ object HomeLayoutAdminSectionBuilder {
             )
         )
 
+        // General App & Folder Icon Settings button + live summary
+        root.addView(TextView(activity).apply {
+            text = GeneralIconSettingsDialog.summaryText(activity, prefs)
+            textSize = 11.5f
+            setTextColor(p.secondaryText)
+            setPadding(0, activity.dp(12), 0, activity.dp(6))
+        })
+        root.addView(MaterialButton(activity).apply {
+            tag = AppearanceController.ROLE_BTN_CUSTOM
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            minHeight = activity.dp(42)
+            text = activity.getString(R.string.general_icon_settings_btn)
+            setIconResource(R.drawable.ic_preset_70_palette)
+            iconSize = activity.dp(16)
+            cornerRadius = activity.dp(10)
+            backgroundTintList = ColorStateList.valueOf(p.pillBg)
+            setTextColor(p.primaryText)
+            iconTint = ColorStateList.valueOf(p.uiAccent)
+            strokeWidth = activity.dp(1)
+            strokeColor = ColorStateList.valueOf(p.cardStroke)
+            setOnClickListener {
+                it.hapticTick()
+                GeneralIconSettingsDialog.show(activity, prefs) {
+                    onReRender()
+                }
+            }
+        })
+
         // Icon size slider (36–76 dp)
         val iconLabel = valueLabel(
             activity,

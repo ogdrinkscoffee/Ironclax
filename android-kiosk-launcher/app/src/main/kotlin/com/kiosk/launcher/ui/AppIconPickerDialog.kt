@@ -109,9 +109,10 @@ object AppIconPickerDialog {
         val grid = view.findViewById<RecyclerView>(R.id.pickerPresetGrid)
 
         var selectedPresetId = existing?.presetId ?: 1
-        var selectedStyle = existing?.styleMode ?: IconStyleMode.THEME_AUTO
-        var selectedShape = existing?.shape ?: IconShape.SQUIRCLE
-        var selectedAccentId: String? = existing?.customAccentId
+        var selectedStyle = existing?.styleMode ?: prefs.globalIconStyle
+        var selectedShape = existing?.shape ?: prefs.globalIconShape
+        var selectedAccentId: String? =
+            if (existing != null) existing.customAccentId else prefs.globalIconAccent
         var useAutoMinimal = existing?.autoMinimal ?: false
         var activeCategory: PresetCategory? = null
         var searchQuery = ""

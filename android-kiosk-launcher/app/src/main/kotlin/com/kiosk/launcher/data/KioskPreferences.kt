@@ -275,6 +275,39 @@ class KioskPreferences(context: Context) {
         get() = bool(KEY_MINIMALIST_ICONS, false)
         set(value) = setBool(KEY_MINIMALIST_ICONS, value)
 
+    /** Global style applied to auto-minimalized icons and defaulted for new custom icons. */
+    var globalIconStyle: AppIconPresets.IconStyleMode
+        get() = AppIconPresets.IconStyleMode.fromId(prefs.getString(KEY_GLOBAL_ICON_STYLE, null))
+        set(value) {
+            prefs.edit().putString(KEY_GLOBAL_ICON_STYLE, value.id).apply()
+        }
+
+    /** Global tile shape applied to auto-minimalized icons and defaulted for new custom icons. */
+    var globalIconShape: AppIconPresets.IconShape
+        get() = AppIconPresets.IconShape.fromId(prefs.getString(KEY_GLOBAL_ICON_SHAPE, null))
+        set(value) {
+            prefs.edit().putString(KEY_GLOBAL_ICON_SHAPE, value.id).apply()
+        }
+
+    /** Optional global accent color id (null = follow active theme accent). */
+    var globalIconAccent: String?
+        get() = prefs.getString(KEY_GLOBAL_ICON_ACCENT, null)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { LockScreenConfig.LockAccent.fromId(it).id }
+        set(value) {
+            val clean = value?.takeIf { it.isNotBlank() }
+                ?.let { LockScreenConfig.LockAccent.fromId(it).id }
+            val editor = prefs.edit()
+            if (clean == null) editor.remove(KEY_GLOBAL_ICON_ACCENT)
+            else editor.putString(KEY_GLOBAL_ICON_ACCENT, clean)
+            editor.apply()
+        }
+
+    fun clearAllCustomIcons() {
+        clearAllAppIconOverrides()
+        clearAllFolderIconOverrides()
+    }
+
     fun appIconOverrides(): Map<String, AppIconPresets.AppIconOverride> =
         AppIconPresets.decodeOverrides(prefs.getString(KEY_APP_ICON_OVERRIDES, null))
 
@@ -1258,6 +1291,18 @@ class KioskPreferences(context: Context) {
         editor.apply()
     }
 
+    fun clearAllowedPackagesForScope(weekend: Boolean = false) {
+        allowAllApps = false
+        if (scheduleEnabled) {
+            val key = if (weekend) KEY_WEEKEND_ALLOWED else KEY_WEEKDAY_ALLOWED
+            val editor = prefs.edit().putStringSet(key, emptySet<String>())
+            stampPolicyIfLocal(editor)
+            editor.apply()
+        } else {
+            setAllowedPackages(emptySet())
+        }
+    }
+
     /**
      * Removes an app directly from the kiosk screen (allowlist, folders, home order, and
      * lock-screen quick-launch dock). If "Allow every app" is on and [visiblePackagesSnapshot]
@@ -2177,6 +2222,9 @@ class KioskPreferences(context: Context) {
         private const val KEY_BUTTON_STYLE = "button_style"
         private const val KEY_MINDFUL_PAUSE_SECONDS = "mindful_pause_seconds_json"
         private const val KEY_MINIMALIST_ICONS = "minimalist_icons_enabled"
+        private const val KEY_GLOBAL_ICON_STYLE = "global_icon_style"
+        private const val KEY_GLOBAL_ICON_SHAPE = "global_icon_shape"
+        private const val KEY_GLOBAL_ICON_ACCENT = "global_icon_accent"
         private const val KEY_APP_ICON_OVERRIDES = "app_icon_overrides_json"
         private const val KEY_FOLDER_ICON_OVERRIDES = "folder_icon_overrides_json"
         private const val KEY_UNKNOWN_SOURCES_LOCKED = "lock_unknown_sources_globally"

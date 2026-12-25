@@ -1421,4 +1421,25 @@
     <string name="lock_ext_widget_error_desc_fmt">%1$s konnte nicht angezeigt werden. Erneut versuchen oder neu verknüpfen.</string>
     <string name="lock_ext_widget_retry">Erneut versuchen</string>
     <string name="lock_ext_widget_rebind">Neu verknüpfen</string>
+    <string name="allowed_apps_remove_all_btn">Alle entfernen</string>
+    <string name="allowed_apps_removed_all_toast">Alle Apps vom Kiosk-Startbildschirm entfernt</string>
+    <string name="general_icon_settings_btn">Allgemeine Symboleinstellungen</string>
+    <string name="general_icon_settings_title">Allgemeine App-Symboleinstellungen</string>
+    <string name="general_icon_minimalize_all_title">Alle App- &amp; Ordnersymbole minimalistisch gestalten</string>
+    <string name="general_icon_minimalize_all_desc">Alle Apps und Ordner ohne eigenes Symbol einheitlich in minimalistische Kacheln umwandeln</string>
+    <string name="general_icon_style_label">Globaler Symbolstil</string>
+    <string name="general_icon_shape_label">Globale Symbolform</string>
+    <string name="general_icon_accent_label">Globaler Symbolakzent</string>
+    <string name="general_icon_style_hint">Gilt für alle minimalistischen Symbole und als Standard für neue Einzelsymbole.</string>
+    <string name="general_icon_custom_count_fmt">%1$d benutzerdefinierte(s) App-/Ordnersymbol(e) aktiv</string>
+    <string name="general_icon_custom_none">Alle App- &amp; Ordnersymbole folgen den allgemeinen Einstellungen</string>
+    <string name="general_icon_reset_custom_btn">Allgemein auf alle anwenden (%1$d löschen)</string>
+    <string name="general_icon_reset_custom_done">Eigene Symbole gelöscht — alle Symbole folgen den allgemeinen Einstellungen</string>
+    <string name="general_icon_settings_saved">Allgemeine Symboleinstellungen angewendet</string>
+    <string name="general_icon_preview_app">Beispiel-App</string>
+    <string name="general_icon_preview_folder">Ordner</string>
+    <string name="general_icon_summary_minimal_fmt">Symbole: Minimalistisch · %1$s · %2$s</string>
+    <string name="general_icon_summary_default">Symbole: Originale Systemsymbole</string>
+    <string name="general_icon_mono_suffix">Monochrom</string>
+    <string name="log_general_icons_updated">Allgemeine App-Symboleinstellungen aktualisiert</string>
 </resources>

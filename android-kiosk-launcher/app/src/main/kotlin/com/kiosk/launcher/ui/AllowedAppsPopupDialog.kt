@@ -11,6 +11,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
@@ -55,6 +56,65 @@ object AllowedAppsPopupDialog {
             setPadding(0, 0, 0, activity.dp(8))
         }
         root.addView(countHeader)
+
+        val quickActionsRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = activity.dp(8)
+            }
+        }
+        lateinit var renderRows: () -> Unit
+
+        val generalIconsBtn = MaterialButton(activity).apply {
+            tag = AppearanceController.ROLE_BTN_CUSTOM
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.35f).apply {
+                marginEnd = activity.dp(6)
+            }
+            minHeight = activity.dp(38)
+            minWidth = 0
+            insetTop = 0
+            insetBottom = 0
+            text = activity.getString(R.string.general_icon_settings_btn)
+            textSize = 11.5f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            cornerRadius = activity.dp(10)
+            backgroundTintList = ColorStateList.valueOf(palette.pillBg)
+            setTextColor(palette.primaryText)
+            strokeWidth = activity.dp(1)
+            strokeColor = ColorStateList.valueOf(palette.cardStroke)
+            setOnClickListener {
+                it.hapticTick()
+                GeneralIconSettingsDialog.show(activity, prefs) {
+                    renderRows()
+                    onSummaryUpdated()
+                }
+            }
+        }
+
+        val removeAllBtn = MaterialButton(activity).apply {
+            tag = AppearanceController.ROLE_BTN_CUSTOM
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            minHeight = activity.dp(38)
+            minWidth = 0
+            insetTop = 0
+            insetBottom = 0
+            text = activity.getString(R.string.allowed_apps_remove_all_btn)
+            textSize = 11.5f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            cornerRadius = activity.dp(10)
+            backgroundTintList = ColorStateList.valueOf(palette.pillBg)
+            setTextColor(palette.danger)
+            strokeWidth = activity.dp(1)
+            strokeColor = ColorStateList.valueOf(palette.danger)
+        }
+        quickActionsRow.addView(generalIconsBtn)
+        quickActionsRow.addView(removeAllBtn)
+        root.addView(quickActionsRow)
 
         val searchLayout = TextInputLayout(
             activity,
@@ -111,7 +171,6 @@ object AllowedAppsPopupDialog {
         val checkTint = ColorStateList(checkStates, intArrayOf(palette.uiAccent, palette.secondaryText))
 
         var currentQuery = ""
-        lateinit var renderRows: () -> Unit
 
         fun updateCount() {
             val allowedCount = installedApps.count { isRowAllowed(it.packageName) }
@@ -120,6 +179,18 @@ object AllowedAppsPopupDialog {
             } else {
                 activity.getString(R.string.apps_count_allowed_fmt, allowedCount, installedApps.size)
             }
+            val anyAllowed = prefs.allowAllApps || allowedCount > 0
+            removeAllBtn.isEnabled = anyAllowed
+            removeAllBtn.alpha = if (anyAllowed) 1f else 0.45f
+        }
+
+        removeAllBtn.setOnClickListener {
+            it.hapticTick()
+            prefs.clearAllowedPackagesForScope(editingWeekendAllowlist)
+            renderRows()
+            onSummaryUpdated()
+            onPolicyChanged()
+            Toast.makeText(activity, R.string.allowed_apps_removed_all_toast, Toast.LENGTH_SHORT).show()
         }
 
         renderRows = renderRows@{
@@ -285,9 +356,19 @@ object AllowedAppsPopupDialog {
                 AppearanceController.applySwitchPalette(switch, palette)
                 switch.setOnCheckedChangeListener(null)
                 switch.isChecked = allowedForRow
-                switch.isEnabled = !prefs.allowAllApps
-                switch.alpha = if (prefs.allowAllApps) 0.5f else 1f
+                switch.isEnabled = true
+                switch.alpha = 1f
                 switch.setOnCheckedChangeListener { _, checked ->
+                    if (!checked && prefs.allowAllApps) {
+                        prefs.removeAppFromKioskScreen(
+                            packageName = entry.packageName,
+                            visiblePackagesSnapshot = installedApps.map { it.packageName }
+                        )
+                        renderRows()
+                        onSummaryUpdated()
+                        onPolicyChanged()
+                        return@setOnCheckedChangeListener
+                    }
                     if (prefs.scheduleEnabled) {
                         prefs.setDayAllowed(entry.packageName, checked, editingWeekendAllowlist)
                     } else {
@@ -305,7 +386,7 @@ object AllowedAppsPopupDialog {
                 }
 
                 row.setOnClickListener {
-                    if (switch.isEnabled) switch.toggle()
+                    switch.toggle()
                 }
 
                 listContainer.addView(row)

@@ -1421,4 +1421,25 @@
     <string name="lock_ext_widget_error_desc_fmt">Не удалось отобразить %1$s. Повторите попытку или привяжите заново.</string>
     <string name="lock_ext_widget_retry">Повторить</string>
     <string name="lock_ext_widget_rebind">Привязать заново</string>
+    <string name="allowed_apps_remove_all_btn">Убрать все</string>
+    <string name="allowed_apps_removed_all_toast">Все приложения убраны с экрана киоска</string>
+    <string name="general_icon_settings_btn">Общие настройки значков</string>
+    <string name="general_icon_settings_title">Общие настройки значков приложений</string>
+    <string name="general_icon_minimalize_all_title">Минимализировать все значки и папки</string>
+    <string name="general_icon_minimalize_all_desc">Преобразует все приложения и папки без индивидуальных значков в единый минималистичный стиль</string>
+    <string name="general_icon_style_label">Общий стиль значков</string>
+    <string name="general_icon_shape_label">Общая форма значков</string>
+    <string name="general_icon_accent_label">Общий акцент значков</string>
+    <string name="general_icon_style_hint">Применяется ко всем минимализированным значкам и задаёт стиль по умолчанию для новых.</string>
+    <string name="general_icon_custom_count_fmt">Активно индивидуальных значков: %1$d</string>
+    <string name="general_icon_custom_none">Все значки используют общие настройки</string>
+    <string name="general_icon_reset_custom_btn">Применить ко всем (сбросить %1$d)</string>
+    <string name="general_icon_reset_custom_done">Индивидуальные значки сброшены — все используют общие настройки</string>
+    <string name="general_icon_settings_saved">Общие настройки значков применены</string>
+    <string name="general_icon_preview_app">Пример</string>
+    <string name="general_icon_preview_folder">Папка</string>
+    <string name="general_icon_summary_minimal_fmt">Значки: Миним. · %1$s · %2$s</string>
+    <string name="general_icon_summary_default">Значки: Оригинальные системные</string>
+    <string name="general_icon_mono_suffix">Чёрно-белый</string>
+    <string name="log_general_icons_updated">Обновлены общие настройки значков</string>
 </resources>

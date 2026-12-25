@@ -50,6 +50,8 @@ object KioskAppDataResetter {
             prefs.setLastAppliedVersionCodeNow(versionCode)
         }
         DirectBootPolicyMirror.syncFromPrefs(context, prefs)
+        com.kiosk.launcher.data.InstalledAppsRepository.invalidateCache()
+        com.kiosk.launcher.ui.AppIconRenderer.clearCache()
 
         runCatching { ScreenLockService.sync(context) }
         runCatching { AppearanceController.applyAll(prefs) }

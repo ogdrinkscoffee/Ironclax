@@ -1651,4 +1651,27 @@
     <string name="allowed_apps_popup_close">Done</string>
     <string name="allowed_apps_popup_hide_home">Hidden</string>
     <string name="allowed_apps_popup_shown_home">Visible</string>
+    <string name="allowed_apps_remove_all_btn">Remove all</string>
+    <string name="allowed_apps_removed_all_toast">Removed all apps from kiosk screen</string>
+
+    <!-- General App & Folder Icon Settings -->
+    <string name="general_icon_settings_btn">General Icon Settings</string>
+    <string name="general_icon_settings_title">General App Icon Settings</string>
+    <string name="general_icon_minimalize_all_title">Minimalize all app &amp; folder icons</string>
+    <string name="general_icon_minimalize_all_desc">Convert all apps and folders without custom presets into matching minimalist tiles</string>
+    <string name="general_icon_style_label">Global icon style</string>
+    <string name="general_icon_shape_label">Global icon shape</string>
+    <string name="general_icon_accent_label">Global icon accent</string>
+    <string name="general_icon_style_hint">Applies to all auto-minimalized icons and sets defaults for new custom icons.</string>
+    <string name="general_icon_custom_count_fmt">%1$d custom app or folder icon override(s) active</string>
+    <string name="general_icon_custom_none">All app &amp; folder icons follow general settings</string>
+    <string name="general_icon_reset_custom_btn">Apply general to all (clear %1$d custom)</string>
+    <string name="general_icon_reset_custom_done">Custom icon overrides cleared — all icons follow general settings</string>
+    <string name="general_icon_settings_saved">General icon settings applied</string>
+    <string name="general_icon_preview_app">Sample App</string>
+    <string name="general_icon_preview_folder">Folder</string>
+    <string name="general_icon_summary_minimal_fmt">Icons: Minimalized · %1$s · %2$s</string>
+    <string name="general_icon_summary_default">Icons: Original system icons</string>
+    <string name="general_icon_mono_suffix">Monochrome</string>
+    <string name="log_general_icons_updated">Updated general app icon settings</string>
 </resources>

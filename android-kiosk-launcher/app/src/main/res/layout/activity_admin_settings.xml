@@ -1203,6 +1203,14 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:text="@string/allowed_apps_edit_btn" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/generalIconSettingsButton"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/general_icon_settings_btn" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

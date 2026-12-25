@@ -39,6 +39,9 @@ class KioskConfigBackupTest {
         source.themeMode = AppearancePolicy.THEME_LIGHT
         source.appLocale = AppearancePolicy.LOCALE_AR
         source.buttonStyle = AppearancePolicy.BUTTON_STYLE_2D
+        source.globalIconStyle = com.kiosk.launcher.data.AppIconPresets.IconStyleMode.MONOCHROME
+        source.globalIconShape = com.kiosk.launcher.data.AppIconPresets.IconShape.ROUNDED
+        source.globalIconAccent = LockScreenConfig.LockAccent.TEAL.id
         source.setAppAllowed("org.wikipedia", true)
 
         val json = KioskConfigBackup.exportJson(source)
@@ -58,6 +61,9 @@ class KioskConfigBackupTest {
         source.themeMode = AppearancePolicy.THEME_DARK
         source.appLocale = AppearancePolicy.LOCALE_EN
         source.buttonStyle = AppearancePolicy.BUTTON_STYLE_3D
+        source.globalIconStyle = com.kiosk.launcher.data.AppIconPresets.IconStyleMode.THEME_AUTO
+        source.globalIconShape = com.kiosk.launcher.data.AppIconPresets.IconShape.SQUIRCLE
+        source.globalIconAccent = null
         source.setAppAllowed("org.wikipedia", false)
 
         val result = KioskConfigBackup.importJson(json, source)
@@ -76,6 +82,9 @@ class KioskConfigBackupTest {
         assertEquals(AppearancePolicy.THEME_LIGHT, source.themeMode)
         assertEquals(AppearancePolicy.LOCALE_AR, source.appLocale)
         assertEquals(AppearancePolicy.BUTTON_STYLE_2D, source.buttonStyle)
+        assertEquals(com.kiosk.launcher.data.AppIconPresets.IconStyleMode.MONOCHROME, source.globalIconStyle)
+        assertEquals(com.kiosk.launcher.data.AppIconPresets.IconShape.ROUNDED, source.globalIconShape)
+        assertEquals(LockScreenConfig.LockAccent.TEAL.id, source.globalIconAccent)
         assertTrue("org.wikipedia" in source.allowedPackages())
     }
 

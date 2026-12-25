@@ -1421,4 +1421,25 @@
     <string name="lock_ext_widget_error_desc_fmt">No se pudo mostrar %1$s. Reintenta o vuelve a vincularlo.</string>
     <string name="lock_ext_widget_retry">Reintentar</string>
     <string name="lock_ext_widget_rebind">Volver a vincular</string>
+    <string name="allowed_apps_remove_all_btn">Quitar todas</string>
+    <string name="allowed_apps_removed_all_toast">Se quitaron todas las apps de la pantalla del quiosco</string>
+    <string name="general_icon_settings_btn">Ajustes generales de iconos</string>
+    <string name="general_icon_settings_title">Ajustes generales de iconos de apps</string>
+    <string name="general_icon_minimalize_all_title">Minimalizar todos los iconos de apps y carpetas</string>
+    <string name="general_icon_minimalize_all_desc">Convierte todas las apps y carpetas sin icono personalizado en mosaicos minimalistas uniformes</string>
+    <string name="general_icon_style_label">Estilo global de iconos</string>
+    <string name="general_icon_shape_label">Forma global de iconos</string>
+    <string name="general_icon_accent_label">Acento global de iconos</string>
+    <string name="general_icon_style_hint">Se aplica a todos los iconos minimalistas y define el valor predeterminado para nuevos iconos.</string>
+    <string name="general_icon_custom_count_fmt">%1$d icono(s) personalizado(s) de app o carpeta activo(s)</string>
+    <string name="general_icon_custom_none">Todos los iconos siguen los ajustes generales</string>
+    <string name="general_icon_reset_custom_btn">Aplicar general a todos (borrar %1$d)</string>
+    <string name="general_icon_reset_custom_done">Iconos personalizados borrados — todos siguen los ajustes generales</string>
+    <string name="general_icon_settings_saved">Ajustes generales de iconos aplicados</string>
+    <string name="general_icon_preview_app">App de ejemplo</string>
+    <string name="general_icon_preview_folder">Carpeta</string>
+    <string name="general_icon_summary_minimal_fmt">Iconos: Minimalistas · %1$s · %2$s</string>
+    <string name="general_icon_summary_default">Iconos: Originales del sistema</string>
+    <string name="general_icon_mono_suffix">Monocromo</string>
+    <string name="log_general_icons_updated">Ajustes generales de iconos actualizados</string>
 </resources>

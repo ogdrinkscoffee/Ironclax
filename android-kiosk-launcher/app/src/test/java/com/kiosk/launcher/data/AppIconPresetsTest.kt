@@ -180,4 +180,42 @@ class AppIconPresetsTest {
         assertEquals(IconStyleMode.INVERTED, entry.styleMode)
         assertEquals(IconShape.ROUNDED, entry.shape)
     }
+
+    @Test
+    fun `global icon settings persist, round-trip in backup, and clearAllCustomIcons clears both apps and folders`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = KioskPreferences(context)
+        prefs.globalIconStyle = IconStyleMode.ACCENT_SOLID
+        prefs.globalIconShape = IconShape.CIRCLE
+        prefs.globalIconAccent = LockAccent.CRIMSON.id
+        prefs.minimalistIconsEnabled = true
+
+        prefs.setAppIconOverride(
+            "com.example.one",
+            AppIconOverride(10, IconStyleMode.MONOCHROME, IconShape.ROUNDED, LockAccent.TEAL.id)
+        )
+        prefs.setFolderIconOverride(
+            "folder_1",
+            AppIconOverride(15, IconStyleMode.INVERTED, IconShape.CIRCLE, null)
+        )
+        assertEquals(1, prefs.appIconOverrides().size)
+        assertEquals(1, prefs.folderIconOverrides().size)
+
+        val backup = KioskConfigBackup.exportJson(prefs)
+
+        prefs.clearAllCustomIcons()
+        assertTrue(prefs.appIconOverrides().isEmpty())
+        assertTrue(prefs.folderIconOverrides().isEmpty())
+
+        prefs.globalIconStyle = IconStyleMode.THEME_AUTO
+        prefs.globalIconShape = IconShape.SQUIRCLE
+        prefs.globalIconAccent = null
+
+        val result = KioskConfigBackup.importJson(backup, prefs)
+        assertTrue(result is KioskConfigBackup.ImportResult.Success)
+        assertEquals(IconStyleMode.ACCENT_SOLID, prefs.globalIconStyle)
+        assertEquals(IconShape.CIRCLE, prefs.globalIconShape)
+        assertEquals(LockAccent.CRIMSON.id, prefs.globalIconAccent)
+        assertTrue(prefs.minimalistIconsEnabled)
+    }
 }
