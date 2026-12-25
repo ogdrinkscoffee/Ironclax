@@ -13,6 +13,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.switchmaterial.SwitchMaterial
@@ -95,6 +96,7 @@ object AllowedAppsPopupDialog {
             }
         }
 
+        val dangerColor = ContextCompat.getColor(activity, R.color.danger)
         val removeAllBtn = MaterialButton(activity).apply {
             tag = AppearanceController.ROLE_BTN_CUSTOM
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -108,9 +110,9 @@ object AllowedAppsPopupDialog {
             ellipsize = android.text.TextUtils.TruncateAt.END
             cornerRadius = activity.dp(10)
             backgroundTintList = ColorStateList.valueOf(palette.pillBg)
-            setTextColor(palette.danger)
+            setTextColor(dangerColor)
             strokeWidth = activity.dp(1)
-            strokeColor = ColorStateList.valueOf(palette.danger)
+            strokeColor = ColorStateList.valueOf(dangerColor)
         }
         quickActionsRow.addView(generalIconsBtn)
         quickActionsRow.addView(removeAllBtn)
