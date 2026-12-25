@@ -224,9 +224,5 @@ object NoteHelpers {
         .distinct()
         .sorted()
 
-    fun wordCount(text: String): Int {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) return 0
-        return trimmed.split(Regex("\\s+")).count { it.isNotEmpty() }
-    }
+    fun wordCount(text: String): Int = RichNoteHtml.wordCount(text)
 }

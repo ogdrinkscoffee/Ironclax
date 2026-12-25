@@ -201,4 +201,90 @@ class CloudSyncMapperTest {
         prefs.lockScreenPending = true
         assertEquals(localStamp, prefs.localPolicyUpdatedAtMs)
     }
+
+    @Test
+    fun richNoteRoundTripPreservesHtmlFontFamilyAndFontSize() {
+        val richHtml =
+            "<h1>Plan</h1><p><strong>Bold</strong> <em>Italic</em> <u>Under</u> <s>Strike</s></p>" +
+                "<ul><li>One</li></ul><ol><li>First</li></ol>" +
+                "<p><input type=\"checkbox\" checked> <span>Done</span></p>" +
+                "<blockquote>Steady</blockquote><code>focus</code><hr>" +
+                "<table><thead><tr><th>Item</th></tr></thead><tbody><tr><td>Walk</td></tr></tbody></table>"
+
+        val id = repo.addNote(
+            title = "Daily Blueprint",
+            body = richHtml,
+            notebook = "Goals & Vision",
+            tags = listOf("focus"),
+            fontFamily = "serif",
+            fontSize = "lg"
+        )!!
+        val saved = repo.notes().first { it.id == id }
+        assertEquals("serif", saved.fontFamily)
+        assertEquals("lg", saved.fontSize)
+        assertTrue(saved.body.contains("<table>"))
+        assertTrue(saved.body.contains("<input type=\"checkbox\" checked>"))
+
+        // Plain-text search finds content across tags without matching tag names.
+        assertEquals(1, repo.notes("", "steady").size)
+        assertEquals(0, repo.notes("", "blockquote").size)
+
+        val payload = CloudSyncMapper.buildSelfImprovementPayload(
+            uid = "user_123",
+            prefs = prefs,
+            repo = repo,
+            nowMs = 1_750_000_000_000L
+        )
+        @Suppress("UNCHECKED_CAST")
+        val notesOut = payload["notes"] as List<Map<String, Any?>>
+        assertEquals(1, notesOut.size)
+        assertEquals("serif", notesOut[0]["fontFamily"])
+        assertEquals("lg", notesOut[0]["fontSize"])
+        assertEquals(saved.body, notesOut[0]["htmlContent"])
+
+        val remote = mapOf<String, Any?>(
+            "lastModifiedBy" to "web_simulator",
+            "updatedAtMs" to 9_999_999_999L,
+            "notes" to listOf(
+                mapOf(
+                    "id" to "web_n1",
+                    "title" to "Web Note",
+                    "notebook" to "Diary",
+                    "fontFamily" to "mono",
+                    "fontSize" to "xl",
+                    "htmlContent" to "<p><strong>Synced</strong> <script>bad()</script><code>ok</code></p>",
+                    "pinned" to true,
+                    "tags" to listOf("web"),
+                    "updatedAt" to "2026-12-25"
+                ),
+                mapOf(
+                    "id" to "legacy_n2",
+                    "title" to "Legacy Size",
+                    "notebook" to "Notes",
+                    "fontSize" to "md",
+                    "htmlContent" to "<p>Hello</p>",
+                    "updatedAt" to "2026-12-25"
+                )
+            )
+        )
+        assertTrue(
+            CloudSyncMapper.applyRemoteSelfImprovementIfNewer(
+                prefs = prefs,
+                repo = repo,
+                remote = remote,
+                lastSyncedMs = 0L
+            )
+        )
+        val pulled = repo.notes()
+        val webNote = pulled.first { it.id == "web_n1" }
+        assertEquals("mono", webNote.fontFamily)
+        assertEquals("xl", webNote.fontSize)
+        assertTrue(webNote.body.contains("<strong>Synced</strong>"))
+        assertTrue(webNote.body.contains("<code>ok</code>"))
+        assertFalse(webNote.body.contains("<script"))
+
+        val legacyNote = pulled.first { it.id == "legacy_n2" }
+        assertEquals("sans", legacyNote.fontFamily)
+        assertEquals("base", legacyNote.fontSize)
+    }
 }

@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';" />
+<title>Ironclax Note Editor</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --surface-alt: #1e293b;
+    --border: #334155;
+    --accent: #38bdf8;
+    --code-bg: #1e293b;
+    --code-fg: #7dd3fc;
+    --quote-bg: rgba(255, 255, 255, 0.05);
+    --quote-fg: #cbd5e1;
+    --th-bg: #1e293b;
+    --th-fg: #f8fafc;
+    --editor-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --editor-size: 17px;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--editor-font);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  #editor {
+    min-height: calc(100vh - 24px);
+    padding: 6px 20px 80px 20px;
+    outline: none;
+    font-family: var(--editor-font);
+    font-size: var(--editor-size);
+    line-height: 1.7;
+    color: var(--text);
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+  }
+
+  #editor[data-empty="true"]::before {
+    content: attr(data-placeholder);
+    color: var(--text-muted);
+    opacity: 0.72;
+    pointer-events: none;
+    display: block;
+  }
+
+  #editor.font-sans {
+    --editor-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  #editor.font-serif {
+    --editor-font: Georgia, "Times New Roman", serif;
+  }
+
+  #editor.font-mono {
+    --editor-font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  #editor > :first-child {
+    margin-top: 0;
+  }
+
+  #editor > :last-child {
+    margin-bottom: 0;
+  }
+
+  #editor h1 {
+    font-size: 1.75em;
+    font-weight: 700;
+    line-height: 1.25;
+    margin: 0.7em 0 0.35em;
+    color: var(--text);
+  }
+
+  #editor h2 {
+    font-size: 1.35em;
+    font-weight: 600;
+    line-height: 1.3;
+    margin: 0.65em 0 0.3em;
+    color: var(--text);
+  }
+
+  #editor h3, #editor h4 {
+    font-size: 1.12em;
+    font-weight: 600;
+    line-height: 1.35;
+    margin: 0.55em 0 0.25em;
+    color: var(--text);
+  }
+
+  #editor p {
+    line-height: 1.72;
+    margin: 0.42em 0;
+  }
+
+  #editor ul {
+    list-style-type: disc;
+    padding-inline-start: 1.45em;
+    margin: 0.45em 0;
+  }
+
+  #editor ol {
+    list-style-type: decimal;
+    padding-inline-start: 1.45em;
+    margin: 0.45em 0;
+  }
+
+  #editor li {
+    margin: 0.18em 0;
+  }
+
+  #editor blockquote {
+    margin: 0.7em 0;
+    padding: 0.7em 1em;
+    background-color: var(--quote-bg);
+    border-inline-start: 3px solid var(--accent);
+    border-radius: 10px;
+    color: var(--quote-fg);
+    font-style: italic;
+  }
+
+  #editor input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 1.12rem;
+    height: 1.12rem;
+    vertical-align: middle;
+    margin-inline-end: 0.42rem;
+    cursor: pointer;
+  }
+
+  #editor table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.75em 0;
+    font-size: 0.92em;
+    table-layout: auto;
+  }
+
+  #editor th,
+  #editor td {
+    border: 1px solid var(--border);
+    padding: 0.48em 0.62em;
+    text-align: start;
+    vertical-align: top;
+    word-break: break-word;
+  }
+
+  #editor th {
+    background-color: var(--th-bg);
+    font-weight: 600;
+    color: var(--th-fg);
+  }
+
+  #editor code {
+    background-color: var(--code-bg);
+    color: var(--code-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+  }
+
+  #editor pre {
+    background-color: var(--code-bg);
+    color: var(--code-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.88em;
+    padding: 0.65em 0.85em;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 0.65em 0;
+  }
+
+  #editor hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 0.9em 0;
+  }
+
+  #editor a {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+
+  html[dir="rtl"] #editor h1,
+  html[dir="rtl"] #editor h2,
+  html[dir="rtl"] #editor h3,
+  html[dir="rtl"] #editor h4 {
+    letter-spacing: 0;
+  }
+</style>
+</head>
+<body>
+<div id="editor" class="font-sans" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" data-empty="true" data-placeholder=""></div>
+<script>
+(function () {
+  'use strict';
+
+  var editor = document.getElementById('editor');
+  var savedRange = null;
+  var slashOpen = false;
+  var lastSlashQuery = '';
+  var inputEmitTimer = null;
+  var labels = {
+    tableCol1: 'Item / Trigger',
+    tableCol2: 'Plan / Metric',
+    tableCol3: 'Status',
+    tableRow1a: 'Entry 1',
+    tableRow1b: 'Detail',
+    tableRow1c: 'Active',
+    tableRow2a: 'Entry 2',
+    tableRow2b: 'Detail',
+    tableRow2c: 'Planned',
+    newCell: 'New cell',
+    newColumn: 'Column',
+    newValue: 'Value',
+    actionItem: 'Action item',
+    codeSample: 'code'
+  };
+
+  var ALLOWED_TAGS = {
+    p: 1, h1: 1, h2: 1, h3: 1, h4: 1, br: 1, hr: 1,
+    strong: 1, b: 1, em: 1, i: 1, u: 1, s: 1, strike: 1, del: 1,
+    ul: 1, ol: 1, li: 1, blockquote: 1, code: 1, pre: 1,
+    table: 1, thead: 1, tbody: 1, tr: 1, th: 1, td: 1,
+    span: 1, div: 1, input: 1, a: 1
+  };
+  var VOID_TAGS = { br: 1, hr: 1, input: 1 };
+  var DROP_WITH_CONTENT = {
+    script: 1, style: 1, iframe: 1, object: 1, embed: 1,
+    svg: 1, math: 1, noscript: 1, template: 1, textarea: 1, title: 1, form: 1
+  };
+  var SIZE_MAP = {
+    sm: '15px',
+    base: '17px',
+    lg: '20px',
+    xl: '24px'
+  };
+
+  function bridge() {
+    return window.IronclaxBridge || null;
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function sanitizeHref(raw) {
+    var trimmed = String(raw || '').trim();
+    if (!trimmed) return null;
+    try {
+      var u = new URL(trimmed);
+      if (u.protocol === 'https:' || u.protocol === 'http:') {
+        return u.toString();
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
+  function sanitizeNodeChildren(parent) {
+    var out = '';
+    var children = parent.childNodes;
+    for (var i = 0; i < children.length; i++) {
+      var node = children[i];
+      if (node.nodeType === 3) {
+        out += escapeHtml(node.nodeValue || '');
+      } else if (node.nodeType === 1) {
+        var tag = node.tagName.toLowerCase();
+        if (DROP_WITH_CONTENT[tag]) continue;
+        if (!ALLOWED_TAGS[tag]) {
+          out += sanitizeNodeChildren(node);
+          continue;
+        }
+        if (tag === 'input') {
+          var t = (node.getAttribute('type') || '').toLowerCase();
+          if (t !== 'checkbox') continue;
+          var checked = node.checked || node.hasAttribute('checked');
+          out += checked ? '<input type="checkbox" checked>' : '<input type="checkbox">';
+          continue;
+        }
+        if (VOID_TAGS[tag]) {
+          out += '<' + tag + '>';
+          continue;
+        }
+        if (tag === 'a') {
+          var safeHref = sanitizeHref(node.getAttribute('href'));
+          if (safeHref) {
+            out += '<a href="' + escapeHtml(safeHref) + '" rel="noopener noreferrer">';
+          } else {
+            out += '<a>';
+          }
+          out += sanitizeNodeChildren(node) + '</a>';
+          continue;
+        }
+        out += '<' + tag + '>' + sanitizeNodeChildren(node) + '</' + tag + '>';
+      }
+    }
+    return out;
+  }
+
+  function syncCheckboxAttributes() {
+    var boxes = editor.querySelectorAll('input[type="checkbox"]');
+    for (var i = 0; i < boxes.length; i++) {
+      if (boxes[i].checked) {
+        boxes[i].setAttribute('checked', '');
+      } else {
+        boxes[i].removeAttribute('checked');
+      }
+    }
+  }
+
+  function sanitizeHtml(rawHtml) {
+    var doc = new DOMParser().parseFromString(String(rawHtml || ''), 'text/html');
+    return sanitizeNodeChildren(doc.body);
+  }
+
+  function updateEmptyState() {
+    var text = (editor.textContent || '').replace(/\u200B/g, '').trim();
+    var hasBlocks = !!editor.querySelector('table,input[type="checkbox"],hr');
+    editor.setAttribute('data-empty', (!text && !hasBlocks) ? 'true' : 'false');
+  }
+
+  function emitContentNow() {
+    if (inputEmitTimer) {
+      clearTimeout(inputEmitTimer);
+      inputEmitTimer = null;
+    }
+    syncCheckboxAttributes();
+    updateEmptyState();
+    var clean = sanitizeHtml(editor.innerHTML);
+    var b = bridge();
+    if (b && b.onContentChanged) {
+      b.onContentChanged(clean);
+    }
+    return clean;
+  }
+
+  function scheduleEmitContent() {
+    updateEmptyState();
+    if (inputEmitTimer) clearTimeout(inputEmitTimer);
+    inputEmitTimer = setTimeout(function () {
+      inputEmitTimer = null;
+      emitContentNow();
+    }, 80);
+  }
+
+  function saveSelection() {
+    var sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+      savedRange = sel.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function restoreSelection() {
+    editor.focus();
+    if (savedRange && editor.contains(savedRange.commonAncestorContainer)) {
+      var sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(savedRange);
+      }
+    }
+  }
+
+  function placeCaretAtEnd() {
+    editor.focus();
+    var range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    var sel = window.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    savedRange = range.cloneRange();
+  }
+
+  function currentBlockTag() {
+    var sel = window.getSelection();
+    if (!sel || !sel.anchorNode) return '';
+    var node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+    while (node && node !== editor) {
+      var tag = node.tagName ? node.tagName.toUpperCase() : '';
+      if (tag === 'H1' || tag === 'H2' || tag === 'H3' || tag === 'BLOCKQUOTE') {
+        return tag;
+      }
+      node = node.parentElement;
+    }
+    return '';
+  }
+
+  function emitFormatState() {
+    var b = bridge();
+    if (!b || !b.onFormatState) return;
+    var state = {
+      bold: false,
+      italic: false,
+      underline: false,
+      strike: false,
+      ul: false,
+      ol: false,
+      block: currentBlockTag()
+    };
+    try {
+      state.bold = !!document.queryCommandState('bold');
+      state.italic = !!document.queryCommandState('italic');
+      state.underline = !!document.queryCommandState('underline');
+      state.strike = !!document.queryCommandState('strikeThrough');
+      state.ul = !!document.queryCommandState('insertUnorderedList');
+      state.ol = !!document.queryCommandState('insertOrderedList');
+    } catch (e) {
+      // Ignore queryCommandState exceptions on detached selections.
+    }
+    b.onFormatState(JSON.stringify(state));
+  }
+
+  function detectSlashCommand() {
+    var b = bridge();
+    var sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+      var node = sel.anchorNode;
+      if (node && node.nodeType === 3) {
+        var before = (node.nodeValue || '').slice(0, sel.anchorOffset);
+        var match = before.match(/(?:^|\s)\/([a-zA-Z0-9]*)$/);
+        if (match) {
+          var q = match[1] || '';
+          if (!slashOpen || lastSlashQuery !== q) {
+            slashOpen = true;
+            lastSlashQuery = q;
+            if (b && b.onSlashState) b.onSlashState(true, q);
+          }
+          return;
+        }
+      }
+    }
+    if (slashOpen) {
+      slashOpen = false;
+      lastSlashQuery = '';
+      if (b && b.onSlashState) b.onSlashState(false, '');
+    }
+  }
+
+  function removeTrailingSlashToken() {
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !editor.contains(sel.anchorNode)) return;
+    var node = sel.anchorNode;
+    if (node && node.nodeType === 3) {
+      var text = node.nodeValue || '';
+      var offset = sel.anchorOffset;
+      var before = text.slice(0, offset);
+      var match = before.match(/(?:^|\s)(\/[^\s]*)$/);
+      if (match) {
+        var tokenLen = match[1].length;
+        var range = document.createRange();
+        range.setStart(node, Math.max(0, offset - tokenLen));
+        range.setEnd(node, offset);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('delete', false);
+      }
+    }
+    if (slashOpen) {
+      slashOpen = false;
+      lastSlashQuery = '';
+      var b = bridge();
+      if (b && b.onSlashState) b.onSlashState(false, '');
+    }
+  }
+
+  function insertHtmlAtCursor(html) {
+    var safe = sanitizeHtml(html);
+    restoreSelection();
+    var sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+      document.execCommand('insertHTML', false, safe);
+    } else {
+      editor.insertAdjacentHTML('beforeend', safe);
+    }
+    saveSelection();
+    emitContentNow();
+    emitFormatState();
+  }
+
+  function applyTheme(theme) {
+    if (!theme) return;
+    var root = document.documentElement.style;
+    if (theme.bg) root.setProperty('--bg', theme.bg);
+    if (theme.text) root.setProperty('--text', theme.text);
+    if (theme.textMuted) root.setProperty('--text-muted', theme.textMuted);
+    if (theme.surfaceAlt) root.setProperty('--surface-alt', theme.surfaceAlt);
+    if (theme.border) root.setProperty('--border', theme.border);
+    if (theme.accent) root.setProperty('--accent', theme.accent);
+    if (theme.codeBg) root.setProperty('--code-bg', theme.codeBg);
+    if (theme.codeFg) root.setProperty('--code-fg', theme.codeFg);
+    if (theme.quoteBg) root.setProperty('--quote-bg', theme.quoteBg);
+    if (theme.quoteFg) root.setProperty('--quote-fg', theme.quoteFg);
+    if (theme.thBg) root.setProperty('--th-bg', theme.thBg);
+    if (theme.thFg) root.setProperty('--th-fg', theme.thFg);
+    if (typeof theme.isRtl === 'boolean') {
+      document.documentElement.setAttribute('dir', theme.isRtl ? 'rtl' : 'ltr');
+    }
+  }
+
+  function setFontFamily(family) {
+    editor.classList.remove('font-sans', 'font-serif', 'font-mono');
+    if (family === 'serif') editor.classList.add('font-serif');
+    else if (family === 'mono') editor.classList.add('font-mono');
+    else editor.classList.add('font-sans');
+  }
+
+  function setFontSize(size) {
+    var key = size === 'md' ? 'base' : size;
+    editor.style.setProperty('--editor-size', SIZE_MAP[key] || SIZE_MAP.base);
+  }
+
+  function insertTable() {
+    var html =
+      '<table><thead><tr>' +
+      '<th>' + escapeHtml(labels.tableCol1) + '</th>' +
+      '<th>' + escapeHtml(labels.tableCol2) + '</th>' +
+      '<th>' + escapeHtml(labels.tableCol3) + '</th>' +
+      '</tr></thead><tbody>' +
+      '<tr><td>' + escapeHtml(labels.tableRow1a) + '</td><td>' + escapeHtml(labels.tableRow1b) + '</td><td>' + escapeHtml(labels.tableRow1c) + '</td></tr>' +
+      '<tr><td>' + escapeHtml(labels.tableRow2a) + '</td><td>' + escapeHtml(labels.tableRow2b) + '</td><td>' + escapeHtml(labels.tableRow2c) + '</td></tr>' +
+      '</tbody></table><p><br></p>';
+    insertHtmlAtCursor(html);
+  }
+
+  function addTableRow() {
+    var tables = editor.querySelectorAll('table');
+    if (tables.length === 0) {
+      insertTable();
+      return;
+    }
+    var target = tables[tables.length - 1];
+    var tbody = target.querySelector('tbody') || target;
+    var cols = (target.rows && target.rows[0]) ? target.rows[0].cells.length : 3;
+    var tr = document.createElement('tr');
+    for (var i = 0; i < cols; i++) {
+      var td = document.createElement('td');
+      td.textContent = labels.newCell;
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+    emitContentNow();
+  }
+
+  function addTableColumn() {
+    var tables = editor.querySelectorAll('table');
+    if (tables.length === 0) {
+      insertTable();
+      return;
+    }
+    var target = tables[tables.length - 1];
+    for (var i = 0; i < target.rows.length; i++) {
+      var row = target.rows[i];
+      var isHeader = (row.parentElement && row.parentElement.tagName.toLowerCase() === 'thead') || i === 0;
+      var cell = document.createElement(isHeader ? 'th' : 'td');
+      cell.textContent = isHeader ? labels.newColumn : labels.newValue;
+      row.appendChild(cell);
+    }
+    emitContentNow();
+  }
+
+  function execCommand(cmd, value) {
+    restoreSelection();
+    if (cmd === 'formatBlock' && value) {
+      var upper = String(value).toUpperCase();
+      var current = currentBlockTag();
+      if (current === upper) {
+        document.execCommand('formatBlock', false, 'P');
+      } else {
+        document.execCommand('formatBlock', false, upper);
+      }
+    } else if (value !== undefined && value !== null) {
+      document.execCommand(cmd, false, value);
+    } else {
+      document.execCommand(cmd, false);
+    }
+    saveSelection();
+    emitContentNow();
+    emitFormatState();
+  }
+
+  function insertCheckbox(customLabel) {
+    var text = customLabel || labels.actionItem;
+    insertHtmlAtCursor('<p><input type="checkbox"> <span>' + escapeHtml(text) + '</span></p>');
+  }
+
+  function insertCode(customLabel) {
+    var text = customLabel || labels.codeSample;
+    insertHtmlAtCursor('<code>' + escapeHtml(text) + '</code>');
+  }
+
+  function insertDate(isoDate) {
+    insertHtmlAtCursor('<span>' + escapeHtml(isoDate || '') + '</span> ');
+  }
+
+  editor.addEventListener('input', function () {
+    saveSelection();
+    scheduleEmitContent();
+    detectSlashCommand();
+    emitFormatState();
+  });
+
+  editor.addEventListener('keyup', function () {
+    saveSelection();
+    detectSlashCommand();
+    emitFormatState();
+  });
+
+  editor.addEventListener('click', function (e) {
+    var target = e.target;
+    if (target && target.tagName && target.tagName.toLowerCase() === 'input' && target.type === 'checkbox') {
+      // Allow browser to toggle .checked, then mirror to attribute immediately.
+      setTimeout(function () {
+        if (target.checked) target.setAttribute('checked', '');
+        else target.removeAttribute('checked');
+        emitContentNow();
+      }, 0);
+      return;
+    }
+    saveSelection();
+    detectSlashCommand();
+    emitFormatState();
+  });
+
+  editor.addEventListener('change', function (e) {
+    var target = e.target;
+    if (target && target.tagName && target.tagName.toLowerCase() === 'input' && target.type === 'checkbox') {
+      if (target.checked) target.setAttribute('checked', '');
+      else target.removeAttribute('checked');
+      emitContentNow();
+    }
+  });
+
+  editor.addEventListener('blur', function () {
+    saveSelection();
+    emitContentNow();
+  });
+
+  editor.addEventListener('paste', function (e) {
+    if (!e.clipboardData) return;
+    var html = e.clipboardData.getData('text/html');
+    var plain = e.clipboardData.getData('text/plain');
+    if (html) {
+      e.preventDefault();
+      var safe = sanitizeHtml(html);
+      document.execCommand('insertHTML', false, safe);
+      saveSelection();
+      emitContentNow();
+      emitFormatState();
+    } else if (plain) {
+      e.preventDefault();
+      document.execCommand('insertText', false, plain);
+      saveSelection();
+      emitContentNow();
+      emitFormatState();
+    }
+  });
+
+  document.addEventListener('selectionchange', function () {
+    saveSelection();
+    emitFormatState();
+  });
+
+  window.IronclaxEditor = {
+    init: function (config) {
+      if (!config) return;
+      if (config.labels) {
+        for (var k in config.labels) {
+          if (Object.prototype.hasOwnProperty.call(config.labels, k)) {
+            labels[k] = config.labels[k];
+          }
+        }
+      }
+      applyTheme(config.theme);
+      setFontFamily(config.fontFamily || 'sans');
+      setFontSize(config.fontSize || 'base');
+      editor.setAttribute('data-placeholder', config.placeholder || '');
+      editor.innerHTML = sanitizeHtml(config.html || '');
+      syncCheckboxAttributes();
+      updateEmptyState();
+      var b = bridge();
+      if (b && b.onReady) b.onReady();
+    },
+    setTheme: applyTheme,
+    setFontFamily: setFontFamily,
+    setFontSize: setFontSize,
+    setContent: function (html) {
+      editor.innerHTML = sanitizeHtml(html || '');
+      syncCheckboxAttributes();
+      updateEmptyState();
+    },
+    appendHtml: function (html) {
+      var safe = sanitizeHtml(html || '');
+      if (!safe) return;
+      var empty = editor.getAttribute('data-empty') === 'true';
+      if (empty) {
+        editor.innerHTML = safe;
+      } else {
+        editor.insertAdjacentHTML('beforeend', safe);
+      }
+      placeCaretAtEnd();
+      emitContentNow();
+    },
+    getContent: function () {
+      return emitContentNow();
+    },
+    exec: execCommand,
+    insertCheckbox: insertCheckbox,
+    insertCode: insertCode,
+    insertDate: insertDate,
+    insertTable: insertTable,
+    addTableRow: addTableRow,
+    addTableColumn: addTableColumn,
+    executeSlashCommand: function (id, isoDate) {
+      restoreSelection();
+      removeTrailingSlashToken();
+      switch (id) {
+        case 'h1': execCommand('formatBlock', 'H1'); break;
+        case 'h2': execCommand('formatBlock', 'H2'); break;
+        case 'bullet': execCommand('insertUnorderedList'); break;
+        case 'numbered': execCommand('insertOrderedList'); break;
+        case 'check': insertCheckbox(); break;
+        case 'quote': execCommand('formatBlock', 'BLOCKQUOTE'); break;
+        case 'code': insertCode(); break;
+        case 'table': insertTable(); break;
+        case 'divider': execCommand('insertHorizontalRule'); break;
+        case 'date': insertDate(isoDate || ''); break;
+      }
+    },
+    dismissSlash: function () {
+      if (slashOpen) {
+        slashOpen = false;
+        lastSlashQuery = '';
+      }
+    },
+    focusEditor: function () {
+      placeCaretAtEnd();
+    }
+  };
+})();
+</script>
+</body>
+</html>

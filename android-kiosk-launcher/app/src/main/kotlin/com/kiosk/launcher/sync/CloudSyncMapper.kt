@@ -13,6 +13,7 @@ import com.kiosk.launcher.selfimprovement.HabitCategories
 import com.kiosk.launcher.selfimprovement.Milestone
 import com.kiosk.launcher.selfimprovement.Note
 import com.kiosk.launcher.selfimprovement.NoteHelpers
+import com.kiosk.launcher.selfimprovement.RichNoteHtml
 import com.kiosk.launcher.selfimprovement.Notebooks
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.selfimprovement.SlipLog
@@ -336,9 +337,9 @@ object CloudSyncMapper {
                 "id" to n.id.take(80),
                 "title" to n.title.trim().take(160),
                 "notebook" to n.notebook.ifBlank { Notebooks.NOTES },
-                "fontFamily" to "sans",
-                "fontSize" to "md",
-                "htmlContent" to n.body.take(16000),
+                "fontFamily" to RichNoteHtml.normalizeFontFamily(n.fontFamily),
+                "fontSize" to RichNoteHtml.normalizeFontSize(n.fontSize),
+                "htmlContent" to RichNoteHtml.ensureHtml(n.body),
                 "pinned" to n.pinned,
                 "tags" to NoteHelpers.normalizeTags(n.tags),
                 "updatedAt" to epochDayToIso(n.updatedDay)
@@ -553,20 +554,22 @@ object CloudSyncMapper {
         val notes = (remote["notes"] as? List<*>)?.mapNotNull { raw ->
             val m = raw as? Map<*, *> ?: return@mapNotNull null
             val title = (m["title"] as? String)?.trim().orEmpty()
-            val body = (m["htmlContent"] as? String).orEmpty()
-            val plainBody = body.replace(Regex("<[^>]+>"), " ").replace(Regex("\\s+"), " ").trim()
-            if (title.isEmpty() && plainBody.isEmpty()) return@mapNotNull null
+            val rawHtml = (m["htmlContent"] as? String).orEmpty()
+            val safeHtml = RichNoteHtml.ensureHtml(rawHtml)
+            if (title.isEmpty() && RichNoteHtml.isEmptyContent(safeHtml)) return@mapNotNull null
             val remoteTags = (m["tags"] as? List<*>)
                 ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
                 ?: emptyList()
             Note(
                 id = (m["id"] as? String).orEmpty(),
                 title = title.ifEmpty { "Untitled" },
-                body = plainBody,
+                body = safeHtml,
                 notebook = (m["notebook"] as? String) ?: Notebooks.NOTES,
                 pinned = (m["pinned"] as? Boolean) ?: false,
                 updatedDay = isoToEpochDay(m["updatedAt"] as? String) ?: prefs.today(),
-                tags = NoteHelpers.normalizeTags(remoteTags)
+                tags = NoteHelpers.normalizeTags(remoteTags),
+                fontFamily = RichNoteHtml.normalizeFontFamily(m["fontFamily"] as? String),
+                fontSize = RichNoteHtml.normalizeFontSize(m["fontSize"] as? String)
             )
         } ?: repo.notes()
 

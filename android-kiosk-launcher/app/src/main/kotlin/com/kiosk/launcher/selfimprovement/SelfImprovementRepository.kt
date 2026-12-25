@@ -462,7 +462,9 @@ class SelfImprovementRepository(
             notebook = item.optString("notebook", Notebooks.DIARY),
             pinned = item.optBoolean("pinned", false),
             updatedDay = item.optLong("updatedDay", 0L),
-            tags = NoteHelpers.normalizeTags(tagsArr)
+            tags = NoteHelpers.normalizeTags(tagsArr),
+            fontFamily = RichNoteHtml.normalizeFontFamily(item.optString("fontFamily", RichNoteHtml.FONT_SANS)),
+            fontSize = RichNoteHtml.normalizeFontSize(item.optString("fontSize", RichNoteHtml.SIZE_BASE))
         )
     }.sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updatedDay })
 
@@ -474,7 +476,7 @@ class SelfImprovementRepository(
                 (tagNeedle.isEmpty() || note.tags.any { it.equals(tagNeedle, ignoreCase = true) }) &&
                 (needle.isEmpty() ||
                     note.title.lowercase().contains(needle) ||
-                    note.body.lowercase().contains(needle) ||
+                    RichNoteHtml.toPlainText(note.body).lowercase().contains(needle) ||
                     note.tags.any { it.lowercase().contains(needle) })
         }
     }
@@ -484,24 +486,29 @@ class SelfImprovementRepository(
         body: String,
         notebook: String,
         fallbackTitle: String = "Untitled",
-        tags: List<String> = emptyList()
+        tags: List<String> = emptyList(),
+        fontFamily: String = RichNoteHtml.FONT_SANS,
+        fontSize: String = RichNoteHtml.SIZE_BASE
     ): String? {
-        if (title.isBlank() && body.isBlank()) return null
+        if (title.isBlank() && RichNoteHtml.isEmptyContent(body)) return null
         val id = UUID.randomUUID().toString()
         val now = today()
         val cleanTags = NoteHelpers.normalizeTags(tags)
         val tagsJson = JSONArray().apply { cleanTags.forEach { put(it) } }
+        val safeBody = RichNoteHtml.ensureHtml(body)
         mutate(KEY_NOTES) { list ->
             list.add(
                 0,
                 JSONObject()
                     .put("id", id)
                     .put("title", title.ifBlank { fallbackTitle })
-                    .put("body", body)
+                    .put("body", safeBody)
                     .put("notebook", notebook)
                     .put("pinned", false)
                     .put("updatedDay", now)
                     .put("tags", tagsJson)
+                    .put("fontFamily", RichNoteHtml.normalizeFontFamily(fontFamily))
+                    .put("fontSize", RichNoteHtml.normalizeFontSize(fontSize))
             )
         }
         return id
@@ -514,17 +521,26 @@ class SelfImprovementRepository(
         notebook: String,
         pinned: Boolean,
         fallbackTitle: String = "Untitled",
-        tags: List<String>? = null
+        tags: List<String>? = null,
+        fontFamily: String? = null,
+        fontSize: String? = null
     ) {
+        val safeBody = RichNoteHtml.ensureHtml(body)
         update(KEY_NOTES, id) { note ->
             note.put("title", title.ifBlank { fallbackTitle })
-            note.put("body", body)
+            note.put("body", safeBody)
             note.put("notebook", notebook)
             note.put("pinned", pinned)
             note.put("updatedDay", today())
             if (tags != null) {
                 val tagsJson = JSONArray().apply { NoteHelpers.normalizeTags(tags).forEach { put(it) } }
                 note.put("tags", tagsJson)
+            }
+            if (fontFamily != null) {
+                note.put("fontFamily", RichNoteHtml.normalizeFontFamily(fontFamily))
+            }
+            if (fontSize != null) {
+                note.put("fontSize", RichNoteHtml.normalizeFontSize(fontSize))
             }
         }
     }
@@ -693,11 +709,13 @@ class SelfImprovementRepository(
                 JSONObject()
                     .put("id", n.id.ifBlank { UUID.randomUUID().toString() })
                     .put("title", n.title.trim().take(160))
-                    .put("body", n.body.take(16000))
+                    .put("body", RichNoteHtml.ensureHtml(n.body))
                     .put("notebook", n.notebook.ifBlank { Notebooks.NOTES })
                     .put("pinned", n.pinned)
                     .put("updatedDay", n.updatedDay.coerceAtLeast(0L))
                     .put("tags", tagsArr)
+                    .put("fontFamily", RichNoteHtml.normalizeFontFamily(n.fontFamily))
+                    .put("fontSize", RichNoteHtml.normalizeFontSize(n.fontSize))
             )
         }
         prefs.putRaw(KEY_NOTES, notesArr.toString())

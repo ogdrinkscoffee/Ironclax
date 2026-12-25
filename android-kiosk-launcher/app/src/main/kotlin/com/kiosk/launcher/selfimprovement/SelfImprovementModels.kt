@@ -124,7 +124,9 @@ data class Note(
     val notebook: String,
     val pinned: Boolean,
     val updatedDay: Long,
-    val tags: List<String> = emptyList()
+    val tags: List<String> = emptyList(),
+    val fontFamily: String = RichNoteHtml.FONT_SANS,
+    val fontSize: String = RichNoteHtml.SIZE_BASE
 )
 
 data class FocusSessionEntry(

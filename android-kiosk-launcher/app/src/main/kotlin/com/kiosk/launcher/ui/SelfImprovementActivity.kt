@@ -58,6 +58,7 @@ import com.kiosk.launcher.selfimprovement.Note
 import com.kiosk.launcher.selfimprovement.NoteHelpers
 import com.kiosk.launcher.selfimprovement.Notebooks
 import com.kiosk.launcher.selfimprovement.RecoveryMilestones
+import com.kiosk.launcher.selfimprovement.RichNoteHtml
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.selfimprovement.Task
 import com.kiosk.launcher.selfimprovement.TaskCategories
@@ -1345,13 +1346,16 @@ class SelfImprovementActivity : AppCompatActivity() {
             setOnClickListener {
                 val body = buildString {
                     if (goal.why.isNotBlank()) {
-                        append("## ").append(getString(R.string.goal_why_heading)).append("\n")
-                        append(goal.why).append("\n\n")
+                        append("<h2>").append(RichNoteHtml.escapeHtml(getString(R.string.goal_why_heading))).append("</h2>")
+                        append("<p>").append(RichNoteHtml.escapeHtml(goal.why)).append("</p>")
                     }
                     if (goal.milestones.isNotEmpty()) {
-                        append("## ").append(getString(R.string.goal_milestones_heading)).append("\n")
+                        append("<h2>").append(RichNoteHtml.escapeHtml(getString(R.string.goal_milestones_heading))).append("</h2>")
                         goal.milestones.forEach { ms ->
-                            append(if (ms.done) "[x] " else "[ ] ").append(ms.title).append("\n")
+                            val checkedAttr = if (ms.done) " checked" else ""
+                            append("<p><input type=\"checkbox\"$checkedAttr> <span>")
+                                .append(RichNoteHtml.escapeHtml(ms.title))
+                                .append("</span></p>")
                         }
                     }
                 }
@@ -1576,9 +1580,10 @@ class SelfImprovementActivity : AppCompatActivity() {
         }
         card.addView(header)
 
-        if (note.body.isNotBlank()) {
+        val snippet = RichNoteHtml.extractSnippet(note.body, maxLen = 180)
+        if (snippet.isNotEmpty()) {
             card.addView(TextView(this).apply {
-                text = note.body.trim()
+                text = snippet
                 textSize = 13.5f
                 maxLines = 3
                 setTextColor(colorOf(R.color.text_secondary))
