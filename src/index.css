@@ -370,7 +370,7 @@ html.dark:not([data-button-style="2d"]) .btn-quiet:not(:disabled):active {
 
 /* 2D Flat Button Mode: crisp 1px borders, zero bevel ledge or vertical press travel */
 html[data-button-style="2d"] :where(
-  button:not(:disabled):not(.recharts-wrapper button),
+  button:not(:disabled):not([data-no-keycap]):not(.recharts-wrapper button),
   a.btn-primary,
   a.btn-quiet
 ) {
@@ -384,7 +384,7 @@ html[data-button-style="2d"] :where(
 }
 
 html.dark[data-button-style="2d"] :where(
-  button:not(:disabled):not(.recharts-wrapper button),
+  button:not(:disabled):not([data-no-keycap]):not(.recharts-wrapper button),
   a.btn-primary,
   a.btn-quiet
 ) {
@@ -412,7 +412,7 @@ html.dark[data-button-style="2d"] .btn-quiet {
 }
 
 html[data-button-style="2d"] :where(
-  button:not(:disabled):not(.recharts-wrapper button),
+  button:not(:disabled):not([data-no-keycap]):not(.recharts-wrapper button),
   a.btn-primary,
   a.btn-quiet
 ):hover {
@@ -421,7 +421,7 @@ html[data-button-style="2d"] :where(
 }
 
 html[data-button-style="2d"] :where(
-  button:not(:disabled):not(.recharts-wrapper button),
+  button:not(:disabled):not([data-no-keycap]):not(.recharts-wrapper button),
   a.btn-primary,
   a.btn-quiet
 ):active {

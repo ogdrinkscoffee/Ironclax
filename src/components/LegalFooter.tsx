@@ -84,27 +84,30 @@ export function LegalFooter() {
   return (
     <>
       <footer className="mt-auto border-t border-slate-200/80 dark:border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-slate-600 dark:text-slate-400 sm:flex-row sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-1.5 px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 sm:flex-row sm:px-6">
           <p>{t('footer.copyright')}</p>
           <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
+              data-no-keycap
               onClick={() => setActiveTab('privacy')}
-              className="min-h-[36px] font-medium text-slate-700 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
+              className="py-1 font-medium text-slate-700 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
             >
               {tr('Privacy Policy')}
             </button>
             <button
               type="button"
+              data-no-keycap
               onClick={() => setActiveTab('terms')}
-              className="min-h-[36px] font-medium text-slate-700 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
+              className="py-1 font-medium text-slate-700 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
             >
               {t('footer.terms')}
             </button>
             <button
               type="button"
+              data-no-keycap
               onClick={() => setActiveTab('licensing')}
-              className="min-h-[36px] font-medium text-slate-700 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
+              className="py-1 font-medium text-slate-700 underline-offset-4 transition-colors hover:text-slate-900 hover:underline dark:text-slate-300 dark:hover:text-white"
             >
               {t('footer.licensing')}
             </button>
