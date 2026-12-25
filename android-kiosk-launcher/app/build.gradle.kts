@@ -24,7 +24,7 @@ android {
         applicationId = "com.slopstead.ironclax"
         minSdk = 24
         targetSdk = 36
-        versionCode = 48
+        versionCode = 49
         versionName = "3.4.3"
         ndk {
             abiFilters.addAll(setOf("arm64-v8a", "armeabi-v7a"))
