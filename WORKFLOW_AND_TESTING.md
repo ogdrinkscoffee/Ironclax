@@ -116,14 +116,14 @@ Because Android `PackageInstaller` rejects downgrades to a lower `versionCode`:
 
 > *Overwrite this section at the end of every working session per `AGENTS.md` §1.1 & §8.*
 
-- **Baseline Version:** `3.4.3` (`versionCode: 51`)
-- **Active Workspace State:** Consolidated repository documentation into the 5 canonical root files (`AGENTS.md`, `README.md`, `SPEC.md`, `SECURITY_AND_COMPLIANCE.md`, `WORKFLOW_AND_TESTING.md`), kept `COPYRIGHT.md` untouched, and removed overlapping legacy docs (`AGENTS-1.md`, `DESIGN.md`, `security_spec.md`, `walkthrough.md`). Zero application code files were altered in this pass.
+- **Baseline Version:** `3.4.3` *(declared `versionCode: 52` in `build.gradle.kts`, `apkMeta.ts`, `latest.json`; local committed `IronclaxOS.apk` is `10,445,559` bytes / `9.96 MB` with `sha256: 1cf6a0e8...`, causing `npm run apk:check` to fail until reconciled with the real release APK)*
+- **Active Workspace State:** Completed 4-phase spec audit and accepted-defaults hardening pass: hardened `server.ts` (`COOLDOWN_HMAC_SECRET` fail-fast in prod, Turnstile prod guard with `ALLOW_UNVERIFIED_AI=1`, HSTS + Report-Only CSP, single-instance notice), expanded `tsconfig.json` to check `server.ts` & `firestore.rules.test.ts`, added explicit npm scripts (`test:rules`, `test:delta`, `lint:rules`, `audit:catch`, `audit:apk-size`), updated `.env.example`, synced all 5 root specs, and added `firestore.indexes.json`, `THIRD_PARTY_LICENSES.md`, `IMPLEMENTATION_PLAN.md`, and `TUTORIAL.md`. Zero edits made to `firestore.rules`, `COPYRIGHT.md`, or `kiosk-release.jks`.
 - **Active Constraints:**
   - Always bind Web (`src/firebase.ts`) and Android (`res/values/cloud_config.xml`) clients to `ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426` in project `ironclaxos`.
-  - Keep `src/generated/apkMeta.ts`, `public/downloads/latest.json`, and `public/downloads/IronclaxOS.apk` synchronized via `npm run apk:meta`.
-  - Preserve all Android policy invariants (`AGENTS.md` §6) and 760/760 EN/AR string parity.
-- **Environment-Unverified Checks (When in Web-Only Sandbox):** Android `gradle testDebugUnitTest`, `./build-apk.sh`, and `apksigner verify` require JDK 17 + Android SDK Platform 36 (`Unverified` unless executed in Android Studio or GitHub Actions).
-- **Next Concrete Task:** Run any upcoming feature/bugfix work strictly inside scoped Web (`src/`, `server.ts`) or Android (`android-kiosk-launcher/`) modules, followed by the full Verification Ledger (`AGENTS.md` §10).
+  - Do **not** fabricate APKs or blindly roll back `apkMeta.ts` / `latest.json`; reconcile `public/downloads/IronclaxOS.apk` with the real `versionCode 52` release artifact (or approve metadata rollback).
+  - Preserve all Android policy invariants (`AGENTS.md` §6) and `1,596/1,596` EN/AR string parity (`0` missing, `0` format-specifier mismatches).
+- **Environment-Unverified Checks (Web-Only Sandbox):** Android `gradle testDebugUnitTest` (incl. `WorkspaceTutorialPolicyTest`), `./build-apk.sh`, and `apksigner verify` require JDK 17 + Android SDK Platform 36 (`Unverified` unless executed in Android Studio or GitHub Actions). Real Firestore Emulator testing requires Java + Firebase CLI.
+- **Next Concrete Task:** Rebuild/publish the signed `v52` APK via Android Studio or GitHub Actions CI so `public/downloads/IronclaxOS.apk` bundles the `48.41 MB` offline assets (`status=OK`) and passes `npm run apk:check` + `npm run audit:apk-size`.
 
 ---
 

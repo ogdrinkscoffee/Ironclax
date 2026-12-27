@@ -6,8 +6,10 @@ import {
   applyCloudSelfImprovementToLocal,
   buildCloudDeviceDocument,
   buildCloudSelfImprovementDocument,
+  buildSelfImprovementSyncSignature,
   normalizeCloudDeviceId,
   parseCloudDeviceDocument,
+  shouldApplyRemoteSelfImprovement,
 } from './cloudSyncEngine';
 
 test('normalizeCloudDeviceId enforces Firestore ID regex and length bounds', () => {
@@ -88,4 +90,107 @@ test('parseCloudDeviceDocument resets pre-epoch release friction and preserves p
   assert.equal(postReset.releaseMode, 'partner_cosign');
   assert.equal(postReset.coolOffDelayMinutes, 720);
   assert.equal(postReset.partnerCoSignCodeHash, 'c'.repeat(64));
+});
+
+test('applyCloudSelfImprovementToLocal normalizes partial/double-escaped notes and preserves >16KB notes cleanly', () => {
+  const initial = createInitialSelfImprovementState();
+  const longParagraph = `<p>${'Focus '.repeat(3500)}</p>`;
+  const payload = buildCloudSelfImprovementDocument({
+    ownerId: 'uid_abc',
+    state: {
+      ...initial,
+      notes: [
+        {
+          id: 'note-long',
+          title: 'Long Routine',
+          notebook: 'Diary',
+          fontFamily: 'sans',
+          fontSize: 'base',
+          htmlContent: longParagraph,
+          pinned: true,
+          updatedAt: '2026-12-25',
+        },
+      ],
+    },
+    nowMs: 1_800_000_000_000,
+  });
+
+  assert.ok(payload.notes[0].htmlContent.length > 16_000);
+  assert.ok(payload.notes[0].htmlContent.endsWith('</p>'));
+
+  const corruptedCloud = {
+    notes: [
+      { id: 'broken-1' }, // missing htmlContent, title, etc.
+      {
+        id: 'corrupted-entities',
+        title: 'Routine: Friday',
+        htmlContent: '<p>Wake Up &amp;nbsp;Masjid &amp;amp; Commute</p>',
+      },
+    ],
+  };
+
+  const restored = applyCloudSelfImprovementToLocal(corruptedCloud, initial);
+  assert.equal(restored.notes.length, 2);
+  assert.equal(restored.notes[0].title, 'Untitled Entry');
+  assert.equal(restored.notes[0].htmlContent, '');
+  assert.equal(restored.notes[1].htmlContent, '<p>Wake Up &nbsp;Masjid &amp; Commute</p>');
+});
+
+test('shouldApplyRemoteSelfImprovement hydrates fresh loads from web_simulator without overwriting unsynced newer edits', () => {
+  const initial = createInitialSelfImprovementState();
+  const edited = { ...initial, whyIStarted: 'Stay steady daily' };
+  const sigA = buildSelfImprovementSyncSignature('uid_1', initial);
+  const sigB = buildSelfImprovementSyncSignature('uid_1', edited);
+
+  // Fresh browser (localUpdatedAtMs = 0, lastSyncedCloudUpdatedAtMs = 0) accepts remote change
+  assert.equal(
+    shouldApplyRemoteSelfImprovement({
+      remoteUpdatedAtMs: 5000,
+      localUpdatedAtMs: 0,
+      lastSyncedCloudUpdatedAtMs: 0,
+      lastPushedUpdatedAtMs: 0,
+      remoteSignature: sigB,
+      localSignature: sigA,
+    }),
+    true
+  );
+
+  // Self echo is ignored
+  assert.equal(
+    shouldApplyRemoteSelfImprovement({
+      remoteUpdatedAtMs: 5000,
+      localUpdatedAtMs: 5000,
+      lastSyncedCloudUpdatedAtMs: 5000,
+      lastPushedUpdatedAtMs: 5000,
+      remoteSignature: sigB,
+      localSignature: sigA,
+    }),
+    false
+  );
+
+  // Newer unsynced local edit wins over stale cloud
+  assert.equal(
+    shouldApplyRemoteSelfImprovement({
+      remoteUpdatedAtMs: 5000,
+      localUpdatedAtMs: 7000,
+      lastSyncedCloudUpdatedAtMs: 4000,
+      lastPushedUpdatedAtMs: 0,
+      remoteSignature: sigB,
+      localSignature: sigA,
+    }),
+    false
+  );
+
+  // Newer remote edit wins over older local edit
+  assert.equal(
+    shouldApplyRemoteSelfImprovement({
+      remoteUpdatedAtMs: 8000,
+      localUpdatedAtMs: 7000,
+      lastSyncedCloudUpdatedAtMs: 4000,
+      lastPushedUpdatedAtMs: 0,
+      remoteSignature: sigB,
+      localSignature: sigA,
+    }),
+    true
+  );
 });

@@ -230,6 +230,10 @@ class KioskPreferences(context: Context) {
         get() = bool(KEY_ONBOARDING_COMPLETED, false)
         set(value) = setBool(KEY_ONBOARDING_COMPLETED, value)
 
+    var workspaceTutorialSeen: Boolean
+        get() = bool(KEY_WORKSPACE_TUTORIAL_COMPLETED_V2, false)
+        set(value) = setBool(KEY_WORKSPACE_TUTORIAL_COMPLETED_V2, value)
+
     var previewSetupBannerDismissed: Boolean
         get() = bool(KEY_PREVIEW_BANNER_DISMISSED, false)
         set(value) = setBool(KEY_PREVIEW_BANNER_DISMISSED, value)
@@ -2243,6 +2247,7 @@ class KioskPreferences(context: Context) {
         private const val KEY_ANCHOR_ELAPSED_MS = "monotonic_anchor_elapsed_ms"
         private const val KEY_AUDIT_EVENTS = "audit_events_json"
         private const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+        private const val KEY_WORKSPACE_TUTORIAL_COMPLETED_V2 = "workspace_tutorial_completed_v2"
         private const val KEY_PREVIEW_BANNER_DISMISSED = "preview_banner_dismissed"
         private const val KEY_V204_RESET_COMPLETED = "v204_emergency_reset_completed"
         private const val KEY_V205_RESET_COMPLETED = "v205_emergency_reset_completed"
@@ -2284,6 +2289,7 @@ class KioskPreferences(context: Context) {
         private val NON_POLICY_BOOL_KEYS = setOf(
             KEY_INSTALLING_UPDATE,
             KEY_ONBOARDING_COMPLETED,
+            KEY_WORKSPACE_TUTORIAL_COMPLETED_V2,
             KEY_PREVIEW_BANNER_DISMISSED,
             KEY_LOCK_SCREEN_PENDING,
             KEY_KIOSK_UI_VISIBLE,

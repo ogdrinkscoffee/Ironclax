@@ -168,6 +168,8 @@ class KioskLauncherActivity : AppCompatActivity() {
     private var filterQuery: String = ""
     private var hasAutoLaunchedMode = false
     private var hasCheckedFirstRunOnboarding = false
+    private var hasCheckedWorkspaceTutorial = false
+    private var workspaceTutorialDialog: androidx.appcompat.app.AlertDialog? = null
     private var previewDetoxMode = false
     private var hasAnimatedEntrance = false
 
@@ -712,7 +714,38 @@ class KioskLauncherActivity : AppCompatActivity() {
         scheduleUnlockExpiry()
         lastInteractionElapsedMs = SystemClock.elapsedRealtime()
         scheduleIdleLockCheck()
+        maybeShowOneTimeWorkspaceTutorial()
         checkForUpdate()
+    }
+
+    private fun maybeShowOneTimeWorkspaceTutorial() {
+        if (hasCheckedWorkspaceTutorial || workspaceTutorialDialog?.isShowing == true) return
+        val shouldShow = WorkspaceTutorialPolicy.shouldShowTutorial(
+            alreadySeen = prefs.workspaceTutorialSeen,
+            lockScreenShowing = KioskLockScreenActivity.isShowing,
+            panicLocked = prefs.isPanicLocked(),
+            detoxActive = prefs.isDigitalDetoxActive(),
+            adminWindowUnlocked = prefs.isAdminTemporarilyUnlocked(),
+            installingUpdate = prefs.isInstallingUpdate(),
+            onboardingLaunchedThisResume = false
+        )
+        if (!shouldShow) return
+        hasCheckedWorkspaceTutorial = true
+        // Do not mark completed on open; WorkspaceTutorialDialog persists completion only on the final step.
+        workspaceTutorialDialog = WorkspaceTutorialDialog.show(
+            activity = this,
+            prefs = prefs,
+            onNavigate = { destination ->
+                when (destination) {
+                    WorkspaceTutorialPolicy.Destination.GROWTH ->
+                        startActivity(Intent(this, SelfImprovementActivity::class.java))
+                    WorkspaceTutorialPolicy.Destination.ADMIN ->
+                        startActivity(Intent(this, AdminSettingsActivity::class.java))
+                    WorkspaceTutorialPolicy.Destination.HOME -> Unit
+                }
+            },
+            onDismissed = { workspaceTutorialDialog = null }
+        )
     }
 
     override fun onUserInteraction() {
@@ -826,6 +859,8 @@ class KioskLauncherActivity : AppCompatActivity() {
         wallpaperExecutor.shutdownNow()
         activeQuickControlsSheet?.dismiss()
         activeQuickControlsSheet = null
+        workspaceTutorialDialog?.dismiss()
+        workspaceTutorialDialog = null
         homeWallpaperImage.setImageDrawable(null)
         cachedWallpaperBitmap = null
         super.onDestroy()

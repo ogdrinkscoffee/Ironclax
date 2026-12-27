@@ -17,14 +17,22 @@ import {
   handleFirestoreError,
   isFirebaseConfigured,
 } from '../../../firebase';
-import { getOrCreatePinSalt, isNetworkUnavailableError } from '../../../shared/lib/storage';
+import {
+  SI_SYNCED_AT_STORAGE_KEY,
+  getOrCreatePinSalt,
+  isNetworkUnavailableError,
+  readLocalTimestamp,
+  writeLocalTimestamp,
+} from '../../../shared/lib/storage';
 import {
   CloudDeviceDocument,
   WEB_CONSOLE_DEVICE_ID,
   applyCloudSelfImprovementToLocal,
   buildCloudDeviceDocument,
   buildCloudSelfImprovementDocument,
+  buildSelfImprovementSyncSignature,
   parseCloudDeviceDocument,
+  shouldApplyRemoteSelfImprovement,
 } from '../../../utils/cloudSyncEngine';
 import { KioskState } from '../../../utils/kioskEngine';
 import { hashPinWithSalt } from '../../../utils/pinHash';
@@ -44,7 +52,8 @@ interface UseCloudSyncParams {
   userBootstrapReady: boolean;
   localKioskState: KioskState;
   selfImprovement: SelfImprovementState;
-  onApplyRemoteSelfImprovement: (next: SelfImprovementState) => void;
+  localSelfUpdatedAtMsRef: React.RefObject<number>;
+  onApplyRemoteSelfImprovement: (next: SelfImprovementState, remoteUpdatedAtMs?: number) => void;
 }
 
 export function useCloudSync({
@@ -53,6 +62,7 @@ export function useCloudSync({
   userBootstrapReady,
   localKioskState,
   selfImprovement,
+  localSelfUpdatedAtMsRef,
   onApplyRemoteSelfImprovement,
 }: UseCloudSyncParams) {
   const [devices, setDevices] = useState<CloudDeviceDocument[]>([]);
@@ -61,13 +71,16 @@ export function useCloudSync({
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('offline_local');
   const [lastSyncedAtMs, setLastSyncedAtMs] = useState<number | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [selfHydrated, setSelfHydrated] = useState(false);
 
   const localKioskRef = useRef(localKioskState);
   localKioskRef.current = localKioskState;
   const selfImprovementRef = useRef(selfImprovement);
   selfImprovementRef.current = selfImprovement;
   const skipSelfPushRef = useRef(false);
-  const lastSelfHashRef = useRef('');
+  const lastSelfSignatureRef = useRef('');
+  const lastPushedSelfUpdatedAtRef = useRef(0);
+  const lastSyncedCloudUpdatedAtRef = useRef<number>(readLocalTimestamp(SI_SYNCED_AT_STORAGE_KEY));
   const lastDeviceHashRef = useRef('');
   const onApplyRemoteRef = useRef(onApplyRemoteSelfImprovement);
   onApplyRemoteRef.current = onApplyRemoteSelfImprovement;
@@ -82,12 +95,19 @@ export function useCloudSync({
       setSelectedDeviceId(null);
       setSyncStatus('offline_local');
       setSyncError(null);
+      setSelfHydrated(false);
       return;
     }
 
     setDevicesLoading(true);
     setSyncStatus('syncing');
     setSyncError(null);
+    setSelfHydrated(false);
+
+    // Offline safety valve so initial edits offline don't wait indefinitely to queue.
+    const hydrationFallbackTimer = window.setTimeout(() => {
+      setSelfHydrated(true);
+    }, 2500);
 
     const devicesPath = `users/${uid}/devices`;
     const devicesQuery = query(
@@ -133,18 +153,62 @@ export function useCloudSync({
     const selfDocRef = doc(db, 'users', uid, 'selfImprovement', 'state');
     const unsubscribeSelf = onSnapshot(
       selfDocRef,
+      { includeMetadataChanges: true },
       (snapshot) => {
-        if (!snapshot.exists()) return;
+        const isServerOrConfirmed = !snapshot.metadata.fromCache;
+        if (!snapshot.exists()) {
+          if (isServerOrConfirmed) {
+            window.clearTimeout(hydrationFallbackTimer);
+            setSelfHydrated(true);
+          }
+          return;
+        }
+
         const data = snapshot.data() as Record<string, unknown>;
-        if (data.lastModifiedBy === 'web_simulator') return;
+        const remoteUpdatedAtMs =
+          typeof data.updatedAtMs === 'number' && Number.isFinite(data.updatedAtMs)
+            ? Math.max(0, Math.floor(data.updatedAtMs))
+            : 0;
         const nextLocal = applyCloudSelfImprovementToLocal(data, selfImprovementRef.current);
-        lastSelfHashRef.current = JSON.stringify(nextLocal);
-        skipSelfPushRef.current = true;
-        onApplyRemoteRef.current(nextLocal);
-        setSyncStatus('synced');
-        setLastSyncedAtMs(Date.now());
+        const remoteSig = buildSelfImprovementSyncSignature(uid, nextLocal);
+        const localSig = buildSelfImprovementSyncSignature(uid, selfImprovementRef.current);
+
+        // Do not let an unconfirmed offline cache snapshot clobber state unless server also confirms.
+        if (
+          shouldApplyRemoteSelfImprovement({
+            remoteUpdatedAtMs,
+            localUpdatedAtMs: localSelfUpdatedAtMsRef.current ?? 0,
+            lastSyncedCloudUpdatedAtMs: lastSyncedCloudUpdatedAtRef.current,
+            lastPushedUpdatedAtMs: lastPushedSelfUpdatedAtRef.current,
+            remoteSignature: remoteSig,
+            localSignature: localSig,
+          })
+        ) {
+          lastSelfSignatureRef.current = remoteSig;
+          lastSyncedCloudUpdatedAtRef.current = Math.max(
+            lastSyncedCloudUpdatedAtRef.current,
+            remoteUpdatedAtMs
+          );
+          skipSelfPushRef.current = true;
+          onApplyRemoteRef.current(nextLocal, remoteUpdatedAtMs);
+          setSyncStatus('synced');
+          setLastSyncedAtMs(Date.now());
+        } else if (remoteSig === localSig) {
+          lastSelfSignatureRef.current = localSig;
+          if (remoteUpdatedAtMs > lastSyncedCloudUpdatedAtRef.current) {
+            lastSyncedCloudUpdatedAtRef.current = remoteUpdatedAtMs;
+            writeLocalTimestamp(SI_SYNCED_AT_STORAGE_KEY, remoteUpdatedAtMs);
+          }
+        }
+
+        if (isServerOrConfirmed) {
+          window.clearTimeout(hydrationFallbackTimer);
+          setSelfHydrated(true);
+        }
       },
       (err) => {
+        window.clearTimeout(hydrationFallbackTimer);
+        setSelfHydrated(true);
         if (isNetworkUnavailableError(err)) {
           setSyncStatus('offline_paused');
           return;
@@ -156,10 +220,11 @@ export function useCloudSync({
     );
 
     return () => {
+      window.clearTimeout(hydrationFallbackTimer);
       unsubscribeDevices();
       unsubscribeSelf();
     };
-  }, [canSync, uid]);
+  }, [canSync, uid, localSelfUpdatedAtMsRef]);
 
   const pushWebConsoleSnapshot = useCallback(
     async (explicitState?: KioskState): Promise<boolean> => {
@@ -209,17 +274,22 @@ export function useCloudSync({
       const stateToSave = explicitSelf ?? selfImprovementRef.current;
       const selfPath = `users/${uid}/selfImprovement/state`;
       try {
+        const pushTs = Math.max(Date.now(), localSelfUpdatedAtMsRef.current ?? 0);
         const payload = buildCloudSelfImprovementDocument({
           ownerId: uid,
           state: stateToSave,
           source: 'web_simulator',
+          nowMs: pushTs,
         });
-        const hashCheck = JSON.stringify({ ...payload, updatedAtMs: 0 });
-        if (hashCheck === lastSelfHashRef.current && !explicitSelf) {
+        const sig = buildSelfImprovementSyncSignature(uid, stateToSave);
+        if (sig === lastSelfSignatureRef.current && !explicitSelf) {
           return true;
         }
+        lastPushedSelfUpdatedAtRef.current = pushTs;
         await setDoc(doc(db, 'users', uid, 'selfImprovement', 'state'), payload);
-        lastSelfHashRef.current = hashCheck;
+        lastSelfSignatureRef.current = sig;
+        lastSyncedCloudUpdatedAtRef.current = pushTs;
+        writeLocalTimestamp(SI_SYNCED_AT_STORAGE_KEY, pushTs);
         setSyncStatus('synced');
         setLastSyncedAtMs(Date.now());
         setSyncError(null);
@@ -236,7 +306,7 @@ export function useCloudSync({
         return false;
       }
     },
-    [canSync, uid]
+    [canSync, uid, localSelfUpdatedAtMsRef]
   );
 
   // Debounced auto-push for kiosk state when signed in
@@ -248,9 +318,9 @@ export function useCloudSync({
     return () => window.clearTimeout(timer);
   }, [canSync, localKioskState, pushWebConsoleSnapshot]);
 
-  // Debounced auto-push for self-improvement state when signed in
+  // Debounced auto-push for self-improvement state only after initial cloud hydration finishes
   useEffect(() => {
-    if (!canSync) return;
+    if (!canSync || !selfHydrated) return;
     if (skipSelfPushRef.current) {
       skipSelfPushRef.current = false;
       return;
@@ -259,7 +329,27 @@ export function useCloudSync({
       void pushSelfImprovementSnapshot(selfImprovement);
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [canSync, selfImprovement, pushSelfImprovementSnapshot]);
+  }, [canSync, selfHydrated, selfImprovement, pushSelfImprovementSnapshot]);
+
+  // Best-effort flush when tab is backgrounded or navigating away if dirty local edits exist
+  useEffect(() => {
+    if (!canSync || !selfHydrated) return;
+    const flushIfDirty = () => {
+      const localTs = localSelfUpdatedAtMsRef.current ?? 0;
+      if (localTs > lastSyncedCloudUpdatedAtRef.current) {
+        void pushSelfImprovementSnapshot(selfImprovementRef.current);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushIfDirty();
+    };
+    window.addEventListener('pagehide', flushIfDirty);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushIfDirty);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [canSync, selfHydrated, localSelfUpdatedAtMsRef, pushSelfImprovementSnapshot]);
 
   const syncNow = useCallback(async (): Promise<void> => {
     if (!canSync) return;

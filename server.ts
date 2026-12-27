@@ -79,8 +79,20 @@ const COOLDOWN_TTL_GRACE_MS = 24 * 60 * 60_000;
 
 const pinAttemptStore = new Map<string, PinAttemptState>();
 const serverCooldownStore = new Map<string, ServerCooldownRecord>();
+const isProduction = process.env.NODE_ENV === 'production';
+const configuredCooldownSecret = process.env.COOLDOWN_HMAC_SECRET?.trim();
+if (!configuredCooldownSecret) {
+  if (isProduction) {
+    throw new Error(
+      'COOLDOWN_HMAC_SECRET must be set in production so cooldown tokens survive restarts.'
+    );
+  }
+  console.warn(
+    '[security] COOLDOWN_HMAC_SECRET is not set; using an ephemeral random secret for this dev process.'
+  );
+}
 const runtimeCooldownSecret =
-  process.env.COOLDOWN_HMAC_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+  configuredCooldownSecret || crypto.randomBytes(32).toString('hex');
 
 function signCooldownPayload(record: ServerCooldownRecord): string {
   const raw = Buffer.from(JSON.stringify(record), 'utf8').toString('base64url');
@@ -216,6 +228,26 @@ async function createApp() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+    if (isProduction) {
+      res.setHeader(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains'
+      );
+    }
+    res.setHeader(
+      'Content-Security-Policy-Report-Only',
+      [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://apis.google.com https://www.gstatic.com",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https:",
+        "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://challenges.cloudflare.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com",
+        "frame-src 'self' https://challenges.cloudflare.com https://*.firebaseapp.com https://accounts.google.com",
+        "object-src 'none'",
+        "base-uri 'self'",
+      ].join('; ')
+    );
     next();
   });
   app.use(express.json({ limit: '256kb' }));
@@ -545,6 +577,7 @@ async function createApp() {
 
     const quotaKey = clientKey;
     const turnstileSecret = process.env.TURNSTILE_SECRET_KEY?.trim();
+    const allowUnverifiedAi = process.env.ALLOW_UNVERIFIED_AI?.trim() === '1';
 
     if (turnstileSecret) {
       const turnstileCheck = await verifyTurnstileChallenge({
@@ -562,6 +595,15 @@ async function createApp() {
         });
         return;
       }
+    } else if (isProduction && !allowUnverifiedAi) {
+      sendProblem(req, res, {
+        status: 503,
+        title: 'Bot Verification Unconfigured',
+        detail:
+          'TURNSTILE_SECRET_KEY is required in production (or explicitly set ALLOW_UNVERIFIED_AI=1).',
+        code: 'turnstile_not_configured',
+      });
+      return;
     }
 
     const dailyResult = aiDailyQuota.consume(quotaKey);
@@ -813,6 +855,11 @@ createApp()
   .then((app) => {
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`Ironclax OS server running on http://0.0.0.0:${PORT}`);
+      if (isProduction) {
+        console.warn(
+          '[ops] Rate limits, PIN lockouts, AI daily quotas, and cooldown records use in-memory storage (single-instance deployment only).'
+        );
+      }
     });
   })
   .catch((err) => {

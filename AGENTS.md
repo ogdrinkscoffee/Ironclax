@@ -124,16 +124,16 @@ Run Web/Node commands from repository root (`./`), and Android Gradle commands f
 | Install Web deps | `npm install` *(or `npm ci` in CI)* | `package.json` | Fresh checkout or dep change |
 | Sync APK metadata | `npm run apk:meta` | Updates `src/generated/apkMeta.ts` & `public/downloads/latest.json` | Whenever `IronclaxOS.apk` or `build.gradle.kts` changes |
 | Verify APK metadata | `npm run apk:check` *(also runs as `prebuild`)* | Checks `build.gradle.kts`, `apkMeta.ts`, `latest.json`, APK | Before every Web build |
-| Typecheck (Web) | `npm run lint` (`tsc --noEmit`) | `src/` + `vite.config.ts` | Every Web/TS edit |
-| Web Unit Tests | `npm test` (`tsx --test src/utils/*.test.ts`) | Pure TS/Node suites (`104` tests verified) | Every Web/util/validation edit |
-| Dirty Dozen Rules Test | `npx tsx --test firestore.rules.test.ts` | Adversarial Firestore rule invariants | Any `firestore.rules` / schema edit |
-| Firestore Rules Lint | `npx eslint firestore.rules` | `@firebase/eslint-plugin-security-rules` | Any `firestore.rules` edit |
+| Typecheck (Web + Server + Rules Test) | `npm run lint` (`tsc --noEmit`) | `src/`, `vite.config.ts`, `server.ts`, `firestore.rules.test.ts` | Every Web/TS edit |
+| Web Unit Tests | `npm test` (`tsx --test src/utils/*.test.ts`) | Pure TS/Node suites (`108` tests verified) | Every Web/util/validation edit |
+| Dirty Dozen Rules Test | `npm run test:rules` (`tsx --test firestore.rules.test.ts`) | Pure-Node adversarial invariant suite *(not Firestore Emulator)* | Any `firestore.rules` / schema edit |
+| Firestore Rules Lint | `npm run lint:rules` (`eslint firestore.rules`) | `@firebase/eslint-plugin-security-rules` | Any `firestore.rules` edit |
 | Production Web Build | `npm run build` (`vite build --base=./`) | Runs `prebuild` + writes `dist/` | Any Web/UI/Vite config edit |
 | Dev / Prod Server | `npm run dev` / `npm start` | Express + Vite on `0.0.0.0:3000` | Server/runtime verification |
-| Delta Patch Tests | `node scripts/apk-delta.test.mjs` | ICXD v1 binary patch round-trip & fuzz limits | Any `scripts/apk-delta.mjs` edit |
-| Kotlin Silent-Catch Audit | `node scripts/silent-catch-audit.mjs` | Scans Kotlin sources & 16 hardened files | Any Kotlin error-handling change |
-| APK Size & Asset Audit | `node scripts/apk-size-audit.mjs public/downloads/IronclaxOS.apk` | Checks ZIP directory + `offline_payload_manifest.json` + 35–75 MB envelope | Release APK verification |
-| Android Release APK | `cd android-kiosk-launcher && ./build-apk.sh` *(or `gradle assembleRelease`)* | Signed release APK (`kiosk-release.jks`) | Any Android release change |
+| Delta Patch Tests | `npm run test:delta` (`node scripts/apk-delta.test.mjs`) | ICXD v1 binary patch round-trip & fuzz limits | Any `scripts/apk-delta.mjs` edit |
+| Kotlin Silent-Catch Audit | `npm run audit:catch` (`node scripts/silent-catch-audit.mjs`) | Scans Kotlin sources & 16 hardened files | Any Kotlin error-handling change |
+| APK Size & Asset Audit | `npm run audit:apk-size` (`node scripts/apk-size-audit.mjs`) | Checks ZIP directory + `offline_payload_manifest.json` + 35–75 MB envelope | Release APK verification |
+| Android Release APK | `cd android-kiosk-launcher && ./build-apk.sh` *(Gradle `8.11.1`)* | Signed release APK (`kiosk-release.jks`) | Any Android release change |
 | Android Unit Tests | `cd android-kiosk-launcher && gradle testDebugUnitTest` | JUnit 4 + Robolectric (SDK 35) tests | Any Android Kotlin/res edit |
 
 ### 4.1 Execution & Tool Safety Rules

@@ -22,6 +22,8 @@ export type ThemeMode = 'light' | 'dark';
 export const STORAGE_KEY = 'kioskos_simulator_state_v1';
 export const STORAGE_VERSION_KEY = 'kioskos_state_version_v1';
 export const SI_STORAGE_KEY = 'kioskos_self_improvement_v1';
+export const SI_UPDATED_AT_STORAGE_KEY = 'kioskos_self_improvement_updated_at_v1';
+export const SI_SYNCED_AT_STORAGE_KEY = 'kioskos_self_improvement_synced_at_v1';
 export const PIN_SALT_STORAGE_KEY = 'kioskos_pin_salt_v1';
 export const THEME_STORAGE_KEY = 'kioskos_theme_v1';
 export const LOCAL_SAVE_DEBOUNCE_MS = 300;
@@ -97,11 +99,35 @@ export function writeLocalJson(key: string, value: unknown): void {
   }
 }
 
+export function readLocalTimestamp(key: string): number {
+  if (typeof window === 'undefined') return 0;
+  try {
+    const raw = window.localStorage.getItem(key);
+    const parsed = raw ? Number(raw) : 0;
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+  } catch (err) {
+    logRecoverableError(`storage:readLocalTimestamp:${key}`, err);
+    return 0;
+  }
+}
+
+export function writeLocalTimestamp(key: string, tsMs: number): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const safe = Math.max(0, Math.floor(tsMs));
+    window.localStorage.setItem(key, String(safe));
+  } catch (err) {
+    logRecoverableError(`storage:writeLocalTimestamp:${key}`, err);
+  }
+}
+
 export function clearLocalConsoleData(): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.removeItem(STORAGE_KEY);
     window.localStorage.removeItem(SI_STORAGE_KEY);
+    window.localStorage.removeItem(SI_UPDATED_AT_STORAGE_KEY);
+    window.localStorage.removeItem(SI_SYNCED_AT_STORAGE_KEY);
     window.localStorage.removeItem(PIN_SALT_STORAGE_KEY);
   } catch (err) {
     logRecoverableError('storage:clearLocalConsoleData', err);

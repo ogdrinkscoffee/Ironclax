@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
 import {
   LOCAL_SAVE_DEBOUNCE_MS,
   SI_STORAGE_KEY,
+  SI_SYNCED_AT_STORAGE_KEY,
+  SI_UPDATED_AT_STORAGE_KEY,
   loadInitialSelfImprovement,
+  readLocalTimestamp,
   writeLocalJson,
+  writeLocalTimestamp,
 } from '../../../shared/lib/storage';
 import {
   GoalItem,
@@ -41,6 +45,7 @@ export function useSelfImprovement() {
   );
   const selfImprovementRef = useRef(selfImprovement);
   selfImprovementRef.current = selfImprovement;
+  const localUpdatedAtMsRef = useRef<number>(readLocalTimestamp(SI_UPDATED_AT_STORAGE_KEY));
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -50,7 +55,12 @@ export function useSelfImprovement() {
   }, [selfImprovement]);
 
   useEffect(() => {
-    const flushLocal = () => writeLocalJson(SI_STORAGE_KEY, selfImprovementRef.current);
+    const flushLocal = () => {
+      writeLocalJson(SI_STORAGE_KEY, selfImprovementRef.current);
+      if (localUpdatedAtMsRef.current > 0) {
+        writeLocalTimestamp(SI_UPDATED_AT_STORAGE_KEY, localUpdatedAtMsRef.current);
+      }
+    };
     window.addEventListener('pagehide', flushLocal);
     return () => {
       window.removeEventListener('pagehide', flushLocal);
@@ -58,60 +68,83 @@ export function useSelfImprovement() {
     };
   }, []);
 
-  const handleLogCleanDay = useCallback(() => {
-    setSelfImprovement((prev) => logCleanDay(prev));
+  const commitSelfImprovement = useCallback((action: SetStateAction<SelfImprovementState>) => {
+    const now = Date.now();
+    localUpdatedAtMsRef.current = now;
+    writeLocalTimestamp(SI_UPDATED_AT_STORAGE_KEY, now);
+    setSelfImprovement((prev) => {
+      const next = typeof action === 'function' ? action(prev) : action;
+      selfImprovementRef.current = next;
+      return next;
+    });
   }, []);
+
+  const applyRemoteSelfImprovement = useCallback((next: SelfImprovementState, remoteUpdatedAtMs = 0) => {
+    const syncedTs = remoteUpdatedAtMs > 0 ? remoteUpdatedAtMs : Date.now();
+    writeLocalJson(SI_STORAGE_KEY, next);
+    writeLocalTimestamp(SI_SYNCED_AT_STORAGE_KEY, syncedTs);
+    if (localUpdatedAtMsRef.current < syncedTs) {
+      localUpdatedAtMsRef.current = syncedTs;
+      writeLocalTimestamp(SI_UPDATED_AT_STORAGE_KEY, syncedTs);
+    }
+    selfImprovementRef.current = next;
+    setSelfImprovement(next);
+  }, []);
+
+  const handleLogCleanDay = useCallback(() => {
+    commitSelfImprovement((prev) => logCleanDay(prev));
+  }, [commitSelfImprovement]);
 
   const handleResetCleanStreak = useCallback(() => {
-    setSelfImprovement((prev) => resetCleanStreak(prev));
-  }, []);
+    commitSelfImprovement((prev) => resetCleanStreak(prev));
+  }, [commitSelfImprovement]);
 
   const handleRecordSlipAndReflect = useCallback((trigger: string, reflection: string) => {
-    setSelfImprovement((prev) => logSlipAndReflect(prev, trigger, reflection));
-  }, []);
+    commitSelfImprovement((prev) => logSlipAndReflect(prev, trigger, reflection));
+  }, [commitSelfImprovement]);
 
   const handleLogUrgeVictory = useCallback(() => {
-    setSelfImprovement((prev) => logUrgeVictory(prev));
-  }, []);
+    commitSelfImprovement((prev) => logUrgeVictory(prev));
+  }, [commitSelfImprovement]);
 
   const handleUpdateWhyIStarted = useCallback((text: string) => {
-    setSelfImprovement((prev) => updateWhyIStarted(prev, text));
-  }, []);
+    commitSelfImprovement((prev) => updateWhyIStarted(prev, text));
+  }, [commitSelfImprovement]);
 
   const handleRecordFocusSession = useCallback((minutes: number, label: string) => {
-    setSelfImprovement((prev) => recordFocusSession(prev, minutes, label));
-  }, []);
+    commitSelfImprovement((prev) => recordFocusSession(prev, minutes, label));
+  }, [commitSelfImprovement]);
 
   const handleAddHabit = useCallback((title: string, category: HabitItem['category']) => {
-    setSelfImprovement((prev) => addHabit(prev, title, category));
-  }, []);
+    commitSelfImprovement((prev) => addHabit(prev, title, category));
+  }, [commitSelfImprovement]);
 
   const handleToggleHabitDate = useCallback((habitId: string, dateIso: string) => {
-    setSelfImprovement((prev) => toggleHabitDate(prev, habitId, dateIso));
-  }, []);
+    commitSelfImprovement((prev) => toggleHabitDate(prev, habitId, dateIso));
+  }, [commitSelfImprovement]);
 
   const handleToggleHabitToday = useCallback((habitId: string) => {
-    setSelfImprovement((prev) => toggleHabitDate(prev, habitId, formatIsoDate()));
-  }, []);
+    commitSelfImprovement((prev) => toggleHabitDate(prev, habitId, formatIsoDate()));
+  }, [commitSelfImprovement]);
 
   const handleDeleteHabit = useCallback((habitId: string) => {
-    setSelfImprovement((prev) => deleteHabit(prev, habitId));
-  }, []);
+    commitSelfImprovement((prev) => deleteHabit(prev, habitId));
+  }, [commitSelfImprovement]);
 
   const handleAddTask = useCallback(
     (title: string, priority: TaskPriority, category: string, dueTime: string, dueDate = '') => {
-      setSelfImprovement((prev) => addTask(prev, title, priority, category, dueTime, dueDate));
+      commitSelfImprovement((prev) => addTask(prev, title, priority, category, dueTime, dueDate));
     },
-    []
+    [commitSelfImprovement]
   );
 
   const handleToggleTask = useCallback((taskId: string) => {
-    setSelfImprovement((prev) => toggleTask(prev, taskId));
-  }, []);
+    commitSelfImprovement((prev) => toggleTask(prev, taskId));
+  }, [commitSelfImprovement]);
 
   const handleDeleteTask = useCallback((taskId: string) => {
-    setSelfImprovement((prev) => deleteTask(prev, taskId));
-  }, []);
+    commitSelfImprovement((prev) => deleteTask(prev, taskId));
+  }, [commitSelfImprovement]);
 
   const handleAddGoal = useCallback(
     (
@@ -121,37 +154,41 @@ export function useSelfImprovement() {
       whyItMatters: string,
       milestones: string[]
     ) => {
-      setSelfImprovement((prev) => addGoal(prev, title, category, targetDate, whyItMatters, milestones));
+      commitSelfImprovement((prev) => addGoal(prev, title, category, targetDate, whyItMatters, milestones));
     },
-    []
+    [commitSelfImprovement]
   );
 
   const handleToggleGoalMilestone = useCallback((goalId: string, milestoneId: string) => {
-    setSelfImprovement((prev) => toggleGoalMilestone(prev, goalId, milestoneId));
-  }, []);
+    commitSelfImprovement((prev) => toggleGoalMilestone(prev, goalId, milestoneId));
+  }, [commitSelfImprovement]);
 
   const handleAddGoalMilestone = useCallback((goalId: string, title: string) => {
-    setSelfImprovement((prev) => addGoalMilestone(prev, goalId, title));
-  }, []);
+    commitSelfImprovement((prev) => addGoalMilestone(prev, goalId, title));
+  }, [commitSelfImprovement]);
 
   const handleDeleteGoal = useCallback((goalId: string) => {
-    setSelfImprovement((prev) => deleteGoal(prev, goalId));
-  }, []);
+    commitSelfImprovement((prev) => deleteGoal(prev, goalId));
+  }, [commitSelfImprovement]);
 
   const handleCreateNote = useCallback(
     (notebook: NoteNotebook, title?: string, htmlContent?: string, tags?: string[]): string => {
-      const { nextState, createdNoteId } = createNote(
-        selfImprovementRef.current,
-        notebook,
-        title,
-        htmlContent,
-        formatIsoDate(),
-        tags
-      );
-      setSelfImprovement(nextState);
-      return createdNoteId;
+      let createdId = '';
+      commitSelfImprovement((prev) => {
+        const { nextState, createdNoteId } = createNote(
+          prev,
+          notebook,
+          title,
+          htmlContent,
+          formatIsoDate(),
+          tags
+        );
+        createdId = createdNoteId;
+        return nextState;
+      });
+      return createdId;
     },
-    []
+    [commitSelfImprovement]
   );
 
   const handleUpdateNote = useCallback(
@@ -159,22 +196,24 @@ export function useSelfImprovement() {
       noteId: string,
       patch: Partial<Pick<RichNote, 'title' | 'notebook' | 'fontFamily' | 'fontSize' | 'htmlContent' | 'pinned' | 'tags'>>
     ) => {
-      setSelfImprovement((prev) => updateNote(prev, noteId, patch));
+      commitSelfImprovement((prev) => updateNote(prev, noteId, patch));
     },
-    []
+    [commitSelfImprovement]
   );
 
   const handleDeleteNote = useCallback((noteId: string) => {
-    setSelfImprovement((prev) => deleteNote(prev, noteId));
-  }, []);
+    commitSelfImprovement((prev) => deleteNote(prev, noteId));
+  }, [commitSelfImprovement]);
 
   const handleResetSelfImprovement = useCallback(() => {
-    setSelfImprovement(createInitialSelfImprovementState());
-  }, []);
+    commitSelfImprovement(createInitialSelfImprovementState());
+  }, [commitSelfImprovement]);
 
   return {
     selfImprovement,
-    setSelfImprovement,
+    setSelfImprovement: commitSelfImprovement,
+    applyRemoteSelfImprovement,
+    localUpdatedAtMsRef,
     selfImprovementRef,
     handleLogCleanDay,
     handleResetCleanStreak,

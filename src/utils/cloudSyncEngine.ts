@@ -27,7 +27,7 @@ import {
   normalizeNoteTags,
 } from './selfImprovementEngine';
 import { isSafeHttpUrl, sanitizeCoverBanner } from './growthEngines';
-import { sanitizeRichHtml, stripControlChars } from './validation';
+import { ensureRichHtml, sanitizeRichHtml, stripControlChars } from './validation';
 
 export interface CloudDeviceDocument extends LocalDeviceSnapshot {
   ownerId: string;
@@ -327,7 +327,7 @@ export function buildCloudSelfImprovementDocument(params: {
       ...(t.startDate && /^\d{4}-\d{2}-\d{2}$/.test(t.startDate) ? { startDate: t.startDate } : {}),
       ...(t.recurrenceRule ? { recurrenceRule: t.recurrenceRule } : {}),
       ...(typeof t.recurrenceIntervalDays === 'number' ? { recurrenceIntervalDays: Math.max(1, Math.min(365, Math.round(t.recurrenceIntervalDays))) } : {}),
-      ...(t.notesHtml ? { notesHtml: sanitizeRichHtml(t.notesHtml).slice(0, 6000) } : {}),
+      ...(t.notesHtml ? { notesHtml: sanitizeRichHtml(t.notesHtml, 6000) } : {}),
       ...(Array.isArray(t.links) && t.links.length > 0
         ? {
             links: t.links
@@ -392,18 +392,18 @@ export function buildCloudSelfImprovementDocument(params: {
         ...(typeof g.sortOrder === 'number' ? { sortOrder: Math.round(g.sortOrder) } : {}),
       };
     }),
-    notes: (state.notes ?? []).slice(0, 100).map((n) => {
+    notes: (state.notes ?? []).slice(0, 100).map((n, index) => {
       const normalizedTags = normalizeNoteTags(n.tags);
       return {
-        id: n.id.slice(0, 80),
-        title: stripControlChars(n.title).slice(0, 160),
-        notebook: n.notebook,
-        fontFamily: n.fontFamily,
-        fontSize: n.fontSize,
-        htmlContent: sanitizeRichHtml(n.htmlContent).slice(0, 16000),
+        id: (typeof n.id === 'string' && n.id.trim() ? n.id.trim() : `note-${index}`).slice(0, 80),
+        title: stripControlChars(typeof n.title === 'string' ? n.title : '').slice(0, 160),
+        notebook: n.notebook ?? 'Diary',
+        fontFamily: n.fontFamily ?? 'sans',
+        fontSize: n.fontSize ?? 'base',
+        htmlContent: ensureRichHtml(typeof n.htmlContent === 'string' ? n.htmlContent : '', 40_000),
         pinned: Boolean(n.pinned),
         ...(normalizedTags.length > 0 ? { tags: normalizedTags } : {}),
-        updatedAt: n.updatedAt.slice(0, 40),
+        updatedAt: (typeof n.updatedAt === 'string' ? n.updatedAt : '').slice(0, 40),
       };
     }),
     slipLogs: (state.slipLogs ?? []).slice(0, 100).map((s) => ({
@@ -425,11 +425,68 @@ export function buildCloudSelfImprovementDocument(params: {
   };
 }
 
+function normalizeCloudRichNote(raw: unknown, index: number): RichNote | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const id = typeof obj.id === 'string' && obj.id.trim() ? stripControlChars(obj.id.trim()).slice(0, 80) : `note-cloud-${index}`;
+  const rawTitle = typeof obj.title === 'string' ? stripControlChars(obj.title).slice(0, 160) : '';
+  const notebook: RichNote['notebook'] =
+    obj.notebook === 'Diary' ||
+    obj.notebook === 'Goals & Vision' ||
+    obj.notebook === 'Urge Reflection' ||
+    obj.notebook === 'Notes'
+      ? obj.notebook
+      : 'Diary';
+  const fontFamily: RichNote['fontFamily'] =
+    obj.fontFamily === 'serif' || obj.fontFamily === 'mono' ? obj.fontFamily : 'sans';
+  const fontSize: RichNote['fontSize'] =
+    obj.fontSize === 'sm' || obj.fontSize === 'lg' || obj.fontSize === 'xl'
+      ? obj.fontSize
+      : 'base';
+  const rawHtml =
+    typeof obj.htmlContent === 'string'
+      ? obj.htmlContent
+      : typeof obj.body === 'string'
+        ? obj.body
+        : '';
+  const normalizedTags = Array.isArray(obj.tags)
+    ? normalizeNoteTags(obj.tags.filter((t): t is string => typeof t === 'string'))
+    : [];
+
+  return {
+    id,
+    title: rawTitle || 'Untitled Entry',
+    notebook,
+    fontFamily,
+    fontSize,
+    htmlContent: ensureRichHtml(rawHtml, 40_000),
+    pinned: Boolean(obj.pinned),
+    ...(normalizedTags.length > 0 ? { tags: normalizedTags } : {}),
+    updatedAt: typeof obj.updatedAt === 'string' ? stripControlChars(obj.updatedAt).slice(0, 40) : '',
+  };
+}
+
 export function applyCloudSelfImprovementToLocal(
   cloud: Record<string, unknown>,
   fallback: SelfImprovementState = createInitialSelfImprovementState()
 ): SelfImprovementState {
   if (!cloud || typeof cloud !== 'object') return fallback;
+  const normalizedNotes = Array.isArray(cloud.notes)
+    ? cloud.notes
+        .slice(0, 100)
+        .map((item, idx) => normalizeCloudRichNote(item, idx))
+        .filter((n): n is RichNote => n !== null)
+    : fallback.notes;
+
+  const normalizedTasks = Array.isArray(cloud.tasks)
+    ? (cloud.tasks as TaskItem[]).slice(0, 150).map((t) => {
+        if (!t || typeof t !== 'object') return t;
+        return typeof t.notesHtml === 'string'
+          ? { ...t, notesHtml: sanitizeRichHtml(t.notesHtml, 6000) }
+          : t;
+      })
+    : fallback.tasks;
+
   return {
     ...fallback,
     cleanStreakDays:
@@ -456,9 +513,9 @@ export function applyCloudSelfImprovementToLocal(
         ? stripControlChars(cloud.whyIStarted).slice(0, 2000)
         : fallback.whyIStarted,
     habits: Array.isArray(cloud.habits) ? (cloud.habits as HabitItem[]).slice(0, 50) : fallback.habits,
-    tasks: Array.isArray(cloud.tasks) ? (cloud.tasks as TaskItem[]).slice(0, 150) : fallback.tasks,
+    tasks: normalizedTasks,
     goals: Array.isArray(cloud.goals) ? (cloud.goals as GoalItem[]).slice(0, 40) : fallback.goals,
-    notes: Array.isArray(cloud.notes) ? (cloud.notes as RichNote[]).slice(0, 100) : fallback.notes,
+    notes: normalizedNotes,
     slipLogs: Array.isArray(cloud.slipLogs)
       ? (cloud.slipLogs as SlipLogEntry[]).slice(0, 100)
       : fallback.slipLogs,
@@ -486,4 +543,47 @@ export function applyCloudSelfImprovementToLocal(
       ? cloud.northStarGoalIds.filter((x): x is string => typeof x === 'string').slice(0, 3)
       : fallback.northStarGoalIds,
   };
+}
+
+export function buildSelfImprovementSyncSignature(
+  ownerId: string,
+  state: SelfImprovementState
+): string {
+  const normalized = buildCloudSelfImprovementDocument({
+    ownerId,
+    state,
+    source: 'web_simulator',
+    nowMs: 0,
+  });
+  return JSON.stringify(normalized);
+}
+
+export function shouldApplyRemoteSelfImprovement(params: {
+  remoteUpdatedAtMs: number;
+  localUpdatedAtMs: number;
+  lastSyncedCloudUpdatedAtMs: number;
+  lastPushedUpdatedAtMs: number;
+  remoteSignature: string;
+  localSignature: string;
+}): boolean {
+  const {
+    remoteUpdatedAtMs,
+    localUpdatedAtMs,
+    lastSyncedCloudUpdatedAtMs,
+    lastPushedUpdatedAtMs,
+    remoteSignature,
+    localSignature,
+  } = params;
+
+  if (remoteUpdatedAtMs > 0 && remoteUpdatedAtMs === lastPushedUpdatedAtMs) {
+    return false;
+  }
+  if (remoteSignature === localSignature) {
+    return false;
+  }
+  const hasUnsyncedLocalEdits = localUpdatedAtMs > lastSyncedCloudUpdatedAtMs;
+  if (!hasUnsyncedLocalEdits) {
+    return true;
+  }
+  return remoteUpdatedAtMs > localUpdatedAtMs;
 }

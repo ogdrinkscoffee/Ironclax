@@ -1,4 +1,4 @@
-import { sanitizeRichHtml, stripControlChars } from './validation';
+import { ensureRichHtml, richHtmlToPlainText, stripControlChars } from './validation';
 
 export type NoteFontFamily = 'sans' | 'serif' | 'mono';
 export type NoteFontSize = 'sm' | 'base' | 'lg' | 'xl';
@@ -854,7 +854,7 @@ export function createNote(
     notebook,
     fontFamily: 'sans',
     fontSize: 'base',
-    htmlContent: sanitizeRichHtml(htmlContent),
+    htmlContent: ensureRichHtml(htmlContent),
     pinned: false,
     ...(normalizedTags.length > 0 ? { tags: normalizedTags } : {}),
     updatedAt: dateStr,
@@ -879,7 +879,7 @@ export function updateNote(
     safePatch.title = stripControlChars(safePatch.title).slice(0, 160);
   }
   if (typeof safePatch.htmlContent === 'string') {
-    safePatch.htmlContent = sanitizeRichHtml(safePatch.htmlContent);
+    safePatch.htmlContent = ensureRichHtml(safePatch.htmlContent);
   }
   if (Array.isArray(safePatch.tags)) {
     safePatch.tags = normalizeNoteTags(safePatch.tags);
@@ -921,9 +921,9 @@ export function filterNotes(
     })
     .filter((n) => {
       if (!q) return true;
-      const plain = n.htmlContent.replace(/<[^>]+>/g, ' ').toLowerCase();
+      const plain = richHtmlToPlainText(n.htmlContent ?? '').toLowerCase();
       const tagText = normalizeNoteTags(n.tags).join(' ');
-      return n.title.toLowerCase().includes(q) || plain.includes(q) || tagText.includes(q);
+      return (n.title ?? '').toLowerCase().includes(q) || plain.includes(q) || tagText.includes(q);
     })
     .sort((a, b) => Number(b.pinned) - Number(a.pinned));
 }

@@ -13,7 +13,12 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "test": "tsx --test src/utils/*.test.ts",
-    "lint": "tsc --noEmit"
+    "test:rules": "tsx --test firestore.rules.test.ts",
+    "test:delta": "node scripts/apk-delta.test.mjs",
+    "lint": "tsc --noEmit",
+    "lint:rules": "eslint firestore.rules",
+    "audit:catch": "node scripts/silent-catch-audit.mjs",
+    "audit:apk-size": "node scripts/apk-size-audit.mjs"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",

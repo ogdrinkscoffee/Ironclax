@@ -74,15 +74,25 @@ const ALLOWED_RICH_TAGS = new Set([
   'div',
   'input',
   'a',
+  'details',
+  'summary',
 ]);
 
 const VOID_TAGS = new Set(['br', 'hr', 'input']);
+const ALLOWED_CALLOUT_TYPES = new Set(['info', 'tip', 'warning']);
 
 const DANGEROUS_BLOCK_TAG_RE =
   /<(script|style|iframe|object|embed|svg|math|noscript|template|textarea|title|form)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 const DANGEROUS_SINGLE_TAG_RE =
   /<\/?(script|style|iframe|object|embed|svg|math|noscript|template|textarea|title|form|base|meta|link|img)\b[^>]*\/?>/gi;
 const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g;
+
+const TAG_RE = /<(\/?)([a-zA-Z0-9-]+)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+const HTML_HINT_RE =
+  /<(p|h[1-6]|ul|ol|li|blockquote|table|thead|tbody|tr|th|td|hr|br|strong|b|em|i|u|s|strike|del|code|pre|div|span|input|a|details|summary)(?:\s|\/?>)/i;
+const BASIC_ENTITY_HINT_RE = /&(?:nbsp|amp|lt|gt|quot|#39|#x27|#160);/i;
+const BLOCK_BREAK_RE =
+  /<\/?(p|h[1-6]|div|li|tr|blockquote|br|hr|ul|ol|table|thead|tbody|pre|details|summary)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
 
 function extractSafeHref(attrs: string): string | null {
   const match = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i.exec(attrs);
@@ -104,12 +114,142 @@ function extractSafeHref(attrs: string): string | null {
 }
 
 /**
+ * Decodes common HTML entities after HTML tags have been stripped (used for plain-text snippets, search, word count).
+ */
+export function decodeHtmlEntities(text: string): string {
+  if (!text) return '';
+  let current = text;
+  for (let pass = 0; pass < 4; pass += 1) {
+    if (!current.includes('&')) break;
+    const next = current
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#0*39;|&#x0*27;|&apos;/gi, "'")
+      .replace(/&amp;/gi, '&');
+    if (next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * Strips tags safely and decodes common HTML entities into readable plain text.
+ */
+export function richHtmlToPlainText(rawHtml: string): string {
+  if (typeof rawHtml !== 'string' || !rawHtml) return '';
+  let cleaned = stripControlChars(rawHtml).replace(HTML_COMMENT_RE, '');
+  let prev = '';
+  while (cleaned !== prev) {
+    prev = cleaned;
+    cleaned = cleaned.replace(DANGEROUS_BLOCK_TAG_RE, ' ');
+  }
+  cleaned = cleaned.replace(DANGEROUS_SINGLE_TAG_RE, ' ');
+  const withBreaks = cleaned.replace(BLOCK_BREAK_RE, ' ');
+  const withoutTags = withBreaks.replace(TAG_RE, '');
+  return decodeHtmlEntities(withoutTags).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Heals double-escaped entity artifacts (e.g. &amp;nbsp; -> &nbsp;, &amp;amp; -> &amp;)
+ * strictly within text nodes (never inside tag attributes and never turning &amp;lt; into executable <tags>).
+ */
+export function healDoubleEscapedTextSegments(html: string): string {
+  if (!html || !html.includes('&amp;')) return html;
+  let current = html;
+  for (let pass = 0; pass < 4; pass += 1) {
+    if (!current.includes('&amp;')) break;
+    const next = current
+      .split(/(<[^>]*>)/g)
+      .map((part) => {
+        if (part.startsWith('<') && part.endsWith('>')) return part;
+        return part
+          .replace(/&amp;(nbsp|#160);/gi, '&$1;')
+          .replace(/&amp;(amp|quot|#0*39|#x0*27);/gi, '&$1;');
+      })
+      .join('');
+    if (next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * Truncates sanitized HTML at a safe boundary outside any <tag> or &entity;
+ * and closes any open non-void formatting tags so markup never corrupts.
+ */
+export function truncateSafeHtml(html: string, maxLength: number): string {
+  if (!html || maxLength <= 0) return '';
+  if (html.length <= maxLength) return html;
+
+  let end = maxLength;
+  const lastOpenBracket = html.lastIndexOf('<', end - 1);
+  const lastCloseBracket = html.lastIndexOf('>', end - 1);
+  if (lastOpenBracket > lastCloseBracket) {
+    end = lastOpenBracket;
+  }
+
+  const lastAmp = html.lastIndexOf('&', end - 1);
+  const lastSemi = html.lastIndexOf(';', end - 1);
+  if (lastAmp > lastSemi && end - lastAmp <= 12) {
+    const candidate = html.slice(lastAmp, end);
+    if (/^&[a-zA-Z0-9#]*$/.test(candidate)) {
+      end = lastAmp;
+    }
+  }
+
+  const sliced = html.slice(0, end);
+  const openStack: string[] = [];
+  const tokenRe = /<(\/?)([a-zA-Z0-9-]+)(?:[^>"']|"[^"]*"|'[^']*')*>/g;
+  let match: RegExpExecArray | null;
+  while ((match = tokenRe.exec(sliced)) !== null) {
+    const isClosing = match[1] === '/';
+    const tag = match[2].toLowerCase();
+    if (!ALLOWED_RICH_TAGS.has(tag) || VOID_TAGS.has(tag)) continue;
+    if (!isClosing) {
+      openStack.push(tag);
+    } else {
+      const idx = openStack.lastIndexOf(tag);
+      if (idx !== -1) {
+        openStack.splice(idx, 1);
+      }
+    }
+  }
+
+  if (openStack.length === 0) return sliced;
+
+  let closing = '';
+  for (let i = openStack.length - 1; i >= 0; i -= 1) {
+    closing += `</${openStack[i]}>`;
+  }
+  if (sliced.length + closing.length <= maxLength) {
+    return sliced + closing;
+  }
+  const budget = Math.max(0, maxLength - closing.length);
+  let trimmed = sliced.slice(0, budget);
+  const trimOpen = trimmed.lastIndexOf('<');
+  const trimClose = trimmed.lastIndexOf('>');
+  if (trimOpen > trimClose) {
+    trimmed = trimmed.slice(0, trimOpen);
+  }
+  const trimAmp = trimmed.lastIndexOf('&');
+  const trimSemi = trimmed.lastIndexOf(';');
+  if (trimAmp > trimSemi && trimmed.length - trimAmp <= 12) {
+    trimmed = trimmed.slice(0, trimAmp);
+  }
+  return trimmed + closing;
+}
+
+/**
  * Strips executable HTML tags, event handlers, inline styles, and unsafe URI schemes
  * while preserving clean Notion-style formatting, checklists, and tables.
  */
 export function sanitizeRichHtml(rawHtml: string, maxLength = 50_000): string {
   if (typeof rawHtml !== 'string') return '';
-  let cleaned = stripControlChars(rawHtml).slice(0, maxLength);
+  // Guard upper input bound generously before stripping scripts/styles so final output stays within maxLength
+  // without shearing valid tags mid-attribute beforehand.
+  let cleaned = stripControlChars(rawHtml).slice(0, Math.max(maxLength * 2, 100_000));
   cleaned = cleaned.replace(HTML_COMMENT_RE, '');
 
   // Strip dangerous container elements iteratively to prevent nested-tag reconstruction
@@ -120,7 +260,7 @@ export function sanitizeRichHtml(rawHtml: string, maxLength = 50_000): string {
   }
   cleaned = cleaned.replace(DANGEROUS_SINGLE_TAG_RE, '');
 
-  return cleaned.replace(/<(\/?)([a-zA-Z0-9-]+)([^>]*)>/g, (_full, slash: string, rawTag: string, attrs: string) => {
+  const sanitized = cleaned.replace(TAG_RE, (_full, slash: string, rawTag: string, attrs: string) => {
     const tag = rawTag.toLowerCase();
     if (!ALLOWED_RICH_TAGS.has(tag)) {
       return '';
@@ -140,8 +280,124 @@ export function sanitizeRichHtml(rawHtml: string, maxLength = 50_000): string {
         ? `<a href="${escapeHtml(safeHref)}" rel="noopener noreferrer">`
         : '<a>';
     }
+    if (tag === 'p') {
+      const indentMatch = /\bdata-indent\s*=\s*(?:"([1-3])"|'([1-3])'|([1-3]))(?:\s|$)/i.exec(attrs);
+      const level = indentMatch?.[1] ?? indentMatch?.[2] ?? indentMatch?.[3];
+      return level ? `<p data-indent="${level}">` : '<p>';
+    }
+    if (tag === 'div') {
+      const calloutMatch =
+        /\bdata-callout\s*=\s*(?:"([a-z]+)"|'([a-z]+)'|([a-z]+))(?:\s|$)/i.exec(attrs);
+      const rawType = (calloutMatch?.[1] ?? calloutMatch?.[2] ?? calloutMatch?.[3] ?? '').toLowerCase();
+      return ALLOWED_CALLOUT_TYPES.has(rawType) ? `<div data-callout="${rawType}">` : '<div>';
+    }
+    if (tag === 'details') {
+      const isOpen = /\bopen(?:\s*=|\s|$)/i.test(attrs);
+      return isOpen ? '<details open>' : '<details>';
+    }
     return `<${tag}>`;
   });
+
+  return truncateSafeHtml(healDoubleEscapedTextSegments(sanitized), maxLength);
+}
+
+/**
+ * Converts multi-line / markdown-prefixed plain text into clean structured rich HTML
+ * without double-escaping basic HTML entities if present.
+ */
+export function plainTextToRichHtml(rawText: string, maxLength = 50_000): string {
+  if (typeof rawText !== 'string') return '';
+  const maybeDecoded =
+    !HTML_HINT_RE.test(rawText) && BASIC_ENTITY_HINT_RE.test(rawText)
+      ? decodeHtmlEntities(rawText)
+      : rawText;
+  const normalized = stripControlChars(maybeDecoded).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  if (!normalized.trim()) return '';
+
+  const lines = normalized.split('\n');
+  const out: string[] = [];
+  let inUl = false;
+  let inOl = false;
+
+  const closeLists = () => {
+    if (inUl) {
+      out.push('</ul>');
+      inUl = false;
+    }
+    if (inOl) {
+      out.push('</ol>');
+      inOl = false;
+    }
+  };
+
+  for (const line of lines) {
+    const trimmedEnd = line.trimEnd();
+    const trimmed = trimmedEnd.trimStart();
+    if (!trimmed) {
+      closeLists();
+    } else if (trimmed === '---' || trimmed === '***') {
+      closeLists();
+      out.push('<hr>');
+    } else if (trimmed.startsWith('## ')) {
+      closeLists();
+      out.push(`<h2>${escapeHtml(trimmed.slice(3).trim())}</h2>`);
+    } else if (trimmed.startsWith('# ')) {
+      closeLists();
+      out.push(`<h1>${escapeHtml(trimmed.slice(2).trim())}</h1>`);
+    } else if (trimmed.startsWith('[x] ') || trimmed.startsWith('[X] ')) {
+      closeLists();
+      out.push(`<p><input type="checkbox" checked> <span>${escapeHtml(trimmed.slice(4))}</span></p>`);
+    } else if (trimmed.startsWith('[ ] ')) {
+      closeLists();
+      out.push(`<p><input type="checkbox"> <span>${escapeHtml(trimmed.slice(4))}</span></p>`);
+    } else if (trimmed === '[ ]') {
+      closeLists();
+      out.push('<p><input type="checkbox"> <span></span></p>');
+    } else if (trimmed.startsWith('> ')) {
+      closeLists();
+      out.push(`<blockquote>${escapeHtml(trimmed.slice(2))}</blockquote>`);
+    } else if (trimmed.startsWith('- ') || trimmed.startsWith('* ') || trimmed === '-') {
+      if (inOl) {
+        out.push('</ol>');
+        inOl = false;
+      }
+      if (!inUl) {
+        out.push('<ul>');
+        inUl = true;
+      }
+      out.push(`<li>${escapeHtml(trimmed === '-' ? '' : trimmed.slice(2))}</li>`);
+    } else {
+      const olMatch = /^\d+\.\s+(.*)$/.exec(trimmed);
+      if (olMatch) {
+        if (inUl) {
+          out.push('</ul>');
+          inUl = false;
+        }
+        if (!inOl) {
+          out.push('<ol>');
+          inOl = true;
+        }
+        out.push(`<li>${escapeHtml(olMatch[1])}</li>`);
+      } else {
+        closeLists();
+        out.push(`<p>${escapeHtml(trimmedEnd)}</p>`);
+      }
+    }
+  }
+  closeLists();
+  return truncateSafeHtml(out.join(''), maxLength);
+}
+
+/**
+ * Ensures note body content is always safe structured HTML:
+ * HTML-containing strings are sanitized; bare plain text with line breaks is upgraded cleanly.
+ */
+export function ensureRichHtml(raw: string, maxLength = 50_000): string {
+  if (typeof raw !== 'string' || !raw.trim()) return '';
+  if (HTML_HINT_RE.test(raw)) {
+    return sanitizeRichHtml(raw, maxLength);
+  }
+  return plainTextToRichHtml(raw, maxLength);
 }
 
 // ---------- Backend AI Daily Prompt Schemas ----------
@@ -400,11 +656,11 @@ export const richNoteSchema = z.object({
   fontSize: z.enum(['sm', 'base', 'lg', 'xl']).catch('base'),
   htmlContent: z
     .string()
-    .max(50_000)
-    .transform((html) => sanitizeRichHtml(html))
+    .max(100_000)
+    .transform((html) => ensureRichHtml(html))
     .catch('<p></p>'),
   pinned: z.coerce.boolean().catch(false),
-  tags: z.array(z.string().trim().max(24)).max(8).optional(),
+  tags: z.array(z.string().trim().max(24)).max(8).optional().catch(undefined),
   updatedAt: isoDateStringSchema.catch(''),
 });
 

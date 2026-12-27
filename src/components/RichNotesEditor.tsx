@@ -1,16 +1,30 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   Bold,
   Calendar,
   CheckSquare,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
   Code,
   Compass,
+  Copy,
+  Download,
+  FileCode2,
   Heading1,
   Heading2,
+  Heading3,
+  IndentDecrease,
+  IndentIncrease,
   Info,
   Italic,
+  Lightbulb,
   List,
   ListOrdered,
+  ListTree,
   Loader2,
   Maximize2,
   Minimize2,
@@ -20,14 +34,18 @@ import {
   Pin,
   Plus,
   Quote,
+  Redo2,
   RefreshCw,
+  Replace,
   Search,
   Sparkles,
+  SquareCode,
   Strikethrough,
   Table,
   Tag,
   Trash2,
   Underline,
+  Undo2,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -46,7 +64,26 @@ import {
 import { useI18n } from '../i18n/LocaleProvider';
 import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
 import { TURNSTILE_SITE_KEY, TurnstileChallenge } from './TurnstileChallenge';
-import { escapeHtml, sanitizeRichHtml } from '../utils/validation';
+import {
+  decodeHtmlEntities,
+  ensureRichHtml,
+  escapeHtml,
+  plainTextToRichHtml,
+  richHtmlToPlainText,
+  sanitizeRichHtml,
+} from '../utils/validation';
+import {
+  ChecklistBulkAction,
+  applyChecklistBulkAction,
+  buildStandaloneHtmlExport,
+  computeChecklistStats,
+  computeReadingTimeMinutes,
+  countTextOccurrences,
+  extractNoteHeadings,
+  linkifyPlainTextUrls,
+  richHtmlToMarkdown,
+  slugifyNoteFilename,
+} from '../utils/richNoteTools';
 import { extractApiErrorMessage } from '../shared/api/problemDetails';
 import { logRecoverableError } from '../utils/safeLog';
 import { SkeletonPromptCard } from './ui/Skeleton';
@@ -97,6 +134,12 @@ interface SlashCommandItem {
   action: () => void;
 }
 
+type TemplateId = 'journal' | 'goals' | 'reflection' | 'routine' | 'study' | 'weekly';
+
+const MAX_UNDO_STATES = 50;
+const UNDO_TYPING_THROTTLE_MS = 700;
+const URL_PRESENCE_RE = /https?:\/\/[^\s<>"'`]+/i;
+
 const FONT_CLASS: Record<NoteFontFamily, string> = {
   sans: 'font-sans',
   serif: 'font-serif',
@@ -111,15 +154,181 @@ const SIZE_STYLE: Record<NoteFontSize, string> = {
 };
 
 function extractPlainSnippet(html: string, maxLen = 110): string {
-  const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const plain = richHtmlToPlainText(html);
   if (!plain) return '';
-  return plain.length > maxLen ? `${plain.slice(0, maxLen)}…` : plain;
+  return plain.length > maxLen ? `${plain.slice(0, maxLen).trimEnd()}…` : plain;
 }
 
 function countWords(html: string): number {
-  const plain = html.replace(/<[^>]+>/g, ' ').trim();
+  const plain = richHtmlToPlainText(html);
   if (!plain) return 0;
   return plain.split(/\s+/).filter(Boolean).length;
+}
+
+function syncCheckboxAttributesAndReadHtml(container: HTMLElement): string {
+  const checkboxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+  checkboxes.forEach((cb) => {
+    if (cb.checked) {
+      cb.setAttribute('checked', '');
+    } else {
+      cb.removeAttribute('checked');
+    }
+  });
+  return container.innerHTML;
+}
+
+/**
+ * Wraps plain-text http/https URLs strictly in text nodes outside anchors and code tags.
+ */
+function linkifyHtmlTextNodes(html: string): string {
+  if (!URL_PRESENCE_RE.test(html)) return html;
+  const parts = html.split(/(<[^>]*>)/g);
+  let skipDepth = 0;
+  return parts
+    .map((part) => {
+      if (part.startsWith('<') && part.endsWith('>')) {
+        if (/^<(a|code|pre)\b/i.test(part)) skipDepth += 1;
+        else if (/^<\/(a|code|pre)\s*>/i.test(part)) skipDepth = Math.max(0, skipDepth - 1);
+        return part;
+      }
+      if (skipDepth > 0 || !URL_PRESENCE_RE.test(part)) return part;
+      return linkifyPlainTextUrls(decodeHtmlEntities(part));
+    })
+    .join('');
+}
+
+function findDirectBlock(container: HTMLElement, node: Node | null): HTMLElement | null {
+  let curr: Node | null = node;
+  while (curr && curr !== container) {
+    if (curr.parentElement === container && curr instanceof HTMLElement) {
+      return curr;
+    }
+    curr = curr.parentNode;
+  }
+  return null;
+}
+
+function findChecklistParagraph(container: HTMLElement, node: Node | null): HTMLParagraphElement | null {
+  let curr: Node | null = node;
+  while (curr && curr !== container) {
+    if (curr instanceof HTMLParagraphElement && curr.querySelector('input[type="checkbox"]')) {
+      return curr;
+    }
+    curr = curr.parentNode;
+  }
+  return null;
+}
+
+function ensureChecklistSpan(p: HTMLParagraphElement): HTMLSpanElement {
+  let span = p.querySelector<HTMLSpanElement>(':scope > span');
+  if (!span) {
+    span = document.createElement('span');
+    const cb = p.querySelector('input[type="checkbox"]');
+    const toMove: Node[] = [];
+    Array.from(p.childNodes).forEach((child) => {
+      if (child !== cb) toMove.push(child);
+    });
+    toMove.forEach((child) => span!.appendChild(child));
+    p.appendChild(span);
+  }
+  return span;
+}
+
+function placeCaretAtStart(el: HTMLElement) {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  if (el.firstChild && el.firstChild.nodeType === Node.TEXT_NODE) {
+    range.setStart(el.firstChild, 0);
+  } else {
+    range.setStart(el, 0);
+  }
+  range.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function placeCaretAtEnd(el: HTMLElement) {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  range.collapse(false);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function getIndentLevel(el: HTMLElement): number {
+  const raw = Number(el.getAttribute('data-indent') ?? '0');
+  if (!Number.isFinite(raw)) return 0;
+  return Math.max(0, Math.min(3, Math.round(raw)));
+}
+
+function setIndentLevel(el: HTMLElement, level: number) {
+  const clamped = Math.max(0, Math.min(3, level));
+  if (clamped === 0) {
+    el.removeAttribute('data-indent');
+  } else {
+    el.setAttribute('data-indent', String(clamped));
+  }
+}
+
+function collectTextNodes(root: HTMLElement): Text[] {
+  const nodes: Text[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node: Node | null;
+  while ((node = walker.nextNode()) !== null) {
+    nodes.push(node as Text);
+  }
+  return nodes;
+}
+
+function selectOccurrenceInEditor(root: HTMLElement, query: string, targetIndex: number): boolean {
+  const q = query.trim();
+  if (!q) return false;
+  const needle = q.toLowerCase();
+  const nodes = collectTextNodes(root);
+  let seen = 0;
+  for (const textNode of nodes) {
+    const content = textNode.nodeValue ?? '';
+    const hay = content.toLowerCase();
+    let from = 0;
+    while (from <= hay.length - needle.length) {
+      const idx = hay.indexOf(needle, from);
+      if (idx === -1) break;
+      if (seen === targetIndex) {
+        const range = document.createRange();
+        range.setStart(textNode, idx);
+        range.setEnd(textNode, idx + q.length);
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        const parentEl = textNode.parentElement;
+        if (parentEl && typeof parentEl.scrollIntoView === 'function') {
+          parentEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return true;
+      }
+      seen += 1;
+      from = idx + needle.length;
+    }
+  }
+  return false;
+}
+
+function triggerFileDownload(filename: string, content: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
@@ -148,6 +357,23 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashQuery, setSlashQuery] = useState('');
 
+  // Menus & panels
+  const [checklistMenuOpen, setChecklistMenuOpen] = useState(false);
+  const [calloutMenuOpen, setCalloutMenuOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [outlineOpen, setOutlineOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [replaceQuery, setReplaceQuery] = useState('');
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+  const [editorToast, setEditorToast] = useState<string | null>(null);
+
+  // Undo / Redo state (bounded 50-state snapshot stack)
+  const undoStackRef = useRef<string[]>([]);
+  const redoStackRef = useRef<string[]>([]);
+  const lastUndoAtRef = useRef<number>(0);
+  const [historyMeta, setHistoryMeta] = useState({ canUndo: false, canRedo: false });
+
   // Optional collapsible AI Daily Prompt panel
   const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState<AiDailyPrompt | null>(null);
@@ -159,15 +385,64 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
   const [aiDisclosureOpen, setAiDisclosureOpen] = useState(false);
 
   const editorRef = useRef<HTMLDivElement | null>(null);
+  const findInputRef = useRef<HTMLInputElement | null>(null);
   const aiAbortRef = useRef<AbortController | null>(null);
   const aiCooldownUntilRef = useRef<number>(0);
+  const toastTimerRef = useRef<number | null>(null);
   const isMountedRef = useRef(true);
+  const lastSyncedNoteIdRef = useRef<string | null>(null);
+  const lastEmittedHtmlRef = useRef<string>('');
+  const activeNoteRef = useRef<RichNote | null>(null);
+  const onUpdateNoteRef = useRef(onUpdateNote);
+  onUpdateNoteRef.current = onUpdateNote;
+
+  const showToast = (msg: string) => {
+    setEditorToast(msg);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      if (isMountedRef.current) setEditorToast(null);
+    }, 2600);
+  };
+
+  const syncHistoryMeta = () => {
+    setHistoryMeta({
+      canUndo: undoStackRef.current.length > 0,
+      canRedo: redoStackRef.current.length > 0,
+    });
+  };
+
+  const resetHistory = () => {
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    lastUndoAtRef.current = 0;
+    syncHistoryMeta();
+  };
+
+  const pushUndoSnapshot = (force = true) => {
+    const editorEl = editorRef.current;
+    if (!editorEl) return;
+    const now = Date.now();
+    if (!force && now - lastUndoAtRef.current < UNDO_TYPING_THROTTLE_MS) return;
+    const snapshot = ensureRichHtml(syncCheckboxAttributesAndReadHtml(editorEl));
+    const top = undoStackRef.current[undoStackRef.current.length - 1];
+    if (top === snapshot) return;
+    undoStackRef.current.push(snapshot);
+    if (undoStackRef.current.length > MAX_UNDO_STATES) {
+      undoStackRef.current.shift();
+    }
+    redoStackRef.current = [];
+    lastUndoAtRef.current = now;
+    syncHistoryMeta();
+  };
 
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       aiAbortRef.current?.abort();
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     };
   }, []);
 
@@ -180,15 +455,42 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
   }, [listCollapsed]);
 
   useEffect(() => {
-    if (!distractionFree) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !slashOpen) {
-        setDistractionFree(false);
+    if (!checklistMenuOpen && !calloutMenuOpen && !exportMenuOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[data-editor-popover="true"]')) {
+        setChecklistMenuOpen(false);
+        setCalloutMenuOpen(false);
+        setExportMenuOpen(false);
       }
     };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [distractionFree, slashOpen]);
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [checklistMenuOpen, calloutMenuOpen, exportMenuOpen]);
+
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (checklistMenuOpen || calloutMenuOpen || exportMenuOpen) {
+          setChecklistMenuOpen(false);
+          setCalloutMenuOpen(false);
+          setExportMenuOpen(false);
+        } else if (findOpen) {
+          setFindOpen(false);
+        } else if (distractionFree && !slashOpen) {
+          setDistractionFree(false);
+        }
+      }
+    };
+    document.addEventListener('keydown', onGlobalKey);
+    return () => document.removeEventListener('keydown', onGlobalKey);
+  }, [distractionFree, slashOpen, findOpen, checklistMenuOpen, calloutMenuOpen, exportMenuOpen]);
+
+  useEffect(() => {
+    if (findOpen) {
+      window.setTimeout(() => findInputRef.current?.focus(), 20);
+    }
+  }, [findOpen]);
 
   const allTags = useMemo(() => collectAllNoteTags(notes), [notes]);
 
@@ -210,6 +512,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
     () => notes.find((n) => n.id === selectedNoteId) ?? visibleNotes[0] ?? notes[0] ?? null,
     [notes, selectedNoteId, visibleNotes]
   );
+  activeNoteRef.current = activeNote;
 
   const activeNoteTags = useMemo(
     () => normalizeNoteTags(activeNote?.tags),
@@ -217,26 +520,130 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
   );
 
   const wordCount = useMemo(
-    () => (activeNote ? countWords(activeNote.htmlContent) : 0),
+    () => (activeNote ? countWords(activeNote.htmlContent ?? '') : 0),
     [activeNote]
   );
 
+  const readingMinutes = useMemo(() => computeReadingTimeMinutes(wordCount), [wordCount]);
+
+  const checklistStats = useMemo(
+    () => (activeNote ? computeChecklistStats(activeNote.htmlContent ?? '') : { checked: 0, total: 0 }),
+    [activeNote]
+  );
+
+  const headings = useMemo(
+    () => (activeNote ? extractNoteHeadings(activeNote.htmlContent ?? '') : []),
+    [activeNote]
+  );
+
+  const findMatchCount = useMemo(() => {
+    if (!activeNote || !findQuery.trim()) return 0;
+    return countTextOccurrences(richHtmlToPlainText(activeNote.htmlContent ?? ''), findQuery);
+  }, [activeNote, findQuery]);
+
   useEffect(() => {
-    if (editorRef.current && activeNote) {
-      if (editorRef.current.dataset.noteId !== activeNote.id) {
-        editorRef.current.innerHTML = sanitizeRichHtml(activeNote.htmlContent);
-        editorRef.current.dataset.noteId = activeNote.id;
+    setActiveMatchIdx(0);
+  }, [findQuery, activeNote?.id]);
+
+  useEffect(() => {
+    const editorEl = editorRef.current;
+    if (!editorEl || !activeNote) return;
+    const nextHtml = ensureRichHtml(activeNote.htmlContent ?? '');
+    const noteChanged = lastSyncedNoteIdRef.current !== activeNote.id;
+
+    if (noteChanged) {
+      editorEl.innerHTML = nextHtml;
+      editorEl.dataset.noteId = activeNote.id;
+      lastSyncedNoteIdRef.current = activeNote.id;
+      lastEmittedHtmlRef.current = nextHtml;
+      resetHistory();
+      return;
+    }
+
+    if (nextHtml !== lastEmittedHtmlRef.current) {
+      const isFocused = document.activeElement === editorEl || editorEl.contains(document.activeElement);
+      const currentDomHtml = ensureRichHtml(syncCheckboxAttributesAndReadHtml(editorEl));
+      if (!isFocused || currentDomHtml === lastEmittedHtmlRef.current) {
+        editorEl.innerHTML = nextHtml;
+        lastEmittedHtmlRef.current = nextHtml;
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeNote]);
 
   const syncHtmlFromEditor = () => {
-    if (!editorRef.current || !activeNote) return;
-    onUpdateNote(activeNote.id, { htmlContent: sanitizeRichHtml(editorRef.current.innerHTML) });
+    const editorEl = editorRef.current;
+    const currentNote = activeNoteRef.current;
+    if (!editorEl || !currentNote) return;
+    const cleaned = ensureRichHtml(syncCheckboxAttributesAndReadHtml(editorEl));
+    if (cleaned === lastEmittedHtmlRef.current && cleaned === (currentNote.htmlContent ?? '')) {
+      return;
+    }
+    lastEmittedHtmlRef.current = cleaned;
+    onUpdateNoteRef.current(currentNote.id, { htmlContent: cleaned });
   };
+
+  const applyHtmlProgrammatically = (nextHtml: string, options?: { recordUndo?: boolean }) => {
+    const editorEl = editorRef.current;
+    const currentNote = activeNoteRef.current;
+    if (!editorEl || !currentNote) return;
+    if (options?.recordUndo !== false) pushUndoSnapshot(true);
+    const cleaned = ensureRichHtml(nextHtml);
+    editorEl.innerHTML = cleaned;
+    lastEmittedHtmlRef.current = cleaned;
+    onUpdateNoteRef.current(currentNote.id, { htmlContent: cleaned });
+  };
+
+  const handleUndo = () => {
+    const editorEl = editorRef.current;
+    const currentNote = activeNoteRef.current;
+    if (!editorEl || !currentNote || undoStackRef.current.length === 0) return;
+    const currentHtml = ensureRichHtml(syncCheckboxAttributesAndReadHtml(editorEl));
+    const prevHtml = undoStackRef.current.pop()!;
+    redoStackRef.current.push(currentHtml);
+    if (redoStackRef.current.length > MAX_UNDO_STATES) redoStackRef.current.shift();
+    editorEl.innerHTML = prevHtml;
+    lastEmittedHtmlRef.current = prevHtml;
+    onUpdateNoteRef.current(currentNote.id, { htmlContent: prevHtml });
+    syncHistoryMeta();
+  };
+
+  const handleRedo = () => {
+    const editorEl = editorRef.current;
+    const currentNote = activeNoteRef.current;
+    if (!editorEl || !currentNote || redoStackRef.current.length === 0) return;
+    const currentHtml = ensureRichHtml(syncCheckboxAttributesAndReadHtml(editorEl));
+    const nextHtml = redoStackRef.current.pop()!;
+    undoStackRef.current.push(currentHtml);
+    if (undoStackRef.current.length > MAX_UNDO_STATES) undoStackRef.current.shift();
+    editorEl.innerHTML = nextHtml;
+    lastEmittedHtmlRef.current = nextHtml;
+    onUpdateNoteRef.current(currentNote.id, { htmlContent: nextHtml });
+    syncHistoryMeta();
+  };
+
+  useEffect(() => {
+    const flushEditor = () => {
+      const editorEl = editorRef.current;
+      const currentNote = activeNoteRef.current;
+      if (!editorEl || !currentNote) return;
+      if (editorEl.dataset.noteId !== currentNote.id) return;
+      const cleaned = ensureRichHtml(syncCheckboxAttributesAndReadHtml(editorEl));
+      if (cleaned !== lastEmittedHtmlRef.current) {
+        lastEmittedHtmlRef.current = cleaned;
+        onUpdateNoteRef.current(currentNote.id, { htmlContent: cleaned });
+      }
+    };
+    window.addEventListener('pagehide', flushEditor);
+    return () => {
+      window.removeEventListener('pagehide', flushEditor);
+      flushEditor();
+    };
+  }, []);
 
   const runCommand = (command: string, value?: string) => {
     if (!editorRef.current || !activeNote) return;
+    pushUndoSnapshot(true);
     editorRef.current.focus();
     document.execCommand(command, false, value);
     syncHtmlFromEditor();
@@ -244,6 +651,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
 
   const insertHtmlAtCursor = (html: string) => {
     if (!editorRef.current || !activeNote) return;
+    pushUndoSnapshot(true);
     const safeHtml = sanitizeRichHtml(html);
     editorRef.current.focus();
     const sel = window.getSelection();
@@ -253,6 +661,265 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
       editorRef.current.insertAdjacentHTML('beforeend', safeHtml);
     }
     syncHtmlFromEditor();
+  };
+
+  const handleInsertCallout = (kind: 'info' | 'tip' | 'warning') => {
+    const placeholder =
+      kind === 'warning'
+        ? tr('Important warning or boundary to keep in mind.')
+        : kind === 'tip'
+        ? tr('Helpful tip or quick shortcut.')
+        : tr('Key note or context.');
+    insertHtmlAtCursor(`<div data-callout="${kind}"><p>${escapeHtml(placeholder)}</p></div><p><br></p>`);
+    setCalloutMenuOpen(false);
+  };
+
+  const handleInsertToggle = () => {
+    insertHtmlAtCursor(
+      `<details open><summary>${escapeHtml(tr('Toggle heading'))}</summary><div><p>${escapeHtml(
+        tr('Hidden details go here.')
+      )}</p></div></details><p><br></p>`
+    );
+  };
+
+  const handleInsertCodeBlock = () => {
+    insertHtmlAtCursor(`<pre><code>${escapeHtml(tr('// Code or snippet'))}</code></pre><p><br></p>`);
+  };
+
+  const handleAdjustIndent = (delta: 1 | -1) => {
+    const editorEl = editorRef.current;
+    if (!editorEl || !activeNote) return;
+    const sel = window.getSelection();
+    const block =
+      findChecklistParagraph(editorEl, sel?.anchorNode ?? null) ??
+      findDirectBlock(editorEl, sel?.anchorNode ?? null);
+    if (!block || !(block instanceof HTMLParagraphElement)) return;
+    const next = Math.max(0, Math.min(3, getIndentLevel(block) + delta));
+    if (next === getIndentLevel(block)) return;
+    pushUndoSnapshot(true);
+    setIndentLevel(block, next);
+    syncHtmlFromEditor();
+  };
+
+  const handleDuplicateCurrentBlock = () => {
+    const editorEl = editorRef.current;
+    if (!editorEl || !activeNote) return;
+    const sel = window.getSelection();
+    const block =
+      findChecklistParagraph(editorEl, sel?.anchorNode ?? null) ??
+      findDirectBlock(editorEl, sel?.anchorNode ?? null);
+    if (!block || !block.parentElement) return;
+    pushUndoSnapshot(true);
+    const clone = block.cloneNode(true) as HTMLElement;
+    block.parentElement.insertBefore(clone, block.nextSibling);
+    if (clone instanceof HTMLParagraphElement && clone.querySelector('input[type="checkbox"]')) {
+      const span = ensureChecklistSpan(clone);
+      placeCaretAtEnd(span);
+    } else {
+      placeCaretAtEnd(clone);
+    }
+    syncHtmlFromEditor();
+  };
+
+  const handleMoveCurrentBlock = (direction: -1 | 1) => {
+    const editorEl = editorRef.current;
+    if (!editorEl || !activeNote) return;
+    const sel = window.getSelection();
+    const block = findDirectBlock(editorEl, sel?.anchorNode ?? null);
+    if (!block) return;
+    const sibling =
+      direction === -1
+        ? (block.previousElementSibling as HTMLElement | null)
+        : (block.nextElementSibling as HTMLElement | null);
+    if (!sibling) return;
+    pushUndoSnapshot(true);
+    if (direction === -1) {
+      editorEl.insertBefore(block, sibling);
+    } else {
+      editorEl.insertBefore(sibling, block);
+    }
+    syncHtmlFromEditor();
+  };
+
+  const handleBulkChecklistAction = (action: ChecklistBulkAction) => {
+    const editorEl = editorRef.current;
+    if (!editorEl || !activeNote) return;
+    const currentHtml = ensureRichHtml(syncCheckboxAttributesAndReadHtml(editorEl));
+    const { html, affected } = applyChecklistBulkAction(currentHtml, action);
+    setChecklistMenuOpen(false);
+    if (affected === 0 && html === currentHtml) {
+      showToast(tr('Nothing to update in checklists.'));
+      return;
+    }
+    applyHtmlProgrammatically(html, { recordUndo: true });
+    if (action === 'sinkChecked') showToast(tr('Moved {n} checked items below.', { n: affected }));
+    else if (action === 'checkAll') showToast(tr('Checked {n} items.', { n: affected }));
+    else if (action === 'uncheckAll') showToast(tr('Unchecked {n} items.', { n: affected }));
+    else showToast(tr('Cleared {n} checked items.', { n: affected }));
+  };
+
+  const handleDuplicateNote = (source: RichNote) => {
+    const copyTitle = `${source.title} (${tr('Copy')})`.slice(0, 160);
+    onCreateNote(source.notebook, copyTitle, ensureRichHtml(source.htmlContent ?? ''), [
+      ...normalizeNoteTags(source.tags),
+    ]);
+    showToast(tr('Note duplicated.'));
+  };
+
+  const handleExport = (format: 'md' | 'html') => {
+    if (!activeNote) return;
+    const currentHtml = editorRef.current
+      ? ensureRichHtml(syncCheckboxAttributesAndReadHtml(editorRef.current))
+      : ensureRichHtml(activeNote.htmlContent ?? '');
+    if (format === 'md') {
+      const md = richHtmlToMarkdown(activeNote.title, currentHtml);
+      triggerFileDownload(
+        slugifyNoteFilename(activeNote.title, 'md'),
+        md,
+        'text/markdown;charset=utf-8'
+      );
+      showToast(tr('Exported as Markdown (.md).'));
+    } else {
+      const html = buildStandaloneHtmlExport(activeNote.title, currentHtml);
+      triggerFileDownload(
+        slugifyNoteFilename(activeNote.title, 'html'),
+        html,
+        'text/html;charset=utf-8'
+      );
+      showToast(tr('Exported as HTML (.html).'));
+    }
+    setExportMenuOpen(false);
+  };
+
+  const handleJumpToHeading = (headingIndex: number) => {
+    const editorEl = editorRef.current;
+    if (!editorEl) return;
+    const els = editorEl.querySelectorAll<HTMLElement>('h1, h2, h3');
+    const target = els[headingIndex];
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  const handleFindNavigate = (delta: 1 | -1) => {
+    const editorEl = editorRef.current;
+    if (!editorEl || findMatchCount === 0) return;
+    const nextIdx = (activeMatchIdx + delta + findMatchCount) % findMatchCount;
+    setActiveMatchIdx(nextIdx);
+    selectOccurrenceInEditor(editorEl, findQuery, nextIdx);
+  };
+
+  const handleReplaceCurrent = () => {
+    const editorEl = editorRef.current;
+    const q = findQuery.trim();
+    if (!editorEl || !q || findMatchCount === 0) return;
+    const needle = q.toLowerCase();
+    const nodes = collectTextNodes(editorEl);
+    let seen = 0;
+    for (const node of nodes) {
+      const val = node.nodeValue ?? '';
+      const hay = val.toLowerCase();
+      let from = 0;
+      while (from <= hay.length - needle.length) {
+        const idx = hay.indexOf(needle, from);
+        if (idx === -1) break;
+        if (seen === activeMatchIdx) {
+          pushUndoSnapshot(true);
+          node.nodeValue = val.slice(0, idx) + replaceQuery + val.slice(idx + q.length);
+          syncHtmlFromEditor();
+          showToast(tr('Replaced 1 match.'));
+          return;
+        }
+        seen += 1;
+        from = idx + needle.length;
+      }
+    }
+  };
+
+  const handleReplaceAll = () => {
+    const editorEl = editorRef.current;
+    const q = findQuery.trim();
+    if (!editorEl || !q) return;
+    const needle = q.toLowerCase();
+    const nodes = collectTextNodes(editorEl);
+    let replaced = 0;
+    const updates: Array<{ node: Text; nextVal: string }> = [];
+    for (const node of nodes) {
+      const val = node.nodeValue ?? '';
+      const hay = val.toLowerCase();
+      let pos = 0;
+      let built = '';
+      let matchedHere = false;
+      while (pos <= hay.length) {
+        const idx = hay.indexOf(needle, pos);
+        if (idx === -1) {
+          built += val.slice(pos);
+          break;
+        }
+        built += val.slice(pos, idx) + replaceQuery;
+        pos = idx + needle.length;
+        replaced += 1;
+        matchedHere = true;
+      }
+      if (matchedHere) updates.push({ node, nextVal: built });
+    }
+    if (replaced === 0) {
+      showToast(tr('No matches found.'));
+      return;
+    }
+    pushUndoSnapshot(true);
+    updates.forEach(({ node, nextVal }) => {
+      node.nodeValue = nextVal;
+    });
+    syncHtmlFromEditor();
+    setActiveMatchIdx(0);
+    showToast(tr('Replaced {n} matches.', { n: replaced }));
+  };
+
+  const handleEditorPaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    if (!editorRef.current || !activeNote) return;
+    const clipboard = e.clipboardData;
+    if (!clipboard) return;
+    const rawHtml = clipboard.getData('text/html');
+    const rawPlain = clipboard.getData('text/plain');
+
+    if (rawHtml && rawHtml.trim()) {
+      e.preventDefault();
+      pushUndoSnapshot(true);
+      const cleaned = linkifyHtmlTextNodes(sanitizeRichHtml(rawHtml));
+      if (cleaned) {
+        document.execCommand('insertHTML', false, cleaned);
+      } else if (rawPlain) {
+        document.execCommand('insertText', false, rawPlain);
+      }
+      syncHtmlFromEditor();
+      return;
+    }
+
+    if (rawPlain) {
+      const isStructured =
+        rawPlain.includes('\n') ||
+        rawPlain.includes('\r') ||
+        /^(?:#{1,3}\s|[-*]\s|\d+\.\s|>\s|\[[ xX]\]\s?|---|[*]{3})/.test(rawPlain.trimStart());
+      if (isStructured) {
+        e.preventDefault();
+        pushUndoSnapshot(true);
+        const structured = linkifyHtmlTextNodes(plainTextToRichHtml(rawPlain));
+        if (structured) {
+          document.execCommand('insertHTML', false, structured);
+        } else {
+          document.execCommand('insertText', false, rawPlain);
+        }
+        syncHtmlFromEditor();
+        return;
+      }
+      if (URL_PRESENCE_RE.test(rawPlain)) {
+        e.preventDefault();
+        pushUndoSnapshot(true);
+        document.execCommand('insertHTML', false, linkifyPlainTextUrls(rawPlain));
+        syncHtmlFromEditor();
+      }
+    }
   };
 
   const removeTrailingSlashToken = () => {
@@ -291,6 +958,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
       handleInsertTable();
       return;
     }
+    pushUndoSnapshot(true);
     const targetTable = tables[tables.length - 1];
     const tbody = targetTable.querySelector('tbody') ?? targetTable;
     const colCount = targetTable.rows[0]?.cells.length || 3;
@@ -311,6 +979,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
       handleInsertTable();
       return;
     }
+    pushUndoSnapshot(true);
     const targetTable = tables[tables.length - 1];
     Array.from(targetTable.rows).forEach((row, idx) => {
       const cell = document.createElement(idx === 0 ? 'th' : 'td');
@@ -337,6 +1006,13 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
         action: () => runCommand('formatBlock', 'H2'),
       },
       {
+        id: 'h3',
+        label: tr('Heading 3'),
+        hint: 'h3',
+        Icon: Heading3,
+        action: () => runCommand('formatBlock', 'H3'),
+      },
+      {
         id: 'bullet',
         label: tr('Bullet list'),
         hint: 'list',
@@ -356,7 +1032,35 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
         hint: 'todo',
         Icon: CheckSquare,
         action: () =>
-          insertHtmlAtCursor(`<p><input type="checkbox" /> <span>${tr('Action item')}</span></p>`),
+          insertHtmlAtCursor(`<p><input type="checkbox"> <span>${escapeHtml(tr('Action item'))}</span></p>`),
+      },
+      {
+        id: 'toggle',
+        label: tr('Toggle section'),
+        hint: 'toggle',
+        Icon: ChevronRight,
+        action: handleInsertToggle,
+      },
+      {
+        id: 'callout',
+        label: tr('Note callout'),
+        hint: 'note',
+        Icon: Info,
+        action: () => handleInsertCallout('info'),
+      },
+      {
+        id: 'tip',
+        label: tr('Tip callout'),
+        hint: 'tip',
+        Icon: Lightbulb,
+        action: () => handleInsertCallout('tip'),
+      },
+      {
+        id: 'warning',
+        label: tr('Warning callout'),
+        hint: 'warn',
+        Icon: AlertTriangle,
+        action: () => handleInsertCallout('warning'),
       },
       {
         id: 'quote',
@@ -371,6 +1075,13 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
         hint: 'code',
         Icon: Code,
         action: () => insertHtmlAtCursor('<code>code</code>'),
+      },
+      {
+        id: 'codeblock',
+        label: tr('Code block'),
+        hint: 'pre',
+        Icon: SquareCode,
+        action: handleInsertCodeBlock,
       },
       {
         id: 'table',
@@ -417,7 +1128,124 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
     cmd.action();
   };
 
-  const handleEditorInput = () => {
+  /**
+   * Handles live Markdown prefixes typed at the start of a plain block (space or enter trigger).
+   */
+  const tryApplyMarkdownShortcut = (trigger: ' ' | 'Enter'): boolean => {
+    const editorEl = editorRef.current;
+    if (!editorEl) return false;
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !sel.isCollapsed || !editorEl.contains(sel.anchorNode)) {
+      return false;
+    }
+    const anchor = sel.anchorNode;
+    if (!anchor || anchor.nodeType !== Node.TEXT_NODE) return false;
+    const block = findDirectBlock(editorEl, anchor);
+    if (!block || !(block instanceof HTMLParagraphElement || block.tagName === 'DIV')) {
+      return false;
+    }
+    if (block.querySelector('input[type="checkbox"]') || block.hasAttribute('data-callout')) {
+      return false;
+    }
+    const before = (anchor.textContent ?? '').slice(0, sel.anchorOffset);
+    const fullText = (block.textContent ?? '').trim();
+
+    if (trigger === 'Enter') {
+      if (fullText === '---' || fullText === '***') {
+        pushUndoSnapshot(true);
+        const hr = document.createElement('hr');
+        const nextP = document.createElement('p');
+        nextP.innerHTML = '<br>';
+        block.replaceWith(hr);
+        hr.after(nextP);
+        placeCaretAtStart(nextP);
+        syncHtmlFromEditor();
+        return true;
+      }
+      return false;
+    }
+
+    const after = (anchor.textContent ?? '').slice(sel.anchorOffset);
+
+    if (before === '[]' || before === '[ ]' || before === '[x]' || before === '[X]') {
+      pushUndoSnapshot(true);
+      const isChecked = before.toLowerCase() === '[x]';
+      const p = document.createElement('p');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      if (isChecked) {
+        cb.checked = true;
+        cb.setAttribute('checked', '');
+      }
+      const span = document.createElement('span');
+      span.textContent = after.replace(/^\s+/, '');
+      p.appendChild(cb);
+      p.appendChild(document.createTextNode(' '));
+      p.appendChild(span);
+      block.replaceWith(p);
+      placeCaretAtStart(span);
+      syncHtmlFromEditor();
+      return true;
+    }
+
+    const headingMap: Record<string, 'h1' | 'h2' | 'h3'> = {
+      '#': 'h1',
+      '##': 'h2',
+      '###': 'h3',
+    };
+    if (headingMap[before]) {
+      pushUndoSnapshot(true);
+      const h = document.createElement(headingMap[before]);
+      h.textContent = after;
+      block.replaceWith(h);
+      placeCaretAtStart(h);
+      syncHtmlFromEditor();
+      return true;
+    }
+
+    if (before === '>' ) {
+      pushUndoSnapshot(true);
+      const bq = document.createElement('blockquote');
+      bq.textContent = after;
+      block.replaceWith(bq);
+      placeCaretAtStart(bq);
+      syncHtmlFromEditor();
+      return true;
+    }
+
+    if (before === '-' || before === '*') {
+      pushUndoSnapshot(true);
+      const ul = document.createElement('ul');
+      const li = document.createElement('li');
+      li.textContent = after;
+      ul.appendChild(li);
+      block.replaceWith(ul);
+      placeCaretAtStart(li);
+      syncHtmlFromEditor();
+      return true;
+    }
+
+    if (before === '1.') {
+      pushUndoSnapshot(true);
+      const ol = document.createElement('ol');
+      const li = document.createElement('li');
+      li.textContent = after;
+      ol.appendChild(li);
+      block.replaceWith(ol);
+      placeCaretAtStart(li);
+      syncHtmlFromEditor();
+      return true;
+    }
+
+    return false;
+  };
+
+  const handleEditorInput = (e: React.FormEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target instanceof HTMLInputElement && target.type === 'checkbox') {
+      syncHtmlFromEditor();
+      return;
+    }
     syncHtmlFromEditor();
     const sel = window.getSelection();
     if (sel && sel.rangeCount > 0 && editorRef.current?.contains(sel.anchorNode)) {
@@ -440,30 +1268,163 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
   };
 
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!slashOpen) return;
-    if (e.key === 'Escape') {
+    const isMod = e.metaKey || e.ctrlKey;
+
+    // Undo / Redo shortcuts synced with snapshot stack
+    if (isMod && e.key.toLowerCase() === 'z' && !e.altKey) {
       e.preventDefault();
-      setSlashOpen(false);
-      setSlashQuery('');
-    } else if (e.key === 'ArrowDown') {
+      if (e.shiftKey) handleRedo();
+      else handleUndo();
+      return;
+    }
+    if (isMod && e.key.toLowerCase() === 'y' && !e.altKey) {
       e.preventDefault();
-      setSlashIndex((i) =>
-        filteredSlashCommands.length === 0 ? 0 : (i + 1) % filteredSlashCommands.length
-      );
-    } else if (e.key === 'ArrowUp') {
+      handleRedo();
+      return;
+    }
+
+    // Find & Replace shortcut
+    if (isMod && e.key.toLowerCase() === 'f' && !e.altKey && !e.shiftKey) {
       e.preventDefault();
-      setSlashIndex((i) =>
-        filteredSlashCommands.length === 0
-          ? 0
-          : (i - 1 + filteredSlashCommands.length) % filteredSlashCommands.length
-      );
-    } else if (e.key === 'Enter' && filteredSlashCommands.length > 0) {
+      setFindOpen(true);
+      return;
+    }
+
+    // Duplicate line/block: Ctrl/Cmd+Shift+D or Alt+Shift+ArrowDown
+    if (
+      (isMod && e.shiftKey && e.key.toLowerCase() === 'd') ||
+      (e.altKey && e.shiftKey && e.key === 'ArrowDown')
+    ) {
       e.preventDefault();
-      executeSlashCommand(filteredSlashCommands[slashIndex] ?? filteredSlashCommands[0]);
+      handleDuplicateCurrentBlock();
+      return;
+    }
+
+    // Reorder line/block: Alt+ArrowUp / Alt+ArrowDown
+    if (e.altKey && !e.shiftKey && !isMod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      handleMoveCurrentBlock(e.key === 'ArrowUp' ? -1 : 1);
+      return;
+    }
+
+    if (slashOpen) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSlashOpen(false);
+        setSlashQuery('');
+        return;
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSlashIndex((i) =>
+          filteredSlashCommands.length === 0 ? 0 : (i + 1) % filteredSlashCommands.length
+        );
+        return;
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSlashIndex((i) =>
+          filteredSlashCommands.length === 0
+            ? 0
+            : (i - 1 + filteredSlashCommands.length) % filteredSlashCommands.length
+        );
+        return;
+      } else if (e.key === 'Enter' && filteredSlashCommands.length > 0) {
+        e.preventDefault();
+        executeSlashCommand(filteredSlashCommands[slashIndex] ?? filteredSlashCommands[0]);
+        return;
+      }
+    }
+
+    const editorEl = editorRef.current;
+    if (!editorEl) return;
+    const sel = window.getSelection();
+    const checkP = findChecklistParagraph(editorEl, sel?.anchorNode ?? null);
+
+    // Checklist Tab / Shift+Tab indentation
+    if (e.key === 'Tab' && checkP) {
+      e.preventDefault();
+      const delta = e.shiftKey ? -1 : 1;
+      const curr = getIndentLevel(checkP);
+      const next = Math.max(0, Math.min(3, curr + delta));
+      if (next !== curr) {
+        pushUndoSnapshot(true);
+        setIndentLevel(checkP, next);
+        syncHtmlFromEditor();
+      }
+      return;
+    }
+
+    // Checklist Enter: duplicate empty unchecked item, or exit/outdent on blank item
+    if (e.key === 'Enter' && !e.shiftKey && checkP) {
+      e.preventDefault();
+      const span = ensureChecklistSpan(checkP);
+      const currentText = (span.textContent ?? '').replace(/\u200B/g, '');
+      const indent = getIndentLevel(checkP);
+
+      pushUndoSnapshot(true);
+      if (!currentText.trim()) {
+        if (indent > 0) {
+          setIndentLevel(checkP, indent - 1);
+          placeCaretAtStart(span);
+        } else {
+          const plainP = document.createElement('p');
+          plainP.innerHTML = '<br>';
+          checkP.replaceWith(plainP);
+          placeCaretAtStart(plainP);
+        }
+        syncHtmlFromEditor();
+        return;
+      }
+
+      // Split text at caret strictly inside the checklist span
+      let trailingText = '';
+      if (sel && sel.rangeCount > 0 && span.contains(sel.anchorNode)) {
+        const afterRange = document.createRange();
+        afterRange.setStart(sel.anchorNode!, sel.anchorOffset);
+        afterRange.setEnd(span, span.childNodes.length);
+        const extracted = afterRange.extractContents();
+        trailingText = extracted.textContent ?? '';
+      }
+
+      const newP = document.createElement('p');
+      setIndentLevel(newP, indent);
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      const newSpan = document.createElement('span');
+      if (trailingText) {
+        newSpan.textContent = trailingText;
+      } else {
+        newSpan.innerHTML = '<br>';
+      }
+      newP.appendChild(cb);
+      newP.appendChild(document.createTextNode(' '));
+      newP.appendChild(newSpan);
+      checkP.after(newP);
+      placeCaretAtStart(newSpan);
+      syncHtmlFromEditor();
+      return;
+    }
+
+    // Live Markdown prefixes
+    if (e.key === ' ' && !isMod && !e.altKey) {
+      if (tryApplyMarkdownShortcut(' ')) {
+        e.preventDefault();
+        return;
+      }
+    }
+    if (e.key === 'Enter' && !isMod && !e.altKey && !e.shiftKey) {
+      if (tryApplyMarkdownShortcut('Enter')) {
+        e.preventDefault();
+        return;
+      }
+    }
+
+    // Record throttled undo snapshot before typing/deleting mutates the DOM
+    if (!isMod && !e.altKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Enter')) {
+      pushUndoSnapshot(false);
     }
   };
 
-  const handleInsertTemplate = (type: 'journal' | 'goals' | 'reflection') => {
+  const handleInsertTemplate = (type: TemplateId) => {
     const todayStr = formatIsoDate();
     if (type === 'journal') {
       onCreateNote(
@@ -472,8 +1433,8 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
         `<h2>${tr('Morning intention')}</h2>` +
           `<p>${tr('What single outcome would make today feel complete?')}</p>` +
           `<h2>${tr('Key priorities')}</h2>` +
-          `<p><input type="checkbox" /> <span>${tr('Priority 1')}</span></p>` +
-          `<p><input type="checkbox" /> <span>${tr('Priority 2')}</span></p>` +
+          `<p><input type="checkbox"> <span>${tr('Priority 1')}</span></p>` +
+          `<p><input type="checkbox"> <span>${tr('Priority 2')}</span></p>` +
           `<h2>${tr('Evening wrap-up')}</h2>` +
           `<p>${tr('One win worth remembering and one lesson to carry forward.')}</p>`,
         ['journal', 'daily']
@@ -489,6 +1450,47 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
           `<tr><td>${tr('Step 2')}</td><td></td><td>${tr('Planned')}</td></tr></tbody></table>` +
           `<h2>${tr('Obstacles & safeguards')}</h2><p></p>`,
         ['goals', 'planning']
+      );
+    } else if (type === 'routine') {
+      onCreateNote(
+        'Diary',
+        tr('Daily Routine — {date}', { date: todayStr }),
+        `<div data-callout="tip"><p>${tr('Check off tasks as you go. Press Enter for a new row or Tab to add a subtask.')}</p></div>` +
+          `<h2>${tr('Morning')}</h2>` +
+          `<p><input type="checkbox"> <span>${tr('Wake up on time & hydrate')}</span></p>` +
+          `<p><input type="checkbox"> <span>${tr('Top priority focus block')}</span></p>` +
+          `<p data-indent="1"><input type="checkbox"> <span>${tr('Set phone aside for 45 min')}</span></p>` +
+          `<h2>${tr('Afternoon & Evening')}</h2>` +
+          `<p><input type="checkbox"> <span>${tr('Movement or walk')}</span></p>` +
+          `<p><input type="checkbox"> <span>${tr('Wind down & plan tomorrow')}</span></p>`,
+        ['routine', 'checklist']
+      );
+    } else if (type === 'study') {
+      onCreateNote(
+        'Notes',
+        tr('Study & Review Plan — {date}', { date: todayStr }),
+        `<h2>${tr('Topic & Goal')}</h2>` +
+          `<p>${tr('What concept or passage am I mastering today?')}</p>` +
+          `<h2>${tr('Action checklist')}</h2>` +
+          `<p><input type="checkbox"> <span>${tr('Review previous notes (10 min)')}</span></p>` +
+          `<p><input type="checkbox"> <span>${tr('New material deep session (30 min)')}</span></p>` +
+          `<p><input type="checkbox"> <span>${tr('Active recall self-test')}</span></p>` +
+          `<details open><summary>${tr('Key takeaways & tricky spots')}</summary><div><p>${tr('Write summaries in your own words.')}</p></div></details>`,
+        ['study', 'review']
+      );
+    } else if (type === 'weekly') {
+      onCreateNote(
+        'Notes',
+        tr('Weekly Reset — {date}', { date: todayStr }),
+        `<h2>${tr('Wins this week')}</h2>` +
+          `<ul><li></li><li></li></ul>` +
+          `<h2>${tr('Lessons & adjustments')}</h2>` +
+          `<div data-callout="info"><p>${tr('Pick one friction point to simplify next week.')}</p></div>` +
+          `<h2>${tr('Top 3 priorities for next week')}</h2>` +
+          `<p><input type="checkbox"> <span>${tr('Priority 1')}</span></p>` +
+          `<p><input type="checkbox"> <span>${tr('Priority 2')}</span></p>` +
+          `<p><input type="checkbox"> <span>${tr('Priority 3')}</span></p>`,
+        ['weekly', 'planning']
       );
     } else {
       onCreateNote(
@@ -517,7 +1519,10 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
     if (!activeNote) return;
     const next = activeNoteTags.filter((t) => t !== tagToRemove);
     onUpdateNote(activeNote.id, { tags: next });
-    if (tagFilter === tagToRemove && !notes.some((n) => n.id !== activeNote.id && normalizeNoteTags(n.tags).includes(tagToRemove))) {
+    if (
+      tagFilter === tagToRemove &&
+      !notes.some((n) => n.id !== activeNote.id && normalizeNoteTags(n.tags).includes(tagToRemove))
+    ) {
       setTagFilter(null);
     }
   };
@@ -623,7 +1628,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
     onCreateNote('Diary', `${aiPrompt.focusTheme} — ${todayStr}`, html, ['reflection', 'prompt']);
   };
 
-  const editorShell = (
+  return (
     <div
       className={
         distractionFree
@@ -664,12 +1669,15 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
             </div>
           </div>
 
-          {/* One-Click Templates */}
-          <div className="grid grid-cols-3 gap-2">
+          {/* Starter Templates */}
+          <div data-no-keycap-scope="true" className="grid grid-cols-3 gap-1.5">
             {(
               [
                 { id: 'journal', label: tr('Journal') },
+                { id: 'routine', label: tr('Routine') },
+                { id: 'study', label: tr('Study') },
                 { id: 'goals', label: tr('Goals') },
+                { id: 'weekly', label: tr('Weekly') },
                 { id: 'reflection', label: tr('Reflection') },
               ] as const
             ).map((tpl) => (
@@ -677,7 +1685,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                 key={tpl.id}
                 type="button"
                 onClick={() => handleInsertTemplate(tpl.id)}
-                className="min-h-10 rounded-xl bg-slate-100/90 px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-sky-50 hover:text-sky-700 dark:bg-white/[0.05] dark:text-slate-200 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
+                className="min-h-9 rounded-xl bg-slate-100/90 px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-sky-50 hover:text-sky-700 dark:bg-white/[0.05] dark:text-slate-200 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
               >
                 + {tpl.label}
               </button>
@@ -705,7 +1713,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
 
           {/* Tag Filter Bar */}
           {allTags.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div data-no-keycap-scope="true" className="flex flex-wrap items-center gap-1.5">
               <Tag className="me-0.5 h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               {allTags.slice(0, 10).map((tag) => {
                 const active = tagFilter === tag;
@@ -729,7 +1737,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
           )}
 
           {/* Roomy Preview Cards */}
-          <div className="flex-1 space-y-2.5 overflow-y-auto pe-1 lg:max-h-[calc(100vh-24rem)]">
+          <div className="flex-1 space-y-2.5 overflow-y-auto pe-1 lg:max-h-[calc(100vh-26rem)]">
             {notesPagination.totalItems === 0 ? (
               <div className="rounded-2xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
                 <p>
@@ -793,7 +1801,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                           ))}
                         </div>
                       </button>
-                      <div className="flex shrink-0 flex-col gap-0.5">
+                      <div data-no-keycap-scope="true" className="flex shrink-0 flex-col gap-0.5">
                         <button
                           type="button"
                           aria-label={
@@ -809,6 +1817,15 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                           }`}
                         >
                           <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={tr('Duplicate {title}', { title: note.title })}
+                          title={tr('Duplicate note')}
+                          onClick={() => handleDuplicateNote(note)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-white/80 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-white/10 dark:hover:text-slate-200"
+                        >
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
@@ -875,26 +1892,29 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => handleInsertTemplate('reflection')}
+                onClick={() => handleInsertTemplate('routine')}
                 className="btn-quiet min-h-11 px-5 text-sm"
               >
-                {tr('New Reflection')}
+                {tr('New Routine Checklist')}
               </button>
             </div>
           </div>
         ) : (
           <>
             {/* Top Canvas Bar */}
-            <div className="space-y-3 border-b border-slate-100 px-6 pt-5 pb-4 sm:px-8 dark:border-white/[0.06]">
+            <div
+              data-no-keycap-scope="true"
+              className="space-y-3 border-b border-slate-100 px-5 pt-5 pb-4 sm:px-8 dark:border-white/[0.06]"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   {!distractionFree && listCollapsed && (
                     <button
                       type="button"
                       onClick={() => setListCollapsed(false)}
                       aria-label={tr('Expand notes list')}
                       title={tr('Expand notes list')}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.12]"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.12]"
                     >
                       <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -912,22 +1932,105 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                     <Pin className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{activeNote.pinned ? tr('Pinned') : tr('Pin')}</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicateNote(activeNote)}
+                    aria-label={tr('Duplicate note')}
+                    title={tr('Duplicate note')}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.12]"
+                  >
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">{tr('Duplicate')}</span>
+                  </button>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={findOpen}
+                    onClick={() => setFindOpen((v) => !v)}
+                    aria-label={tr('Find and replace')}
+                    title={tr('Find and replace (Ctrl+F)')}
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-colors ${
+                      findOpen
+                        ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12]'
+                    }`}
+                  >
+                    <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden md:inline">{tr('Find')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={outlineOpen}
+                    onClick={() => setOutlineOpen((v) => !v)}
+                    aria-label={tr('Heading outline')}
+                    title={tr('Heading outline')}
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold transition-colors ${
+                      outlineOpen
+                        ? 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12]'
+                    }`}
+                  >
+                    <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span className="hidden md:inline">{tr('Outline')}</span>
+                  </button>
+
+                  {/* Export Dropdown */}
+                  <div className="relative" data-editor-popover="true">
+                    <button
+                      type="button"
+                      aria-expanded={exportMenuOpen}
+                      onClick={() => {
+                        setExportMenuOpen((v) => !v);
+                        setChecklistMenuOpen(false);
+                        setCalloutMenuOpen(false);
+                      }}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12]"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden md:inline">{tr('Export')}</span>
+                    </button>
+                    {exportMenuOpen && (
+                      <div
+                        role="menu"
+                        className="absolute end-0 top-11 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-[#131d2c]"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => handleExport('md')}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.08]"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{tr('Markdown (.md)')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => handleExport('html')}
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.08]"
+                        >
+                          <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{tr('HTML (.html)')}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => setAiPanelOpen((v) => !v)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 hover:bg-sky-50 hover:text-sky-700 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-sky-500/15 dark:hover:text-sky-300"
                   >
                     <Sparkles className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                    <span className="hidden sm:inline">{tr('Daily prompt')}</span>
+                    <span className="hidden lg:inline">{tr('Daily prompt')}</span>
                   </button>
                   <button
                     type="button"
                     data-testid="notes-fullscreen-toggle"
                     onClick={() => setDistractionFree((v) => !v)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12]"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12]"
                   >
                     {distractionFree ? (
                       <>
@@ -937,7 +2040,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                     ) : (
                       <>
                         <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="hidden sm:inline">{tr('Full screen')}</span>
+                        <span className="hidden xl:inline">{tr('Full screen')}</span>
                       </>
                     )}
                   </button>
@@ -1082,12 +2185,33 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                 />
               </div>
 
-              {/* Clean Compact Formatting Toolbar */}
+              {/* Clean Compact Formatting & Block Toolbar */}
               <div
                 role="toolbar"
                 aria-label={tr('Note formatting controls')}
-                className="flex flex-wrap items-center gap-1 pt-1"
+                className="flex flex-nowrap items-center gap-1 overflow-x-auto pt-1 pb-0.5 sm:flex-wrap sm:overflow-visible"
               >
+                <button
+                  type="button"
+                  disabled={!historyMeta.canUndo}
+                  aria-label={tr('Undo')}
+                  title={tr('Undo (Ctrl+Z)')}
+                  onClick={handleUndo}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                >
+                  <Undo2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!historyMeta.canRedo}
+                  aria-label={tr('Redo')}
+                  title={tr('Redo (Ctrl+Shift+Z)')}
+                  onClick={handleRedo}
+                  className="me-1 inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                >
+                  <Redo2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+
                 <select
                   id="editor-font-family"
                   aria-label={tr('Font type')}
@@ -1136,9 +2260,12 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                       Icon: CheckSquare,
                       onClick: () =>
                         insertHtmlAtCursor(
-                          `<p><input type="checkbox" /> <span>${tr('Action item')}</span></p>`
+                          `<p><input type="checkbox"> <span>${escapeHtml(tr('Action item'))}</span></p>`
                         ),
                     },
+                    { label: 'Outdent', Icon: IndentDecrease, onClick: () => handleAdjustIndent(-1) },
+                    { label: 'Indent', Icon: IndentIncrease, onClick: () => handleAdjustIndent(1) },
+                    { label: 'Toggle section', Icon: ChevronRight, onClick: handleInsertToggle },
                     { label: 'Inline code', Icon: Code, onClick: () => insertHtmlAtCursor('<code>code</code>') },
                     { label: 'Divider', Icon: Minus, onClick: () => runCommand('insertHorizontalRule') },
                     { label: 'Table', Icon: Table, onClick: handleInsertTable },
@@ -1155,6 +2282,147 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                     <Icon className="h-4 w-4" aria-hidden="true" />
                   </button>
                 ))}
+
+                {/* Callout Popover */}
+                <div className="relative" data-editor-popover="true">
+                  <button
+                    type="button"
+                    aria-expanded={calloutMenuOpen}
+                    aria-label={tr('Insert callout box')}
+                    title={tr('Insert callout box')}
+                    onClick={() => {
+                      setCalloutMenuOpen((v) => !v);
+                      setChecklistMenuOpen(false);
+                      setExportMenuOpen(false);
+                    }}
+                    className="inline-flex h-9 items-center gap-0.5 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.08]"
+                  >
+                    <Lightbulb className="h-4 w-4" aria-hidden="true" />
+                    <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                  {calloutMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute start-0 top-10 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-[#131d2c]"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleInsertCallout('info')}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-500/15"
+                      >
+                        <Info className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tr('Note callout')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleInsertCallout('tip')}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-500/15"
+                      >
+                        <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tr('Tip callout')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleInsertCallout('warning')}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-500/15"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tr('Warning callout')}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Checklist Bulk Actions Popover */}
+                <div className="relative" data-editor-popover="true">
+                  <button
+                    type="button"
+                    aria-expanded={checklistMenuOpen}
+                    onClick={() => {
+                      setChecklistMenuOpen((v) => !v);
+                      setCalloutMenuOpen(false);
+                      setExportMenuOpen(false);
+                    }}
+                    className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.08]"
+                  >
+                    <span>{tr('Checklist')}</span>
+                    <ChevronDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                  {checklistMenuOpen && (
+                    <div
+                      role="menu"
+                      className="absolute start-0 top-10 z-30 w-48 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-white/10 dark:bg-[#131d2c]"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleBulkChecklistAction('sinkChecked')}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.08]"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tr('Sink checked below')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleBulkChecklistAction('checkAll')}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.08]"
+                      >
+                        <CheckSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tr('Check all')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleBulkChecklistAction('uncheckAll')}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.08]"
+                      >
+                        <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tr('Uncheck all')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleBulkChecklistAction('clearChecked')}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{tr('Clear checked')}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDuplicateCurrentBlock}
+                  aria-label={tr('Duplicate line')}
+                  title={tr('Duplicate line (Ctrl+Shift+D)')}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.08]"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleMoveCurrentBlock(-1)}
+                  aria-label={tr('Move block up')}
+                  title={tr('Move block up (Alt+Up)')}
+                  className="inline-flex h-9 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.08]"
+                >
+                  <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleMoveCurrentBlock(1)}
+                  aria-label={tr('Move block down')}
+                  title={tr('Move block down (Alt+Down)')}
+                  className="inline-flex h-9 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.08]"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   onClick={handleAddTableRow}
@@ -1172,71 +2440,234 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
               </div>
             </div>
 
-            {/* Wide Calm Writing Area + Slash Commands Menu */}
-            <div className="relative flex flex-1 flex-col overflow-y-auto px-6 py-5 sm:px-8 sm:py-6">
-              <div
-                ref={editorRef}
-                role="textbox"
-                aria-label={tr('Rich note editor')}
-                aria-multiline="true"
-                contentEditable
-                suppressContentEditableWarning
-                onInput={handleEditorInput}
-                onKeyDown={handleEditorKeyDown}
-                onBlur={syncHtmlFromEditor}
-                style={{ fontSize: SIZE_STYLE[activeNote.fontSize] }}
-                className={`kiosk-rich-editor min-h-[260px] w-full flex-1 focus:outline-none ${FONT_CLASS[activeNote.fontFamily]}`}
-              />
-
-              <AnimatePresence>
-                {slashOpen && filteredSlashCommands.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 4, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                    transition={{ duration: 0.12 }}
-                    role="menu"
-                    aria-label={tr('Insert block menu')}
-                    className="surface-elevated absolute bottom-16 start-8 z-30 w-64 overflow-hidden p-1.5"
-                  >
-                    <div className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      {tr('Insert block')}
-                    </div>
-                    {filteredSlashCommands.map((cmd, idx) => {
-                      const active = idx === slashIndex;
-                      const Icon = cmd.Icon;
-                      return (
-                        <button
-                          key={cmd.id}
-                          type="button"
-                          role="menuitem"
-                          onMouseDown={(e) => {
+            {/* Collapsible Find & Replace Bar */}
+            <AnimatePresence>
+              {findOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.14 }}
+                  data-no-keycap-scope="true"
+                  className="overflow-hidden border-b border-slate-100 bg-slate-50/80 dark:border-white/[0.06] dark:bg-white/[0.02]"
+                >
+                  <div className="flex flex-wrap items-center gap-2 px-5 py-2.5 sm:px-8">
+                    <div className="relative min-w-[140px] flex-1">
+                      <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                      <input
+                        ref={findInputRef}
+                        type="text"
+                        value={findQuery}
+                        onChange={(e) => setFindQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
                             e.preventDefault();
-                            executeSlashCommand(cmd);
-                          }}
-                          className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-sm transition-colors ${
-                            active
-                              ? 'bg-sky-50 font-semibold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
-                              : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.06]'
-                          }`}
-                        >
-                          <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          <span className="flex-1 truncate">{cmd.label}</span>
-                          <span className="font-mono text-[11px] text-slate-400">/{cmd.hint}</span>
-                        </button>
-                      );
-                    })}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+                            handleFindNavigate(e.shiftKey ? -1 : 1);
+                          }
+                        }}
+                        placeholder={tr('Find in note...')}
+                        aria-label={tr('Find in note')}
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white ps-8 pe-2 text-xs text-slate-900 focus:border-sky-500 focus:outline-none dark:border-white/10 dark:bg-[#0f172a] dark:text-slate-100"
+                      />
+                    </div>
+                    <div className="relative min-w-[140px] flex-1">
+                      <Replace className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                      <input
+                        type="text"
+                        value={replaceQuery}
+                        onChange={(e) => setReplaceQuery(e.target.value)}
+                        placeholder={tr('Replace with...')}
+                        aria-label={tr('Replace with')}
+                        className="h-8 w-full rounded-lg border border-slate-200 bg-white ps-8 pe-2 text-xs text-slate-900 focus:border-sky-500 focus:outline-none dark:border-white/10 dark:bg-[#0f172a] dark:text-slate-100"
+                      />
+                    </div>
+                    <span className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                      {findQuery.trim()
+                        ? findMatchCount > 0
+                          ? `${activeMatchIdx + 1}/${findMatchCount}`
+                          : '0/0'
+                        : '—'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={findMatchCount === 0}
+                      onClick={() => handleFindNavigate(-1)}
+                      aria-label={tr('Previous match')}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:bg-white/[0.06] dark:text-slate-200"
+                    >
+                      <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={findMatchCount === 0}
+                      onClick={() => handleFindNavigate(1)}
+                      aria-label={tr('Next match')}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:bg-white/[0.06] dark:text-slate-200"
+                    >
+                      <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={findMatchCount === 0}
+                      onClick={handleReplaceCurrent}
+                      className="h-8 rounded-lg bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:bg-white/[0.06] dark:text-slate-200"
+                    >
+                      {tr('Replace')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={findMatchCount === 0}
+                      onClick={handleReplaceAll}
+                      className="h-8 rounded-lg bg-sky-600 px-2.5 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-40"
+                    >
+                      {tr('All')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFindOpen(false)}
+                      aria-label={tr('Close find and replace')}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-white/10"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Writing Area + Optional Heading Outline Panel + Slash Menu */}
+            <div className="relative flex min-h-0 flex-1 overflow-hidden">
+              <div className="relative flex flex-1 flex-col overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
+                <div
+                  ref={editorRef}
+                  role="textbox"
+                  aria-label={tr('Rich note editor')}
+                  aria-multiline="true"
+                  contentEditable
+                  suppressContentEditableWarning
+                  onInput={handleEditorInput}
+                  onPaste={handleEditorPaste}
+                  onKeyDown={handleEditorKeyDown}
+                  onBlur={syncHtmlFromEditor}
+                  style={{ fontSize: SIZE_STYLE[activeNote.fontSize] }}
+                  className={`kiosk-rich-editor min-h-[260px] w-full flex-1 focus:outline-none ${FONT_CLASS[activeNote.fontFamily]}`}
+                />
+
+                <AnimatePresence>
+                  {slashOpen && filteredSlashCommands.length > 0 && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 4, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                      transition={{ duration: 0.12 }}
+                      role="menu"
+                      data-no-keycap-scope="true"
+                      aria-label={tr('Insert block menu')}
+                      className="surface-elevated absolute bottom-6 start-6 z-30 max-h-72 w-64 overflow-y-auto p-1.5"
+                    >
+                      <div className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        {tr('Insert block')}
+                      </div>
+                      {filteredSlashCommands.map((cmd, idx) => {
+                        const active = idx === slashIndex;
+                        const Icon = cmd.Icon;
+                        return (
+                          <button
+                            key={cmd.id}
+                            type="button"
+                            role="menuitem"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              executeSlashCommand(cmd);
+                            }}
+                            className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start text-sm transition-colors ${
+                              active
+                                ? 'bg-sky-50 font-semibold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
+                                : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/[0.06]'
+                            }`}
+                          >
+                            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="flex-1 truncate">{cmd.label}</span>
+                            <span className="font-mono text-[11px] text-slate-400">/{cmd.hint}</span>
+                          </button>
+                        );
+                      })}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {outlineOpen && (
+                <aside
+                  data-no-keycap-scope="true"
+                  aria-label={tr('Heading outline')}
+                  className="absolute inset-y-0 end-0 z-20 flex w-60 shrink-0 flex-col gap-1 overflow-y-auto border-s border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur md:static md:w-56 md:bg-slate-50/60 md:shadow-none dark:border-white/[0.08] dark:bg-[#101824]/95 md:dark:bg-white/[0.02]"
+                >
+                  <div className="mb-1 flex items-center justify-between">
+                    <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                      {tr('Outline')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setOutlineOpen(false)}
+                      aria-label={tr('Close outline')}
+                      className="rounded p-0.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                  {headings.length === 0 ? (
+                    <p className="text-xs text-slate-400 dark:text-slate-500">
+                      {tr('Add H1, H2, or H3 headings to navigate quickly.')}
+                    </p>
+                  ) : (
+                    headings.map((h) => (
+                      <button
+                        key={`${h.index}-${h.text}`}
+                        type="button"
+                        onClick={() => handleJumpToHeading(h.index)}
+                        className={`truncate rounded-lg py-1.5 text-start text-xs transition-colors hover:bg-slate-200/60 dark:hover:bg-white/[0.08] ${
+                          h.level === 1
+                            ? 'px-2 font-semibold text-slate-900 dark:text-white'
+                            : h.level === 2
+                            ? 'ps-4 pe-2 font-medium text-slate-700 dark:text-slate-200'
+                            : 'ps-6 pe-2 text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {h.text}
+                      </button>
+                    ))
+                  )}
+                </aside>
+              )}
             </div>
 
             {/* Quiet Canvas Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-6 py-3 text-xs text-slate-500 sm:px-8 dark:border-white/[0.06] dark:text-slate-400">
-              <span>{tr('Type / for quick formatting blocks')}</span>
-              <div className="flex items-center gap-3 font-mono tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-5 py-3 text-xs text-slate-500 sm:px-8 dark:border-white/[0.06] dark:text-slate-400">
+              <span>
+                {editorToast ? (
+                  <span className="font-medium text-sky-700 dark:text-sky-400">{editorToast}</span>
+                ) : (
+                  tr('Type / for blocks · [] for checklist · Tab to indent · Alt+↑/↓ to move')
+                )}
+              </span>
+              <div className="flex flex-wrap items-center gap-2.5 font-mono tabular-nums">
                 <span>{tr('{n} words', { n: wordCount })}</span>
-                <span aria-hidden="true">/</span>
+                {readingMinutes > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{tr('{n} min read', { n: readingMinutes })}</span>
+                  </>
+                )}
+                {checklistStats.total > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      {checklistStats.checked}/{checklistStats.total} {tr('done')}
+                    </span>
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
                 <span>{activeNote.updatedAt}</span>
               </div>
             </div>
@@ -1245,6 +2676,4 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
       </section>
     </div>
   );
-
-  return editorShell;
 };

@@ -7,6 +7,7 @@ import {
   dailyPromptRequestSchema,
   dailyPromptResponseSchema,
   downtimeHoursSchema,
+  ensureRichHtml,
   escapeHtml,
   goalFormSchema,
   habitFormSchema,
@@ -14,9 +15,12 @@ import {
   milestoneFormSchema,
   parseSelfImprovementPayload,
   parseStoredKioskPayload,
+  plainTextToRichHtml,
   quickDiaryFormSchema,
+  richHtmlToPlainText,
   sanitizeRichHtml,
   taskFormSchema,
+  truncateSafeHtml,
 } from './validation';
 import {
   MAX_DAILY_APP_LIMIT_MINUTES,
@@ -274,4 +278,42 @@ test('parseStoredKioskPayload sanitizes Quick Profile, Cool-Off delay, pending d
   assert.equal(parsed.allyConfig.notifyOnCoolOff, true);
   assert.equal(parsed.allyAlertLog.length, 1);
   assert.equal(parsed.allyAlertLog[0].summary, 'Attempted uninstall');
+});
+
+test('sanitizeRichHtml handles quoted > inside attributes and never truncates mid-tag or mid-entity', () => {
+  const quoted = '<a data-info="x > y" href="https://example.com/a">Read</a>';
+  assert.equal(sanitizeRichHtml(quoted), '<a href="https://example.com/a" rel="noopener noreferrer">Read</a>');
+
+  const formatted = '<p><strong>Focus &amp; Discipline for long days</strong></p>';
+  const cutMidTag = truncateSafeHtml(formatted, 18);
+  assert.ok(cutMidTag.length <= 18);
+  assert.equal(cutMidTag.includes('<strong') && !cutMidTag.includes('</strong>'), false);
+  assert.ok(cutMidTag.endsWith('</strong></p>'));
+
+  const entityCut = '<p>Hello &nbsp; World</p>';
+  const cutAtEntityFit = truncateSafeHtml(entityCut, 15);
+  assert.equal(cutAtEntityFit.includes('&n'), false);
+  assert.equal(cutAtEntityFit, '<p>Hello </p>');
+  const cutTight = truncateSafeHtml(entityCut, 11);
+  assert.ok(cutTight.length <= 11);
+  assert.equal(cutTight.includes('&'), false);
+  assert.ok(cutTight.endsWith('</p>'));
+});
+
+test('ensureRichHtml heals double-escaped entities without reviving scripts and preserves plain text lines', () => {
+  const doubleEscaped = '<p>Fajr Sunnah &amp;nbsp;Masjid &amp;amp; Commute &amp;lt;script&amp;gt;</p>';
+  const healed = ensureRichHtml(doubleEscaped);
+  assert.equal(healed, '<p>Fajr Sunnah &nbsp;Masjid &amp; Commute &amp;lt;script&amp;gt;</p>');
+  assert.equal(healed.includes('<script>'), false);
+
+  const multilinePlain = '# Routine\n[ ] Fajr Sunnah\n5:15 AM &nbsp;Quran &amp; Review';
+  const converted = plainTextToRichHtml(multilinePlain);
+  assert.ok(converted.includes('<h1>Routine</h1>'));
+  assert.ok(converted.includes('<input type="checkbox">'));
+  assert.ok(converted.includes('<p>5:15 AM  Quran &amp; Review</p>'));
+
+  assert.equal(
+    richHtmlToPlainText('<p>Fajr&nbsp;Sunnah</p><hr><p>Ready &amp; Commute</p>'),
+    'Fajr Sunnah Ready & Commute'
+  );
 });

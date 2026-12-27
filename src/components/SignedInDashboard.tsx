@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   Cloud,
+  HelpCircle,
   Home,
   Languages,
   LogOut,
@@ -33,6 +34,12 @@ import { AdbProvisioningView } from './AdbProvisioningView';
 import { DeviceQrModal } from './DeviceQrModal';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LegalFooter } from './LegalFooter';
+import { WorkspaceTutorialModal } from './WorkspaceTutorialModal';
+import {
+  hasSeenWorkspaceTutorial,
+  markWorkspaceTutorialSeen,
+  shouldAutoShowWorkspaceTutorial,
+} from '../utils/workspaceTutorial';
 import {
   EASE_SETTLE,
   MotionWorkspacePanel,
@@ -197,6 +204,8 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
   const [appIconError, setAppIconError] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const tutorialCheckedUidRef = useRef<string | null>(null);
   const [wipeCloudToo, setWipeCloudToo] = useState(false);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(
     selfImprovement.notes[0]?.id ?? null
@@ -255,6 +264,31 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
   }, []);
 
   useDialogFocusTrap(resetModalOpen, resetDialogRef, closeResetModal);
+
+  useEffect(() => {
+    const uid = authUser?.uid ?? null;
+    if (!uid || tutorialCheckedUidRef.current === uid) return;
+    tutorialCheckedUidRef.current = uid;
+    const alreadySeen = hasSeenWorkspaceTutorial(
+      typeof window !== 'undefined' ? window.localStorage : null,
+      uid
+    );
+    if (shouldAutoShowWorkspaceTutorial({ isSignedIn: true, alreadySeen })) {
+      setTutorialOpen(true);
+    }
+  }, [authUser?.uid]);
+
+  const handleCompleteTutorial = useCallback(() => {
+    markWorkspaceTutorialSeen(
+      typeof window !== 'undefined' ? window.localStorage : null,
+      authUser?.uid ?? null
+    );
+    setTutorialOpen(false);
+  }, [authUser?.uid]);
+
+  const handleDismissTutorial = useCallback(() => {
+    setTutorialOpen(false);
+  }, []);
 
   useEffect(() => {
     if (!langMenuOpen) return;
@@ -511,6 +545,18 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
             >
               <QrCode className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
               <span className="hidden md:inline">{tr('Device QR')}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="workspace-tutorial-open-button"
+              onClick={() => setTutorialOpen(true)}
+              title={tr('Workspace Guide')}
+              aria-label={tr('Workspace Guide')}
+              className="btn-quiet inline-flex min-h-9 px-2.5 sm:min-h-10 sm:px-3 items-center gap-1.5 text-xs"
+            >
+              <HelpCircle className="h-4 w-4 shrink-0 text-slate-600 dark:text-slate-300" aria-hidden="true" />
+              <span className="hidden xl:inline">{tr('Guide')}</span>
             </button>
 
             <a
@@ -1143,6 +1189,13 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <WorkspaceTutorialModal
+        open={tutorialOpen}
+        onComplete={handleCompleteTutorial}
+        onDismiss={handleDismissTutorial}
+        onNavigateSection={(section) => onSelectSection(section)}
+      />
     </div>
   );
 };

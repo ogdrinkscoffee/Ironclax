@@ -32,6 +32,16 @@
                 android:text="@string/note_focus_enter" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/neMoreBtn"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:minWidth="44dp"
+                android:text="@string/note_more_actions"
+                android:textAllCaps="false"
+                android:textColor="@color/text_secondary" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/nePinBtn"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
@@ -39,7 +49,8 @@
                 android:minWidth="44dp"
                 android:text="@string/note_pin"
                 android:textAllCaps="false"
-                android:textColor="@color/text_secondary" />
+                android:textColor="@color/text_secondary"
+                android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/neDeleteBtn"
@@ -136,12 +147,36 @@
                     android:text="@string/note_tpl_journal" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neTplRoutine"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/note_tpl_routine" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neTplStudy"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/note_tpl_study" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/neTplGoals"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
                     android:layout_height="34dp"
                     android:layout_marginStart="6dp"
                     android:text="@string/note_tpl_goals" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neTplWeekly"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/note_tpl_weekly" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/neTplReflection"
@@ -192,6 +227,119 @@
             android:layout_height="1dp"
             android:layout_marginTop="2dp"
             android:background="@color/divider" />
+    </LinearLayout>
+
+    <!-- Collapsible Find & Replace bar -->
+    <LinearLayout
+        android:id="@+id/neFindBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/surface_elevated"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/neFindInput"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:hint="@string/note_find_hint"
+                android:inputType="text"
+                android:maxLines="1"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/neFindCount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="6dp"
+                android:text="0/0"
+                android:textColor="@color/text_secondary"
+                android:textDirection="ltr"
+                android:textSize="11.5sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/neFindPrevBtn"
+                style="@style/Widget.IronclaxOS.Button.CompactPill"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:contentDescription="@string/note_find_prev"
+                android:minWidth="36dp"
+                android:text="↑" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/neFindNextBtn"
+                style="@style/Widget.IronclaxOS.Button.CompactPill"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="@string/note_find_next"
+                android:minWidth="36dp"
+                android:text="↓" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/neFindCloseBtn"
+                style="@style/Widget.IronclaxOS.Button.CompactPill"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="4dp"
+                android:contentDescription="@string/note_find_close"
+                android:minWidth="36dp"
+                android:text="✕" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/neReplaceInput"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:hint="@string/note_replace_hint"
+                android:inputType="text"
+                android:maxLines="1"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/neReplaceOneBtn"
+                style="@style/Widget.IronclaxOS.Button.CompactPill"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="6dp"
+                android:text="@string/note_replace_one" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/neReplaceAllBtn"
+                style="@style/Widget.IronclaxOS.Button.CompactPill"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="4dp"
+                android:text="@string/note_replace_all" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- Offline WYSIWYG writing canvas + floating / slash command menu -->
@@ -264,7 +412,7 @@
 
         <HorizontalScrollView
             android:layout_width="match_parent"
-            android:layout_height="46dp"
+            android:layout_height="48dp"
             android:clipToPadding="false"
             android:fillViewport="false"
             android:paddingStart="12dp"
@@ -278,17 +426,39 @@
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neFmtUndo"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:contentDescription="@string/note_fmt_undo"
+                    android:enabled="false"
+                    android:minWidth="38dp"
+                    android:text="↶" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neFmtRedo"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="5dp"
+                    android:contentDescription="@string/note_fmt_redo"
+                    android:enabled="false"
+                    android:minWidth="38dp"
+                    android:text="↷" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/neFmtFontFamily"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="8dp"
                     android:text="@string/note_font_sans" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/neFmtFontSize"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="6dp"
                     android:text="@string/note_size_base" />
 
@@ -296,7 +466,7 @@
                     android:id="@+id/neFmtBold"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="8dp"
                     android:contentDescription="@string/note_fmt_bold"
                     android:minWidth="36dp"
@@ -307,7 +477,7 @@
                     android:id="@+id/neFmtItalic"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:contentDescription="@string/note_fmt_italic"
                     android:minWidth="36dp"
@@ -318,7 +488,7 @@
                     android:id="@+id/neFmtUnderline"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:contentDescription="@string/note_fmt_underline"
                     android:minWidth="36dp"
@@ -328,7 +498,7 @@
                     android:id="@+id/neFmtStrike"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:contentDescription="@string/note_fmt_strike"
                     android:minWidth="36dp"
@@ -338,7 +508,7 @@
                     android:id="@+id/neFmtH1"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="8dp"
                     android:contentDescription="@string/note_fmt_h1"
                     android:text="H1" />
@@ -347,7 +517,7 @@
                     android:id="@+id/neFmtH2"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:contentDescription="@string/note_fmt_h2"
                     android:text="H2" />
@@ -356,7 +526,7 @@
                     android:id="@+id/neFmtBullet"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="8dp"
                     android:text="@string/note_fmt_bullet" />
 
@@ -364,7 +534,7 @@
                     android:id="@+id/neFmtNumbered"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:text="@string/note_fmt_numbered" />
 
@@ -372,15 +542,83 @@
                     android:id="@+id/neFmtCheck"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:text="@string/note_fmt_check" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neFmtOutdent"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="5dp"
+                    android:contentDescription="@string/note_fmt_outdent"
+                    android:text="⇤" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neFmtIndent"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="5dp"
+                    android:contentDescription="@string/note_fmt_indent"
+                    android:text="⇥" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neFmtChecklistBulk"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="5dp"
+                    android:text="@string/note_bulk_actions" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neFmtDup"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="5dp"
+                    android:text="@string/note_fmt_duplicate" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neFmtMoveUp"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="5dp"
+                    android:contentDescription="@string/note_fmt_move_up"
+                    android:text="↑" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neFmtMoveDown"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="5dp"
+                    android:contentDescription="@string/note_fmt_move_down"
+                    android:text="↓" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neFmtToggle"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="5dp"
+                    android:text="@string/note_fmt_toggle" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/neFmtCallout"
+                    style="@style/Widget.IronclaxOS.Button.CompactPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="5dp"
+                    android:text="@string/note_fmt_callout" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/neFmtQuote"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:text="@string/note_fmt_quote" />
 
@@ -388,7 +626,7 @@
                     android:id="@+id/neFmtCode"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:text="@string/note_fmt_code" />
 
@@ -396,7 +634,7 @@
                     android:id="@+id/neFmtDivider"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:contentDescription="@string/note_fmt_divider"
                     android:text="---" />
@@ -405,7 +643,7 @@
                     android:id="@+id/neFmtTable"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:text="@string/note_fmt_table" />
 
@@ -413,7 +651,7 @@
                     android:id="@+id/neFmtAddRow"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:text="@string/note_fmt_add_row" />
 
@@ -421,7 +659,7 @@
                     android:id="@+id/neFmtAddCol"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:text="@string/note_fmt_add_col" />
 
@@ -429,7 +667,7 @@
                     android:id="@+id/neFmtDate"
                     style="@style/Widget.IronclaxOS.Button.CompactPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="5dp"
                     android:text="@string/note_fmt_date" />
             </LinearLayout>

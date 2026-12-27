@@ -32,7 +32,8 @@ export default function App() {
     userBootstrapReady: auth.userBootstrapReady,
     localKioskState: kiosk.state,
     selfImprovement: growth.selfImprovement,
-    onApplyRemoteSelfImprovement: growth.setSelfImprovement,
+    localSelfUpdatedAtMsRef: growth.localUpdatedAtMsRef,
+    onApplyRemoteSelfImprovement: growth.applyRemoteSelfImprovement,
   });
 
   useEffect(() => {

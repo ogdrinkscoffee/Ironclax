@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -32,15 +34,15 @@ import com.kiosk.launcher.selfimprovement.NoteHelpers
 import com.kiosk.launcher.selfimprovement.Notebooks
 import com.kiosk.launcher.selfimprovement.RichNoteHtml
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
 /**
  * Full-screen distraction-free rich Notes editor backed by a locked-down offline WYSIWYG WebView
- * matching the website editor: font family/size, inline styles (B/I/U/S/code), headings,
- * bullet & numbered lists, interactive checkboxes, quotes, dividers, tables (+Row/+Col),
- * `/` slash-command menu, full-screen focus mode, rich templates, live word count, and
- * lossless HTML/font cloud sync.
+ * matching the website editor: nested checklists, undo/redo, toggle & callout blocks, code blocks,
+ * duplicate/move lines, find & replace, heading outline, bulk checklist actions, templates,
+ * duplicate note, Markdown/HTML share export, and lossless cloud sync.
  */
 class NoteEditorActivity : AppCompatActivity() {
 
@@ -58,6 +60,10 @@ class NoteEditorActivity : AppCompatActivity() {
     private lateinit var focusHeader: View
     private lateinit var focusTitlePreview: TextView
     private lateinit var metaContainer: View
+    private lateinit var findBar: View
+    private lateinit var findInput: EditText
+    private lateinit var replaceInput: EditText
+    private lateinit var findCountText: TextView
     private lateinit var bottomBar: View
     private lateinit var bottomDivider: View
     private lateinit var metaDivider: View
@@ -70,9 +76,12 @@ class NoteEditorActivity : AppCompatActivity() {
     private lateinit var slashHint: TextView
     private lateinit var wordCountText: TextView
 
+    private lateinit var moreBtn: MaterialButton
     private lateinit var pinBtn: MaterialButton
     private lateinit var deleteBtn: MaterialButton
     private lateinit var focusBtn: MaterialButton
+    private lateinit var undoBtn: MaterialButton
+    private lateinit var redoBtn: MaterialButton
     private lateinit var fontFamilyBtn: MaterialButton
     private lateinit var fontSizeBtn: MaterialButton
 
@@ -94,6 +103,8 @@ class NoteEditorActivity : AppCompatActivity() {
     private var deleted: Boolean = false
     private var distractionFree: Boolean = false
     private var editorReady: Boolean = false
+    private var findMatchCount: Int = 0
+    private var activeMatchIdx: Int = 0
 
     @Volatile
     private var currentHtml: String = ""
@@ -101,11 +112,17 @@ class NoteEditorActivity : AppCompatActivity() {
     private val slashCommands = listOf(
         SlashCommand("h1", R.string.note_fmt_h1, "h1"),
         SlashCommand("h2", R.string.note_fmt_h2, "h2"),
+        SlashCommand("h3", R.string.note_fmt_h3, "h3"),
         SlashCommand("bullet", R.string.note_fmt_bullet, "list"),
         SlashCommand("numbered", R.string.note_fmt_numbered, "1."),
         SlashCommand("check", R.string.note_fmt_check, "todo"),
+        SlashCommand("toggle", R.string.note_fmt_toggle, "toggle"),
+        SlashCommand("callout", R.string.note_callout_info, "note"),
+        SlashCommand("tip", R.string.note_callout_tip, "tip"),
+        SlashCommand("warning", R.string.note_callout_warning, "warn"),
         SlashCommand("quote", R.string.note_fmt_quote, "quote"),
         SlashCommand("code", R.string.note_fmt_code, "code"),
+        SlashCommand("codeblock", R.string.note_fmt_codeblock, "pre"),
         SlashCommand("table", R.string.note_fmt_table, "table"),
         SlashCommand("divider", R.string.note_fmt_divider, "hr"),
         SlashCommand("date", R.string.note_fmt_date, "date")
@@ -142,7 +159,6 @@ class NoteEditorActivity : AppCompatActivity() {
             titleInput.setText(existing.title)
             tagsInput.setText(existing.tags.joinToString(", "))
             currentHtml = RichNoteHtml.ensureHtml(existing.body)
-            deleteBtn.visibility = View.VISIBLE
         } else {
             selectedNotebook = intent.getStringExtra(EXTRA_INITIAL_NOTEBOOK)
                 ?.takeIf { Notebooks.ALL.contains(it) } ?: Notebooks.DIARY
@@ -172,6 +188,7 @@ class NoteEditorActivity : AppCompatActivity() {
                         slashMenu.visibility = View.GONE
                         evalJs("window.IronclaxEditor && window.IronclaxEditor.dismissSlash();")
                     }
+                    findBar.visibility == View.VISIBLE -> findBar.visibility = View.GONE
                     distractionFree -> setDistractionFree(false)
                     else -> saveAndClose()
                 }
@@ -181,9 +198,7 @@ class NoteEditorActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        if (!deleted) {
-            saveNote(showFeedback = false)
-        }
+        if (!deleted) saveNote(showFeedback = false)
     }
 
     override fun onDestroy() {
@@ -200,6 +215,10 @@ class NoteEditorActivity : AppCompatActivity() {
         focusHeader = findViewById(R.id.neFocusHeader)
         focusTitlePreview = findViewById(R.id.neFocusTitlePreview)
         metaContainer = findViewById(R.id.neMetaContainer)
+        findBar = findViewById(R.id.neFindBar)
+        findInput = findViewById(R.id.neFindInput)
+        replaceInput = findViewById(R.id.neReplaceInput)
+        findCountText = findViewById(R.id.neFindCount)
         bottomBar = findViewById(R.id.neBottomBar)
         bottomDivider = findViewById(R.id.neBottomDivider)
         metaDivider = findViewById(R.id.neMetaDivider)
@@ -212,9 +231,12 @@ class NoteEditorActivity : AppCompatActivity() {
         slashHint = findViewById(R.id.neSlashHint)
         wordCountText = findViewById(R.id.neWordCount)
 
+        moreBtn = findViewById(R.id.neMoreBtn)
         pinBtn = findViewById(R.id.nePinBtn)
         deleteBtn = findViewById(R.id.neDeleteBtn)
         focusBtn = findViewById(R.id.neFocusBtn)
+        undoBtn = findViewById(R.id.neFmtUndo)
+        redoBtn = findViewById(R.id.neFmtRedo)
         fontFamilyBtn = findViewById(R.id.neFmtFontFamily)
         fontSizeBtn = findViewById(R.id.neFmtFontSize)
 
@@ -240,6 +262,12 @@ class NoteEditorActivity : AppCompatActivity() {
         focusHeader.setBackgroundColor(palette.windowBg)
         focusTitlePreview.setTextColor(palette.secondaryText)
         metaDivider.setBackgroundColor(palette.divider)
+        findBar.setBackgroundColor(palette.cardBg)
+        findInput.setTextColor(palette.primaryText)
+        findInput.setHintTextColor(palette.secondaryText)
+        replaceInput.setTextColor(palette.primaryText)
+        replaceInput.setHintTextColor(palette.secondaryText)
+        findCountText.setTextColor(palette.secondaryText)
         bottomBar.setBackgroundColor(palette.cardBg)
         bottomDivider.setBackgroundColor(palette.divider)
         slashHint.setTextColor(palette.secondaryText)
@@ -248,6 +276,7 @@ class NoteEditorActivity : AppCompatActivity() {
         titleInput.setHintTextColor(palette.secondaryText)
         tagsInput.setTextColor(palette.uiAccent)
         tagsInput.setHintTextColor(palette.secondaryText)
+        moreBtn.setTextColor(palette.secondaryText)
         slashMenu.background = GradientDrawable().apply {
             cornerRadius = dp(16).toFloat()
             setColor(palette.cardBg)
@@ -274,11 +303,7 @@ class NoteEditorActivity : AppCompatActivity() {
         }
         webEditor.addJavascriptInterface(EditorBridge(), JS_BRIDGE_NAME)
         webEditor.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                // Keep the editor strictly offline inside kiosk mode.
-                return true
-            }
-
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 initEditorContent()
@@ -311,6 +336,12 @@ class NoteEditorActivity : AppCompatActivity() {
                     .put("newValue", getString(R.string.note_table_new_val))
                     .put("actionItem", getString(R.string.note_action_item_default))
                     .put("codeSample", getString(R.string.note_code_sample))
+                    .put("codeBlockSample", getString(R.string.note_codeblock_sample))
+                    .put("toggleHeading", getString(R.string.note_toggle_heading_default))
+                    .put("toggleBody", getString(R.string.note_toggle_body_default))
+                    .put("calloutInfo", getString(R.string.note_callout_info_default))
+                    .put("calloutTip", getString(R.string.note_callout_tip_default))
+                    .put("calloutWarning", getString(R.string.note_callout_warning_default))
             )
         evalJs("window.IronclaxEditor && window.IronclaxEditor.init($config);")
     }
@@ -318,10 +349,8 @@ class NoteEditorActivity : AppCompatActivity() {
     private fun buildThemeJson(): JSONObject {
         val isRtl = AppearanceController.isEffectiveArabic(this, prefs)
         val isDark = palette.isDark
-        val quoteBg = if (isDark) "rgba(255,255,255,0.05)" else toHex(palette.surfaceAlt)
+        val quoteBg = if (isDark) "rgba(255,255,255,0.04)" else toHex(palette.surfaceAlt)
         val quoteFg = if (isDark) "#cbd5e1" else toHex(palette.secondaryText)
-        val codeBg = toHex(palette.surfaceAlt)
-        val codeFg = toHex(palette.uiAccent)
         return JSONObject()
             .put("bg", toHex(palette.windowBg))
             .put("text", toHex(palette.primaryText))
@@ -329,18 +358,23 @@ class NoteEditorActivity : AppCompatActivity() {
             .put("surfaceAlt", toHex(palette.surfaceAlt))
             .put("border", toHex(palette.divider))
             .put("accent", toHex(palette.uiAccent))
-            .put("codeBg", codeBg)
-            .put("codeFg", codeFg)
+            .put("codeBg", toHex(palette.surfaceAlt))
+            .put("codeFg", toHex(palette.uiAccent))
             .put("quoteBg", quoteBg)
             .put("quoteFg", quoteFg)
             .put("thBg", toHex(palette.surfaceAlt))
             .put("thFg", toHex(palette.primaryText))
+            .put("isDark", isDark)
             .put("isRtl", isRtl)
     }
 
     private fun toHex(color: Int): String = String.format(Locale.US, "#%06X", 0xFFFFFF and color)
 
     private fun wireControls() {
+        moreBtn.setOnClickListener {
+            it.hapticTick()
+            showMoreActionsDialog()
+        }
         pinBtn.setOnClickListener {
             it.hapticTick()
             pinned = !pinned
@@ -354,22 +388,7 @@ class NoteEditorActivity : AppCompatActivity() {
             it.hapticTick()
             setDistractionFree(false)
         }
-        deleteBtn.setOnClickListener {
-            val id = noteId ?: return@setOnClickListener
-            val d = MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.note_delete_title)
-                .setMessage(R.string.note_delete_body)
-                .setNegativeButton(R.string.btn_cancel, null)
-                .setPositiveButton(R.string.btn_delete) { _, _ ->
-                    repo.removeNote(id)
-                    deleted = true
-                    Toast.makeText(this, R.string.note_deleted_toast, Toast.LENGTH_SHORT).show()
-                    finish()
-                }
-                .create()
-            d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
-            d.show()
-        }
+        deleteBtn.setOnClickListener { confirmDeleteNote() }
         findViewById<View>(R.id.neSaveBtn).setOnClickListener {
             it.hapticConfirm()
             saveNoteWithSync {
@@ -378,13 +397,32 @@ class NoteEditorActivity : AppCompatActivity() {
             }
         }
 
+        // Templates
         findViewById<View>(R.id.neTplJournal).setOnClickListener {
             it.hapticTick()
             applyTemplate(
                 notebook = Notebooks.DIARY,
                 title = getString(R.string.note_tpl_journal_title, repo.todayIso()),
-                htmlBody = buildJournalTemplateHtml(),
+                htmlBody = RichNoteHtml.plainTextToHtml(getString(R.string.note_tpl_journal_body)),
                 tags = "journal"
+            )
+        }
+        findViewById<View>(R.id.neTplRoutine).setOnClickListener {
+            it.hapticTick()
+            applyTemplate(
+                notebook = Notebooks.DIARY,
+                title = getString(R.string.note_tpl_routine_title, repo.todayIso()),
+                htmlBody = buildRoutineTemplateHtml(),
+                tags = "routine, checklist"
+            )
+        }
+        findViewById<View>(R.id.neTplStudy).setOnClickListener {
+            it.hapticTick()
+            applyTemplate(
+                notebook = Notebooks.NOTES,
+                title = getString(R.string.note_tpl_study_title, repo.todayIso()),
+                htmlBody = buildStudyTemplateHtml(),
+                tags = "study, review"
             )
         }
         findViewById<View>(R.id.neTplGoals).setOnClickListener {
@@ -394,6 +432,15 @@ class NoteEditorActivity : AppCompatActivity() {
                 title = getString(R.string.note_tpl_goals_title),
                 htmlBody = buildGoalsTemplateHtml(),
                 tags = "goals"
+            )
+        }
+        findViewById<View>(R.id.neTplWeekly).setOnClickListener {
+            it.hapticTick()
+            applyTemplate(
+                notebook = Notebooks.NOTES,
+                title = getString(R.string.note_tpl_weekly_title, repo.todayIso()),
+                htmlBody = buildWeeklyTemplateHtml(),
+                tags = "weekly, planning"
             )
         }
         findViewById<View>(R.id.neTplReflection).setOnClickListener {
@@ -406,6 +453,30 @@ class NoteEditorActivity : AppCompatActivity() {
             )
         }
 
+        // Find & Replace bar
+        findInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                activeMatchIdx = 0
+                refreshFindCount()
+            }
+        })
+        findViewById<View>(R.id.neFindPrevBtn).setOnClickListener { navigateFind(-1) }
+        findViewById<View>(R.id.neFindNextBtn).setOnClickListener { navigateFind(1) }
+        findViewById<View>(R.id.neFindCloseBtn).setOnClickListener { findBar.visibility = View.GONE }
+        findViewById<View>(R.id.neReplaceOneBtn).setOnClickListener { replaceMatch(all = false) }
+        findViewById<View>(R.id.neReplaceAllBtn).setOnClickListener { replaceMatch(all = true) }
+
+        // Bottom toolbar controls
+        undoBtn.setOnClickListener {
+            it.hapticTick()
+            evalJs("window.IronclaxEditor && window.IronclaxEditor.undo();")
+        }
+        redoBtn.setOnClickListener {
+            it.hapticTick()
+            evalJs("window.IronclaxEditor && window.IronclaxEditor.redo();")
+        }
         fontFamilyBtn.setOnClickListener {
             it.hapticTick()
             showFontFamilyPicker()
@@ -428,6 +499,38 @@ class NoteEditorActivity : AppCompatActivity() {
         findViewById<View>(R.id.neFmtCheck).setOnClickListener {
             it.hapticTick()
             evalJs("window.IronclaxEditor && window.IronclaxEditor.insertCheckbox();")
+        }
+        findViewById<View>(R.id.neFmtOutdent).setOnClickListener {
+            it.hapticTick()
+            evalJs("window.IronclaxEditor && window.IronclaxEditor.outdentBlock();")
+        }
+        findViewById<View>(R.id.neFmtIndent).setOnClickListener {
+            it.hapticTick()
+            evalJs("window.IronclaxEditor && window.IronclaxEditor.indentBlock();")
+        }
+        findViewById<View>(R.id.neFmtChecklistBulk).setOnClickListener {
+            it.hapticTick()
+            showChecklistBulkDialog()
+        }
+        findViewById<View>(R.id.neFmtDup).setOnClickListener {
+            it.hapticTick()
+            evalJs("window.IronclaxEditor && window.IronclaxEditor.duplicateBlock();")
+        }
+        findViewById<View>(R.id.neFmtMoveUp).setOnClickListener {
+            it.hapticTick()
+            evalJs("window.IronclaxEditor && window.IronclaxEditor.moveBlock(-1);")
+        }
+        findViewById<View>(R.id.neFmtMoveDown).setOnClickListener {
+            it.hapticTick()
+            evalJs("window.IronclaxEditor && window.IronclaxEditor.moveBlock(1);")
+        }
+        findViewById<View>(R.id.neFmtToggle).setOnClickListener {
+            it.hapticTick()
+            evalJs("window.IronclaxEditor && window.IronclaxEditor.insertToggle();")
+        }
+        findViewById<View>(R.id.neFmtCallout).setOnClickListener {
+            it.hapticTick()
+            showCalloutPicker()
         }
         findViewById<View>(R.id.neFmtCode).setOnClickListener {
             it.hapticTick()
@@ -453,6 +556,214 @@ class NoteEditorActivity : AppCompatActivity() {
             val today = JSONObject.quote(repo.todayIso())
             evalJs("window.IronclaxEditor && window.IronclaxEditor.insertDate($today);")
         }
+    }
+
+    private fun showMoreActionsDialog() {
+        val items = mutableListOf(
+            getString(if (pinned) R.string.note_unpin else R.string.note_pin),
+            getString(R.string.note_find_title),
+            getString(R.string.note_outline_title),
+            getString(R.string.note_bulk_actions),
+            getString(R.string.note_duplicate_action),
+            getString(R.string.note_export_md),
+            getString(R.string.note_export_html)
+        )
+        val hasExisting = noteId != null
+        if (hasExisting) items.add(getString(R.string.btn_delete))
+
+        val d = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.note_more_actions)
+            .setItems(items.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> {
+                        pinned = !pinned
+                        updatePinButton()
+                    }
+                    1 -> {
+                        findBar.visibility = View.VISIBLE
+                        findInput.requestFocus()
+                        refreshFindCount()
+                    }
+                    2 -> showOutlineDialog()
+                    3 -> showChecklistBulkDialog()
+                    4 -> duplicateCurrentNote()
+                    5 -> exportNote(asHtml = false)
+                    6 -> exportNote(asHtml = true)
+                    7 -> if (hasExisting) confirmDeleteNote()
+                }
+            }
+            .create()
+        d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+        d.show()
+    }
+
+    private fun showCalloutPicker() {
+        val labels = arrayOf(
+            getString(R.string.note_callout_info),
+            getString(R.string.note_callout_tip),
+            getString(R.string.note_callout_warning)
+        )
+        val kinds = arrayOf("info", "tip", "warning")
+        val d = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.note_fmt_callout)
+            .setItems(labels) { _, which ->
+                evalJs("window.IronclaxEditor && window.IronclaxEditor.insertCallout(${JSONObject.quote(kinds[which])});")
+            }
+            .create()
+        d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+        d.show()
+    }
+
+    private fun showChecklistBulkDialog() {
+        val labels = arrayOf(
+            getString(R.string.note_bulk_sink),
+            getString(R.string.note_bulk_check_all),
+            getString(R.string.note_bulk_uncheck_all),
+            getString(R.string.note_bulk_clear_checked)
+        )
+        val actions = arrayOf(
+            RichNoteHtml.ChecklistBulkAction.SINK_CHECKED,
+            RichNoteHtml.ChecklistBulkAction.CHECK_ALL,
+            RichNoteHtml.ChecklistBulkAction.UNCHECK_ALL,
+            RichNoteHtml.ChecklistBulkAction.CLEAR_CHECKED
+        )
+        val d = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.note_bulk_actions)
+            .setItems(labels) { _, which ->
+                val result = RichNoteHtml.applyChecklistBulkAction(currentHtml, actions[which])
+                if (result.affected == 0 && result.html == currentHtml) {
+                    Toast.makeText(this, R.string.note_bulk_empty, Toast.LENGTH_SHORT).show()
+                } else {
+                    currentHtml = result.html
+                    evalJs("window.IronclaxEditor && window.IronclaxEditor.applyHtmlWithUndo(${JSONObject.quote(result.html)});")
+                    Toast.makeText(
+                        this,
+                        getString(R.string.note_bulk_done_fmt, result.affected),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .create()
+        d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+        d.show()
+    }
+
+    private fun showOutlineDialog() {
+        val headings = RichNoteHtml.extractHeadings(currentHtml)
+        if (headings.isEmpty()) {
+            Toast.makeText(this, R.string.note_outline_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels = headings.map { h ->
+            val indent = "  ".repeat((h.level - 1).coerceAtLeast(0))
+            "$indent${h.text}"
+        }.toTypedArray()
+        val d = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.note_outline_title)
+            .setItems(labels) { _, which ->
+                val targetIdx = headings[which].index
+                evalJs("window.IronclaxEditor && window.IronclaxEditor.scrollToHeading($targetIdx);")
+            }
+            .create()
+        d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+        d.show()
+    }
+
+    private fun duplicateCurrentNote() {
+        val title = titleInput.text?.toString().orEmpty().trim()
+            .ifEmpty { getString(R.string.note_untitled) }
+        val copyTitle = getString(R.string.note_copy_title_fmt, title)
+        val tags = NoteHelpers.parseTagsCsv(tagsInput.text?.toString().orEmpty())
+        val newId = repo.addNote(
+            title = copyTitle,
+            body = RichNoteHtml.ensureHtml(currentHtml),
+            notebook = selectedNotebook,
+            fallbackTitle = copyTitle,
+            tags = tags,
+            fontFamily = selectedFontFamily,
+            fontSize = selectedFontSize
+        )
+        Toast.makeText(this, R.string.note_duplicated_toast, Toast.LENGTH_SHORT).show()
+        if (newId != null) {
+            noteId = newId
+            titleInput.setText(copyTitle)
+        }
+    }
+
+    private fun exportNote(asHtml: Boolean) {
+        val title = titleInput.text?.toString().orEmpty().trim()
+            .ifEmpty { getString(R.string.note_untitled) }
+        val payload = if (asHtml) {
+            RichNoteHtml.toStandaloneHtml(title, currentHtml)
+        } else {
+            RichNoteHtml.toMarkdown(title, currentHtml)
+        }
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = if (asHtml) "text/html" else "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, payload)
+        }
+        runCatching {
+            startActivity(Intent.createChooser(shareIntent, getString(if (asHtml) R.string.note_export_html else R.string.note_export_md)))
+        }
+    }
+
+    private fun refreshFindCount() {
+        val q = findInput.text?.toString().orEmpty().trim()
+        if (q.isEmpty()) {
+            findMatchCount = 0
+            findCountText.text = "0/0"
+            return
+        }
+        webEditor.evaluateJavascript(
+            "window.IronclaxEditor ? window.IronclaxEditor.findCount(${JSONObject.quote(q)}) : 0;"
+        ) { raw ->
+            val count = raw?.toIntOrNull() ?: 0
+            findMatchCount = count
+            activeMatchIdx = if (count > 0) activeMatchIdx.coerceIn(0, count - 1) else 0
+            findCountText.text = if (count > 0) "${activeMatchIdx + 1}/$count" else "0/0"
+        }
+    }
+
+    private fun navigateFind(delta: Int) {
+        val q = findInput.text?.toString().orEmpty().trim()
+        if (q.isEmpty() || findMatchCount == 0) return
+        activeMatchIdx = (activeMatchIdx + delta + findMatchCount) % findMatchCount
+        findCountText.text = "${activeMatchIdx + 1}/$findMatchCount"
+        evalJs("window.IronclaxEditor && window.IronclaxEditor.findNavigate(${JSONObject.quote(q)}, $activeMatchIdx);")
+    }
+
+    private fun replaceMatch(all: Boolean) {
+        val q = findInput.text?.toString().orEmpty().trim()
+        val rep = replaceInput.text?.toString().orEmpty()
+        if (q.isEmpty()) return
+        val script = if (all) {
+            "window.IronclaxEditor ? window.IronclaxEditor.replaceAll(${JSONObject.quote(q)}, ${JSONObject.quote(rep)}) : 0;"
+        } else {
+            "window.IronclaxEditor ? window.IronclaxEditor.replaceOne(${JSONObject.quote(q)}, ${JSONObject.quote(rep)}, $activeMatchIdx) : 0;"
+        }
+        webEditor.evaluateJavascript(script) { raw ->
+            val n = raw?.toIntOrNull() ?: 0
+            Toast.makeText(this, getString(R.string.note_replaced_fmt, n), Toast.LENGTH_SHORT).show()
+            refreshFindCount()
+        }
+    }
+
+    private fun confirmDeleteNote() {
+        val id = noteId ?: return
+        val d = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.note_delete_title)
+            .setMessage(R.string.note_delete_body)
+            .setNegativeButton(R.string.btn_cancel, null)
+            .setPositiveButton(R.string.btn_delete) { _, _ ->
+                repo.removeNote(id)
+                deleted = true
+                Toast.makeText(this, R.string.note_deleted_toast, Toast.LENGTH_SHORT).show()
+                finish()
+            }
+            .create()
+        d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+        d.show()
     }
 
     private fun execFormat(cmd: String, value: String? = null) {
@@ -541,14 +852,10 @@ class NoteEditorActivity : AppCompatActivity() {
 
     private fun renderSlashMenu(query: String) {
         val q = query.trim().lowercase(Locale.ROOT)
-        val matches = if (q.isEmpty()) {
-            slashCommands
-        } else {
-            slashCommands.filter { cmd ->
-                getString(cmd.labelRes).lowercase(Locale.ROOT).contains(q) ||
-                    cmd.id.contains(q) ||
-                    cmd.hint.contains(q)
-            }
+        val matches = if (q.isEmpty()) slashCommands else slashCommands.filter { cmd ->
+            getString(cmd.labelRes).lowercase(Locale.ROOT).contains(q) ||
+                cmd.id.contains(q) ||
+                cmd.hint.contains(q)
         }
         if (matches.isEmpty()) {
             slashMenu.visibility = View.GONE
@@ -620,8 +927,24 @@ class NoteEditorActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildJournalTemplateHtml(): String =
-        RichNoteHtml.plainTextToHtml(getString(R.string.note_tpl_journal_body))
+    private fun buildRoutineTemplateHtml(): String {
+        val tip = RichNoteHtml.escapeHtml(getString(R.string.note_tpl_routine_tip))
+        val body = RichNoteHtml.plainTextToHtml(getString(R.string.note_tpl_routine_body))
+        return "<div data-callout=\"tip\"><p>$tip</p></div>$body"
+    }
+
+    private fun buildStudyTemplateHtml(): String {
+        val body = RichNoteHtml.plainTextToHtml(getString(R.string.note_tpl_study_body))
+        val sum = RichNoteHtml.escapeHtml(getString(R.string.note_toggle_heading_default))
+        val inner = RichNoteHtml.escapeHtml(getString(R.string.note_toggle_body_default))
+        return "$body<details open><summary>$sum</summary><div><p>$inner</p></div></details>"
+    }
+
+    private fun buildWeeklyTemplateHtml(): String {
+        val info = RichNoteHtml.escapeHtml(getString(R.string.note_tpl_weekly_info))
+        val body = RichNoteHtml.plainTextToHtml(getString(R.string.note_tpl_weekly_body))
+        return "<div data-callout=\"info\"><p>$info</p></div>$body"
+    }
 
     private fun buildGoalsTemplateHtml(): String {
         val base = RichNoteHtml.plainTextToHtml(getString(R.string.note_tpl_goals_body))
@@ -651,14 +974,10 @@ class NoteEditorActivity : AppCompatActivity() {
         val safeHtml = RichNoteHtml.ensureHtml(htmlBody)
         if (RichNoteHtml.isEmptyContent(currentHtml)) {
             currentHtml = safeHtml
-            if (editorReady) {
-                evalJs("window.IronclaxEditor && window.IronclaxEditor.setContent(${JSONObject.quote(safeHtml)});")
-            }
+            if (editorReady) evalJs("window.IronclaxEditor && window.IronclaxEditor.setContent(${JSONObject.quote(safeHtml)});")
         } else {
             currentHtml = RichNoteHtml.ensureHtml(currentHtml + safeHtml)
-            if (editorReady) {
-                evalJs("window.IronclaxEditor && window.IronclaxEditor.appendHtml(${JSONObject.quote(safeHtml)});")
-            }
+            if (editorReady) evalJs("window.IronclaxEditor && window.IronclaxEditor.appendHtml(${JSONObject.quote(safeHtml)});")
         }
         updateWordCount()
         selectedNotebook = notebook
@@ -666,14 +985,17 @@ class NoteEditorActivity : AppCompatActivity() {
 
     private fun updatePinButton() {
         pinBtn.text = getString(if (pinned) R.string.note_unpin else R.string.note_pin)
-        pinBtn.setTextColor(
-            if (pinned) palette.uiAccent else ContextCompat.getColor(this, R.color.text_secondary)
-        )
+        pinBtn.setTextColor(if (pinned) palette.uiAccent else ContextCompat.getColor(this, R.color.text_secondary))
     }
 
     private fun updateWordCount() {
         val count = NoteHelpers.wordCount(currentHtml)
-        wordCountText.text = getString(R.string.note_words_fmt, count)
+        val readMin = RichNoteHtml.readingTimeMinutes(count)
+        val stats = RichNoteHtml.checklistStats(currentHtml)
+        val parts = mutableListOf(getString(R.string.note_words_fmt, count))
+        if (readMin > 0) parts.add(getString(R.string.note_read_time_fmt, readMin))
+        if (stats.total > 0) parts.add(getString(R.string.note_checklist_stats_fmt, stats.checked, stats.total))
+        wordCountText.text = parts.joinToString(" · ")
     }
 
     private fun evalJs(script: String) {
@@ -681,9 +1003,7 @@ class NoteEditorActivity : AppCompatActivity() {
     }
 
     private fun saveAndClose() {
-        saveNoteWithSync {
-            finish()
-        }
+        saveNoteWithSync { finish() }
     }
 
     private fun saveNoteWithSync(onDone: () -> Unit) {
@@ -706,9 +1026,7 @@ class NoteEditorActivity : AppCompatActivity() {
 
     private fun decodeJsString(raw: String?): String? {
         if (raw == null || raw == "null") return null
-        return runCatching {
-            org.json.JSONArray("[$raw]").optString(0)
-        }.getOrNull()
+        return runCatching { JSONArray("[$raw]").optString(0) }.getOrNull()
     }
 
     private fun saveNote(showFeedback: Boolean) {
@@ -729,9 +1047,7 @@ class NoteEditorActivity : AppCompatActivity() {
                 fontFamily = selectedFontFamily,
                 fontSize = selectedFontSize
             )
-            if (pinned && noteId != null) {
-                repo.toggleNotePinned(noteId!!)
-            }
+            if (pinned && noteId != null) repo.toggleNotePinned(noteId!!)
         } else {
             repo.updateNote(
                 id = existingId,
@@ -770,6 +1086,17 @@ class NoteEditorActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun onHistoryState(canUndo: Boolean, canRedo: Boolean) {
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                undoBtn.isEnabled = canUndo
+                redoBtn.isEnabled = canRedo
+                undoBtn.alpha = if (canUndo) 1f else 0.4f
+                redoBtn.alpha = if (canRedo) 1f else 0.4f
+            }
+        }
+
+        @JavascriptInterface
         fun onFormatState(json: String?) {
             if (json.isNullOrBlank()) return
             runOnUiThread {
@@ -782,11 +1109,7 @@ class NoteEditorActivity : AppCompatActivity() {
         fun onSlashState(open: Boolean, query: String?) {
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (open) {
-                    renderSlashMenu(query.orEmpty())
-                } else {
-                    slashMenu.visibility = View.GONE
-                }
+                if (open) renderSlashMenu(query.orEmpty()) else slashMenu.visibility = View.GONE
             }
         }
     }

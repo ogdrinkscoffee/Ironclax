@@ -77,8 +77,9 @@ cd android-kiosk-launcher
 | `PORT` | Server (`server.ts`) | `3000` | HTTP server port (`0.0.0.0:PORT`) |
 | `DISABLE_HMR` | Vite (`vite.config.ts`) | Unset (`HMR` active unless `'true'`) | Set `true` in headless/agent sandboxes to disable HMR & file watching |
 | `GEMINI_API_KEY` | Server (`server.ts`) | Unconfigured -> `503 ai_not_configured` | Powers `POST /api/notes/daily-prompt` (`gemini-4-hydrogen`); never exposed to browser |
-| `COOLDOWN_HMAC_SECRET` | Server (`server.ts`) | Ephemeral runtime 32-byte CSPRNG hex | Signs `POST /api/policy/cooldown/*` tokens across restarts when set persistently |
-| `TURNSTILE_SECRET_KEY` | Server (`server.ts`) | Skips challenge when unset (`server.ts` §549) | Verifies Cloudflare Turnstile tokens on `/api/auth/verify-turnstile` & AI prompts |
+| `COOLDOWN_HMAC_SECRET` | Server (`server.ts`) | Required in production; ephemeral dev fallback with warning | Signs `POST /api/policy/cooldown/*` tokens persistently across restarts |
+| `TURNSTILE_SECRET_KEY` | Server (`server.ts`) | Optional in dev; required in prod unless `ALLOW_UNVERIFIED_AI=1` | Verifies Cloudflare Turnstile tokens on `/api/auth/verify-turnstile` & AI prompts |
+| `ALLOW_UNVERIFIED_AI` | Server (`server.ts`) | Unset (fail closed in prod) | Set `1` only to explicitly opt out of Turnstile on `/api/notes/daily-prompt` in production |
 | `VITE_TURNSTILE_SITE_KEY` | Client (`TurnstileChallenge.tsx`) | Unset -> widget hidden | Public Cloudflare Turnstile site key |
 | `UPDATE_FEED_BASE_URL` | Server + `scripts/apk-meta.mjs` | `https://ironclax-os.freecode.page` | Canonical HTTPS base origin for `apkUrl` in `latest.json` |
 | `VITE_FIREBASE_API_KEY` | Client (`src/firebase.ts`) | Falls back to `firebase-applet-config.json` | Optional override for Web Firebase API key |
@@ -92,22 +93,22 @@ cd android-kiosk-launcher
 | `npm run dev` | Start Express + Vite dev middleware on port `3000` (`tsx server.ts`) |
 | `npm run build` | Run `prebuild` (`apk:meta --check`) then `vite build --base=./` into `dist/` |
 | `npm start` | Start production Express server (`node server.ts`, serves `dist/`, `/downloads/*`, and `/api/*`) |
-| `npm run lint` | Run strict TypeScript check (`tsc --noEmit`) |
+| `npm run lint` | Run strict TypeScript check (`tsc --noEmit`) across `src/`, `vite.config.ts`, `server.ts`, and `firestore.rules.test.ts` |
+| `npm run lint:rules` | Lint `firestore.rules` with `@firebase/eslint-plugin-security-rules` |
 | `npm test` | Run Web unit tests (`tsx --test src/utils/*.test.ts`) |
+| `npm run test:rules` | Run the 12 adversarial "Dirty Dozen" pure-Node Firestore rule assertions |
+| `npm run test:delta` | Verify ICXD v1 binary delta patch creation, application, and bounds checks |
+| `npm run audit:catch` | Audit Kotlin files for empty `catch {}` blocks and `DiagnosticRingBuffer` usage |
+| `npm run audit:apk-size` | Audit ZIP directory entries, `offline_payload_manifest.json` integrity, and 35–75 MB release envelope |
 | `npm run apk:meta` | Regenerate `src/generated/apkMeta.ts` and `public/downloads/latest.json` from `build.gradle.kts` & `IronclaxOS.apk` |
 | `npm run apk:check` | Fail if `build.gradle.kts`, `IronclaxOS.apk`, `apkMeta.ts`, or `latest.json` disagree |
-| `npx eslint firestore.rules` | Lint `firestore.rules` with `@firebase/eslint-plugin-security-rules` |
-| `npx tsx --test firestore.rules.test.ts` | Run the 12 adversarial "Dirty Dozen" Firestore security rule assertions |
-| `node scripts/apk-delta.test.mjs` | Verify ICXD v1 binary delta patch creation, application, and bounds checks |
-| `node scripts/silent-catch-audit.mjs` | Audit Kotlin files for empty `catch {}` blocks and `DiagnosticRingBuffer` usage |
-| `node scripts/apk-size-audit.mjs public/downloads/IronclaxOS.apk` | Audit ZIP directory entries, `offline_payload_manifest.json` integrity, and 35–75 MB release envelope |
 
 ---
 
 ## 6. Troubleshooting & Operational Notes
 
 - **`npm run build` fails in `prebuild` (`apkMeta.ts` or `latest.json` mismatch):** Run `npm run apk:meta` to resynchronize `src/generated/apkMeta.ts` and `public/downloads/latest.json` against `android-kiosk-launcher/app/build.gradle.kts` and `public/downloads/IronclaxOS.apk`.
-- **`apk-size-audit.mjs` vs. current committed APK:** `scripts/apk-size-audit.mjs` enforces a `35–75 MB` release gate (designed for builds bundling the ~48.4 MB uncompressed ambient audio & offline pack assets in `offline_payload_manifest.json`), whereas the currently committed `public/downloads/IronclaxOS.apk` (`v3.4.3`, `versionCode 51`) measures `10.0 MB` (`10,445,559` bytes) because large offline audio files are generated separately via `scripts/generate-offline-packs.mjs`. Use `--warn-only` when auditing slim APKs without bundled audio packs.
+- **`apk-size-audit.mjs` & current APK 3-way mismatch:** `scripts/apk-size-audit.mjs` enforces a `35–75 MB` release gate for full builds bundling offline `.wav` packs. Currently in this workspace, `build.gradle.kts`, `src/generated/apkMeta.ts`, and `public/downloads/latest.json` declare `versionCode 52` (`59.3 MB`, `sha256: 4a453220...`), whereas the committed `public/downloads/IronclaxOS.apk` measures `9.96 MB` (`10,445,559` bytes, `sha256: 1cf6a0e8...`) and `offline_payload_manifest.json` (`code=41`) references 3 unbundled `audio/ambient_*.wav` files. See `IMPLEMENTATION_PLAN.md` before cutting the next signed release.
 - **Android Lock Screen Keyguard stays active:** If the device already has a system screen lock PIN/password configured, Android's `setKeyguardDisabled()` returns `false`. Ironclax reports this honestly in Diagnostics rather than hiding the state.
 - **Device Owner ADB provisioning fails (`already several users` or `accounts exist`):** Remove secondary users, work profiles, and Google accounts before running `adb shell dpm set-device-owner com.slopstead.ironclax/com.kiosk.launcher.admin.KioskDeviceAdminReceiver`, or re-add accounts after provisioning completes.
 - **Firebase Cloud Sync disabled or offline:** Both Web and Android run 100% locally offline without sign-in. Ensure client configs point to Firestore database `ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426` on project `ironclaxos` (never `(default)`).
@@ -145,3 +146,6 @@ Both the Web Console and Android Launcher bundle third-party open-source depende
 
 ### `[Unreleased]`
 - Consolidated repository documentation into the 5-file Ironclax-specific suite (`AGENTS.md`, `README.md`, `SPEC.md`, `SECURITY_AND_COMPLIANCE.md`, `WORKFLOW_AND_TESTING.md`) alongside `COPYRIGHT.md`.
+- Hardened `server.ts` production posture (`COOLDOWN_HMAC_SECRET` fail-fast, `TURNSTILE_SECRET_KEY` / `ALLOW_UNVERIFIED_AI=1` production guard, HSTS in production, Report-Only CSP, single-instance in-memory store startup notice).
+- Expanded `tsconfig.json` `include` to cover `server.ts` and `firestore.rules.test.ts`; added explicit `test:rules`, `test:delta`, `lint:rules`, `audit:catch`, and `audit:apk-size` scripts in `package.json`; added `PORT=` and `ALLOW_UNVERIFIED_AI=` to `.env.example`.
+- Added `firestore.indexes.json`, `THIRD_PARTY_LICENSES.md`, `IMPLEMENTATION_PLAN.md`, and reusable 4-phase playbook `TUTORIAL.md`.

@@ -103,4 +103,70 @@ class RichNoteHtmlTest {
         assertFalse(RichNoteHtml.isEmptyContent("<table><tr><td></td></tr></table>"))
         assertFalse(RichNoteHtml.isEmptyContent("<hr>"))
     }
+
+    @Test
+    fun healsDoubleEscapedEntitiesAndAvoidsReEscapingBareEntityText() {
+        val doubleEscaped = "<p>Sunnah &amp;nbsp;Masjid &amp;amp; Commute &amp;lt;script&amp;gt;</p>"
+        val healed = RichNoteHtml.ensureHtml(doubleEscaped)
+        assertEquals("<p>Sunnah &nbsp;Masjid &amp; Commute &amp;lt;script&amp;gt;</p>", healed)
+        assertFalse(healed.contains("<script>"))
+
+        val bareEntities = "5:00 AM &nbsp;Fajr &amp; Quran"
+        val upgraded = RichNoteHtml.ensureHtml(bareEntities)
+        assertEquals("<p>5:00 AM  Fajr &amp; Quran</p>", upgraded)
+    }
+
+    @Test
+    fun sanitizeTruncatesAtTagAndEntityBoundariesAndClosesOpenTags() {
+        val input = "<p><strong>Hello world from Ironclax</strong></p>"
+        val truncated = RichNoteHtml.sanitize(input, maxLength = 25)
+        assertTrue(truncated.length <= 25)
+        assertTrue(truncated.endsWith("</strong></p>"))
+    }
+
+    @Test
+    fun sanitizePreservesTogglesCalloutsAndIndentWhileStrippingXss() {
+        val raw = "<details open onclick=\"x()\"><summary>More</summary><div><p>Inside</p></div></details>" +
+            "<div data-callout=\"tip\" style=\"color:red\"><p>Helpful</p></div>" +
+            "<div data-callout=\"bogus\"><p>Plain</p></div>" +
+            "<p data-indent=\"2\"><input type=\"checkbox\" checked> <span>Nested</span></p>" +
+            "<p data-indent=\"9\">Out</p>"
+        val clean = RichNoteHtml.sanitize(raw)
+        assertTrue(clean.contains("<details open><summary>More</summary><div><p>Inside</p></div></details>"))
+        assertTrue(clean.contains("<div data-callout=\"tip\"><p>Helpful</p></div>"))
+        assertTrue(clean.contains("<div><p>Plain</p></div>"))
+        assertTrue(clean.contains("<p data-indent=\"2\"><input type=\"checkbox\" checked> <span>Nested</span></p>"))
+        assertTrue(clean.contains("<p>Out</p>"))
+        assertFalse(clean.contains("onclick"))
+        assertFalse(clean.contains("style="))
+    }
+
+    @Test
+    fun checklistBulkActionsOutlineReadingTimeAndExportsWork() {
+        val html = "<h1>Plan</h1><h2>Morning</h2>" +
+            "<p><input type=\"checkbox\" checked> <span>Done</span></p>" +
+            "<p data-indent=\"1\"><input type=\"checkbox\"> <span>Open</span></p>" +
+            "<div data-callout=\"warning\"><p>Careful</p></div>"
+
+        assertEquals(RichNoteHtml.ChecklistStats(1, 2), RichNoteHtml.checklistStats(html))
+        assertEquals(2, RichNoteHtml.extractHeadings(html).size)
+        assertEquals(1, RichNoteHtml.readingTimeMinutes(50))
+        assertEquals(2, RichNoteHtml.readingTimeMinutes(250))
+
+        val sunk = RichNoteHtml.applyChecklistBulkAction(html, RichNoteHtml.ChecklistBulkAction.SINK_CHECKED)
+        assertTrue(sunk.html.indexOf("Open") < sunk.html.indexOf("Done"))
+
+        val md = RichNoteHtml.toMarkdown("Routine", html)
+        assertTrue(md.contains("# Routine"))
+        assertTrue(md.contains("  - [ ] Open"))
+        assertTrue(md.contains("- [x] Done"))
+        assertTrue(md.contains("> **Warning:** Careful"))
+
+        val standalone = RichNoteHtml.toStandaloneHtml("Routine <1>", html)
+        assertTrue(standalone.contains("<title>Routine &lt;1&gt;</title>"))
+
+        val linked = RichNoteHtml.linkifyPlainText("See https://example.com. javascript:alert(1)")
+        assertTrue(linked.contains("<a href=\"https://example.com\" rel=\"noopener noreferrer\">https://example.com</a>."))
+        assertFalse(linked.contains("href=\"javascript:"))
+    }
 }
