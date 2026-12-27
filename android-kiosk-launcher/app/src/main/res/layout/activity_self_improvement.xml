@@ -1101,29 +1101,12 @@
                     android:textColorHint="@color/text_secondary"
                     android:textSize="14sp" />
 
-                <!-- Notebook filter chips -->
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:scrollbars="none">
-
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/notesNotebookGroup"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        app:chipSpacingHorizontal="6dp"
-                        app:selectionRequired="true"
-                        app:singleLine="true"
-                        app:singleSelection="true" />
-                </HorizontalScrollView>
-
                 <!-- Dynamic tag filter chips -->
                 <HorizontalScrollView
                     android:id="@+id/notesTagScroll"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="8dp"
                     android:scrollbars="none"
                     android:visibility="gone">
 

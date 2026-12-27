@@ -97,14 +97,6 @@ interface SlashCommandItem {
   action: () => void;
 }
 
-const NOTEBOOKS: Array<NoteNotebook | 'All'> = [
-  'All',
-  'Diary',
-  'Goals & Vision',
-  'Urge Reflection',
-  'Notes',
-];
-
 const FONT_CLASS: Record<NoteFontFamily, string> = {
   sans: 'font-sans',
   serif: 'font-serif',
@@ -140,7 +132,6 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
   onDeleteNote,
 }) => {
   const { tr } = useI18n();
-  const [notebookFilter, setNotebookFilter] = useState<NoteNotebook | 'All'>('All');
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [notesPage, setNotesPage] = useState(1);
@@ -202,8 +193,8 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
   const allTags = useMemo(() => collectAllNoteTags(notes), [notes]);
 
   const visibleNotes = useMemo(
-    () => filterNotes(notes, notebookFilter, searchQuery, tagFilter),
-    [notes, notebookFilter, searchQuery, tagFilter]
+    () => filterNotes(notes, 'All', searchQuery, tagFilter),
+    [notes, searchQuery, tagFilter]
   );
 
   const notesPagination = useMemo(
@@ -213,7 +204,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
 
   useEffect(() => {
     setNotesPage(1);
-  }, [notebookFilter, searchQuery, tagFilter]);
+  }, [searchQuery, tagFilter]);
 
   const activeNote = useMemo(
     () => notes.find((n) => n.id === selectedNoteId) ?? visibleNotes[0] ?? notes[0] ?? null,
@@ -655,12 +646,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() =>
-                  onCreateNote(
-                    notebookFilter === 'All' ? 'Diary' : notebookFilter,
-                    tr('Untitled Note')
-                  )
-                }
+                onClick={() => onCreateNote('Diary', tr('Untitled Note'))}
                 className="btn-primary min-h-10 px-3.5 text-xs"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -717,28 +703,6 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
             />
           </div>
 
-          {/* Notebook Filter */}
-          <div className="flex flex-wrap gap-1.5">
-            {NOTEBOOKS.map((nb) => {
-              const active = notebookFilter === nb;
-              return (
-                <button
-                  key={nb}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setNotebookFilter(nb)}
-                  className={`min-h-9 rounded-lg px-3 text-xs font-semibold transition-colors ${
-                    active
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/80 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.1]'
-                  }`}
-                >
-                  {tr(nb)}
-                </button>
-              );
-            })}
-          </div>
-
           {/* Tag Filter Bar */}
           {allTags.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -769,16 +733,15 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
             {notesPagination.totalItems === 0 ? (
               <div className="rounded-2xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
                 <p>
-                  {searchQuery.trim() || notebookFilter !== 'All' || tagFilter
+                  {searchQuery.trim() || tagFilter
                     ? tr('No notes match your current filter.')
                     : tr('No notes yet. Pick a template above to start writing.')}
                 </p>
-                {(searchQuery.trim() || notebookFilter !== 'All' || tagFilter) && (
+                {(searchQuery.trim() || tagFilter) && (
                   <button
                     type="button"
                     onClick={() => {
                       setSearchQuery('');
-                      setNotebookFilter('All');
                       setTagFilter(null);
                     }}
                     className="btn-quiet mt-3 min-h-9 px-3 text-xs"
@@ -822,8 +785,6 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                           </p>
                         )}
                         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
-                          <span>{tr(note.notebook)}</span>
-                          <span aria-hidden="true">/</span>
                           <span className="font-mono tabular-nums">{note.updatedAt}</span>
                           {noteTags.slice(0, 2).map((t) => (
                             <span key={t} className="text-sky-700 dark:text-sky-400">
@@ -938,22 +899,6 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                       <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
                     </button>
                   )}
-                  <select
-                    id="active-note-notebook"
-                    aria-label={tr('Notebook')}
-                    value={activeNote.notebook}
-                    onChange={(e) =>
-                      onUpdateNote(activeNote.id, {
-                        notebook: e.target.value as NoteNotebook,
-                      })
-                    }
-                    className="h-9 rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200"
-                  >
-                    <option value="Diary">{tr('Diary')}</option>
-                    <option value="Goals & Vision">{tr('Goals & Vision')}</option>
-                    <option value="Urge Reflection">{tr('Urge Reflection')}</option>
-                    <option value="Notes">{tr('Notes')}</option>
-                  </select>
                   <button
                     type="button"
                     aria-pressed={activeNote.pinned}

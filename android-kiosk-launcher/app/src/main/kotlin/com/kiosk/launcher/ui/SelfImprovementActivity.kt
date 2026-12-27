@@ -143,12 +143,10 @@ class SelfImprovementActivity : AppCompatActivity() {
     private lateinit var notesSummary: TextView
     private lateinit var notesReminderBtn: MaterialButton
     private lateinit var notesSearchInput: EditText
-    private lateinit var notesNotebookGroup: ChipGroup
     private lateinit var notesTagScroll: View
     private lateinit var notesTagGroup: ChipGroup
     private lateinit var notesEmpty: View
     private lateinit var notesContainer: LinearLayout
-    private var selectedNotebookFilter: String = ""
     private var selectedTagFilter: String = ""
     private var ignoreTagCallback = false
 
@@ -310,7 +308,6 @@ class SelfImprovementActivity : AppCompatActivity() {
         notesSummary = findViewById(R.id.notesSummarySubtitle)
         notesReminderBtn = findViewById(R.id.notesReminderBtn)
         notesSearchInput = findViewById(R.id.notesSearchInput)
-        notesNotebookGroup = findViewById(R.id.notesNotebookGroup)
         notesTagScroll = findViewById(R.id.notesTagScroll)
         notesTagGroup = findViewById(R.id.notesTagGroup)
         notesEmpty = findViewById(R.id.notesEmpty)
@@ -1391,7 +1388,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             startActivity(
                 NoteEditorActivity.createIntent(
                     this,
-                    notebook = selectedNotebookFilter.ifBlank { Notebooks.DIARY }
+                    notebook = Notebooks.DIARY
                 )
             )
         }
@@ -1455,7 +1452,6 @@ class SelfImprovementActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) = renderNotesList()
         })
 
-        buildNotebookFilterChips()
         updateJournalReminderButton()
     }
 
@@ -1470,35 +1466,6 @@ class SelfImprovementActivity : AppCompatActivity() {
         } else {
             getString(R.string.journal_reminder_off)
         }
-    }
-
-    private fun buildNotebookFilterChips() {
-        notesNotebookGroup.removeAllViews()
-        val entries = listOf("" to getString(R.string.notes_filter_all)) +
-            Notebooks.ALL.map { nb -> nb to notebookLabel(nb) }
-        entries.forEach { (key, label) ->
-            val chip = Chip(this).apply {
-                id = View.generateViewId()
-                isCheckable = true
-                text = label
-                tag = key
-                isChecked = key == selectedNotebookFilter
-                minHeight = dp(40)
-            }
-            notesNotebookGroup.addView(chip)
-        }
-        notesNotebookGroup.setOnCheckedStateChangeListener { group, checkedIds ->
-            val chip = checkedIds.firstOrNull()?.let { group.findViewById<Chip>(it) }
-            selectedNotebookFilter = (chip?.tag as? String).orEmpty()
-            renderNotesList()
-        }
-    }
-
-    private fun notebookLabel(nb: String): String = when (nb) {
-        Notebooks.DIARY -> getString(R.string.nb_diary)
-        Notebooks.GOALS -> getString(R.string.nb_goals)
-        Notebooks.URGE -> getString(R.string.nb_urge)
-        else -> getString(R.string.nb_notes)
     }
 
     private fun refreshNotes() {
@@ -1536,7 +1503,7 @@ class SelfImprovementActivity : AppCompatActivity() {
 
     private fun renderNotesList() {
         val query = notesSearchInput.text?.toString().orEmpty()
-        val filtered = repo.notes(selectedNotebookFilter, query, selectedTagFilter)
+        val filtered = repo.notes("", query, selectedTagFilter)
         notesSummary.text = getString(R.string.notes_summary_fmt, filtered.size)
         notesEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         notesContainer.removeAllViews()
@@ -1595,23 +1562,18 @@ class SelfImprovementActivity : AppCompatActivity() {
             })
         }
 
-        val meta = buildString {
-            append(notebookLabel(note.notebook))
-            if (note.tags.isNotEmpty()) {
-                append("   ")
-                append(note.tags.joinToString(" ") { "#$it" })
-            }
+        if (note.tags.isNotEmpty()) {
+            card.addView(TextView(this).apply {
+                text = note.tags.joinToString(" ") { "#$it" }
+                textSize = 11.5f
+                setTextColor(colorOf(R.color.accent))
+                textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(8) }
+            })
         }
-        card.addView(TextView(this).apply {
-            text = meta
-            textSize = 11.5f
-            setTextColor(colorOf(R.color.accent))
-            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
-        })
         return card
     }
 

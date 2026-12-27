@@ -24,8 +24,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.kiosk.launcher.R
 import com.kiosk.launcher.data.AppThemePalette
@@ -63,7 +61,6 @@ class NoteEditorActivity : AppCompatActivity() {
     private lateinit var bottomBar: View
     private lateinit var bottomDivider: View
     private lateinit var metaDivider: View
-    private lateinit var notebookGroup: ChipGroup
     private lateinit var titleInput: EditText
     private lateinit var tagsInput: EditText
     private lateinit var webEditor: WebView
@@ -162,7 +159,6 @@ class NoteEditorActivity : AppCompatActivity() {
             intent.getStringExtra(EXTRA_INITIAL_TAGS)?.let { tagsInput.setText(it) }
         }
 
-        buildNotebookChips()
         updatePinButton()
         updateTypographyButtons()
         updateWordCount()
@@ -207,7 +203,6 @@ class NoteEditorActivity : AppCompatActivity() {
         bottomBar = findViewById(R.id.neBottomBar)
         bottomDivider = findViewById(R.id.neBottomDivider)
         metaDivider = findViewById(R.id.neMetaDivider)
-        notebookGroup = findViewById(R.id.neNotebookGroup)
         titleInput = findViewById(R.id.neTitleInput)
         tagsInput = findViewById(R.id.neTagsInput)
         webEditor = findViewById(R.id.neWebEditor)
@@ -650,33 +645,6 @@ class NoteEditorActivity : AppCompatActivity() {
         return "<blockquote>$quote</blockquote>$base"
     }
 
-    private fun buildNotebookChips() {
-        notebookGroup.removeAllViews()
-        Notebooks.ALL.forEach { nb ->
-            val chip = Chip(this).apply {
-                id = View.generateViewId()
-                isCheckable = true
-                text = notebookDisplayLabel(nb)
-                tag = nb
-                isChecked = nb == selectedNotebook
-                minHeight = dp(40)
-            }
-            notebookGroup.addView(chip)
-        }
-        notebookGroup.setOnCheckedStateChangeListener { group, checkedIds ->
-            val checked = checkedIds.firstOrNull()?.let { group.findViewById<Chip>(it) }
-            val nb = checked?.tag as? String ?: return@setOnCheckedStateChangeListener
-            selectedNotebook = nb
-        }
-    }
-
-    private fun notebookDisplayLabel(nb: String): String = when (nb) {
-        Notebooks.DIARY -> getString(R.string.nb_diary)
-        Notebooks.GOALS -> getString(R.string.nb_goals)
-        Notebooks.URGE -> getString(R.string.nb_urge)
-        else -> getString(R.string.nb_notes)
-    }
-
     private fun applyTemplate(notebook: String, title: String, htmlBody: String, tags: String) {
         if (titleInput.text.isBlank()) titleInput.setText(title)
         if (tagsInput.text.isBlank()) tagsInput.setText(tags)
@@ -694,13 +662,6 @@ class NoteEditorActivity : AppCompatActivity() {
         }
         updateWordCount()
         selectedNotebook = notebook
-        for (i in 0 until notebookGroup.childCount) {
-            val child = notebookGroup.getChildAt(i) as? Chip ?: continue
-            if (child.tag == notebook) {
-                child.isChecked = true
-                break
-            }
-        }
     }
 
     private fun updatePinButton() {
