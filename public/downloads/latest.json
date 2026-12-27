@@ -1,31 +1,8 @@
 {
   "version": "3.4.3",
-  "versionCode": 52,
+  "versionCode": 51,
   "apkUrl": "https://ironclax-os.freecode.page/downloads/IronclaxOS.apk",
-  "sha256": "0b56bdd88089159173fc6213aa4e09347f5a0b4658c80bb63656373cc5693065",
-  "sizeBytes": 62152573,
-  "generatedAt": "2026-12-27T19:55:12.941Z",
-  "patches": [
-    {
-      "fromVersionCode": 44,
-      "fromSha256": "2176a25ebf78e92efc80f1d7bef21599eec1703026b215fde6b5e7d11c281ba6",
-      "url": "https://github.com/ogdrinkscoffee/Ironclax/releases/download/v3.4.3/IronclaxOS-44-to-52.patch",
-      "sha256": "dc8054af49007a0ee29f03040a7e7d74f0a0359a9816ff8800fb76367c9bc245",
-      "sizeBytes": 8431964
-    },
-    {
-      "fromVersionCode": 43,
-      "fromSha256": "4dc3ab16e4ef150eb67da44f81993ce8dc66c468588016cf0a284c7a3950021c",
-      "url": "https://github.com/ogdrinkscoffee/Ironclax/releases/download/v3.4.3/IronclaxOS-43-to-52.patch",
-      "sha256": "5993cf92a838e4d96006862b7e9546e0662329770f4138a4f8c498e1e75f31e5",
-      "sizeBytes": 8434431
-    },
-    {
-      "fromVersionCode": 42,
-      "fromSha256": "95ff38cbff58afccd39f87e5ad7779360541b7904f28420b0c39853cb3585e5f",
-      "url": "https://github.com/ogdrinkscoffee/Ironclax/releases/download/v3.4.3/IronclaxOS-42-to-52.patch",
-      "sha256": "146c2e5cc4bc99c83d7e814a946c8b7dfd1296b225bb5196f8afbbc6ce7bb1b0",
-      "sizeBytes": 8441640
-    }
-  ]
+  "sha256": "1cf6a0e86842dbc22e18ec6b235d8d94f6089d990135689def5030e1d02c7e96",
+  "sizeBytes": 10445559,
+  "generatedAt": "2026-12-27T19:56:44.104Z"
 }

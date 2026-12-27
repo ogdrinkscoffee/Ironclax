@@ -1,119 +1,278 @@
-# Project notes
+# AGENTS.md — Ironclax OS Engineering & Operations Contract
 
-Ironclax OS: an Android kiosk launcher (`android-kiosk-launcher/`) plus a marketing /
-docs site (Vite + React) that also serves the APK.
+> **Scope:** Authoritative engineering contract for AI coding agents, automated refactorers, and human contributors working on **Ironclax OS** (`ogdrinkscoffee/Ironclax`) across both the Android Device-Owner kiosk launcher (`android-kiosk-launcher/`) and the Web Management Console & APK update server (`src/`, `server.ts`, `scripts/`).
+> **Precedence:** Explicit maintainer instructions in the active task override conventions here, except for **Hard Rules (`RULE-01` through `RULE-14`)**, which require a documented architectural/security waiver (`ADR` using `WORKFLOW_AND_TESTING.md` §7) before deviation.
+> **Canonical 5-File Suite (Repo Root):**
+> - `AGENTS.md` *(this file)* — Engineering rules, edit zones, command contract, Android policy invariants, doc-sync triggers, and Honest Verification Ledger
+> - `README.md` — Product overview, prerequisites, quick start, environment variables, scripts, troubleshooting, support, OSS notices, and changelog
+> - `SPEC.md` — PRD, system architecture, design system & accessibility invariants, Express API, Firestore schema, and Gemini Daily Prompt spec
+> - `SECURITY_AND_COMPLIANCE.md` — Vulnerability disclosure, STRIDE threat model, Firestore security rules & "Dirty Dozen" invariants, crypto/PIN/clipboard hardening, permissions, and licensing
+> - `WORKFLOW_AND_TESTING.md` — Contributing workflow, PR/issue checklists, Code of Conduct, testing & audit gates, APK release runbook, session handoff baton, glossary, and ADR template
+> **Copyright Notice:** `COPYRIGHT.md` remains at repository root untouched as the legal proprietary license notice.
 
-## Android policy decisions worth remembering
+---
 
-- **Lock task features are derived from toggles** in `admin/LockTaskFeatures.kt`. Never
-  go back to `LOCK_TASK_FEATURE_NONE`: Android documents it as disabling the system info
-  area, notification shade, Home button, Recents, power menu *and* keyguard, which
-  overrides every Admin toggle. `LOCK_TASK_FEATURE_HOME` is always kept on; inside lock
-  task it only returns to the default launcher, which is this app.
-- **The keyguard cannot be disabled while a lock password exists.** Android returns
-  `false` from `setKeyguardDisabled`. The toggle is respected but the device's own lock
-  screen still wins; diagnostics report it as not applied rather than pretending.
-- **The launcher never hides the navigation bar.** Under lock task that bar is the Home
-  button SystemUI offers, so hiding it reproduces the dead-Home failure of
-  `LOCK_TASK_FEATURE_NONE`. Only the status bar follows its Admin toggle. A Home press must
-  always reach the grid: `KioskLauncherActivity.onNewIntent` cancels the single/browser mode
-  auto-launch, which otherwise bounces the first Home press straight back into the pinned app.
-  Do not add an in-app "Home" button to the grid; starting the activity that already holds it
-  is a no-op.
-- **The custom lock screen has one trigger.** `KioskLauncherActivity` calls
-  `LockScreenController.onKioskVisible` from `onResume`/`onWindowFocusChanged`, so the start
-  is a foreground start; `ACTION_SCREEN_OFF` and the activity's own display-off `onStop` only
-  record `lockScreenPending` (and the boot receiver sets it) so a wake the process never saw,
-  or one whose process was reclaimed, still locks on the next resume. `ACTION_SCREEN_OFF` is
-  registered `RECEIVER_EXPORTED` because Android may refuse system broadcasts to a
-  `NOT_EXPORTED` receiver; it is a protected broadcast, so nothing else can send it. Do not
-  start it from a broadcast receiver: that is a background activity start Android 10+ may
-  drop silently, and the per-device workarounds for it (device-owner exemption, full-screen
-  intents, notification grants) were removed as unnecessary.
-- Kiosk enforcement needs both the opt-in and Home ownership. `admin/PolicyGate.kt` is the
-  single rule `applyPolicy()` follows: enforce only while the recorded state is on **and**
-  Android resolves Home to this app; release every restriction, uninstall block, lock-task
-  package and suspended browser as soon as the state is turned off or another launcher owns
-  Home; leave the device untouched when Home does not resolve. Release must undo everything
-  enforce sets except lock task features, which are re-derived from the toggles and must
-  never be reset to `LOCK_TASK_FEATURE_NONE`. The Home pin is opt-in ("Default launcher" in Admin), and lock task also needs
-  the app to be the default launcher, so a device-owner install cannot trap a phone that
-  never opted in.
-- Kiosk intent is an explicit persisted state (`kiosk_enabled`), not a side effect of
-  Home ownership. `KioskActivation.resolve` runs once on installs that predate the flag:
-  a recorded choice wins, then 1.3.1's `home_launcher_declined`, then the fact that Home
-  already resolves to this app. Only an install that never owned Home is released, so an
-  upgrade cannot quietly un-kiosk a device that was already running as a kiosk. Admin
-  shows the state next to the Default launcher switch, and turning it off releases policy
-  immediately instead of waiting for Home to change.
-- Uninstall blocking is per package (`setUninstallBlocked`), pushed on a worker. The
-  app never blocks removal of its own package. Blocked packages are recorded in
-  `uninstall_blocked_packages` so turning the toggle off releases them. The full sweep of
-  every installed package runs once (`uninstall_release_swept`) to clear leftovers from
-  builds that kept no record; later release passes only touch the recorded packages, so
-  cold starts with the kiosk off do no package walk.
-- Admin's "Remove device ownership" releases the policy and the recorded uninstall blocks
-  synchronously, clears the Home pin and lock task packages, then calls
-  `clearDeviceOwnerApp` and removes the admin, so the app can be uninstalled without adb
-  or a factory reset. That call is deprecated but is the only in-app handover; a refusal
-  is reported as a failure rather than treated as success.
-- **The kiosk restores itself.** `recovery/RecoveryPolicy.kt` is the entire decision and is
-  unit-tested: only a kiosk with one of its own screens in front whose process then stopped
-  refreshing its heartbeat may be restored. A kiosk app, the lock screen, a dark display, the
-  admin window and an update install all leave every activity paused, so none of them may be
-  interrupted; a kiosk that is off, or whose Home another launcher owns, is never fought for.
-  `recovery/KioskWatchdog.kt` keeps one repeating alarm armed from `applyPolicy()`, and
-  `recovery/KioskWatchdogReceiver.kt` re-applies policy and starts the launcher. `KioskApplication`
-  installs an uncaught-exception handler that records the crash and arms a 3-second retry, then
-  lets the process die. Recovery is the one receiver-initiated activity start, on purpose: a
-  kiosk with no adb has no other way back, and a device owner is exempt from the restriction.
-  `KioskApplication` owns the two signals: an activity-lifecycle count for whether a screen is
-  in front, and a 30-second heartbeat loop for whether the process is alive. Both live in
-  `kiosk_prefs`, so they outlive the process that wrote them; the heartbeat's first beat is
-  delayed on purpose, or a process restarted by the watchdog would erase the evidence.
-- **Scheduled kiosk mode is fail-closed.** `schedule/KioskSchedule.kt` is pure and
-  unit-tested (windows are day-masked wall-clock ranges, may cross midnight, and are evaluated
-  in the device zone so both DST transitions behave). A schedule that is enabled but unreadable,
-  or has no windows, counts as *kiosk time*: a typo must not hand a pinned device back as a
-  normal phone. Outside a real window `isWithinKioskHours()` is false, and `PolicyGate` releases
-  everything while the opt-in stays recorded, so the next window enforces on its own. The
-  allowlist becomes two lists, weekday and weekend, picked by the local day; the legacy single
-  list is seeded into both when the schedule is first enabled and still drives the kiosk with the
-  schedule off. `schedule/ScheduleAlarm.kt` keeps one alarm on the next flip, computed by walking
-  real minutes (no offset arithmetic), re-armed from `applyPolicy()` so boot and updates recover
-  it, and re-checked on a clock or time-zone change. Only an activity can leave lock task, so
-  `enterLockTask` releases it the moment the launcher resumes out of hours.
-- The temporary admin window has a configurable length (`adminUnlockMinutes`) and is
-  closed by an alarm, not only by returning to Home. `admin/AdminWindowExpiry.kt` schedules
-  it from `applyPolicy()` so every grant path and every cold start agree on the stored
-  deadline, and `receiver/AdminWindowReceiver.kt` closes the window and re-applies policy
-  from the manifest — the admin is in system Settings by then, where the launcher is stopped
-  and its timer is not running. The receiver deliberately starts no activity; the launcher
-  re-enters lock task on the next Home press. A launcher-side tick remains as a backstop,
-  and `KioskLauncherActivity` closes a window that ran out while it was away.
+## 1. Repository Baseline & Session Boot Protocol
 
-## In-app updates
+Do **not** guess project identifiers, Firebase IDs, or commands. Verified repository baselines:
 
-- `update/UpdateManifest.kt` parses the feed. `sha256`, `sizeBytes` and an `https://`
-  `apkUrl` are mandatory; anything else is rejected as "no update".
-- `scripts/apk-meta.mjs` writes both `src/generated/apkMeta.ts` and
-  `public/downloads/latest.json`. `--check` fails if either disagrees with the shipped
-  APK, and CI runs it.
-- The feed origin comes from `UPDATE_FEED_BASE_URL` (default
-  `https://ironclax-os.freecode.page`); the app's fallback lives in the
-  `update_default_feed` string resource.
+| Parameter | Verified Value | Source of Truth |
+| :--- | :--- | :--- |
+| Product Name | Ironclax OS (`ogdrinkscoffee/Ironclax`) | `metadata.json`, `COPYRIGHT.md` |
+| Current Release | `3.4.3` (`versionCode = 51`) | `package.json`, `android-kiosk-launcher/app/build.gradle.kts`, `src/generated/apkMeta.ts` |
+| Default Branch | `main` | `.github/workflows/main.yml` |
+| Web Stack | TypeScript 7 (strict) + React 19 + Vite 8 + Tailwind CSS v4 + Express 4 | `package.json`, `tsconfig.json`, `server.ts` |
+| Package Manager | `npm` (`package.json`) | `package.json` |
+| Android App ID / Namespace | `applicationId = "com.slopstead.ironclax"` · `namespace = "com.kiosk.launcher"` | `android-kiosk-launcher/app/build.gradle.kts` |
+| Android SDK / Toolchain | Kotlin `2.0.21` · AGP `8.7.2` · Gradle `8.11.1` · JDK `17` · `minSdk = 24` · `targetSdk = 36` · `compileSdk = 36` | `android-kiosk-launcher/build.gradle.kts`, `app/build.gradle.kts`, `gradle-wrapper.properties` |
+| Firebase Project | `ironclaxos` (project number `948948664666`) | `firebase-applet-config.json`, `cloud_config.xml` |
+| Firestore Database ID | `ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426` *(never `(default)`)* | `firebase-applet-config.json`, `src/firebase.ts`, `cloud_config.xml` |
+| Update Feed Origin | `https://ironclax-os.freecode.page` (overridable via `UPDATE_FEED_BASE_URL`) | `scripts/apk-meta.mjs`, `src/utils/updateFeed.ts` |
 
-## Android unit tests
+### 1.1 Session-Start Loading Order
+1. Read **`AGENTS.md`** completely (`RULE-01..14`, edit zones, Android policy decisions, command contract, doc-sync triggers).
+2. Read the live session handoff baton in `WORKFLOW_AND_TESTING.md` §6 before planning edits.
+3. Load task-relevant sections on demand:
+   - Requirements, UI/accessibility design invariants, Express API, Firestore schema, or Gemini prompt → `SPEC.md`
+   - Threat boundaries, Firestore rules / Dirty Dozen payloads, Keystore/PIN/clipboard hardening, permissions, or licensing → `SECURITY_AND_COMPLIANCE.md`
+   - Testing commands, CI release flow, rollback runbook, glossary, or ADRs → `WORKFLOW_AND_TESTING.md`
+   - Env vars, local startup, or script catalog → `README.md`
+4. **Secret Hygiene:** Never read, print, or commit `.env`, `*.jks` passwords in logs, service-account JSONs, or real user credentials. Treat ignore files (`.gitignore`, `.claudeignore`, `.geminiignore`) as convenience filters, never as security boundaries.
+5. **Mandatory Session Boot Check:** Confirm target subsystem (`Web Console / Express`, `Android Launcher`, `Firestore Rules / Scripts`, or `Docs`), available verification tools in the current environment, and mark unavailable toolchains (such as Android Gradle/SDK in web-only sandboxes) `Unverified` in the final ledger.
+6. **Two-Strike Stop-Loss:** After **2 failed attempts** on the same check or fix, stop patching and diagnose root cause before trying a third change.
 
-- Anything touching `org.json` **or** `Build.VERSION.SDK_INT` must run under
-  Robolectric (`@RunWith(RobolectricTestRunner::class)`, `@Config(sdk = [35])`).
-  In a plain JVM test `SDK_INT` is 0 and `org.json` is an unimplemented stub, so such
-  tests silently pass or fail for the wrong reason.
+---
 
-## Building
+## 2. Hard Non-Negotiable Rules (`RULE-01` through `RULE-14`)
 
-- There is no committed Gradle wrapper jar. CI uses `gradle/actions/setup-gradle` with
-  the version in `gradle/wrapper/gradle-wrapper.properties` (8.9). Locally, either use
-  Android Studio or run `android-kiosk-launcher/build-apk.sh` with Gradle on `PATH`.
-- Release signing uses the committed `kiosk-release.jks` on purpose, so updates install
-  over the previous build.
+Violating any rule below is a merge blocker regardless of whether tests appear green.
+
+| Rule ID | Mandate | Enforcement Basis |
+| :--- | :--- | :--- |
+| `RULE-01` | **Zero Silent Failures:** No empty `catch {}`, no swallowed errors (`.catch(() => {})`), and no silent default returns masking I/O, parsing, crypto, or auth failures. On Kotlin critical boundaries, propagate typed results or log allowlisted tags to `DiagnosticRingBuffer`. | `scripts/silent-catch-audit.mjs` + Review |
+| `RULE-02` | **Zero Dynamic Code Execution:** Never introduce `eval()`, `new Function()`, dynamic `import()` of untrusted strings, `exec` with interpolated shells, or raw HTML injection without allowlist sanitization (`sanitizeRichHtml`). | `src/utils/validation.ts` + `SECURITY_AND_COMPLIANCE.md` |
+| `RULE-03` | **Zero Fake Mocks in Live Code:** Never ship hardcoded stub success responses, auth/PIN bypasses, or fake Device Owner grants in production code paths. Test doubles live strictly in `*.test.ts` / `android-kiosk-launcher/app/src/test/`. | Review + Build Guard |
+| `RULE-04` | **Atomic Persistent Writes:** Mutating persistent files, backups, offline manifests, or APK update artifacts must write to a temp file, flush/sync, validate checksums, and atomically rename (`AtomicFileStore.kt` on Android; staged writes in `scripts/`). | `AtomicFileStore.kt` + Review |
+| `RULE-05` | **Explicit Timeouts & Bounded Retries:** HTTP, Gemini AI (`15_000 ms` abort signal in `server.ts`), Turnstile, and Android update/sync network calls (`UpdateHttpClient.kt`, `KioskHealthWorker`) must enforce timeouts and cancellation handles. | `SPEC.md` §4 & §6 |
+| `RULE-06` | **Deterministic Disposal & Teardown:** Release timers, WebUSB ADB transports, React listeners/focus traps (`useDialogFocusTrap`), abort signals, Android foreground services/receivers, and `MediaPlayer`/audio resources across success, error, and cancel paths. | Soak Tests + Review |
+| `RULE-07` | **Strict Input, HTML, URL & Archive Validation:** Treat all client payloads, Firestore documents, update manifests, ICXD delta patches, URLs (`http://`/`https://` only for browser, strict `https://` for APK feed), and rich-note HTML as untrusted. Enforce Zod schemas (`src/utils/validation.ts`), `firestore.rules`, and `ICXD` bounds checks (`scripts/apk-delta.mjs` & `DeltaPatcher.kt`). | `SECURITY_AND_COMPLIANCE.md` |
+| `RULE-08` | **Strict Layering & Identity Separation:** Keep pure domain logic (`src/utils/`, Android `admin/`, `schedule/`, `recovery/`) free of UI coupling. Never mix Web `appId` with Android `applicationId` (`com.slopstead.ironclax`), never use the `(default)` Firestore database instead of the named DB, and purge any retired project IDs. | `SPEC.md` §2 |
+| `RULE-09` | **Fail Closed on Security, Schedule & Integrity:** Failed PINs trigger lockouts (`5` attempts -> `60s`), unreadable/empty active kiosk schedules stay locked (`KioskSchedule.kt`), missing/HTTP/unverified `sha256` updates reject as "no update" (`UpdateManifest.kt`), and unrecognized Firestore keys are denied (`firestore.rules`). | `AGENTS.md` §6 + `SECURITY_AND_COMPLIANCE.md` |
+| `RULE-10` | **Zero Unrequested Scope Creep:** Keep diffs tightly scoped to the task. Never delete/skip tests (`.skip`, `@Ignore`), weaken `tsconfig.json` `strict: true`, or alter unrelated subsystems. | Diff Audit |
+| `RULE-11` | **No Secrets or PII in Code/Logs:** Keep `GEMINI_API_KEY`, `COOLDOWN_HMAC_SECRET`, `TURNSTILE_SECRET_KEY`, and keystore passwords out of client bundles, git commits, and logs (`src/utils/safeLog.ts`). Never send full rich-note bodies to `/api/notes/daily-prompt`. | `SECURITY_AND_COMPLIANCE.md` |
+| `RULE-12` | **Doc-Sync Is Part of Done:** Behavioral, API, schema, Android policy, UI/design, or CI workflow changes must update impacted docs per §8 in the same change set. | PR Gate |
+| `RULE-13` | **Honest Verification Ledger:** Never claim TypeScript, Node tests, ESLint, Gradle, Robolectric, or `apksigner` passed unless executed on the current revision with exit code `0`. Mark unrun checks `Unverified` with exact commands. | §10 Ledger |
+| `RULE-14` | **Zero-CLS & Accessibility UI Contract:** Reserve dialog/chart/banner layout space up front, honor `prefers-reduced-motion` and `prefers-reduced-transparency`, enforce WCAG AA (`>= 4.5:1`) contrast, keep `>= 48dp` Android touch targets, and never hide the Android navigation bar. | `SPEC.md` §3 |
+
+---
+
+## 3. Repository Navigation Map & Edit Zones
+
+```text
+Ironclax/
+├── AGENTS.md                        # Engineering contract, Android policy invariants & verification ledger
+├── README.md                        # Setup, env vars, scripts, support, OSS notices & changelog
+├── SPEC.md                          # PRD, architecture, design system, Express API, Firestore & Gemini specs
+├── SECURITY_AND_COMPLIANCE.md       # Disclosure, STRIDE, Firestore rules, Dirty Dozen, crypto/PIN/clipboard & license policy
+├── WORKFLOW_AND_TESTING.md          # Contributing, templates, CoC, tests, APK release CI/runbook, baton, glossary & ADRs
+├── COPYRIGHT.md                     # Proprietary copyright notice (keep untouched)
+├── package.json / server.ts         # Node 20+ / Express 4 API + Vite SPA dev/prod server (port 3000)
+├── firebase-applet-config.json      # Client Firebase binding (project ironclaxos + named Firestore DB)
+├── firebase-blueprint.json          # Canonical Firestore collection schemas
+├── firestore.rules                  # Production Firestore security rules (fail-closed)
+├── firestore.rules.test.ts          # "Dirty Dozen" adversarial payload rule verification suite
+├── src/
+│   ├── features/                    # Feature controllers: auth, cloud-sync, kiosk-policy, self-improvement
+│   ├── components/                  # React 19 UI components, WebUSB ADB view, RichNotesEditor, LegalFooter
+│   ├── shared/                      # API helpers (problemDetails.ts), dialog focus trap hooks
+│   ├── utils/                       # Pure engines & Zod schemas + *.test.ts suites
+│   ├── i18n/                        # 7-language Web translations (en, ar, es, de, fr, it, ru)
+│   └── generated/apkMeta.ts         # Auto-generated by scripts/apk-meta.mjs (DO NOT HAND-EDIT)
+├── public/downloads/
+│   ├── IronclaxOS.apk               # Published signed release APK (managed via build-apk.sh / CI)
+│   └── latest.json                  # Auto-generated HTTPS update manifest (DO NOT HAND-EDIT)
+├── scripts/                         # apk-meta.mjs, apk-delta.mjs, apk-size-audit.mjs, silent-catch-audit.mjs, etc.
+├── .github/workflows/main.yml       # Signed APK release CI, delta patcher, GitHub Release & feed publisher
+└── android-kiosk-launcher/          # Native Kotlin/XML Android 7–16 (API 24–36) Device-Owner launcher
+    ├── build-apk.sh                 # Local release build + size audit + apk-meta regeneration
+    ├── kiosk-release.jks            # Committed release keystore (preserves upgrade signature continuity)
+    └── app/src/
+        ├── main/kotlin/com/kiosk/launcher/   # admin/, data/, diagnostics/, receiver/, recovery/, schedule/, selfimprovement/, service/, sync/, ui/, update/, usage/, widget/
+        ├── main/res/                         # EN/AR strings (760 keys), Material 3 & API 36 layouts, cloud_config.xml
+        └── test/                             # JUnit 4 + Robolectric SDK 35 unit tests
+```
+
+| Zone / Path | Policy | Engineering Rules |
+| :--- | :--- | :--- |
+| `src/utils/` & `src/shared/` | Editable | Pure logic, Zod validation, hashing, update feed helpers. Co-locate deterministic `*.test.ts` unit tests. |
+| `src/features/` & `src/components/` | Editable | React 19 UI & feature hooks. Obey `SPEC.md` §3 design/a11y/reduced-motion/focus-trap rules. |
+| `server.ts` | Editable | Server-side Express proxy (`GEMINI_API_KEY`, Turnstile, HMAC cooldown, `latest.json`). Never use `firebase-admin`. |
+| `firestore.rules` & `firebase-blueprint.json` | Restricted | Update together; verify with `npx eslint firestore.rules` and `npx tsx --test firestore.rules.test.ts`. |
+| `android-kiosk-launcher/` | Restricted | Preserve §6 Android Policy Decisions, Keystore AES-256-GCM encryption, and EN/AR 760-string parity. |
+| `src/generated/apkMeta.ts` & `public/downloads/latest.json` | Generated | Never hand-edit. Always regenerate with `npm run apk:meta`. |
+| `.github/workflows/main.yml` | Restricted | Maintain `paths-ignore` + `[skip ci]` loop prevention and `apksigner` / `apk-meta.mjs` checks. |
+| `COPYRIGHT.md` | Locked | Do not alter proprietary ownership/contact terms without explicit maintainer direction. |
+
+---
+
+## 4. Build, Test, Lint & Verification Command Contract
+
+Run Web/Node commands from repository root (`./`), and Android Gradle commands from `android-kiosk-launcher/`.
+
+| Logical Action | Exact Command | Scope / Target | Status Requirement |
+| :--- | :--- | :--- | :--- |
+| Install Web deps | `npm install` *(or `npm ci` in CI)* | `package.json` | Fresh checkout or dep change |
+| Sync APK metadata | `npm run apk:meta` | Updates `src/generated/apkMeta.ts` & `public/downloads/latest.json` | Whenever `IronclaxOS.apk` or `build.gradle.kts` changes |
+| Verify APK metadata | `npm run apk:check` *(also runs as `prebuild`)* | Checks `build.gradle.kts`, `apkMeta.ts`, `latest.json`, APK | Before every Web build |
+| Typecheck (Web) | `npm run lint` (`tsc --noEmit`) | `src/` + `vite.config.ts` | Every Web/TS edit |
+| Web Unit Tests | `npm test` (`tsx --test src/utils/*.test.ts`) | Pure TS/Node suites (`104` tests verified) | Every Web/util/validation edit |
+| Dirty Dozen Rules Test | `npx tsx --test firestore.rules.test.ts` | Adversarial Firestore rule invariants | Any `firestore.rules` / schema edit |
+| Firestore Rules Lint | `npx eslint firestore.rules` | `@firebase/eslint-plugin-security-rules` | Any `firestore.rules` edit |
+| Production Web Build | `npm run build` (`vite build --base=./`) | Runs `prebuild` + writes `dist/` | Any Web/UI/Vite config edit |
+| Dev / Prod Server | `npm run dev` / `npm start` | Express + Vite on `0.0.0.0:3000` | Server/runtime verification |
+| Delta Patch Tests | `node scripts/apk-delta.test.mjs` | ICXD v1 binary patch round-trip & fuzz limits | Any `scripts/apk-delta.mjs` edit |
+| Kotlin Silent-Catch Audit | `node scripts/silent-catch-audit.mjs` | Scans Kotlin sources & 16 hardened files | Any Kotlin error-handling change |
+| APK Size & Asset Audit | `node scripts/apk-size-audit.mjs public/downloads/IronclaxOS.apk` | Checks ZIP directory + `offline_payload_manifest.json` + 35–75 MB envelope | Release APK verification |
+| Android Release APK | `cd android-kiosk-launcher && ./build-apk.sh` *(or `gradle assembleRelease`)* | Signed release APK (`kiosk-release.jks`) | Any Android release change |
+| Android Unit Tests | `cd android-kiosk-launcher && gradle testDebugUnitTest` | JUnit 4 + Robolectric (SDK 35) tests | Any Android Kotlin/res edit |
+
+### 4.1 Execution & Tool Safety Rules
+- Never mask failing commands with `|| true` or discard stderr blindly; inspect actual exit codes.
+- Never start long-running dev servers inside blocking automation scripts; use bounded requests or managed server restarts.
+- Never run `git push --force`, `git reset --hard`, or edit `kiosk-release.jks` without explicit maintainer approval.
+
+---
+
+## 5. Forbidden Patterns vs. Required Patterns (TS & Kotlin)
+
+### 5.1 Swallowed Exceptions (`RULE-01`)
+```ts
+// FORBIDDEN: hides corrupt JSON or storage failures
+try {
+  return JSON.parse(raw);
+} catch {
+  return {};
+}
+
+// REQUIRED: validate with Zod/fallback explicitly or return RFC 9457 Problem Details
+const parsed = verifyPinRequestSchema.safeParse(req.body ?? {});
+if (!parsed.success) {
+  sendProblem(req, res, { status: 400, title: 'Validation Failed', detail: 'Invalid PIN payload.', code: 'invalid_pin_payload' });
+  return;
+}
+```
+```kotlin
+// FORBIDDEN: silent empty catch on persistence or policy paths
+try { prefs.edit().putString(k, v).apply() } catch (_: Exception) {}
+
+// REQUIRED: record structured diagnostic tag or return AppResult failure
+DiagnosticRingBuffer.record(tag = "SecurePrefCipher", message = "decrypt_failed", error = err)
+```
+
+### 5.2 Dynamic Code, Untrusted HTML & Feed URLs (`RULE-02`, `RULE-07`, `RULE-09`)
+- **Rich Notes HTML:** Never insert raw user HTML into DOM; always sanitize through `sanitizeRichHtml()` (`src/utils/validation.ts`), stripping `<script>`, `<svg>`, `<iframe`, event handlers, and non-`http(s)` `href` URLs.
+- **In-App Updates:** `UpdateManifest.kt` must reject any feed lacking `sha256`, `sizeBytes`, or an `https://` `apkUrl`. Never accept `http://` update URLs.
+
+### 5.3 Timeouts & Cleanup (`RULE-05`, `RULE-06`)
+- Always wire `AbortController` + `clearTimeout` in `finally` on Gemini/Turnstile HTTP calls (`server.ts`).
+- Always register cleanup callbacks in React hooks (`useDialogFocusTrap`, WebUSB teardown) and Android services/receivers.
+
+---
+
+## 6. Android Enterprise Policy & Runtime Decisions (Ironclax-Specific)
+
+These design decisions govern `android-kiosk-launcher/` and **must never be regressed**:
+
+1. **Lock Task Features Derived From Toggles (`admin/LockTaskFeatures.kt`):**
+   - Never revert to `LOCK_TASK_FEATURE_NONE`. Android documents it as disabling system info, notifications, Home button, Recents, power menu, and keyguard simultaneously, overriding every Admin toggle.
+   - `LOCK_TASK_FEATURE_HOME` is **always kept enabled**; inside Lock Task mode, Home returns only to Ironclax OS (the default launcher).
+2. **Keyguard Password Truthfulness:**
+   - Android returns `false` from `DevicePolicyManager.setKeyguardDisabled()` whenever the device already has a lock screen PIN/password. The toggle is respected, the system keyguard still wins, and diagnostics report it honestly as **not applied** rather than claiming success.
+3. **Never Hide the Navigation Bar:**
+   - Under Lock Task mode, SystemUI's navigation bar *is* the Home affordance. Hiding it reproduces the dead-Home failure of `LOCK_TASK_FEATURE_NONE`.
+   - Only the status bar follows its Admin toggle. `KioskLauncherActivity.onNewIntent` cancels single-app/browser auto-launch so a Home press always lands on the launcher grid instead of bouncing immediately back into the pinned app. Do **not** add an in-app "Home" tile to the grid (launching the already-foreground activity is a no-op).
+4. **Single Foreground Trigger for Custom Lock Screen (`LockScreenController`):**
+   - `KioskLauncherActivity` calls `LockScreenController.onKioskVisible()` from `onResume` / `onWindowFocusChanged` (foreground start).
+   - `ACTION_SCREEN_OFF` (registered `RECEIVER_EXPORTED` because Android may drop system protected broadcasts to `NOT_EXPORTED` receivers) and display-off `onStop` / `BootCompletedReceiver` only record `lockScreenPending`.
+   - **Never** launch `KioskLockScreenActivity` directly from a background `BroadcastReceiver` (Android 10+ may silently drop background activity starts).
+5. **Opt-In + Home Ownership Gate (`admin/PolicyGate.kt` & `KioskActivation`):**
+   - `applyPolicy()` enforces kiosk restrictions **only when** both `kiosk_enabled` is true **and** Android resolves `HOME` to `com.slopstead.ironclax`.
+   - As soon as `kiosk_enabled` turns off or another launcher owns `HOME`, `PolicyGate` releases restrictions, uninstall blocks, lock-task packages, and suspended browsers immediately—re-deriving lock task features from toggles rather than resetting to `LOCK_TASK_FEATURE_NONE`.
+   - When `HOME` does not resolve to Ironclax, the device is left untouched so a device-owner install cannot trap a device that never opted in.
+   - `KioskActivation.resolve` runs once on upgrades predating `kiosk_enabled` (recorded choice → `1.3.1` `home_launcher_declined` → existing `HOME` ownership).
+6. **Per-Package Uninstall Blocking & In-App Device-Owner Handover:**
+   - Uninstall blocking (`setUninstallBlocked`) runs on a background worker, never blocks removal of `com.slopstead.ironclax` itself, and tracks blocked packages in `uninstall_blocked_packages`. A one-time full package sweep (`uninstall_release_swept`) clears legacy leftovers; subsequent release passes touch only recorded packages.
+   - Admin's **Remove device ownership** synchronously releases policies and uninstall blocks, clears Home pins and lock-task packages, then invokes `clearDeviceOwnerApp` + removes admin so the app can uninstall cleanly without `adb` or factory reset. Any refusal by Android is reported as a failure.
+7. **Self-Restoring Watchdog (`recovery/RecoveryPolicy.kt`, `KioskWatchdog`, `KioskApplication`):**
+   - `RecoveryPolicy.kt` (unit-tested) restores the launcher **only** when a kiosk UI screen was in front (`kioskUiVisible`) and the process stopped refreshing its 30-second heartbeat (`launcherHeartbeatMs`).
+   - It never interrupts paused states (an allowed kiosk app in front, lock screen, dark screen, admin window, or APK update installer), and never fights when kiosk mode is off or another launcher owns `HOME`.
+   - `KioskApplication` writes both `kioskUiVisible` and `launcherHeartbeatMs` to `kiosk_prefs` so they survive process death; the first heartbeat is intentionally delayed 30s so a watchdog-restarted process cannot overwrite crash evidence. An `UncaughtExceptionHandler` records crashes and arms a 3-second recovery retry (`KioskWatchdog.scheduleCrashRetry`). Recovery is the sole receiver-initiated activity start (Device Owners are exempt from background launch restrictions).
+8. **Fail-Closed Scheduled Kiosk Mode (`schedule/KioskSchedule.kt`, `ScheduleAlarm`, `ScheduleReceiver`):**
+   - Windows are day-masked wall-clock ranges evaluated in the device's local timezone (handling midnight crossings and DST transitions) by walking real minutes (`ScheduleAlarm`).
+   - Enabled schedules that are unreadable or have zero windows count as **kiosk time** (fail closed). Outside kiosk hours `PolicyGate` releases restrictions while keeping `kiosk_enabled` recorded, and `enterLockTask` exits lock task on resume. Separate weekday/weekend allowlists seed from the legacy single list on first enable.
+9. **Timed Admin Unlock Window (`admin/AdminWindowExpiry.kt`, `receiver/AdminWindowReceiver.kt`):**
+   - Configurable `adminUnlockMinutes` deadline is armed from `applyPolicy()` via alarm so expiry closes the window even while the admin is in Android System Settings. `AdminWindowReceiver` starts no activity; the next Home press re-enters lock task.
+10. **Firebase Auth, Package Identity & Signing Continuity:**
+    - Never use deprecated `GoogleSignInClient` (removed Aug 26, 2026); use **AndroidX Credential Manager** + `GoogleAuthProvider` passing Web OAuth Client ID (`client_type: 3`) via `setServerClientId()`, `.setFilterByAuthorizedAccounts(false)` on first sign-in, and `Activity` context on Android 16.
+    - Release signing uses committed `kiosk-release.jks` (`keystore.properties`) intentionally so CI and local builds install cleanly over existing user installs. Inspect v2/v3 APK signatures via `apksigner verify --print-certs`, not legacy `keytool -jarfile`.
+
+---
+
+## 7. Error Handling & Boundary Policy
+
+- **Express API Errors (`src/shared/api/problemDetails.ts`):** All JSON endpoints return RFC 9457 `application/problem+json` payloads (`type`, `title`, `status`, `detail`, `instance`, `code`) without leaking stack traces, filesystem paths, or raw upstream API keys.
+- **Boundary Decision Tree:**
+  - Auth/PIN/Cooldown/Firestore rules/Update signature/APK patch bounds failure → **Fail Closed** (deny, lock out if brute-forced, discard temp output).
+  - Optional cloud telemetry/Firebase when signed out/Gemini unconfigured → **Fail Degraded** (100% local offline operation remains functional; return `503 ai_not_configured` only on explicit AI prompt click).
+
+---
+
+## 8. Doc-Sync Triggers Matrix (5-File Suite)
+
+| Change Type | Mandatory Documents to Update |
+| :--- | :--- |
+| Product requirements, UI/design tokens, accessibility rules, Web/Android architecture, Express routes, Firestore schema, or Gemini prompt | `SPEC.md` (+ `README.md` if setup/env/user-visible changed) |
+| Threat model, Firestore rules, Dirty Dozen payloads, Keystore/PIN/clipboard hardening, manifest permissions, or license/OSS deps | `SECURITY_AND_COMPLIANCE.md` (+ `README.md` §8/§9 if deps or security release changed) |
+| Test suites, lint/audit gates, CI `.github/workflows/main.yml`, APK build/signing/delta scripts, session handoff, or ADRs | `WORKFLOW_AND_TESTING.md` |
+| Scripts, Node/Android prerequisites, `.env.example`, support channels, or changelog | `README.md` (+ `AGENTS.md` if command contract changed) |
+| Hard rules (`RULE-01..14`), edit zones, Android policy invariants, or doc-sync rules | `AGENTS.md` |
+
+---
+
+## 9. Multi-Lens Self-Review & Definition of Done
+
+Before finishing non-trivial work, inspect diffs independently across 5 lenses:
+1. **Correctness & Edge Cases:** DST/midnight schedule flips, 4–50 char PIN boundaries, IME composing input vs bulk paste, `ACTION_CANCEL` gesture completion, offline/unconfigured Firebase fallback.
+2. **Security & Privacy:** Fail-closed `firestore.rules`, HMAC cooldown tokens, Turnstile + rate limits, Keystore AES-256-GCM, `https://` + `sha256` APK update validation, no PII/secrets in logs or Gemini context.
+3. **Architecture & Policy Compliance:** Android §6 invariants preserved (`LOCK_TASK_FEATURE_HOME`, nav bar visible, foreground lock trigger, `PolicyGate`, fail-closed schedules, Credential Manager), named Firestore DB used everywhere.
+4. **Resilience, Performance & UX:** `prefers-reduced-motion` / `prefers-reduced-transparency`, WCAG AA `>= 4.5:1` dynamic accent ink, `>= 48dp` targets, 200% font scaling, EN/AR parity (`760/760`), zero layout shift.
+5. **Testability & Honesty:** Unit/rule tests passing on current state; unrun native/signing checks honestly marked `Unverified`.
+
+---
+
+## 10. Verification Workflow & Mandatory `Unverified` Ledger
+
+Execute checks in order and report exact results using this template (never claim *"Everything works"* without actual commands and exit codes):
+
+```markdown
+### Verification Ledger
+
+| Check | Exact Command / Procedure | Status | Evidence / Reason & Prerequisite |
+| :--- | :--- | :--- | :--- |
+| APK Metadata Parity | `npm run apk:check` | `Verified (Pass)` / `Failed` / `Unverified` | Exit code + output |
+| Typecheck | `npm run lint` | `Verified (Pass)` / `Failed` / `Unverified` | Exit code (`tsc --noEmit`) |
+| Web Unit Tests | `npm test` | `Verified (Pass)` / `Failed` / `Unverified` | `X passed, 0 failed` |
+| Firestore Rules Lint | `npx eslint firestore.rules` | `Verified (Pass)` / `Failed` / `Unverified` | Exit code |
+| Dirty Dozen Rule Suite | `npx tsx --test firestore.rules.test.ts` | `Verified (Pass)` / `Failed` / `Unverified` | Pass/fail count |
+| Production Web Build | `npm run build` | `Verified (Pass)` / `Failed` / `Unverified` | `dist/` artifact |
+| Delta Patch Tests | `node scripts/apk-delta.test.mjs` | `Verified (Pass)` / `Failed` / `Unverified` | Pass/fail count |
+| Kotlin Catch Audit | `node scripts/silent-catch-audit.mjs` | `Verified (Pass)` / `Failed` / `Unverified` | Scanned files summary |
+| Android Unit Tests | `cd android-kiosk-launcher && gradle testDebugUnitTest` | `Unverified` *(if no Android SDK/Gradle)* | Run in Android Studio or CI |
+| Signed APK + Signature | `cd android-kiosk-launcher && ./build-apk.sh && apksigner verify --print-certs ...` | `Unverified` *(if no Android SDK)* | Run locally or in `.github/workflows/main.yml` |
+```
+
+---
+
+## 11. Ambiguity & Escalation Protocol
+
+Pause and ask before proceeding when: (1) two specifications or Android policies conflict, (2) a task asks to weaken Device-Owner lockdown guarantees, keyguard/lock-task invariants, or `firestore.rules`, (3) keystore/signing credentials or production Firebase projects would be changed, or (4) an audit uncovers a critical pre-existing vulnerability outside scope. When ambiguity is low-risk and reversible, choose the safest **fail-closed** default and document the assumption in the handoff baton (`WORKFLOW_AND_TESTING.md` §6).
