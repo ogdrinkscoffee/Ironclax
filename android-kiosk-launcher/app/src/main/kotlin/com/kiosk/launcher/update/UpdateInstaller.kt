@@ -34,8 +34,11 @@ class UpdateInstaller(context: Context) {
         data class Progress(
             val percent: Int,
             val bytesDownloaded: Long = 0L,
-            val totalBytes: Long = 0L
+            val totalBytes: Long = 0L,
+            val isPatch: Boolean = false
         ) : Event
+        data object ApplyingPatch : Event
+        data object FallingBackToFull : Event
         data class Failed(val reason: String) : Event
         data object ReadyToInstall : Event
         /** The system wants one confirmation tap before it will install. */
@@ -47,10 +50,30 @@ class UpdateInstaller(context: Context) {
     private val prefs = KioskPreferences(appContext)
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    /** Downloads and verifies on a worker; callbacks are delivered on the main thread. */
+    /**
+     * Checks whether the installed base APK is eligible for a published delta patch.
+     * Runs SHA-256 on the caller's thread — call off the main thread.
+     */
+    fun resolveApplicablePatch(
+        manifest: UpdateManifest,
+        installedVersionCode: Int
+    ): UpdateManifest.PatchInfo? {
+        if (!manifest.hasPatchCandidate(installedVersionCode)) return null
+        val appInfo = appContext.applicationInfo ?: return null
+        if (!appInfo.splitSourceDirs.isNullOrEmpty()) return null
+        val basePath = appInfo.sourceDir ?: return null
+        val baseFile = File(basePath)
+        if (!baseFile.isFile || !baseFile.canRead()) return null
+        val baseHash = checksum(baseFile)
+        if (baseHash.length != 64) return null
+        return manifest.findPatch(installedVersionCode, baseHash)
+    }
+
+    /** Downloads and verifies on a worker; prefers a matching delta patch and falls back to full APK. */
     fun download(
         manifest: UpdateManifest,
         fallbackApkUrl: String? = null,
+        installedVersionCode: Int = 0,
         onEvent: (Event) -> Unit
     ) {
         fun emit(event: Event) = mainHandler.post { onEvent(event) }
@@ -62,48 +85,106 @@ class UpdateInstaller(context: Context) {
                 target.length() == manifest.sizeBytes &&
                 checksum(target) == manifest.sha256
 
-            if (!cached) {
-                target.delete()
-                val urls = listOfNotNull(manifest.apkUrl, fallbackApkUrl).distinct()
-                var lastFailure: Throwable? = null
-                var downloaded = false
+            if (cached) {
+                emit(Event.ReadyToInstall)
+                return@execute
+            }
 
-                for (url in urls) {
-                    val failure = runCatching {
-                        UpdateHttpClient().download(url, target) { percent, bytes, total ->
-                            val resolvedTotal = if (total > 0L) total else manifest.sizeBytes
-                            val resolvedPercent = if (percent >= 0) percent else {
-                                ((bytes * 100L) / resolvedTotal).toInt().coerceIn(0, 100)
-                            }
-                            emit(Event.Progress(resolvedPercent, bytes, resolvedTotal))
-                        }
-                    }.exceptionOrNull()
+            target.delete()
+            val patch = if (installedVersionCode > 0) {
+                runCatching { resolveApplicablePatch(manifest, installedVersionCode) }.getOrNull()
+            } else {
+                null
+            }
 
-                    if (failure == null) {
-                        val validFile = target.length() == manifest.sizeBytes &&
-                            checksum(target) == manifest.sha256
-                        if (validFile) {
-                            downloaded = true
-                            break
-                        }
-                        Log.w(TAG, "SHA-256 or size mismatch for $url")
-                        lastFailure = UpdateException(FAILED_CHECKSUM)
-                        target.delete()
-                    } else {
-                        Log.w(TAG, "Update download failed from $url: ${failure.message}")
-                        lastFailure = failure
-                        target.delete()
-                    }
-                }
-
-                if (!downloaded) {
-                    target.delete()
-                    emit(Event.Failed(lastFailure?.message ?: FAILED_DOWNLOAD))
+            if (patch != null) {
+                val patchedOk = tryDownloadAndApplyPatch(manifest, patch, target, ::emit)
+                if (patchedOk) {
+                    emit(Event.ReadyToInstall)
                     return@execute
+                }
+                emit(Event.FallingBackToFull)
+            }
+
+            val urls = listOfNotNull(manifest.apkUrl, fallbackApkUrl).distinct()
+            var lastFailure: Throwable? = null
+            var downloaded = false
+
+            for (url in urls) {
+                val failure = runCatching {
+                    UpdateHttpClient().download(url, target) { percent, bytes, total ->
+                        val resolvedTotal = if (total > 0L) total else manifest.sizeBytes
+                        val resolvedPercent = if (percent >= 0) percent else {
+                            ((bytes * 100L) / resolvedTotal).toInt().coerceIn(0, 100)
+                        }
+                        emit(Event.Progress(resolvedPercent, bytes, resolvedTotal, isPatch = false))
+                    }
+                }.exceptionOrNull()
+
+                if (failure == null) {
+                    val validFile = target.length() == manifest.sizeBytes &&
+                        checksum(target) == manifest.sha256
+                    if (validFile) {
+                        downloaded = true
+                        break
+                    }
+                    Log.w(TAG, "SHA-256 or size mismatch for $url")
+                    lastFailure = UpdateException(FAILED_CHECKSUM)
+                    target.delete()
+                } else {
+                    Log.w(TAG, "Update download failed from $url: ${failure.message}")
+                    lastFailure = failure
+                    target.delete()
                 }
             }
 
+            if (!downloaded) {
+                target.delete()
+                emit(Event.Failed(lastFailure?.message ?: FAILED_DOWNLOAD))
+                return@execute
+            }
+
             emit(Event.ReadyToInstall)
+        }
+    }
+
+    private fun tryDownloadAndApplyPatch(
+        manifest: UpdateManifest,
+        patch: UpdateManifest.PatchInfo,
+        target: File,
+        emit: (Event) -> Unit
+    ): Boolean {
+        val basePath = appContext.applicationInfo?.sourceDir ?: return false
+        val baseFile = File(basePath)
+        val patchFile = stagedPatchFile(appContext, patch.fromVersionCode, manifest.versionCode)
+        patchFile.parentFile?.mkdirs()
+        return try {
+            patchFile.delete()
+            UpdateHttpClient().download(patch.url, patchFile) { percent, bytes, total ->
+                val resolvedTotal = if (total > 0L) total else patch.sizeBytes
+                val resolvedPercent = if (percent >= 0) percent else {
+                    ((bytes * 100L) / resolvedTotal).toInt().coerceIn(0, 100)
+                }
+                emit(Event.Progress(resolvedPercent, bytes, resolvedTotal, isPatch = true))
+            }
+            if (patchFile.length() != patch.sizeBytes || checksum(patchFile) != patch.sha256) {
+                Log.w(TAG, "Patch checksum or size mismatch for ${patch.url}; falling back to full APK")
+                return false
+            }
+            emit(Event.ApplyingPatch)
+            DeltaPatcher.apply(baseFile, patchFile, target, manifest.sizeBytes)
+            if (target.length() != manifest.sizeBytes || checksum(target) != manifest.sha256) {
+                Log.w(TAG, "Reconstructed APK failed verification; falling back to full APK")
+                target.delete()
+                return false
+            }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Delta patch update failed (${e.message}); falling back to full APK")
+            target.delete()
+            false
+        } finally {
+            patchFile.delete()
         }
     }
 
@@ -242,6 +323,11 @@ class UpdateInstaller(context: Context) {
         fun stagedApkFile(context: Context, versionCode: Int): File {
             val dir = File(context.cacheDir, UPDATES_SUBDIR)
             return File(dir, "IronclaxOS-$versionCode.apk")
+        }
+
+        fun stagedPatchFile(context: Context, fromVersionCode: Int, toVersionCode: Int): File {
+            val dir = File(context.cacheDir, UPDATES_SUBDIR)
+            return File(dir, "IronclaxOS-$fromVersionCode-to-$toVersionCode.patch")
         }
 
         fun canInstall(context: Context): Boolean =

@@ -388,6 +388,9 @@
     <string name="update_whats_new_title">Что нового</string>
     <string name="update_notes_default">Улучшения стабильности, безопасности и автономности для Ironclax OS.</string>
     <string name="update_progress_bytes_fmt">Загрузка… %1$d%% (%2$s / %3$s МБ)</string>
+    <string name="update_dialog_meta_patch_fmt">Версия %1$s (сборка %2$d) · обновление %3$s МБ (полный %4$s МБ)</string>
+    <string name="update_applying_patch">Применение патча обновления…</string>
+    <string name="update_fallback_full">Загрузка полного обновления…</string>
     <string name="update_failed_detail_fmt">Сбой обновления: %1$s</string>
     <string name="require_password_short">Требовать пароль</string>
     <string name="app_pin_title_fmt">Разблокировать %1$s</string>

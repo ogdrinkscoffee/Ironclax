@@ -437,6 +437,9 @@
     <string name="update_whats_new_title">What\'s new</string>
     <string name="update_notes_default">Stability, security, and battery improvements for Ironclax OS.</string>
     <string name="update_progress_bytes_fmt">Downloading… %1$d%% (%2$s / %3$s MB)</string>
+    <string name="update_dialog_meta_patch_fmt">Version %1$s (build %2$d) · %3$s MB update (full %4$s MB)</string>
+    <string name="update_applying_patch">Applying update patch…</string>
+    <string name="update_fallback_full">Downloading full update…</string>
     <string name="update_failed_detail_fmt">Update failed: %1$s</string>
 
     <!-- Per-app password protection -->

@@ -55,6 +55,18 @@ object UpdateDialogHelper {
         }
         container.addView(metaView)
 
+        updateManager.findApplicablePatchAsync(manifest) { patch ->
+            if (patch == null || activity.isFinishing || activity.isDestroyed) return@findApplicablePatchAsync
+            val patchMb = String.format(Locale.US, "%.1f", patch.sizeBytes / (1024.0 * 1024.0))
+            metaView.text = activity.getString(
+                R.string.update_dialog_meta_patch_fmt,
+                manifest.versionName,
+                manifest.versionCode,
+                patchMb,
+                sizeMb
+            )
+        }
+
         val notesHeader = TextView(activity).apply {
             text = activity.getString(R.string.update_whats_new_title)
             textSize = 13f
@@ -197,6 +209,14 @@ object UpdateDialogHelper {
                                 dlMb,
                                 totMb
                             )
+                        }
+                        is UpdateInstaller.Event.ApplyingPatch -> {
+                            progressBar.isIndeterminate = true
+                            progressLabel.setText(R.string.update_applying_patch)
+                        }
+                        is UpdateInstaller.Event.FallingBackToFull -> {
+                            progressBar.isIndeterminate = true
+                            progressLabel.setText(R.string.update_fallback_full)
                         }
                         is UpdateInstaller.Event.ReadyToInstall -> {
                             progressBar.isIndeterminate = true

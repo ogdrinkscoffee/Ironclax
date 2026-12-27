@@ -437,6 +437,9 @@
     <string name="update_whats_new_title">إيه الجديد</string>
     <string name="update_notes_default">تحسينات في الأمان والاستقرار وتوفير البطارية لـ Ironclax OS.</string>
     <string name="update_progress_bytes_fmt">بينزّل… %1$d%% (%2$s / %3$s ميجابايت)</string>
+    <string name="update_dialog_meta_patch_fmt">الإصدار %1$s (نسخة %2$d) · تحديث %3$s ميجابايت (الكامل %4$s ميجابايت)</string>
+    <string name="update_applying_patch">بيطبّق ملف التحديث…</string>
+    <string name="update_fallback_full">بينزّل التحديث الكامل…</string>
     <string name="update_failed_detail_fmt">التحديث فشل: %1$s</string>
 
     <!-- Per-app password protection -->

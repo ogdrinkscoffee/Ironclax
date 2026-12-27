@@ -115,4 +115,88 @@ class UpdateManifestTest {
             UpdateManifest.siblingApkUrl("https://example.com/downloads/latest.json")
         )
     }
+
+    @Test
+    fun parsesValidPatchesAndSkipsMalformedEntries() {
+        val baseSha = "b".repeat(64)
+        val patchSha = "c".repeat(64)
+        val payload = """
+            {
+              "version": "3.5.0",
+              "versionCode": 50,
+              "apkUrl": "https://example.com/downloads/IronclaxOS.apk",
+              "sha256": "$sha",
+              "sizeBytes": 60000000,
+              "patches": [
+                {
+                  "fromVersionCode": 49,
+                  "fromSha256": "${baseSha.uppercase()}",
+                  "url": "IronclaxOS-49-to-50.patch",
+                  "sha256": "$patchSha",
+                  "sizeBytes": 3200000
+                },
+                {
+                  "fromVersionCode": 48,
+                  "fromSha256": "$baseSha",
+                  "url": "http://example.com/insecure.patch",
+                  "sha256": "$patchSha",
+                  "sizeBytes": 2000000
+                },
+                {
+                  "fromVersionCode": 50,
+                  "fromSha256": "$baseSha",
+                  "url": "https://example.com/same-version.patch",
+                  "sha256": "$patchSha",
+                  "sizeBytes": 1000000
+                },
+                {
+                  "fromVersionCode": 47,
+                  "fromSha256": "short",
+                  "url": "https://example.com/bad-sha.patch",
+                  "sha256": "$patchSha",
+                  "sizeBytes": 1000000
+                },
+                {
+                  "fromVersionCode": 46,
+                  "fromSha256": "$baseSha",
+                  "url": "https://example.com/too-big.patch",
+                  "sha256": "$patchSha",
+                  "sizeBytes": 55000000
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val manifest = UpdateManifest.parse(payload, feedUrl = "https://example.com/releases/download/v3.5.0/latest.json")
+        assertNotNull(manifest)
+        // Valid 49->50 entry + oversized 46->50 entry (parsed, filtered out by MAX_PATCH_RATIO)
+        assertEquals(2, manifest!!.patches.size)
+
+        val patch = manifest.findPatch(49, baseSha)
+        assertNotNull(patch)
+        assertEquals(
+            "https://example.com/releases/download/v3.5.0/IronclaxOS-49-to-50.patch",
+            patch!!.url
+        )
+        assertEquals(baseSha, patch.fromSha256)
+        assertEquals(patchSha, patch.sha256)
+        assertEquals(3_200_000L, patch.sizeBytes)
+
+        assertTrue(manifest.hasPatchCandidate(49))
+        assertFalse(manifest.hasPatchCandidate(46))
+        assertNull(manifest.findPatch(46, baseSha))
+        assertNull(manifest.findPatch(49, "d".repeat(64)))
+        assertNull(manifest.findPatch(48, baseSha))
+    }
+
+    @Test
+    fun missingOrInvalidPatchesArrayDoesNotBreakFullApkManifest() {
+        val payload = """
+            {"version":"3.5.0","versionCode":50,"apkUrl":"https://example.com/IronclaxOS.apk","sha256":"$sha","sizeBytes":1000,"patches":"not-an-array"}
+        """.trimIndent()
+        val manifest = UpdateManifest.parse(payload)
+        assertNotNull(manifest)
+        assertTrue(manifest!!.patches.isEmpty())
+        assertFalse(manifest.hasPatchCandidate(49))
+    }
 }

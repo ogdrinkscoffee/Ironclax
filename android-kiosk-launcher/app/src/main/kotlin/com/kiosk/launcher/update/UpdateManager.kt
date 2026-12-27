@@ -178,6 +178,24 @@ class UpdateManager(private val context: Context) {
         prefs.skippedUpdateVersionCode = manifest.versionCode
     }
 
+    /** Resolves a matching delta patch off the main thread for showing accurate download size. */
+    fun findApplicablePatchAsync(
+        manifest: UpdateManifest,
+        onResult: (UpdateManifest.PatchInfo?) -> Unit
+    ) {
+        val code = installedVersionCode()
+        if (!manifest.hasPatchCandidate(code)) {
+            onResult(null)
+            return
+        }
+        worker.execute {
+            val patch = runCatching {
+                UpdateInstaller(context).resolveApplicablePatch(manifest, code)
+            }.getOrNull()
+            mainHandler.post { onResult(patch) }
+        }
+    }
+
     fun downloadAndInstall(
         activity: Activity,
         manifest: UpdateManifest,
@@ -186,7 +204,11 @@ class UpdateManager(private val context: Context) {
     ) {
         val fallbackApkUrl = resolvedFeedUrl?.let { UpdateManifest.siblingApkUrl(it) }
         val installer = UpdateInstaller(activity)
-        installer.download(manifest, fallbackApkUrl = fallbackApkUrl, onEvent = { event ->
+        installer.download(
+            manifest = manifest,
+            fallbackApkUrl = fallbackApkUrl,
+            installedVersionCode = installedVersionCode(),
+            onEvent = { event ->
             when (event) {
                 is UpdateInstaller.Event.ReadyToInstall -> {
                     val file = UpdateInstaller.stagedApkFile(activity, manifest.versionCode)

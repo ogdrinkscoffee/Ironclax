@@ -2856,6 +2856,18 @@ class AdminSettingsActivity : AppCompatActivity() {
                         updateProgress.progress = event.percent
                         updateDetail.text = getString(R.string.update_progress_fmt, event.percent)
                     }
+                    UpdateInstaller.Event.ApplyingPatch -> {
+                        updateInProgress = true
+                        updateProgress.visibility = View.VISIBLE
+                        updateProgress.isIndeterminate = true
+                        updateDetail.setText(R.string.update_applying_patch)
+                    }
+                    UpdateInstaller.Event.FallingBackToFull -> {
+                        updateInProgress = true
+                        updateProgress.visibility = View.VISIBLE
+                        updateProgress.isIndeterminate = true
+                        updateDetail.setText(R.string.update_fallback_full)
+                    }
                     is UpdateInstaller.Event.Failed -> {
                         updateInProgress = false
                         updateProgress.visibility = View.GONE
