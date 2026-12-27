@@ -2,13 +2,15 @@ package com.kiosk.launcher.selfimprovement
 
 import android.content.Context
 import com.kiosk.launcher.data.KioskPreferences
+import com.kiosk.launcher.sync.CloudSyncMapper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
 import java.util.UUID
 
 /**
- * Habits, tasks, goals, focus sessions, clean days, urges and notes.
+ * Habits, tasks, goals, focus sessions, clean days, urges, notes, stacks,
+ * smart filters, templates, and vacation settings.
  *
  * Everything is stored as JSON in shared preferences so the app stays
  * account-free, offline-first and survives process death.
@@ -100,13 +102,14 @@ class SelfImprovementRepository(
 
     // ------------------------------------------------------------ focus sessions
     fun recordFocusSession(minutes: Int) {
-        recordFocusSession(minutes, FocusModes.PRESET, "")
+        recordFocusSession(minutes, FocusModes.PRESET, "", "")
     }
 
     fun recordFocusSession(
         minutes: Int,
         mode: String = FocusModes.PRESET,
-        linkedTaskId: String = ""
+        linkedTaskId: String = "",
+        linkedHabitId: String = ""
     ) {
         if (minutes <= 0) return
         val nowMs = System.currentTimeMillis()
@@ -121,7 +124,6 @@ class SelfImprovementRepository(
                 .put("linkedTaskId", linkedTaskId.trim().take(80))
                 .put("at", nowMs)
         )
-        // Keep the most recent 240 sessions.
         val trimmed = JSONArray()
         val start = (array.length() - 240).coerceAtLeast(0)
         for (i in start until array.length()) {
@@ -130,6 +132,20 @@ class SelfImprovementRepository(
         prefs.putRaw(KEY_FOCUS_SESSIONS, trimmed.toString())
         if (linkedTaskId.isNotBlank()) {
             addTaskFocusMinutes(linkedTaskId, minutes)
+        }
+        if (linkedHabitId.isNotBlank()) {
+            val habit = habits().firstOrNull { it.id == linkedHabitId }
+            if (habit != null && habit.autoCompleteOnFocus) {
+                val threshold = if (habit.linkedFocusMinutes > 0) habit.linkedFocusMinutes else 1
+                if (minutes >= threshold || habit.targetType == HabitTargetTypes.TIMER) {
+                    val existing = GrowthEngines.getHabitLogForDate(habit, todayIso())
+                    val newValue = if (habit.targetType == HabitTargetTypes.TIMER) (existing?.value ?: 0.0) + minutes else habit.targetValue
+                    val nextStatus = if (habit.targetType == HabitTargetTypes.TIMER && newValue < habit.targetValue) {
+                        if (newValue >= habit.minTargetValue) HabitLogStatus.MIN else HabitLogStatus.MISSED
+                    } else HabitLogStatus.FULL
+                    upsertHabitLog(habit.id, HabitLogEntry(date = todayIso(), status = nextStatus, value = newValue))
+                }
+            }
         }
     }
 
@@ -152,9 +168,7 @@ class SelfImprovementRepository(
 
     fun todayFocusMinutes(): Int {
         val day = today()
-        return focusSessions()
-            .filter { it.day == day }
-            .sumOf { it.minutes }
+        return focusSessions().filter { it.day == day }.sumOf { it.minutes }
     }
 
     fun todayFocusSessionsCount(): Int {
@@ -164,28 +178,11 @@ class SelfImprovementRepository(
 
     fun weeklyFocusMinutes(): Int {
         val end = today()
-        return focusSessions()
-            .filter { it.day in (end - 6)..end }
-            .sumOf { it.minutes }
+        return focusSessions().filter { it.day in (end - 6)..end }.sumOf { it.minutes }
     }
 
     // ------------------------------------------------------------------- habits
-    fun habits(): List<Habit> = objects(KEY_HABITS).map { item ->
-        Habit(
-            id = item.optString("id"),
-            title = item.optString("title"),
-            category = item.optString("category", HabitCategories.RECOVERY),
-            days = item.optJSONArray("days")?.let { array ->
-                (0 until array.length()).mapNotNull {
-                    array.optLong(it, Long.MIN_VALUE).takeIf { d -> d != Long.MIN_VALUE }
-                }
-            } ?: emptyList(),
-            weeklyTarget = item.optInt("weeklyTarget", 7).coerceIn(1, 7),
-            reminderHour = item.optInt("reminderHour", -1).coerceIn(-1, 23),
-            reminderMinute = item.optInt("reminderMinute", 0).coerceIn(0, 59),
-            graceDayEpochDay = item.optLong("graceDayEpochDay", 0L).coerceAtLeast(0L)
-        )
-    }
+    fun habits(): List<Habit> = objects(KEY_HABITS).map(GrowthJsonCodec::habitFromJson)
 
     fun addHabit(
         title: String,
@@ -196,42 +193,86 @@ class SelfImprovementRepository(
     ): String? {
         if (title.isBlank()) return null
         val id = UUID.randomUUID().toString()
-        mutate(KEY_HABITS) { list ->
-            list.add(
-                JSONObject()
-                    .put("id", id)
-                    .put("title", title.trim())
-                    .put("category", category)
-                    .put("days", JSONArray())
-                    .put("weeklyTarget", weeklyTarget.coerceIn(1, 7))
-                    .put("reminderHour", reminderHour.coerceIn(-1, 23))
-                    .put("reminderMinute", reminderMinute.coerceIn(0, 59))
-                    .put("graceDayEpochDay", 0L)
-            )
-        }
+        val existingCount = habits().size
+        val h = Habit(
+            id = id,
+            title = title.trim(),
+            category = category,
+            days = emptyList(),
+            weeklyTarget = weeklyTarget.coerceIn(1, 7),
+            reminderHour = reminderHour.coerceIn(-1, 23),
+            reminderMinute = reminderMinute.coerceIn(0, 59),
+            sortOrder = existingCount
+        )
+        mutate(KEY_HABITS) { list -> list.add(GrowthJsonCodec.habitToJson(h)) }
         return id
     }
 
-    fun toggleHabitDay(habitId: String, day: Long = today()) {
-        update(KEY_HABITS, habitId) { item ->
-            val days = item.optJSONArray("days")?.let { array ->
-                (0 until array.length()).mapNotNull {
-                    array.optLong(it, Long.MIN_VALUE).takeIf { d -> d != Long.MIN_VALUE }
-                }
-            }?.toMutableSet() ?: mutableSetOf()
-            if (!days.add(day)) days.remove(day)
-            val array = JSONArray()
-            days.sorted().forEach { array.put(it) }
-            item.put("days", array)
+    fun saveHabit(habit: Habit) {
+        mutate(KEY_HABITS) { list ->
+            val idx = list.indexOfFirst { it.optString("id") == habit.id }
+            val json = GrowthJsonCodec.habitToJson(habit)
+            if (idx >= 0) list[idx] = json else list.add(json)
         }
+    }
+
+    fun upsertHabitLog(habitId: String, entry: HabitLogEntry) {
+        val habit = habits().firstOrNull { it.id == habitId } ?: return
+        val epoch = CloudSyncMapper.isoToEpochDay(entry.date)
+        val nextLogs = habit.logs.filterNot { it.date == entry.date }.toMutableList()
+        nextLogs.add(0, entry)
+        val nextDays = habit.days.toMutableSet()
+        if (epoch != null) {
+            if (entry.status == HabitLogStatus.FULL || entry.status == HabitLogStatus.MIN) nextDays.add(epoch)
+            else nextDays.remove(epoch)
+        }
+        saveHabit(habit.copy(days = nextDays.sorted(), logs = nextLogs.sortedByDescending { it.date }.take(180)))
+    }
+
+    fun logHabitRelapse(habitId: String, trigger: String, note: String, dateIso: String = todayIso()) {
+        val habit = habits().firstOrNull { it.id == habitId } ?: return
+        val rel = HabitRelapseEntry(
+            id = "rel-${System.currentTimeMillis()}",
+            date = dateIso,
+            trigger = trigger.trim().ifEmpty { "Unspecified" }.take(120),
+            note = note.trim().take(240)
+        )
+        val nextRelapses = (listOf(rel) + habit.relapseLogs).take(40)
+        val nextLogs = habit.logs.filterNot { it.date == dateIso }.toMutableList()
+        nextLogs.add(0, HabitLogEntry(date = dateIso, status = HabitLogStatus.MISSED, trigger = rel.trigger, note = rel.note))
+        val epoch = CloudSyncMapper.isoToEpochDay(dateIso)
+        val nextDays = if (epoch != null) habit.days.filterNot { it == epoch } else habit.days
+        saveHabit(habit.copy(days = nextDays, logs = nextLogs.sortedByDescending { it.date }.take(180), relapseLogs = nextRelapses))
+    }
+
+    fun toggleHabitFreeze(habitId: String, dateIso: String = todayIso()) {
+        val habit = habits().firstOrNull { it.id == habitId } ?: return
+        val next = if (habit.freezeDays.contains(dateIso)) habit.freezeDays.filterNot { it == dateIso }
+        else (habit.freezeDays + dateIso).distinct().sorted().takeLast(60)
+        saveHabit(habit.copy(freezeDays = next))
+    }
+
+    fun reorderHabits(orderedIds: List<String>) {
+        val all = habits()
+        val indexById = orderedIds.withIndex().associate { it.value to it.index }
+        val updated = all.map { h -> h.copy(sortOrder = indexById[h.id] ?: (orderedIds.size + h.sortOrder)) }
+        val arr = JSONArray()
+        updated.sortedBy { it.sortOrder }.forEach { arr.put(GrowthJsonCodec.habitToJson(it)) }
+        prefs.putRaw(KEY_HABITS, arr.toString())
+    }
+
+    fun toggleHabitDay(habitId: String, day: Long = today()) {
+        val habit = habits().firstOrNull { it.id == habitId } ?: return
+        val iso = TaskScheduler.todayIso(day)
+        val cur = GrowthEngines.getHabitDayStatus(habit, iso)
+        val next = if (cur == HabitLogStatus.FULL) HabitLogStatus.MISSED else HabitLogStatus.FULL
+        upsertHabitLog(habitId, HabitLogEntry(date = iso, status = next, value = if (next == HabitLogStatus.FULL) habit.targetValue else 0.0))
     }
 
     fun useHabitGraceDay(habitId: String, day: Long = today()): Boolean {
         val target = habits().firstOrNull { it.id == habitId } ?: return false
         if (!HabitAnalytics.canUseGraceToday(target, day)) return false
-        update(KEY_HABITS, habitId) { item ->
-            item.put("graceDayEpochDay", day)
-        }
+        update(KEY_HABITS, habitId) { item -> item.put("graceDayEpochDay", day) }
         return true
     }
 
@@ -245,45 +286,58 @@ class SelfImprovementRepository(
     fun removeHabit(id: String) = remove(KEY_HABITS, id)
 
     fun todayHabitProgress(): HabitProgress {
-        val habits = habits()
-        val day = today()
+        val habits = habits().filter { !it.archived }
+        val iso = todayIso()
         return HabitProgress(
-            habits.count { it.days.contains(day) || it.graceDayEpochDay == day },
+            habits.count {
+                val st = GrowthEngines.getHabitDayStatus(it, iso)
+                st == HabitLogStatus.FULL || st == HabitLogStatus.MIN || st == "freeze"
+            },
             habits.size
         )
     }
 
     /** Consecutive completed days ending today (or yesterday when today is still open). */
     fun habitStreak(habit: Habit, anchor: Long = today()): Int =
-        HabitAnalytics.streakWithGrace(habit, anchor)
+        GrowthEngines.computeHabitStreakWithPauses(habit, TaskScheduler.todayIso(anchor), habitSettings())
+
+    // ------------------------------------------------------------ habit stacks & settings
+    fun habitStacks(): List<HabitStack> = objects(KEY_HABIT_STACKS).map(GrowthJsonCodec::stackFromJson)
+
+    fun saveHabitStack(stack: HabitStack) {
+        mutate(KEY_HABIT_STACKS) { list ->
+            val idx = list.indexOfFirst { it.optString("id") == stack.id }
+            val json = GrowthJsonCodec.stackToJson(stack)
+            if (idx >= 0) list[idx] = json else list.add(json)
+        }
+    }
+
+    fun deleteHabitStack(id: String) = remove(KEY_HABIT_STACKS, id)
+
+    fun habitSettings(): HabitSettings {
+        val raw = prefs.raw(KEY_HABIT_SETTINGS) ?: return HabitSettings()
+        return runCatching { GrowthJsonCodec.settingsFromJson(JSONObject(raw)) }.getOrDefault(HabitSettings())
+    }
+
+    fun updateHabitSettings(settings: HabitSettings) {
+        prefs.putRaw(KEY_HABIT_SETTINGS, GrowthJsonCodec.settingsToJson(settings).toString())
+    }
 
     // -------------------------------------------------------------------- tasks
-    fun tasks(): List<Task> = objects(KEY_TASKS).map { item ->
-        Task(
-            id = item.optString("id"),
-            title = item.optString("title"),
-            priority = item.optString("priority", TaskPriorities.MEDIUM),
-            dueTime = item.optString("dueTime", ""),
-            done = item.optBoolean("done", false),
-            dueDate = item.optString("dueDate", ""),
-            category = item.optString("category", TaskCategories.GENERAL),
-            recurrence = item.optString("recurrence", TaskRecurrence.NONE),
-            focusedMinutes = item.optInt("focusedMinutes", 0).coerceAtLeast(0)
-        )
-    }
+    fun tasks(): List<Task> = objects(KEY_TASKS).map(GrowthJsonCodec::taskFromJson)
 
     fun tasks(filter: String = TaskFilters.ALL): List<Task> {
         val all = tasks()
         return when (filter) {
-            TaskFilters.ACTIVE -> all.filter { !it.done }
-            TaskFilters.COMPLETED -> all.filter { it.done }
+            TaskFilters.ACTIVE -> all.filter { !it.done && !it.archived }
+            TaskFilters.COMPLETED -> all.filter { it.done || it.archived }
             else -> all
         }
     }
 
-    fun groupedTasks(): GroupedTasks = TaskScheduler.groupTasks(tasks(), todayIso())
+    fun groupedTasks(): GroupedTasks = TaskScheduler.groupTasks(tasks().filter { it.parentTaskId.isEmpty() }, todayIso())
 
-    fun openTasks(): Int = tasks().count { !it.done }
+    fun openTasks(): Int = tasks().count { !it.done && !it.archived }
 
     fun completedTasks(): Int = tasks().count { it.done }
 
@@ -297,41 +351,47 @@ class SelfImprovementRepository(
     ): String? {
         if (title.isBlank()) return null
         val id = UUID.randomUUID().toString()
-        mutate(KEY_TASKS) { list ->
-            list.add(
-                0,
-                JSONObject()
-                    .put("id", id)
-                    .put("title", title.trim())
-                    .put("priority", priority)
-                    .put("dueTime", dueTime.trim())
-                    .put("dueDate", dueDate.trim())
-                    .put("category", category)
-                    .put("recurrence", recurrence)
-                    .put("focusedMinutes", 0)
-                    .put("done", false)
-            )
-        }
+        val task = Task(
+            id = id,
+            title = title.trim(),
+            priority = priority,
+            dueTime = dueTime.trim(),
+            done = false,
+            dueDate = dueDate.trim(),
+            category = category,
+            recurrence = recurrence,
+            recurrenceRule = recurrence
+        )
+        mutate(KEY_TASKS) { list -> list.add(0, GrowthJsonCodec.taskToJson(task)) }
         return id
     }
 
-    fun setTaskDone(id: String, done: Boolean) {
-        if (!done) {
-            update(KEY_TASKS, id) { it.put("done", false) }
-            return
+    fun saveTask(task: Task) {
+        mutate(KEY_TASKS) { list ->
+            val idx = list.indexOfFirst { it.optString("id") == task.id }
+            val json = GrowthJsonCodec.taskToJson(task)
+            if (idx >= 0) list[idx] = json else list.add(0, json)
         }
+    }
+
+    fun setTaskDone(id: String, done: Boolean) {
         val existing = tasks().firstOrNull { it.id == id } ?: return
-        update(KEY_TASKS, id) { it.put("done", true) }
-        if (!existing.done && existing.recurrence != TaskRecurrence.NONE) {
-            val nextDate = TaskScheduler.nextDueDateIso(existing.dueDate, existing.recurrence, todayIso())
+        val nextCompletedAt = if (done) todayIso() else ""
+        saveTask(existing.copy(done = done, completedAtIso = nextCompletedAt, archived = if (!done) false else existing.archived))
+        val rule = existing.recurrenceRule.ifBlank { existing.recurrence }
+        if (done && !existing.done && rule != TaskRecurrence.NONE) {
+            val nextDate = GrowthEngines.computeNextTaskRecurrenceDate(rule, existing.dueDate, todayIso(), existing.recurrenceIntervalDays)
             if (nextDate != null) {
-                addTask(
-                    title = existing.title,
-                    priority = existing.priority,
-                    dueTime = existing.dueTime,
-                    dueDate = nextDate,
-                    category = existing.category,
-                    recurrence = existing.recurrence
+                saveTask(
+                    existing.copy(
+                        id = UUID.randomUUID().toString(),
+                        done = false,
+                        archived = false,
+                        completedAtIso = "",
+                        dueDate = nextDate,
+                        actualMinutes = 0,
+                        focusedMinutes = 0
+                    )
                 )
             }
         }
@@ -340,50 +400,59 @@ class SelfImprovementRepository(
     fun restoreTask(task: Task) {
         mutate(KEY_TASKS) { list ->
             if (list.none { it.optString("id") == task.id }) {
-                list.add(
-                    0,
-                    JSONObject()
-                        .put("id", task.id)
-                        .put("title", task.title)
-                        .put("priority", task.priority)
-                        .put("dueTime", task.dueTime)
-                        .put("dueDate", task.dueDate)
-                        .put("category", task.category)
-                        .put("recurrence", task.recurrence)
-                        .put("focusedMinutes", task.focusedMinutes)
-                        .put("done", task.done)
-                )
+                list.add(0, GrowthJsonCodec.taskToJson(task))
             }
         }
     }
 
     fun addTaskFocusMinutes(id: String, minutes: Int) {
         if (minutes <= 0) return
-        update(KEY_TASKS, id) { item ->
-            item.put("focusedMinutes", item.optInt("focusedMinutes", 0) + minutes)
-        }
+        val existing = tasks().firstOrNull { it.id == id } ?: return
+        saveTask(existing.copy(focusedMinutes = existing.focusedMinutes + minutes, actualMinutes = existing.actualMinutes + minutes))
     }
 
     fun removeTask(id: String) = remove(KEY_TASKS, id)
 
-    // -------------------------------------------------------------------- goals
-    fun goals(): List<Goal> = objects(KEY_GOALS).map { item ->
-        val milestones = item.optJSONArray("milestones")?.let { array ->
-            (0 until array.length()).mapNotNull { index ->
-                array.optJSONObject(index)?.let { ms ->
-                    Milestone(ms.optString("id"), ms.optString("title"), ms.optBoolean("done", false))
-                }
-            }
-        } ?: emptyList()
-        Goal(
-            id = item.optString("id"),
-            title = item.optString("title"),
-            category = item.optString("category", GoalCategories.RECOVERY),
-            targetDate = item.optString("targetDate", ""),
-            why = item.optString("why", ""),
-            milestones = milestones
-        )
+    fun smartTaskFilters(): List<SmartTaskFilter> = objects(KEY_SMART_FILTERS).map(GrowthJsonCodec::filterFromJson)
+
+    fun saveSmartTaskFilter(filter: SmartTaskFilter) {
+        mutate(KEY_SMART_FILTERS) { list ->
+            val idx = list.indexOfFirst { it.optString("id") == filter.id }
+            val json = GrowthJsonCodec.filterToJson(filter)
+            if (idx >= 0) list[idx] = json else list.add(json)
+        }
     }
+
+    fun deleteSmartTaskFilter(id: String) = remove(KEY_SMART_FILTERS, id)
+
+    fun taskTemplates(): List<TaskTemplate> = objects(KEY_TASK_TEMPLATES).map(GrowthJsonCodec::taskTemplateFromJson)
+
+    fun saveTaskTemplate(tpl: TaskTemplate) {
+        mutate(KEY_TASK_TEMPLATES) { list ->
+            val idx = list.indexOfFirst { it.optString("id") == tpl.id }
+            val json = GrowthJsonCodec.taskTemplateToJson(tpl)
+            if (idx >= 0) list[idx] = json else list.add(json)
+        }
+    }
+
+    fun deleteTaskTemplate(id: String) = remove(KEY_TASK_TEMPLATES, id)
+
+    var autoRolloverOverdue: Boolean
+        get() = prefs.raw(KEY_AUTO_ROLLOVER) == "true"
+        set(value) = prefs.putRaw(KEY_AUTO_ROLLOVER, value.toString())
+
+    fun runAutoRolloverOverdue(): Int {
+        val result = GrowthEngines.applyAutoRolloverOverdue(tasks(), todayIso())
+        if (result.rolledCount > 0) {
+            val arr = JSONArray()
+            result.tasks.forEach { arr.put(GrowthJsonCodec.taskToJson(it)) }
+            prefs.putRaw(KEY_TASKS, arr.toString())
+        }
+        return result.rolledCount
+    }
+
+    // -------------------------------------------------------------------- goals
+    fun goals(): List<Goal> = objects(KEY_GOALS).map(GrowthJsonCodec::goalFromJson)
 
     fun goalProgress(): Int {
         val goals = goals()
@@ -398,57 +467,76 @@ class SelfImprovementRepository(
         milestones: List<String>
     ) {
         if (title.isBlank()) return
-        val milestoneArray = JSONArray()
-        milestones.map { it.trim() }.filter { it.isNotEmpty() }.forEach { label ->
-            milestoneArray.put(
-                JSONObject()
-                    .put("id", UUID.randomUUID().toString())
-                    .put("title", label)
-                    .put("done", false)
-            )
+        val ms = milestones.map { it.trim() }.filter { it.isNotEmpty() }.map {
+            Milestone(id = UUID.randomUUID().toString(), title = it, done = false)
         }
+        val goal = Goal(
+            id = UUID.randomUUID().toString(),
+            title = title.trim(),
+            category = category,
+            targetDate = targetDate.trim(),
+            why = why.trim(),
+            milestones = ms,
+            activityLog = listOf(GoalActivityEntry(todayIso(), "Goal created"))
+        )
+        saveGoal(goal)
+    }
+
+    fun saveGoal(goal: Goal) {
         mutate(KEY_GOALS) { list ->
-            list.add(
-                0,
-                JSONObject()
-                    .put("id", UUID.randomUUID().toString())
-                    .put("title", title.trim())
-                    .put("category", category)
-                    .put("targetDate", targetDate.trim())
-                    .put("why", why.trim())
-                    .put("milestones", milestoneArray)
-            )
+            val idx = list.indexOfFirst { it.optString("id") == goal.id }
+            val json = GrowthJsonCodec.goalToJson(goal)
+            if (idx >= 0) list[idx] = json else list.add(0, json)
         }
     }
 
     fun toggleMilestone(goalId: String, milestoneId: String) {
-        update(KEY_GOALS, goalId) { goal ->
-            val array = goal.optJSONArray("milestones") ?: return@update
-            for (index in 0 until array.length()) {
-                val ms = array.optJSONObject(index) ?: continue
-                if (ms.optString("id") == milestoneId) {
-                    ms.put("done", !ms.optBoolean("done", false))
-                }
-            }
-            goal.put("milestones", array)
-        }
+        val goal = goals().firstOrNull { it.id == goalId } ?: return
+        val nextMs = goal.milestones.map { if (it.id == milestoneId) it.copy(done = !it.done) else it }
+        val act = (listOf(GoalActivityEntry(todayIso(), "Toggled milestone")) + goal.activityLog).take(40)
+        saveGoal(goal.copy(milestones = nextMs, activityLog = act))
     }
 
     fun addMilestone(goalId: String, title: String) {
         if (title.isBlank()) return
-        update(KEY_GOALS, goalId) { goal ->
-            val array = goal.optJSONArray("milestones") ?: JSONArray()
-            array.put(
-                JSONObject()
-                    .put("id", UUID.randomUUID().toString())
-                    .put("title", title.trim())
-                    .put("done", false)
-            )
-            goal.put("milestones", array)
-        }
+        val goal = goals().firstOrNull { it.id == goalId } ?: return
+        val nextMs = goal.milestones + Milestone(id = UUID.randomUUID().toString(), title = title.trim(), done = false)
+        saveGoal(goal.copy(milestones = nextMs))
     }
 
     fun removeGoal(id: String) = remove(KEY_GOALS, id)
+
+    fun northStarGoalIds(): List<String> {
+        val raw = prefs.raw(KEY_NORTH_STAR_IDS) ?: return emptyList()
+        return runCatching { GrowthJsonCodec.stringList(JSONArray(raw)).take(3) }.getOrDefault(emptyList())
+    }
+
+    fun toggleNorthStarGoal(goalId: String): Boolean {
+        val cur = northStarGoalIds().toMutableList()
+        if (cur.contains(goalId)) {
+            cur.remove(goalId)
+            prefs.putRaw(KEY_NORTH_STAR_IDS, GrowthJsonCodec.jsonStringArray(cur, 3, 80).toString())
+            goals().firstOrNull { it.id == goalId }?.let { saveGoal(it.copy(isNorthStar = false)) }
+            return false
+        }
+        if (cur.size >= 3) return false
+        cur.add(goalId)
+        prefs.putRaw(KEY_NORTH_STAR_IDS, GrowthJsonCodec.jsonStringArray(cur, 3, 80).toString())
+        goals().firstOrNull { it.id == goalId }?.let { saveGoal(it.copy(isNorthStar = true)) }
+        return true
+    }
+
+    fun goalTemplates(): List<GoalTemplate> = objects(KEY_GOAL_TEMPLATES).map(GrowthJsonCodec::goalTemplateFromJson)
+
+    fun saveGoalTemplate(tpl: GoalTemplate) {
+        mutate(KEY_GOAL_TEMPLATES) { list ->
+            val idx = list.indexOfFirst { it.optString("id") == tpl.id }
+            val json = GrowthJsonCodec.goalTemplateToJson(tpl)
+            if (idx >= 0) list[idx] = json else list.add(json)
+        }
+    }
+
+    fun deleteGoalTemplate(id: String) = remove(KEY_GOAL_TEMPLATES, id)
 
     // -------------------------------------------------------------------- notes
     fun notes(): List<Note> = objects(KEY_NOTES).map { item ->
@@ -536,12 +624,8 @@ class SelfImprovementRepository(
                 val tagsJson = JSONArray().apply { NoteHelpers.normalizeTags(tags).forEach { put(it) } }
                 note.put("tags", tagsJson)
             }
-            if (fontFamily != null) {
-                note.put("fontFamily", RichNoteHtml.normalizeFontFamily(fontFamily))
-            }
-            if (fontSize != null) {
-                note.put("fontSize", RichNoteHtml.normalizeFontSize(fontSize))
-            }
+            if (fontFamily != null) note.put("fontFamily", RichNoteHtml.normalizeFontFamily(fontFamily))
+            if (fontSize != null) note.put("fontSize", RichNoteHtml.normalizeFontSize(fontSize))
         }
     }
 
@@ -556,10 +640,11 @@ class SelfImprovementRepository(
     fun last30Days(): List<DayProgress> {
         val end = today()
         val cleanDays = cleanDays()
-        val habits = habits()
+        val habits = habits().filter { !it.archived }
         val currentStreak = prefs.streak
         return (29 downTo 0).map { offset ->
             val day = end - offset
+            val dayIso = TaskScheduler.todayIso(day)
             var running = 0
             if (cleanDays.contains(day)) {
                 var cursor = day
@@ -568,10 +653,12 @@ class SelfImprovementRepository(
                     cursor -= 1
                 }
             } else if (offset == 0 && currentStreak > 0) {
-                // Today is not logged yet: keep yesterday's streak visible.
                 running = currentStreak
             }
-            val done = habits.count { it.days.contains(day) || (it.graceDayEpochDay > 0L && it.graceDayEpochDay == day) }
+            val done = habits.count {
+                val st = GrowthEngines.getHabitDayStatus(it, dayIso)
+                st == HabitLogStatus.FULL || st == HabitLogStatus.MIN || st == "freeze"
+            }
             DayProgress(
                 day = day,
                 cleanStreakDay = running,
@@ -594,8 +681,7 @@ class SelfImprovementRepository(
         return runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
-                if (array.isNull(index)) null else array.optLong(index, Long.MIN_VALUE)
-                    .takeIf { it != Long.MIN_VALUE }
+                if (array.isNull(index)) null else array.optLong(index, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }
             }
         }.getOrDefault(emptyList()).filter { it > 0L }
     }
@@ -615,9 +701,7 @@ class SelfImprovementRepository(
     }
 
     private fun update(key: String, id: String, block: (JSONObject) -> Unit) {
-        mutate(key) { list ->
-            list.firstOrNull { it.optString("id") == id }?.let(block)
-        }
+        mutate(key) { list -> list.firstOrNull { it.optString("id") == id }?.let(block) }
     }
 
     private fun remove(key: String, id: String) {
@@ -635,7 +719,14 @@ class SelfImprovementRepository(
         tasks: List<Task>,
         goals: List<Goal>,
         notes: List<Note>,
-        slipLogs: List<SlipLog>
+        slipLogs: List<SlipLog>,
+        habitStacks: List<HabitStack>? = null,
+        habitSettings: HabitSettings? = null,
+        smartTaskFilters: List<SmartTaskFilter>? = null,
+        taskTemplates: List<TaskTemplate>? = null,
+        autoRollover: Boolean? = null,
+        goalTemplates: List<GoalTemplate>? = null,
+        northStarIds: List<String>? = null
     ) {
         prefs.streak = cleanStreakDays.coerceIn(0, 36_500)
         prefs.bestStreak = maxOf(longestCleanStreakDays.coerceIn(0, 36_500), prefs.streak)
@@ -645,61 +736,15 @@ class SelfImprovementRepository(
         whyIStarted = whyText.trim().take(2000)
 
         val habitsArr = JSONArray()
-        habits.take(50).forEach { h ->
-            val daysArr = JSONArray()
-            h.days.distinct().sorted().takeLast(180).forEach { daysArr.put(it) }
-            habitsArr.put(
-                JSONObject()
-                    .put("id", h.id.ifBlank { UUID.randomUUID().toString() })
-                    .put("title", h.title.trim().take(120))
-                    .put("category", h.category.ifBlank { HabitCategories.RECOVERY })
-                    .put("days", daysArr)
-                    .put("weeklyTarget", h.weeklyTarget.coerceIn(1, 7))
-                    .put("reminderHour", h.reminderHour.coerceIn(-1, 23))
-                    .put("reminderMinute", h.reminderMinute.coerceIn(0, 59))
-                    .put("graceDayEpochDay", h.graceDayEpochDay.coerceAtLeast(0L))
-            )
-        }
+        habits.take(50).forEach { habitsArr.put(GrowthJsonCodec.habitToJson(it.copy(id = it.id.ifBlank { UUID.randomUUID().toString() }))) }
         prefs.putRaw(KEY_HABITS, habitsArr.toString())
 
         val tasksArr = JSONArray()
-        tasks.take(150).forEach { t ->
-            tasksArr.put(
-                JSONObject()
-                    .put("id", t.id.ifBlank { UUID.randomUUID().toString() })
-                    .put("title", t.title.trim().take(160))
-                    .put("priority", t.priority.ifBlank { TaskPriorities.MEDIUM })
-                    .put("dueTime", t.dueTime.trim().take(16))
-                    .put("dueDate", t.dueDate.trim().take(16))
-                    .put("category", t.category.ifBlank { TaskCategories.GENERAL })
-                    .put("recurrence", t.recurrence.ifBlank { TaskRecurrence.NONE })
-                    .put("focusedMinutes", t.focusedMinutes.coerceAtLeast(0))
-                    .put("done", t.done)
-            )
-        }
+        tasks.take(150).forEach { tasksArr.put(GrowthJsonCodec.taskToJson(it.copy(id = it.id.ifBlank { UUID.randomUUID().toString() }))) }
         prefs.putRaw(KEY_TASKS, tasksArr.toString())
 
         val goalsArr = JSONArray()
-        goals.take(40).forEach { g ->
-            val msArr = JSONArray()
-            g.milestones.take(30).forEach { m ->
-                msArr.put(
-                    JSONObject()
-                        .put("id", m.id.ifBlank { UUID.randomUUID().toString() })
-                        .put("title", m.title.trim().take(120))
-                        .put("done", m.done)
-                )
-            }
-            goalsArr.put(
-                JSONObject()
-                    .put("id", g.id.ifBlank { UUID.randomUUID().toString() })
-                    .put("title", g.title.trim().take(140))
-                    .put("category", g.category.ifBlank { GoalCategories.RECOVERY })
-                    .put("targetDate", g.targetDate.trim().take(20))
-                    .put("why", g.why.trim().take(400))
-                    .put("milestones", msArr)
-            )
-        }
+        goals.take(40).forEach { goalsArr.put(GrowthJsonCodec.goalToJson(it.copy(id = it.id.ifBlank { UUID.randomUUID().toString() }))) }
         prefs.putRaw(KEY_GOALS, goalsArr.toString())
 
         val notesArr = JSONArray()
@@ -732,6 +777,32 @@ class SelfImprovementRepository(
             )
         }
         prefs.putRaw(KEY_SLIP_LOGS, slipsArr.toString())
+
+        if (habitStacks != null) {
+            val arr = JSONArray()
+            habitStacks.take(20).forEach { arr.put(GrowthJsonCodec.stackToJson(it)) }
+            prefs.putRaw(KEY_HABIT_STACKS, arr.toString())
+        }
+        if (habitSettings != null) updateHabitSettings(habitSettings)
+        if (smartTaskFilters != null) {
+            val arr = JSONArray()
+            smartTaskFilters.take(20).forEach { arr.put(GrowthJsonCodec.filterToJson(it)) }
+            prefs.putRaw(KEY_SMART_FILTERS, arr.toString())
+        }
+        if (taskTemplates != null) {
+            val arr = JSONArray()
+            taskTemplates.take(30).forEach { arr.put(GrowthJsonCodec.taskTemplateToJson(it)) }
+            prefs.putRaw(KEY_TASK_TEMPLATES, arr.toString())
+        }
+        if (autoRollover != null) autoRolloverOverdue = autoRollover
+        if (goalTemplates != null) {
+            val arr = JSONArray()
+            goalTemplates.take(20).forEach { arr.put(GrowthJsonCodec.goalTemplateToJson(it)) }
+            prefs.putRaw(KEY_GOAL_TEMPLATES, arr.toString())
+        }
+        if (northStarIds != null) {
+            prefs.putRaw(KEY_NORTH_STAR_IDS, GrowthJsonCodec.jsonStringArray(northStarIds, 3, 80).toString())
+        }
     }
 
     companion object {
@@ -744,5 +815,12 @@ class SelfImprovementRepository(
         private const val KEY_URGE_VICTORIES = "urge_victories"
         private const val KEY_WHY = "why_i_started"
         private const val KEY_SLIP_LOGS = "slip_logs_json"
+        private const val KEY_HABIT_STACKS = "habit_stacks"
+        private const val KEY_HABIT_SETTINGS = "habit_settings"
+        private const val KEY_SMART_FILTERS = "smart_task_filters"
+        private const val KEY_TASK_TEMPLATES = "task_templates"
+        private const val KEY_AUTO_ROLLOVER = "auto_rollover_overdue"
+        private const val KEY_GOAL_TEMPLATES = "goal_templates"
+        private const val KEY_NORTH_STAR_IDS = "north_star_goal_ids"
     }
 }

@@ -235,9 +235,9 @@
 
 /* 3D Tactile Keycap Mode (default when data-button-style is not "2d") */
 html:not([data-button-style="2d"]) :where(
-  button:not(:disabled):not([data-no-keycap]):not([role="menuitemradio"]):not(.recharts-wrapper button),
-  a.btn-primary,
-  a.btn-quiet
+  button:not(:disabled):not([data-no-keycap]):not([data-no-keycap-scope] button):not([role="menuitemradio"]):not(.recharts-wrapper button),
+  a.btn-primary:not([data-no-keycap-scope] a.btn-primary),
+  a.btn-quiet:not([data-no-keycap-scope] a.btn-quiet)
 ) {
   transition-property: transform, opacity, background-color, border-color, color, box-shadow;
   transition-duration: 140ms;
@@ -250,9 +250,9 @@ html:not([data-button-style="2d"]) :where(
 }
 
 html.dark:not([data-button-style="2d"]) :where(
-  button:not(:disabled):not([data-no-keycap]):not([role="menuitemradio"]):not(.recharts-wrapper button),
-  a.btn-primary,
-  a.btn-quiet
+  button:not(:disabled):not([data-no-keycap]):not([data-no-keycap-scope] button):not([role="menuitemradio"]):not(.recharts-wrapper button),
+  a.btn-primary:not([data-no-keycap-scope] a.btn-primary),
+  a.btn-quiet:not([data-no-keycap-scope] a.btn-quiet)
 ) {
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.1) inset,
@@ -261,17 +261,17 @@ html.dark:not([data-button-style="2d"]) :where(
 }
 
 html:not([data-button-style="2d"]) :where(
-  button:not(:disabled):not([data-no-keycap]):not([role="menuitemradio"]):not(.recharts-wrapper button),
-  a.btn-primary,
-  a.btn-quiet
+  button:not(:disabled):not([data-no-keycap]):not([data-no-keycap-scope] button):not([role="menuitemradio"]):not(.recharts-wrapper button),
+  a.btn-primary:not([data-no-keycap-scope] a.btn-primary),
+  a.btn-quiet:not([data-no-keycap-scope] a.btn-quiet)
 ):hover {
   transform: translate3d(0, -1px, 0);
 }
 
 html:not([data-button-style="2d"]) :where(
-  button:not(:disabled):not([data-no-keycap]):not([role="menuitemradio"]):not(.recharts-wrapper button),
-  a.btn-primary,
-  a.btn-quiet
+  button:not(:disabled):not([data-no-keycap]):not([data-no-keycap-scope] button):not([role="menuitemradio"]):not(.recharts-wrapper button),
+  a.btn-primary:not([data-no-keycap-scope] a.btn-primary),
+  a.btn-quiet:not([data-no-keycap-scope] a.btn-quiet)
 ):active {
   transform: translate3d(0, 2px, 0) scale3d(0.985, 0.985, 1);
   box-shadow:
@@ -281,9 +281,9 @@ html:not([data-button-style="2d"]) :where(
 }
 
 html.dark:not([data-button-style="2d"]) :where(
-  button:not(:disabled):not([data-no-keycap]):not([role="menuitemradio"]):not(.recharts-wrapper button),
-  a.btn-primary,
-  a.btn-quiet
+  button:not(:disabled):not([data-no-keycap]):not([data-no-keycap-scope] button):not([role="menuitemradio"]):not(.recharts-wrapper button),
+  a.btn-primary:not([data-no-keycap-scope] a.btn-primary),
+  a.btn-quiet:not([data-no-keycap-scope] a.btn-quiet)
 ):active {
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.06) inset,
@@ -291,21 +291,21 @@ html.dark:not([data-button-style="2d"]) :where(
     0 2px 5px -2px rgb(0 0 0 / 0.45);
 }
 
-html:not([data-button-style="2d"]) .btn-primary:not(:disabled) {
+html:not([data-button-style="2d"]) .btn-primary:not(:disabled):not([data-no-keycap-scope] .btn-primary) {
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.24) inset,
     0 3px 0 0 #020617,
     0 10px 20px -6px rgb(15 23 42 / 0.35);
 }
 
-html.dark:not([data-button-style="2d"]) .btn-primary:not(:disabled) {
+html.dark:not([data-button-style="2d"]) .btn-primary:not(:disabled):not([data-no-keycap-scope] .btn-primary) {
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.85) inset,
     0 3px 0 0 #94a3b8,
     0 10px 22px -6px rgb(2 132 199 / 0.28);
 }
 
-html:not([data-button-style="2d"]) .btn-primary:not(:disabled):hover {
+html:not([data-button-style="2d"]) .btn-primary:not(:disabled):not([data-no-keycap-scope] .btn-primary):hover {
   transform: translate3d(0, -1.5px, 0);
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.28) inset,
@@ -313,14 +313,14 @@ html:not([data-button-style="2d"]) .btn-primary:not(:disabled):hover {
     0 14px 26px -6px rgb(2 132 199 / 0.3);
 }
 
-html.dark:not([data-button-style="2d"]) .btn-primary:not(:disabled):hover {
+html.dark:not([data-button-style="2d"]) .btn-primary:not(:disabled):not([data-no-keycap-scope] .btn-primary):hover {
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.9) inset,
     0 4px 0 0 #94a3b8,
     0 14px 26px -6px rgb(56 189 248 / 0.32);
 }
 
-html:not([data-button-style="2d"]) .btn-primary:not(:disabled):active {
+html:not([data-button-style="2d"]) .btn-primary:not(:disabled):not([data-no-keycap-scope] .btn-primary):active {
   transform: translate3d(0, 2px, 0) scale3d(0.985, 0.985, 1);
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.2) inset,
@@ -328,32 +328,32 @@ html:not([data-button-style="2d"]) .btn-primary:not(:disabled):active {
     0 4px 8px -4px rgb(15 23 42 / 0.3);
 }
 
-html.dark:not([data-button-style="2d"]) .btn-primary:not(:disabled):active {
+html.dark:not([data-button-style="2d"]) .btn-primary:not(:disabled):not([data-no-keycap-scope] .btn-primary):active {
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.7) inset,
     0 1px 0 0 #94a3b8,
     0 4px 8px -4px rgb(2 132 199 / 0.25);
 }
 
-html:not([data-button-style="2d"]) .btn-primary:hover::after {
+html:not([data-button-style="2d"]) .btn-primary:not([data-no-keycap-scope] .btn-primary):hover::after {
   transform: translate3d(125%, 0, 0);
 }
 
-html:not([data-button-style="2d"]) .btn-quiet:not(:disabled) {
+html:not([data-button-style="2d"]) .btn-quiet:not(:disabled):not([data-no-keycap-scope] .btn-quiet) {
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.9) inset,
     0 3px 0 0 rgb(203 213 225 / 0.95),
     0 6px 12px -4px rgb(15 23 42 / 0.08);
 }
 
-html.dark:not([data-button-style="2d"]) .btn-quiet:not(:disabled) {
+html.dark:not([data-button-style="2d"]) .btn-quiet:not(:disabled):not([data-no-keycap-scope] .btn-quiet) {
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.09) inset,
     0 3px 0 0 rgb(2 6 23 / 0.85),
     0 6px 14px -4px rgb(0 0 0 / 0.42);
 }
 
-html:not([data-button-style="2d"]) .btn-quiet:not(:disabled):active {
+html:not([data-button-style="2d"]) .btn-quiet:not(:disabled):not([data-no-keycap-scope] .btn-quiet):active {
   transform: translate3d(0, 2px, 0) scale3d(0.985, 0.985, 1);
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.7) inset,
@@ -361,7 +361,7 @@ html:not([data-button-style="2d"]) .btn-quiet:not(:disabled):active {
     0 2px 5px -2px rgb(15 23 42 / 0.08);
 }
 
-html.dark:not([data-button-style="2d"]) .btn-quiet:not(:disabled):active {
+html.dark:not([data-button-style="2d"]) .btn-quiet:not(:disabled):not([data-no-keycap-scope] .btn-quiet):active {
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.06) inset,
     0 1px 0 0 rgb(2 6 23 / 0.85),
@@ -370,9 +370,9 @@ html.dark:not([data-button-style="2d"]) .btn-quiet:not(:disabled):active {
 
 /* 2D Flat Button Mode: crisp 1px borders, zero bevel ledge or vertical press travel */
 html[data-button-style="2d"] :where(
-  button:not(:disabled):not([data-no-keycap]):not(.recharts-wrapper button),
-  a.btn-primary,
-  a.btn-quiet
+  button:not(:disabled):not([data-no-keycap]):not([data-no-keycap-scope] button):not(.recharts-wrapper button),
+  a.btn-primary:not([data-no-keycap-scope] a.btn-primary),
+  a.btn-quiet:not([data-no-keycap-scope] a.btn-quiet)
 ) {
   box-shadow: none;
   background-image: none;
@@ -384,9 +384,9 @@ html[data-button-style="2d"] :where(
 }
 
 html.dark[data-button-style="2d"] :where(
-  button:not(:disabled):not([data-no-keycap]):not(.recharts-wrapper button),
-  a.btn-primary,
-  a.btn-quiet
+  button:not(:disabled):not([data-no-keycap]):not([data-no-keycap-scope] button):not(.recharts-wrapper button),
+  a.btn-primary:not([data-no-keycap-scope] a.btn-primary),
+  a.btn-quiet:not([data-no-keycap-scope] a.btn-quiet)
 ) {
   background-color: #141d2b;
 }
@@ -412,18 +412,18 @@ html.dark[data-button-style="2d"] .btn-quiet {
 }
 
 html[data-button-style="2d"] :where(
-  button:not(:disabled):not([data-no-keycap]):not(.recharts-wrapper button),
-  a.btn-primary,
-  a.btn-quiet
+  button:not(:disabled):not([data-no-keycap]):not([data-no-keycap-scope] button):not(.recharts-wrapper button),
+  a.btn-primary:not([data-no-keycap-scope] a.btn-primary),
+  a.btn-quiet:not([data-no-keycap-scope] a.btn-quiet)
 ):hover {
   transform: none;
   box-shadow: none;
 }
 
 html[data-button-style="2d"] :where(
-  button:not(:disabled):not([data-no-keycap]):not(.recharts-wrapper button),
-  a.btn-primary,
-  a.btn-quiet
+  button:not(:disabled):not([data-no-keycap]):not([data-no-keycap-scope] button):not(.recharts-wrapper button),
+  a.btn-primary:not([data-no-keycap-scope] a.btn-primary),
+  a.btn-quiet:not([data-no-keycap-scope] a.btn-quiet)
 ):active {
   transform: none;
   opacity: 0.86;

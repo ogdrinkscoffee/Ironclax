@@ -51,9 +51,11 @@ import com.kiosk.launcher.selfimprovement.FocusPhases
 import com.kiosk.launcher.selfimprovement.FocusReminderScheduler
 import com.kiosk.launcher.selfimprovement.Goal
 import com.kiosk.launcher.selfimprovement.GoalCategories
+import com.kiosk.launcher.selfimprovement.GrowthEngines
 import com.kiosk.launcher.selfimprovement.Habit
 import com.kiosk.launcher.selfimprovement.HabitAnalytics
 import com.kiosk.launcher.selfimprovement.HabitCategories
+import com.kiosk.launcher.selfimprovement.HabitLogStatus
 import com.kiosk.launcher.selfimprovement.Note
 import com.kiosk.launcher.selfimprovement.NoteHelpers
 import com.kiosk.launcher.selfimprovement.Notebooks
@@ -67,7 +69,7 @@ import com.kiosk.launcher.selfimprovement.TaskRecurrence
 import com.kiosk.launcher.service.FocusTimerService
 import com.kiosk.launcher.usage.DailyUsagePoint
 import com.kiosk.launcher.usage.DailyUsageTracker
-import com.kiosk.launcher.widget.StreakWidgetProvider
+import com.kiosk.launcher.widget.GrowthWidgets
 import java.util.Calendar
 import java.util.Locale
 
@@ -201,6 +203,9 @@ class SelfImprovementActivity : AppCompatActivity() {
         wireNotes()
         wireBottomNav()
 
+        if (repo.autoRolloverOverdue) {
+            repo.runAutoRolloverOverdue()
+        }
         val initialTab = intent.getIntExtra(EXTRA_INITIAL_TAB, TAB_TODAY)
         selectTab(initialTab)
         refreshAll()
@@ -235,6 +240,9 @@ class SelfImprovementActivity : AppCompatActivity() {
         super.onResume()
         AppearanceController.applyGlobalTheme(this, prefs)
         CollapsiblePanelHelper.refreshTheme(findViewById(R.id.siContent), prefs)
+        if (repo.autoRolloverOverdue) {
+            repo.runAutoRolloverOverdue()
+        }
         refreshAll()
     }
 
@@ -382,7 +390,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             val logged = repo.markCleanDay()
             if (logged) view.hapticConfirm() else view.hapticTick()
             toast(getString(if (logged) R.string.streak_logged_today else R.string.streak_already_logged))
-            StreakWidgetProvider.refreshAll(this)
+            GrowthWidgets.refreshAll(this)
             refreshToday()
         }
         findViewById<View>(R.id.siSlipReflectBtn).setOnClickListener {
@@ -472,7 +480,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             .setPositiveButton(R.string.focus_slip_confirm) { _, _ ->
                 repo.recordSlipAndReflect(triggerInput.text.toString(), reflectInput.text.toString())
                 toast(getString(R.string.focus_slip_saved))
-                StreakWidgetProvider.refreshAll(this)
+                GrowthWidgets.refreshAll(this)
                 refreshToday()
             }
             .create()
@@ -761,15 +769,62 @@ class SelfImprovementActivity : AppCompatActivity() {
     }
 
     private fun refreshHabits() {
-        val habits = repo.habits()
+        val allHabits = repo.habits()
+        val habits = allHabits.filter { !it.archived }
+        val archivedCount = allHabits.count { it.archived }
         val today = repo.today()
+        val todayIso = repo.todayIso()
+        val settings = repo.habitSettings()
         val prog = repo.todayHabitProgress()
-        habitsSummary.text = getString(R.string.focus_habits_ratio_fmt, prog.completed, prog.total)
-        habitsEmpty.visibility = if (habits.isEmpty()) View.VISIBLE else View.GONE
+        val xp = GrowthEngines.computeHabitXpAndBadges(allHabits, prefs.streak, repo.focusSessions().size, settings, todayIso)
+        val vacationSuffix = if (GrowthEngines.isDateInVacationPause(settings, todayIso)) {
+            " · ${getString(R.string.growth_vacation_paused_short)}"
+        } else ""
+        habitsSummary.text = getString(R.string.focus_habits_ratio_fmt, prog.completed, prog.total) +
+            " · Lv.${xp.level}" + vacationSuffix
+        habitsEmpty.visibility = if (habits.isEmpty() && archivedCount == 0) View.VISIBLE else View.GONE
         habitsContainer.removeAllViews()
 
-        habits.forEach { habit ->
-            habitsContainer.addView(buildHabitCard(habit, today))
+        val toolsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        toolsRow.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.growth_stacks_btn)
+            isAllCaps = false
+            setTextColor(colorOf(R.color.accent))
+            setOnClickListener {
+                it.hapticTick()
+                GrowthSheets.openHabitsToolsSheet(this@SelfImprovementActivity, prefs, repo) {
+                    GrowthWidgets.refreshAll(this@SelfImprovementActivity)
+                    refreshHabits()
+                    refreshToday()
+                }
+            }
+        })
+        if (archivedCount > 0) {
+            toolsRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+            toolsRow.addView(TextView(this).apply {
+                text = "$archivedCount archived"
+                textSize = 12f
+                setTextColor(colorOf(R.color.text_secondary))
+            })
+        }
+        habitsContainer.addView(toolsRow)
+
+        allHabits.forEach { habit ->
+            if (!habit.archived) {
+                habitsContainer.addView(buildHabitCard(habit, today))
+            }
+        }
+        if (archivedCount > 0) {
+            allHabits.filter { it.archived }.forEach { habit ->
+                habitsContainer.addView(buildHabitCard(habit, today))
+            }
         }
     }
 
@@ -784,9 +839,13 @@ class SelfImprovementActivity : AppCompatActivity() {
             ).apply { bottomMargin = dp(12) }
         }
 
-        val doneToday = habit.days.contains(today)
-        val graceToday = habit.graceDayEpochDay == today
-        val streak = repo.habitStreak(habit, today)
+        val todayIso = repo.todayIso()
+        val settings = repo.habitSettings()
+        val statusToday = GrowthEngines.getHabitDayStatus(habit, todayIso)
+        val doneToday = statusToday == HabitLogStatus.FULL || statusToday == HabitLogStatus.MIN || habit.days.contains(today)
+        val graceToday = habit.graceDayEpochDay == today || habit.freezeDays.contains(todayIso)
+        val streak = GrowthEngines.computeHabitStreakWithPauses(habit, todayIso, settings)
+        val strength = GrowthEngines.computeHabitStrength(habit, todayIso, settings)
         val weekCount = HabitAnalytics.completedThisWeek(habit, today)
         val rate30 = HabitAnalytics.completionRate30(habit, today)
 
@@ -798,15 +857,18 @@ class SelfImprovementActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
+        val titlePrefix = if (habit.icon.isNotBlank()) "${habit.icon} " else ""
+        val archivedTag = if (habit.archived) " (archived)" else ""
         titleCol.addView(TextView(this).apply {
-            text = habit.title
+            text = "$titlePrefix${habit.title}$archivedTag"
             textSize = 16f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(colorOf(R.color.text_primary))
+            setTextColor(colorOf(if (habit.archived) R.color.text_secondary else R.color.text_primary))
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         })
         titleCol.addView(TextView(this).apply {
-            text = getString(R.string.habit_card_meta_fmt, habit.category, streak, weekCount, habit.weeklyTarget, rate30)
+            text = getString(R.string.habit_card_meta_fmt, habit.category, streak, weekCount, habit.weeklyTarget, rate30) +
+                " · ${strength}% strength · ${habit.mode} · ${habit.timeOfDay}"
             textSize = 12f
             setTextColor(colorOf(R.color.text_secondary))
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -832,7 +894,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             setOnClickListener {
                 it.hapticConfirm()
                 repo.toggleHabitDay(habit.id, today)
-                StreakWidgetProvider.refreshAll(this@SelfImprovementActivity)
+                GrowthWidgets.refreshAll(this@SelfImprovementActivity)
                 refreshHabits()
                 refreshToday()
             }
@@ -848,7 +910,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             cells = HabitAnalytics.cells30(habit, today)
             onToggleDay = { epochDay ->
                 repo.toggleHabitDay(habit.id, epochDay)
-                StreakWidgetProvider.refreshAll(this@SelfImprovementActivity)
+                GrowthWidgets.refreshAll(this@SelfImprovementActivity)
                 refreshHabits()
                 refreshToday()
             }
@@ -904,6 +966,19 @@ class SelfImprovementActivity : AppCompatActivity() {
                 ).show()
             }
         })
+        actions.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.growth_more_btn)
+            isAllCaps = false
+            setTextColor(colorOf(R.color.accent))
+            setOnClickListener {
+                it.hapticTick()
+                GrowthSheets.openHabitDetailSheet(this@SelfImprovementActivity, prefs, repo, habit) {
+                    GrowthWidgets.refreshAll(this@SelfImprovementActivity)
+                    refreshHabits()
+                    refreshToday()
+                }
+            }
+        })
         actions.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
         })
@@ -914,6 +989,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             setOnClickListener {
                 FocusReminderScheduler.cancelHabitReminder(this@SelfImprovementActivity, habit.id)
                 repo.removeHabit(habit.id)
+                GrowthWidgets.refreshAll(this@SelfImprovementActivity)
                 refreshHabits()
                 refreshToday()
             }
@@ -1018,6 +1094,39 @@ class SelfImprovementActivity : AppCompatActivity() {
 
         tasksTodayHeader.visibility = if (grouped.today.isEmpty()) View.GONE else View.VISIBLE
         tasksTodayContainer.removeAllViews()
+        val taskToolsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        taskToolsRow.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = "Quick-Add"
+            isAllCaps = false
+            setTextColor(colorOf(R.color.accent))
+            setOnClickListener {
+                it.hapticTick()
+                GrowthSheets.openQuickAddTaskDialog(this@SelfImprovementActivity, repo) {
+                    refreshTasks()
+                    refreshToday()
+                }
+            }
+        })
+        taskToolsRow.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = "Views & Tools"
+            isAllCaps = false
+            setTextColor(colorOf(R.color.text_secondary))
+            setOnClickListener {
+                it.hapticTick()
+                GrowthSheets.openTaskToolsSheet(this@SelfImprovementActivity, prefs, repo) {
+                    refreshTasks()
+                    refreshToday()
+                }
+            }
+        })
+        tasksTodayContainer.addView(taskToolsRow)
         grouped.today.forEach { tasksTodayContainer.addView(buildTaskRow(it)) }
 
         tasksUpcomingHeader.visibility = if (grouped.upcoming.isEmpty()) View.GONE else View.VISIBLE
@@ -1078,6 +1187,14 @@ class SelfImprovementActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginStart = dp(4)
             }
+            setOnClickListener {
+                it.hapticTick()
+                GrowthSheets.openTaskDetailSheet(this@SelfImprovementActivity, prefs, repo, task) {
+                    refreshTasks()
+                    refreshToday()
+                    refreshGoals()
+                }
+            }
         }
         textCol.addView(TextView(this).apply {
             text = task.title
@@ -1088,18 +1205,24 @@ class SelfImprovementActivity : AppCompatActivity() {
                 paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             }
         })
+        val allTasks = repo.tasks()
+        val blockers = GrowthEngines.getUnresolvedBlockers(task, allTasks)
+        val subProg = GrowthEngines.getSubtaskProgress(allTasks, task.id)
         val metaParts = mutableListOf(task.priority, task.category)
         if (task.dueDate.isNotBlank()) metaParts.add(task.dueDate)
         if (task.dueTime.isNotBlank()) metaParts.add(task.dueTime)
         if (task.recurrence != TaskRecurrence.NONE) metaParts.add(task.recurrence)
         if (task.focusedMinutes > 0) metaParts.add(getString(R.string.focus_minutes_short_fmt, task.focusedMinutes))
+        if (subProg.total > 0) metaParts.add("${subProg.done}/${subProg.total} subtasks")
+        if (blockers.isNotEmpty()) metaParts.add("${blockers.size} blocked")
         textCol.addView(TextView(this).apply {
-            text = metaParts.joinToString("  ")
+            text = metaParts.joinToString(" · ")
             textSize = 11.5f
             setTextColor(
                 colorOf(
                     when {
                         task.done -> R.color.text_secondary
+                        blockers.isNotEmpty() -> R.color.warning
                         task.priority == TaskPriorities.HIGH -> R.color.danger
                         else -> R.color.text_secondary
                     }
@@ -1201,6 +1324,44 @@ class SelfImprovementActivity : AppCompatActivity() {
         goalsSummary.text = getString(R.string.goals_summary_fmt, goals.size, repo.goalProgress())
         goalsEmpty.visibility = if (goals.isEmpty()) View.VISIBLE else View.GONE
         goalsContainer.removeAllViews()
+        val toolsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        toolsRow.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.growth_blueprints_btn)
+            isAllCaps = false
+            setTextColor(colorOf(R.color.accent))
+            setOnClickListener {
+                it.hapticTick()
+                GrowthSheets.openGoalBlueprintsSheet(this@SelfImprovementActivity, prefs, repo) {
+                    refreshGoals()
+                }
+            }
+        })
+        toolsRow.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.growth_export_json_btn)
+            isAllCaps = false
+            setTextColor(colorOf(R.color.text_secondary))
+            setOnClickListener {
+                it.hapticTick()
+                val json = GrowthEngines.exportGoalsToJson(repo.goals())
+                startActivity(
+                    Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_TEXT, json)
+                        },
+                        getString(R.string.growth_export_json_btn)
+                    )
+                )
+            }
+        })
+        goalsContainer.addView(toolsRow)
         goals.forEach { goalsContainer.addView(buildGoalCard(it)) }
     }
 
@@ -1215,6 +1376,19 @@ class SelfImprovementActivity : AppCompatActivity() {
             ).apply { bottomMargin = dp(12) }
         }
 
+        val todayIso = repo.todayIso()
+        val composite = GrowthEngines.getGoalCompositeProgress(
+            goal,
+            repo.goals(),
+            repo.habits(),
+            repo.tasks(),
+            repo.focusSessions(),
+            todayIso,
+            repo.habitSettings()
+        )
+        val pacing = GrowthEngines.computeGoalPacing(goal, composite.percent, todayIso)
+        val isNorthStar = repo.northStarGoalIds().contains(goal.id)
+
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1225,10 +1399,10 @@ class SelfImprovementActivity : AppCompatActivity() {
         ringHolder.addView(FocusTimerRingView(this).apply {
             setStrokeDp(6)
             setRingColors(colorOf(R.color.surface_alt), colorOf(R.color.accent))
-            setProgress(goal.progressPercent / 100f)
+            setProgress(composite.percent / 100f)
         })
         ringHolder.addView(TextView(this).apply {
-            text = "${goal.progressPercent}%"
+            text = "${composite.percent}%"
             textSize = 13f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(colorOf(R.color.text_primary))
@@ -1247,20 +1421,21 @@ class SelfImprovementActivity : AppCompatActivity() {
                 marginStart = dp(14)
             }
         }
+        val starPrefix = if (isNorthStar) "★ " else ""
         metaCol.addView(TextView(this).apply {
-            text = goal.title
+            text = "$starPrefix${goal.title}"
             textSize = 17f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(colorOf(R.color.text_primary))
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         })
-        val daysLeft = FocusAnalytics.daysUntilTarget(goal.targetDate, repo.todayIso())
+        val daysLeft = FocusAnalytics.daysUntilTarget(goal.targetDate, todayIso)
         val sub = if (daysLeft != null) {
             if (daysLeft >= 0) getString(R.string.goal_countdown_fmt, goal.category, daysLeft)
             else getString(R.string.goal_overdue_fmt, goal.category, -daysLeft)
         } else goal.category
         metaCol.addView(TextView(this).apply {
-            text = sub
+            text = "$sub · ${goal.horizon} · $pacing"
             textSize = 12.5f
             setTextColor(colorOf(R.color.accent))
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -1365,6 +1540,17 @@ class SelfImprovementActivity : AppCompatActivity() {
                         tags = "goals"
                     )
                 )
+            }
+        })
+        footer.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            text = getString(R.string.growth_more_btn)
+            isAllCaps = false
+            setTextColor(colorOf(R.color.accent))
+            setOnClickListener {
+                it.hapticTick()
+                GrowthSheets.openGoalDetailSheet(this@SelfImprovementActivity, prefs, repo, goal) {
+                    refreshGoals()
+                }
             }
         })
         footer.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })

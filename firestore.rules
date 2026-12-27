@@ -209,6 +209,13 @@ service cloud.firestore {
           'goals',
           'notes',
           'slipLogs',
+          'habitStacks',
+          'habitSettings',
+          'smartTaskFilters',
+          'taskTemplates',
+          'autoRolloverOverdue',
+          'goalTemplates',
+          'northStarGoalIds',
           'lastModifiedBy',
           'updatedAtMs'
         ])
@@ -240,6 +247,13 @@ service cloud.firestore {
         && data.notes is list
         && data.notes.size() <= 100
         && (!('slipLogs' in data) || (data.slipLogs is list && data.slipLogs.size() <= 100))
+        && (!('habitStacks' in data) || (data.habitStacks is list && data.habitStacks.size() <= 20))
+        && (!('habitSettings' in data) || data.habitSettings is map)
+        && (!('smartTaskFilters' in data) || (data.smartTaskFilters is list && data.smartTaskFilters.size() <= 20))
+        && (!('taskTemplates' in data) || (data.taskTemplates is list && data.taskTemplates.size() <= 30))
+        && (!('autoRolloverOverdue' in data) || data.autoRolloverOverdue is bool)
+        && (!('goalTemplates' in data) || (data.goalTemplates is list && data.goalTemplates.size() <= 20))
+        && (!('northStarGoalIds' in data) || isStringListBounded(data.northStarGoalIds, 3))
         && data.lastModifiedBy is string
         && data.lastModifiedBy.size() <= 32
         && data.lastModifiedBy in ['mobile_app', 'web_simulator', 'pc_web']
@@ -379,6 +393,13 @@ service cloud.firestore {
             'goals',
             'notes',
             'slipLogs',
+            'habitStacks',
+            'habitSettings',
+            'smartTaskFilters',
+            'taskTemplates',
+            'autoRolloverOverdue',
+            'goalTemplates',
+            'northStarGoalIds',
             'lastModifiedBy',
             'updatedAtMs'
           ]);

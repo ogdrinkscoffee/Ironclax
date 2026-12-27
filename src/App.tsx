@@ -180,6 +180,7 @@ export default function App() {
           onUpdateNote={growth.handleUpdateNote}
           onDeleteNote={growth.handleDeleteNote}
           onToggleHabitToday={growth.handleToggleHabitToday}
+          onUpdateSelfImprovement={growth.setSelfImprovement}
         />
       )}
 

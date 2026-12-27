@@ -1714,4 +1714,27 @@
     <string name="general_icon_summary_default">Icons: Original system icons</string>
     <string name="general_icon_mono_suffix">Monochrome</string>
     <string name="log_general_icons_updated">Updated general app icon settings</string>
+
+    <!-- Growth Expansion (45 Features) & Interactive Home Widgets -->
+    <string name="widget_habit_checklist_title">DAILY HABITS</string>
+    <string name="widget_habit_checklist_empty">Add a habit in Focus &amp; Growth to check it off here.</string>
+    <string name="widget_habit_ring_title">HABIT PROGRESS</string>
+    <string name="growth_vacation_paused_short">Vacation Pause active</string>
+    <string name="growth_task_reminder_body">Scheduled task reminder</string>
+    <string name="growth_more_btn">Details &amp; Tools</string>
+    <string name="growth_stacks_btn">Stacks &amp; Vacation</string>
+    <string name="growth_export_csv_btn">Export CSV</string>
+    <string name="growth_quick_add_hint">Quick-add: Read tomorrow 14:00 #focus !high</string>
+    <string name="growth_blueprints_btn">Blueprints</string>
+    <string name="growth_export_json_btn">Export JSON</string>
+    <string name="growth_rollover_btn">Rollover</string>
+    <string name="growth_north_star_heading">NORTH STAR GOALS</string>
+    <string name="growth_relapse_btn">Relapse</string>
+    <string name="growth_freeze_btn">Freeze</string>
+    <string name="growth_archive_btn">Archive</string>
+    <string name="growth_restore_btn">Restore</string>
+    <string name="growth_share_card_btn">Share Card</string>
+    <string name="growth_export_md_btn">Markdown</string>
+    <string name="growth_pin_north_star">North Star</string>
+    <string name="growth_goal_complete_title">Goal Complete</string>
 </resources>

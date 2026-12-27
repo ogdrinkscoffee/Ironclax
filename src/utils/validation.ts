@@ -341,7 +341,7 @@ export const habitItemSchema = z.object({
   title: z.string().trim().min(1).max(120).transform(stripControlChars),
   category: z.enum(['Recovery', 'Focus', 'Health', 'Discipline']).catch('Recovery'),
   completedDates: z.array(isoDateStringSchema).max(400).catch([]),
-});
+}).passthrough();
 
 export const taskItemSchema = z.preprocess(
   (raw) => {
@@ -358,8 +358,9 @@ export const taskItemSchema = z.preprocess(
     priority: z.enum(['High', 'Medium', 'Low']).catch('Medium'),
     category: z.string().trim().max(60).transform(stripControlChars).catch('Focus'),
     dueTime: z.string().trim().max(20).transform(stripControlChars).catch(''),
+    dueDate: z.string().trim().max(20).transform(stripControlChars).optional(),
     completed: z.coerce.boolean().catch(false),
-  })
+  }).passthrough()
 );
 
 export const goalMilestoneSchema = z.preprocess(
@@ -372,7 +373,7 @@ export const goalMilestoneSchema = z.preprocess(
     id: z.string().trim().min(1).max(80).transform(stripControlChars),
     title: z.string().trim().min(1).max(160).transform(stripControlChars),
     done: z.coerce.boolean().catch(false),
-  })
+  }).passthrough()
 );
 
 export const goalItemSchema = z.preprocess(
@@ -388,7 +389,7 @@ export const goalItemSchema = z.preprocess(
     targetDate: z.string().trim().max(30).transform(stripControlChars).catch('Ongoing'),
     whyItMatters: z.string().trim().max(600).transform(stripControlChars).catch(''),
     milestones: z.array(goalMilestoneSchema).max(30).catch([]),
-  })
+  }).passthrough()
 );
 
 export const richNoteSchema = z.object({
@@ -403,6 +404,7 @@ export const richNoteSchema = z.object({
     .transform((html) => sanitizeRichHtml(html))
     .catch('<p></p>'),
   pinned: z.coerce.boolean().catch(false),
+  tags: z.array(z.string().trim().max(24)).max(8).optional(),
   updatedAt: isoDateStringSchema.catch(''),
 });
 
@@ -473,12 +475,21 @@ export function parseSelfImprovementPayload(
     urgeVictories: urgeVictories.success ? urgeVictories.data : fallback.urgeVictories,
     whyIStarted: whyStarted.success ? whyStarted.data : fallback.whyIStarted,
     focusSessions: safeArray(obj.focusSessions, focusSessionSchema, 200, fallback.focusSessions),
-    habits: safeArray(obj.habits, habitItemSchema, 80, fallback.habits),
-    tasks: safeArray(obj.tasks, taskItemSchema, 150, fallback.tasks),
-    goals: safeArray(obj.goals, goalItemSchema, 50, fallback.goals),
+    habits: safeArray(obj.habits, habitItemSchema as unknown as import('zod').ZodType<SelfImprovementState['habits'][number]>, 80, fallback.habits),
+    tasks: safeArray(obj.tasks, taskItemSchema as unknown as import('zod').ZodType<SelfImprovementState['tasks'][number]>, 150, fallback.tasks),
+    goals: safeArray(obj.goals, goalItemSchema as unknown as import('zod').ZodType<SelfImprovementState['goals'][number]>, 50, fallback.goals),
     notes: safeArray(obj.notes, richNoteSchema, 100, fallback.notes),
     slipLogs: safeArray(obj.slipLogs, slipLogSchema, 100, fallback.slipLogs ?? []),
     unlockedMilestones: parsedMilestones,
+    ...(Array.isArray(obj.habitStacks) ? { habitStacks: obj.habitStacks.slice(0, 20) as SelfImprovementState['habitStacks'] } : {}),
+    ...(obj.habitSettings && typeof obj.habitSettings === 'object' ? { habitSettings: obj.habitSettings as SelfImprovementState['habitSettings'] } : {}),
+    ...(Array.isArray(obj.smartTaskFilters) ? { smartTaskFilters: obj.smartTaskFilters.slice(0, 20) as SelfImprovementState['smartTaskFilters'] } : {}),
+    ...(Array.isArray(obj.taskTemplates) ? { taskTemplates: obj.taskTemplates.slice(0, 30) as SelfImprovementState['taskTemplates'] } : {}),
+    ...(typeof obj.autoRolloverOverdue === 'boolean' ? { autoRolloverOverdue: obj.autoRolloverOverdue } : {}),
+    ...(Array.isArray(obj.goalTemplates) ? { goalTemplates: obj.goalTemplates.slice(0, 20) as SelfImprovementState['goalTemplates'] } : {}),
+    ...(Array.isArray(obj.northStarGoalIds)
+      ? { northStarGoalIds: obj.northStarGoalIds.filter((x): x is string => typeof x === 'string').slice(0, 3) }
+      : {}),
   };
 }
 

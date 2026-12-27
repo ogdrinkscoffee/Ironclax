@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Shield,
   Smartphone,
+  Star,
   Target,
   Timer,
   Trash2,
@@ -75,6 +76,19 @@ import { LocalDeviceSnapshot } from '../utils/pinHash';
 import { KioskState, createInitialKioskState } from '../utils/kioskEngine';
 import { build7DayUsageAnalytics } from '../utils/usageAnalytics';
 import { DailyUsageAnalyticsChart } from './DailyUsageAnalyticsChart';
+import { HabitsSection } from './growth/HabitsSection';
+import { TasksSection } from './growth/TasksSection';
+import { GoalsSection } from './growth/GoalsSection';
+import {
+  computeGoalPacing,
+  computeHabitStrength,
+  computeHabitStreakWithPauses,
+  computeHabitXpAndBadges,
+  getGoalCompositeProgress,
+  getHabitDayStatus,
+  isDateInVacationPause,
+  upsertHabitLog,
+} from '../utils/growthEngines';
 
 interface SelfImprovementWorkspaceProps {
   state: SelfImprovementState;
@@ -127,6 +141,7 @@ interface SelfImprovementWorkspaceProps {
     >
   ) => void;
   onDeleteNote: (noteId: string) => void;
+  onUpdateSelfImprovement?: (updater: (prev: SelfImprovementState) => SelfImprovementState) => void;
 }
 
 type GrowthSubTab = 'overview' | 'habits' | 'tasks' | 'goals';
@@ -160,9 +175,26 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   onAddGoalMilestone,
   onDeleteGoal,
   onCreateNote,
+  onUpdateSelfImprovement,
 }) => {
   const { tr, pluralDays, locale } = useI18n();
   const [subTab, setSubTab] = useState<GrowthSubTab>('overview');
+  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const [linkedFocusHabitId, setLinkedFocusHabitId] = useState<string>('');
+  const [linkedFocusTaskId, setLinkedFocusTaskId] = useState<string>('');
+
+  const notify = (message: string, undo?: () => void) => {
+    setToast({ message, undo });
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 5000);
+  };
+
+  const applyUpdate = (updater: (prev: SelfImprovementState) => SelfImprovementState) => {
+    if (onUpdateSelfImprovement) {
+      onUpdateSelfImprovement(updater);
+    }
+  };
 
   // Urge grounding & slip modal
   const [showUrgePause, setShowUrgePause] = useState(false);
@@ -252,6 +284,19 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
         if (prev <= 1) {
           setFocusRunning(false);
           onRecordFocusSession(focusDurationMins, focusIntention);
+          if (linkedFocusHabitId) {
+            applyUpdate((cur) => upsertHabitLog(cur, linkedFocusHabitId, { date: formatIsoDate(), status: 'full', value: focusDurationMins }));
+          }
+          if (linkedFocusTaskId) {
+            applyUpdate((cur) => ({
+              ...cur,
+              tasks: cur.tasks.map((t) =>
+                t.id === linkedFocusTaskId
+                  ? { ...t, actualMinutes: (t.actualMinutes ?? 0) + focusDurationMins }
+                  : t
+              ),
+            }));
+          }
           setFocusFeedback(tr('Completed {m}m focus session.', { m: focusDurationMins }));
           return focusDurationMins * 60;
         }
@@ -259,7 +304,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [focusRunning, focusDurationMins, focusIntention, onRecordFocusSession, tr]);
+  }, [focusRunning, focusDurationMins, focusIntention, onRecordFocusSession, linkedFocusHabitId, linkedFocusTaskId, tr]);
 
   const recent30Dates = useMemo(() => getRecentDates(30), []);
   const dailyProgress = getDailyHabitProgress(state.habits, today);
@@ -330,6 +375,19 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
     setFocusRunning(false);
     setFocusSecondsLeft(focusDurationMins * 60);
     onRecordFocusSession(loggedMinutes, focusIntention);
+    if (linkedFocusHabitId) {
+      applyUpdate((cur) => upsertHabitLog(cur, linkedFocusHabitId, { date: formatIsoDate(), status: 'full', value: loggedMinutes }));
+    }
+    if (linkedFocusTaskId) {
+      applyUpdate((cur) => ({
+        ...cur,
+        tasks: cur.tasks.map((t) =>
+          t.id === linkedFocusTaskId
+            ? { ...t, actualMinutes: (t.actualMinutes ?? 0) + loggedMinutes }
+            : t
+        ),
+      }));
+    }
     setFocusFeedback(tr('Logged {m}m focus block.', { m: loggedMinutes }));
   };
 
@@ -530,7 +588,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-no-keycap-scope>
       {/* Compact Device Status Summary Strip */}
       <div className="surface flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -856,6 +914,31 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                         className="w-full rounded-xl bg-slate-100 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.05] dark:text-slate-100"
                       />
 
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <select
+                          value={linkedFocusHabitId}
+                          onChange={(e) => setLinkedFocusHabitId(e.target.value)}
+                          aria-label={tr('Link habit')}
+                          className="min-h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs text-slate-700 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200"
+                        >
+                          <option value="">{tr('No linked habit')}</option>
+                          {state.habits.filter((h) => !h.archived).map((h) => (
+                            <option key={h.id} value={h.id}>{h.title}</option>
+                          ))}
+                        </select>
+                        <select
+                          value={linkedFocusTaskId}
+                          onChange={(e) => setLinkedFocusTaskId(e.target.value)}
+                          aria-label={tr('Link task')}
+                          className="min-h-9 rounded-lg border border-slate-200 bg-slate-50 px-2 text-xs text-slate-700 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200"
+                        >
+                          <option value="">{tr('No linked task')}</option>
+                          {state.tasks.filter((t) => !t.completed && !t.archived).slice(0, 12).map((t) => (
+                            <option key={t.id} value={t.id}>{t.title}</option>
+                          ))}
+                        </select>
+                      </div>
+
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
@@ -1060,6 +1143,121 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 </section>
               </div>
 
+              {/* North Star Goals Trio + Interactive Habit Checklist Widget */}
+              {(() => {
+                const pinnedIds = state.northStarGoalIds ?? [];
+                const northStars = state.goals.filter((g) => pinnedIds.includes(g.id)).slice(0, 3);
+                const todayHabits = state.habits.filter((h) => !h.archived).slice(0, 6);
+                const xp = computeHabitXpAndBadges(state);
+                const onVacation = isDateInVacationPause(state.habitSettings, today);
+                return (
+                  <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+                    <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4 dark:border-white/[0.08] dark:bg-[#111926]">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                            {tr('Today habit checklist')}
+                          </h2>
+                          {onVacation && (
+                            <span className="text-xs font-semibold text-sky-600 dark:text-sky-400">
+                              · {tr('Paused')}
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums">
+                          Lv.{xp.level} · {dailyProgress.completed}/{dailyProgress.total}
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {todayHabits.map((h) => {
+                          const st = getHabitDayStatus(h, today);
+                          const strength = computeHabitStrength(h, today, state.habitSettings);
+                          const streak = computeHabitStreakWithPauses(h, today, state.habitSettings);
+                          return (
+                            <button
+                              key={h.id}
+                              type="button"
+                              onClick={() =>
+                                onUpdateSelfImprovement
+                                  ? applyUpdate((cur) =>
+                                      upsertHabitLog(cur, h.id, { date: today, status: st === 'full' ? 'missed' : 'full' })
+                                    )
+                                  : onToggleHabitDate(h.id, today)
+                              }
+                              className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2.5 text-start transition-colors hover:bg-slate-50 dark:border-white/[0.06] dark:hover:bg-white/[0.04]"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${
+                                    st === 'full' || st === 'min'
+                                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                                      : 'border-slate-300 dark:border-white/20'
+                                  }`}
+                                >
+                                  {(st === 'full' || st === 'min') && <Check className="h-3.5 w-3.5" />}
+                                </span>
+                                <span className="truncate text-sm font-medium text-slate-900 dark:text-white">{h.title}</span>
+                              </div>
+                              <span className="font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                                {streak}d · {strength}%
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+
+                    <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4 dark:border-white/[0.08] dark:bg-[#111926]">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Star className="h-4 w-4 text-amber-500" />
+                          <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                            {tr('North Star goals')}
+                          </h2>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSubTab('goals')}
+                          className="text-xs font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                        >
+                          {tr('Manage goals')}
+                        </button>
+                      </div>
+                      {northStars.length === 0 ? (
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {tr('Star up to 3 goals in the Goals tab to pin them here for daily visibility.')}
+                        </p>
+                      ) : (
+                        <div className="space-y-3">
+                          {northStars.map((g) => {
+                            const prog = getGoalCompositeProgress(g, state);
+                            const pacing = computeGoalPacing(g, prog.percent, today);
+                            return (
+                              <div key={g.id} className="space-y-1.5 rounded-lg border border-slate-100 p-3 dark:border-white/[0.06]">
+                                <div className="flex items-center justify-between gap-2 text-sm">
+                                  <span className="truncate font-semibold text-slate-900 dark:text-white">{g.title}</span>
+                                  <span className="font-mono text-xs font-bold tabular-nums">{prog.percent}%</span>
+                                </div>
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                                  <div
+                                    className="h-full rounded-full"
+                                    style={{ width: `${prog.percent}%`, backgroundColor: g.accentColor || '#0284c7' }}
+                                  />
+                                </div>
+                                <div className="flex justify-between text-[11px] text-slate-500">
+                                  <span>{tr(pacing)}</span>
+                                  <span className="font-mono">{g.targetDate}</span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+                );
+              })()}
+
               <DailyUsageAnalyticsChart
                 summary={usageSummary}
                 isDark={isDark}
@@ -1070,576 +1268,37 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
             </>
           )}
 
-          {/* HABITS: Interactive 30-Day Heatmap Grid + Roomy List */}
+          {/* HABITS: Full 15-feature Habits Workspace */}
           {subTab === 'habits' && (
-            <div className="space-y-6">
-              <section className="surface p-6 sm:p-7">
-                <form onSubmit={handleAddHabitSubmit} className="flex flex-wrap items-center gap-3">
-                  <input
-                    type="text"
-                    value={newHabitTitle}
-                    onChange={(e) => setNewHabitTitle(e.target.value)}
-                    placeholder={tr('Add a daily habit (e.g. Morning walk, No phone in bed)')}
-                    aria-label={tr('Habit title')}
-                    className="min-h-12 min-w-0 flex-1 rounded-2xl bg-slate-100 px-4 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.05] dark:text-slate-100"
-                  />
-                  <select
-                    value={newHabitCat}
-                    onChange={(e) => setNewHabitCat(e.target.value as HabitItem['category'])}
-                    aria-label={tr('Habit category')}
-                    className="min-h-12 rounded-2xl bg-slate-100 px-4 text-sm font-medium text-slate-800 dark:bg-white/[0.06] dark:text-slate-100"
-                  >
-                    <option value="Recovery">{tr('Recovery')}</option>
-                    <option value="Focus">{tr('Focus')}</option>
-                    <option value="Health">{tr('Health')}</option>
-                    <option value="Discipline">{tr('Discipline')}</option>
-                  </select>
-                  <button type="submit" className="btn-primary min-h-12 px-6 text-sm">
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                    <span>{tr('Add habit')}</span>
-                  </button>
-                </form>
-                {habitFormError && (
-                  <p className="mt-2.5 text-sm font-medium text-red-600 dark:text-red-400">
-                    {habitFormError}
-                  </p>
-                )}
-              </section>
-
-              {/* 30-Day Interactive Heatmap */}
-              <section className="surface space-y-5 p-6 sm:p-7">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-                      {tr('30-day habit heatmap')}
-                    </h2>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
-                      {tr('Click any square to mark or unmark that day.')}
-                    </p>
-                  </div>
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    {hoveredCell ? (
-                      <span>
-                        {hoveredCell.habitTitle} ·{' '}
-                        <span dir="ltr" className="font-mono tabular-nums">
-                          {hoveredCell.date}
-                        </span>{' '}
-                        · {hoveredCell.done ? tr('Done') : tr('Missed')}
-                      </span>
-                    ) : (
-                      <span>{tr('Hover a square for details')}</span>
-                    )}
-                  </div>
-                </div>
-
-                {state.habits.length === 0 ? (
-                  <div className="rounded-2xl bg-slate-50 p-10 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
-                    {tr('Add your first habit above to unlock the 30-day heatmap.')}
-                  </div>
-                ) : (
-                  <div className="space-y-4 overflow-x-auto pb-2">
-                    {habitsPagination.items.map((habit) => {
-                      const doneSet = new Set(habit.completedDates);
-                      const streak = getHabitStreak(habit);
-                      const doneCount30 = recent30Dates.filter((d) => doneSet.has(d)).length;
-                      const rate30 = Math.round((doneCount30 / 30) * 100);
-                      return (
-                        <div key={habit.id} className="min-w-[680px] space-y-2">
-                          <div className="flex items-center justify-between gap-4">
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                                {habit.title}
-                              </span>
-                              <span className="text-xs text-slate-500 dark:text-slate-400">
-                                {tr(habit.category)}
-                              </span>
-                            </div>
-                            <span className="font-mono text-xs font-semibold text-slate-600 tabular-nums dark:text-slate-300">
-                              {streak}d · {rate30}%
-                            </span>
-                          </div>
-                          <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(30, minmax(0, 1fr))' }}>
-                            {recent30Dates.map((dateIso) => {
-                              const done = doneSet.has(dateIso);
-                              const isToday = dateIso === today;
-                              return (
-                                <button
-                                  key={dateIso}
-                                  type="button"
-                                  aria-label={`${habit.title} ${dateIso}: ${done ? tr('Done') : tr('Missed')}`}
-                                  aria-pressed={done}
-                                  onClick={() => onToggleHabitDate(habit.id, dateIso)}
-                                  onMouseEnter={() =>
-                                    setHoveredCell({ habitTitle: habit.title, date: dateIso, done })
-                                  }
-                                  onMouseLeave={() => setHoveredCell(null)}
-                                  className={`aspect-square w-full rounded-[6px] transition-transform hover:scale-110 ${
-                                    done
-                                      ? 'bg-emerald-500 dark:bg-emerald-500'
-                                      : 'bg-slate-200/80 hover:bg-slate-300 dark:bg-white/[0.08] dark:hover:bg-white/[0.16]'
-                                  } ${isToday ? 'ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-[#111926]' : ''}`}
-                                />
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
-              {/* Tap-friendly Daily Habit List */}
-              <section className="surface space-y-4 p-6 sm:p-7">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-                    {tr('Today check-off')}
-                  </h2>
-                  <span className="font-mono text-sm font-semibold text-slate-600 tabular-nums dark:text-slate-300">
-                    {dailyProgress.completed}/{dailyProgress.total} ({dailyProgress.percent}%)
-                  </span>
-                </div>
-
-                {habitsPagination.items.length === 0 ? (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {tr('No habits tracked yet.')}
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                    {habitsPagination.items.map((habit) => {
-                      const doneToday = habit.completedDates.includes(today);
-                      const streak = getHabitStreak(habit);
-                      return (
-                        <div
-                          key={habit.id}
-                          className="flex items-center gap-3.5 rounded-2xl bg-slate-50/90 p-4 dark:bg-white/[0.035]"
-                        >
-                          <button
-                            type="button"
-                            aria-pressed={doneToday}
-                            aria-label={`${habit.title} ${today}`}
-                            onClick={() => onToggleHabitDate(habit.id, today)}
-                            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors ${
-                              doneToday
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-white text-slate-400 shadow-xs hover:text-sky-600 dark:bg-white/10 dark:text-slate-500 dark:hover:text-sky-300'
-                            }`}
-                          >
-                            <Check className="h-5 w-5" aria-hidden="true" />
-                          </button>
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-[15px] font-semibold text-slate-900 dark:text-white">
-                              {habit.title}
-                            </div>
-                            <div className="text-xs text-slate-500 dark:text-slate-400">
-                              {tr(habit.category)} · {tr('{n}-day streak', { n: streak })}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={tr('Delete {title}', { title: habit.title })}
-                            onClick={() => onDeleteHabit(habit.id)}
-                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {habitsPagination.totalPages > 1 && (
-                  <div className="flex items-center justify-between pt-2 text-xs text-slate-600 dark:text-slate-400">
-                    <button
-                      type="button"
-                      disabled={!habitsPagination.hasPrev}
-                      onClick={() => setHabitsPage((p) => Math.max(1, p - 1))}
-                      className="btn-quiet min-h-10 px-4 disabled:opacity-40"
-                    >
-                      {tr('Previous')}
-                    </button>
-                    <span className="tabular-nums">
-                      {tr('Page {p} of {total}', {
-                        p: habitsPagination.page,
-                        total: habitsPagination.totalPages,
-                      })}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={!habitsPagination.hasNext}
-                      onClick={() => setHabitsPage((p) => p + 1)}
-                      className="btn-quiet min-h-10 px-4 disabled:opacity-40"
-                    >
-                      {tr('Next')}
-                    </button>
-                  </div>
-                )}
-              </section>
-            </div>
+            <HabitsSection
+              state={state}
+              today={today}
+              onUpdateState={applyUpdate}
+              onNotify={notify}
+            />
           )}
 
-          {/* TASKS: Quick-Add Bar + Grouped Today / Upcoming Lists */}
+          {/* TASKS: Full 15-feature Tasks Workspace */}
           {subTab === 'tasks' && (
-            <div className="space-y-6">
-              <section className="surface p-6 sm:p-7">
-                <form onSubmit={handleAddTaskSubmit} className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <input
-                      type="text"
-                      value={newTaskTitle}
-                      onChange={(e) => setNewTaskTitle(e.target.value)}
-                      placeholder={tr('Quick-add a task...')}
-                      aria-label={tr('Task title')}
-                      className="min-h-12 min-w-0 flex-1 rounded-2xl bg-slate-100 px-4 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.05] dark:text-slate-100"
-                    />
-                    <button type="submit" className="btn-primary min-h-12 px-6 text-sm">
-                      <Plus className="h-4 w-4" aria-hidden="true" />
-                      <span>{tr('Add task')}</span>
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <select
-                      value={newTaskPriority}
-                      onChange={(e) => setNewTaskPriority(e.target.value as TaskPriority)}
-                      aria-label={tr('Task priority')}
-                      className="min-h-10 rounded-xl bg-slate-100 px-3 text-xs font-semibold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200"
-                    >
-                      <option value="High">{tr('High')}</option>
-                      <option value="Medium">{tr('Medium')}</option>
-                      <option value="Low">{tr('Low')}</option>
-                    </select>
-                    <input
-                      type="text"
-                      value={newTaskCategory}
-                      onChange={(e) => setNewTaskCategory(e.target.value)}
-                      aria-label={tr('Task category')}
-                      placeholder={tr('Category')}
-                      className="min-h-10 w-32 rounded-xl bg-slate-100 px-3 text-xs text-slate-800 dark:bg-white/[0.06] dark:text-slate-100"
-                    />
-                    <label className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">
-                      <Calendar className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-                      <input
-                        type="date"
-                        value={newTaskDueDate}
-                        onChange={(e) => setNewTaskDueDate(e.target.value)}
-                        aria-label={tr('Due date')}
-                        className="bg-transparent text-xs focus:outline-none"
-                      />
-                    </label>
-                    <input
-                      type="time"
-                      value={newTaskTime}
-                      onChange={(e) => setNewTaskTime(e.target.value)}
-                      aria-label={tr('Due time')}
-                      className="min-h-10 rounded-xl bg-slate-100 px-3 text-xs font-mono text-slate-800 tabular-nums dark:bg-white/[0.06] dark:text-slate-100"
-                    />
-                  </div>
-                </form>
-                {taskFormError && (
-                  <p className="mt-2.5 text-sm font-medium text-red-600 dark:text-red-400">
-                    {taskFormError}
-                  </p>
-                )}
-              </section>
-
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                <section className="surface space-y-4 p-6 sm:p-7">
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-                      {tr('Today')}
-                    </h2>
-                    <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums dark:text-slate-400">
-                      {groupedTasks.today.length}
-                    </span>
-                  </div>
-                  {groupedTasks.today.length === 0 ? (
-                    <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
-                      {tr('All clear for today. Add a task above.')}
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">{groupedTasks.today.map(renderTaskRow)}</div>
-                  )}
-                </section>
-
-                <section className="surface space-y-4 p-6 sm:p-7">
-                  <div className="flex items-center justify-between">
-                    <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-                      {tr('Upcoming')}
-                    </h2>
-                    <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums dark:text-slate-400">
-                      {groupedTasks.upcoming.length}
-                    </span>
-                  </div>
-                  {groupedTasks.upcoming.length === 0 ? (
-                    <div className="rounded-2xl bg-slate-50 p-8 text-center text-sm text-slate-500 dark:bg-white/[0.03] dark:text-slate-400">
-                      {tr('Pick a future date in the quick-add bar to schedule upcoming tasks.')}
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">{groupedTasks.upcoming.map(renderTaskRow)}</div>
-                  )}
-                </section>
-              </div>
-
-              {groupedTasks.completed.length > 0 && (
-                <section className="surface p-6 sm:p-7">
-                  <button
-                    type="button"
-                    onClick={() => setShowCompletedTasks((v) => !v)}
-                    aria-expanded={showCompletedTasks}
-                    className="flex w-full items-center justify-between text-start"
-                  >
-                    <span className="font-display text-base font-bold text-slate-700 dark:text-slate-300">
-                      {tr('Completed ({n})', { n: groupedTasks.completed.length })}
-                    </span>
-                    {showCompletedTasks ? (
-                      <ChevronUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden="true" />
-                    )}
-                  </button>
-                  {showCompletedTasks && (
-                    <div className="mt-4 space-y-2.5">
-                      {groupedTasks.completed.map(renderTaskRow)}
-                    </div>
-                  )}
-                </section>
-              )}
-            </div>
+            <TasksSection
+              state={state}
+              today={today}
+              onUpdateState={applyUpdate}
+              onNotify={notify}
+              onOpenNoteInTab={onOpenNoteInTab}
+            />
           )}
 
-          {/* GOALS: Large Goal Cards with Visual Milestone Bars */}
+          {/* GOALS: Full 15-feature Goals Workspace */}
           {subTab === 'goals' && (
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
-                    {tr('Long-term goals')}
-                  </h2>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {tr('Track milestones visually and open any goal as a structured note.')}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowGoalForm((v) => !v)}
-                  className="btn-primary min-h-11 px-5 text-sm"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span>{showGoalForm ? tr('Hide form') : tr('New goal')}</span>
-                </button>
-              </div>
-
-              {showGoalForm && (
-                <section className="surface p-6 sm:p-7">
-                  <form onSubmit={handleAddGoalSubmit} className="space-y-4">
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                      <input
-                        type="text"
-                        value={newGoalTitle}
-                        onChange={(e) => setNewGoalTitle(e.target.value)}
-                        placeholder={tr('Goal title')}
-                        aria-label={tr('Goal title')}
-                        className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm text-slate-900 focus:outline-2 focus:outline-sky-500 md:col-span-2 dark:bg-white/[0.05] dark:text-slate-100"
-                      />
-                      <select
-                        value={newGoalCat}
-                        onChange={(e) => setNewGoalCat(e.target.value as GoalItem['category'])}
-                        aria-label={tr('Goal category')}
-                        className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm text-slate-800 dark:bg-white/[0.06] dark:text-slate-100"
-                      >
-                        <option value="Recovery">{tr('Recovery')}</option>
-                        <option value="Fitness">{tr('Fitness')}</option>
-                        <option value="Career & Study">{tr('Career & Study')}</option>
-                        <option value="Mindset">{tr('Mindset')}</option>
-                      </select>
-                    </div>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                      <input
-                        type="date"
-                        value={newGoalTarget}
-                        onChange={(e) => setNewGoalTarget(e.target.value)}
-                        aria-label={tr('Target date')}
-                        className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm text-slate-800 dark:bg-white/[0.06] dark:text-slate-100"
-                      />
-                      <input
-                        type="text"
-                        value={newGoalWhy}
-                        onChange={(e) => setNewGoalWhy(e.target.value)}
-                        placeholder={tr('Why it matters')}
-                        aria-label={tr('Why it matters')}
-                        className="min-h-11 rounded-xl bg-slate-100 px-4 text-sm text-slate-900 md:col-span-2 dark:bg-white/[0.05] dark:text-slate-100"
-                      />
-                    </div>
-                    <input
-                      type="text"
-                      value={newGoalMilestones}
-                      onChange={(e) => setNewGoalMilestones(e.target.value)}
-                      placeholder={tr('Initial milestones separated by commas')}
-                      aria-label={tr('Initial milestones')}
-                      className="min-h-11 w-full rounded-xl bg-slate-100 px-4 text-sm text-slate-900 dark:bg-white/[0.05] dark:text-slate-100"
-                    />
-                    {goalFormError && (
-                      <p className="text-sm font-medium text-red-600 dark:text-red-400">
-                        {goalFormError}
-                      </p>
-                    )}
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowGoalForm(false)}
-                        className="btn-quiet min-h-10 px-4 text-sm"
-                      >
-                        {tr('Cancel')}
-                      </button>
-                      <button type="submit" className="btn-primary min-h-10 px-5 text-sm">
-                        {tr('Save goal')}
-                      </button>
-                    </div>
-                  </form>
-                </section>
-              )}
-
-              {state.goals.length === 0 ? (
-                <section className="surface p-12 text-center text-sm text-slate-500 dark:text-slate-400">
-                  {tr('No goals yet. Create your first goal to track milestones visually.')}
-                </section>
-              ) : (
-                <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                  {state.goals.map((goal) => {
-                    const pct = getGoalProgressPercent(goal);
-                    return (
-                      <article key={goal.id} className="surface flex flex-col gap-5 p-6 sm:p-7">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                              <Target className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                              <span className="font-semibold text-sky-700 dark:text-sky-400">
-                                {tr(goal.category)}
-                              </span>
-                              <span aria-hidden="true">/</span>
-                              <span dir="ltr" className="font-mono tabular-nums">
-                                {goal.targetDate}
-                              </span>
-                            </div>
-                            <h3 className="font-display text-xl font-bold text-slate-900 dark:text-white">
-                              {goal.title}
-                            </h3>
-                            {goal.whyItMatters && (
-                              <p className="text-sm text-slate-600 dark:text-slate-400">
-                                {goal.whyItMatters}
-                              </p>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            aria-label={tr('Delete {title}', { title: goal.title })}
-                            onClick={() => onDeleteGoal(goal.id)}
-                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/50 dark:hover:text-red-400"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-
-                        {/* Visual Milestone Progress Bar */}
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between text-xs font-semibold">
-                            <span className="text-slate-600 dark:text-slate-400">
-                              {tr('{d} of {t} milestones complete', {
-                                d: goal.milestones.filter((m) => m.done).length,
-                                t: goal.milestones.length,
-                              })}
-                            </span>
-                            <span className="font-mono text-sky-700 tabular-nums dark:text-sky-400">
-                              {pct}%
-                            </span>
-                          </div>
-                          <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/[0.07]">
-                            <div
-                              className="h-full rounded-full bg-sky-600 transition-all duration-300 dark:bg-sky-500"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          {goal.milestones.map((ms) => (
-                            <button
-                              key={ms.id}
-                              type="button"
-                              aria-pressed={ms.done}
-                              onClick={() => onToggleGoalMilestone(goal.id, ms.id)}
-                              className="flex w-full items-center gap-3 rounded-xl bg-slate-50/90 px-3.5 py-2.5 text-start text-sm transition-colors hover:bg-slate-100 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
-                            >
-                              <span
-                                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
-                                  ms.done
-                                    ? 'bg-emerald-600 text-white'
-                                    : 'bg-white text-transparent shadow-xs dark:bg-white/10'
-                                }`}
-                              >
-                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                              </span>
-                              <span
-                                className={
-                                  ms.done
-                                    ? 'text-slate-400 line-through dark:text-slate-500'
-                                    : 'text-slate-800 dark:text-slate-200'
-                                }
-                              >
-                                {ms.title}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-
-                        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
-                          <input
-                            type="text"
-                            value={milestoneInputs[goal.id] ?? ''}
-                            onChange={(e) =>
-                              setMilestoneInputs((prev) => ({
-                                ...prev,
-                                [goal.id]: e.target.value,
-                              }))
-                            }
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleAddMilestoneInline(goal.id);
-                              }
-                            }}
-                            placeholder={tr('Add milestone...')}
-                            aria-label={tr('Add milestone')}
-                            className="min-h-10 min-w-0 flex-1 rounded-xl bg-slate-100 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.05] dark:text-slate-100"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleAddMilestoneInline(goal.id)}
-                            className="btn-quiet min-h-10 px-3.5 text-xs"
-                          >
-                            {tr('Add')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenGoalInNotes(goal)}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-sky-50 px-3.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300 dark:hover:bg-sky-500/25"
-                          >
-                            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{tr('Open in Notes')}</span>
-                          </button>
-                        </div>
-                        {milestoneErrors[goal.id] && (
-                          <p className="text-xs font-medium text-red-600 dark:text-red-400">
-                            {milestoneErrors[goal.id]}
-                          </p>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+            <GoalsSection
+              state={state}
+              today={today}
+              onUpdateState={applyUpdate}
+              onNotify={notify}
+              onCreateNote={onCreateNote}
+              onOpenNoteInTab={onOpenNoteInTab}
+            />
           )}
         </motion.div>
       </AnimatePresence>
@@ -1801,6 +1460,34 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                 </button>
               </div>
             </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* Ephemeral Undo Toast */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg"
+          >
+            <span>{toast.message}</span>
+            {toast.undo && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.undo?.();
+                  setToast(null);
+                }}
+                className="text-sky-400 hover:text-sky-300"
+              >
+                {tr('Undo')}
+              </button>
+            )}
+            <button type="button" onClick={() => setToast(null)} aria-label={tr('Close')} className="text-slate-400">
+              <X className="h-3.5 w-3.5" />
+            </button>
           </motion.div>
         )}
       </AnimatePresence>

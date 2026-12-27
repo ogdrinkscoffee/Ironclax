@@ -13,14 +13,20 @@ import {
 } from './pinHash';
 import {
   GoalItem,
+  GoalTemplate,
   HabitItem,
+  HabitSettings,
+  HabitStack,
   RichNote,
   SelfImprovementState,
   SlipLogEntry,
+  SmartTaskFilter,
   TaskItem,
+  TaskTemplate,
   createInitialSelfImprovementState,
   normalizeNoteTags,
 } from './selfImprovementEngine';
+import { isSafeHttpUrl, sanitizeCoverBanner } from './growthEngines';
 import { sanitizeRichHtml, stripControlChars } from './validation';
 
 export interface CloudDeviceDocument extends LocalDeviceSnapshot {
@@ -43,6 +49,13 @@ export interface CloudSelfImprovementDocument {
   goals: GoalItem[];
   notes: RichNote[];
   slipLogs: SlipLogEntry[];
+  habitStacks?: HabitStack[];
+  habitSettings?: HabitSettings;
+  smartTaskFilters?: SmartTaskFilter[];
+  taskTemplates?: TaskTemplate[];
+  autoRolloverOverdue?: boolean;
+  goalTemplates?: GoalTemplate[];
+  northStarGoalIds?: string[];
   lastModifiedBy: ConsoleSourceTag;
   updatedAtMs: number;
 }
@@ -275,6 +288,27 @@ export function buildCloudSelfImprovementDocument(params: {
       title: stripControlChars(h.title).slice(0, 120),
       category: h.category,
       completedDates: (h.completedDates ?? []).slice(-180),
+      ...(h.mode ? { mode: h.mode } : {}),
+      ...(h.targetType ? { targetType: h.targetType } : {}),
+      ...(typeof h.targetValue === 'number' ? { targetValue: Math.max(0, h.targetValue) } : {}),
+      ...(typeof h.minTargetValue === 'number' ? { minTargetValue: Math.max(0, h.minTargetValue) } : {}),
+      ...(h.targetUnit ? { targetUnit: stripControlChars(h.targetUnit).slice(0, 24) } : {}),
+      ...(h.timeOfDay ? { timeOfDay: h.timeOfDay } : {}),
+      ...(h.scheduleType ? { scheduleType: h.scheduleType } : {}),
+      ...(typeof h.weeklyTarget === 'number' ? { weeklyTarget: Math.max(1, Math.min(7, Math.round(h.weeklyTarget))) } : {}),
+      ...(Array.isArray(h.scheduleWeekdays) ? { scheduleWeekdays: h.scheduleWeekdays.slice(0, 7) } : {}),
+      ...(typeof h.intervalDays === 'number' ? { intervalDays: Math.max(1, Math.min(90, Math.round(h.intervalDays))) } : {}),
+      ...(Array.isArray(h.reminderTimes) ? { reminderTimes: h.reminderTimes.slice(0, 6).map((r) => String(r).slice(0, 8)) } : {}),
+      ...(Array.isArray(h.logs) && h.logs.length > 0 ? { logs: h.logs.slice(0, 180) } : {}),
+      ...(Array.isArray(h.relapseLogs) && h.relapseLogs.length > 0 ? { relapseLogs: h.relapseLogs.slice(0, 60) } : {}),
+      ...(Array.isArray(h.freezeDates) && h.freezeDates.length > 0 ? { freezeDates: h.freezeDates.slice(-60) } : {}),
+      ...(typeof h.linkedFocusMinutes === 'number' ? { linkedFocusMinutes: Math.max(1, Math.min(240, Math.round(h.linkedFocusMinutes))) } : {}),
+      ...(typeof h.autoCompleteOnFocus === 'boolean' ? { autoCompleteOnFocus: h.autoCompleteOnFocus } : {}),
+      ...(h.icon ? { icon: stripControlChars(h.icon).slice(0, 32) } : {}),
+      ...(h.accentColor ? { accentColor: stripControlChars(h.accentColor).slice(0, 16) } : {}),
+      ...(Array.isArray(h.tags) && h.tags.length > 0 ? { tags: normalizeNoteTags(h.tags) } : {}),
+      ...(typeof h.sortOrder === 'number' ? { sortOrder: Math.round(h.sortOrder) } : {}),
+      ...(typeof h.archived === 'boolean' ? { archived: h.archived } : {}),
     })),
     tasks: (state.tasks ?? []).slice(0, 150).map((t) => ({
       id: t.id.slice(0, 80),
@@ -284,19 +318,80 @@ export function buildCloudSelfImprovementDocument(params: {
       dueTime: t.dueTime.slice(0, 16),
       ...(t.dueDate && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDate) ? { dueDate: t.dueDate } : {}),
       completed: Boolean(t.completed),
+      ...(t.parentTaskId ? { parentTaskId: t.parentTaskId.slice(0, 80) } : {}),
+      ...(Array.isArray(t.blockedByIds) && t.blockedByIds.length > 0 ? { blockedByIds: t.blockedByIds.slice(0, 10) } : {}),
+      ...(typeof t.estimatedMinutes === 'number' ? { estimatedMinutes: Math.max(0, Math.min(1440, Math.round(t.estimatedMinutes))) } : {}),
+      ...(typeof t.actualMinutes === 'number' ? { actualMinutes: Math.max(0, Math.min(10000, Math.round(t.actualMinutes))) } : {}),
+      ...(t.timeBlockStart ? { timeBlockStart: t.timeBlockStart.slice(0, 8) } : {}),
+      ...(t.timeBlockEnd ? { timeBlockEnd: t.timeBlockEnd.slice(0, 8) } : {}),
+      ...(t.startDate && /^\d{4}-\d{2}-\d{2}$/.test(t.startDate) ? { startDate: t.startDate } : {}),
+      ...(t.recurrenceRule ? { recurrenceRule: t.recurrenceRule } : {}),
+      ...(typeof t.recurrenceIntervalDays === 'number' ? { recurrenceIntervalDays: Math.max(1, Math.min(365, Math.round(t.recurrenceIntervalDays))) } : {}),
+      ...(t.notesHtml ? { notesHtml: sanitizeRichHtml(t.notesHtml).slice(0, 6000) } : {}),
+      ...(Array.isArray(t.links) && t.links.length > 0
+        ? {
+            links: t.links
+              .filter((l) => isSafeHttpUrl(l.url))
+              .slice(0, 10)
+              .map((l) => ({ title: stripControlChars(l.title).slice(0, 80), url: l.url.slice(0, 512) })),
+          }
+        : {}),
+      ...(Array.isArray(t.tags) && t.tags.length > 0 ? { tags: normalizeNoteTags(t.tags) } : {}),
+      ...(t.energyLevel ? { energyLevel: t.energyLevel } : {}),
+      ...(t.contextTag ? { contextTag: stripControlChars(t.contextTag).slice(0, 24) } : {}),
+      ...(typeof t.isInbox === 'boolean' ? { isInbox: t.isInbox } : {}),
+      ...(t.reminderAtIso ? { reminderAtIso: t.reminderAtIso.slice(0, 32) } : {}),
+      ...(t.eisenhowerQuadrant ? { eisenhowerQuadrant: t.eisenhowerQuadrant } : {}),
+      ...(t.completedAtIso ? { completedAtIso: t.completedAtIso.slice(0, 32) } : {}),
+      ...(typeof t.archived === 'boolean' ? { archived: t.archived } : {}),
+      ...(Array.isArray(t.linkedGoalIds) && t.linkedGoalIds.length > 0 ? { linkedGoalIds: t.linkedGoalIds.slice(0, 10) } : {}),
+      ...(Array.isArray(t.linkedHabitIds) && t.linkedHabitIds.length > 0 ? { linkedHabitIds: t.linkedHabitIds.slice(0, 10) } : {}),
+      ...(Array.isArray(t.linkedNoteIds) && t.linkedNoteIds.length > 0 ? { linkedNoteIds: t.linkedNoteIds.slice(0, 10) } : {}),
+      ...(typeof t.sortOrder === 'number' ? { sortOrder: Math.round(t.sortOrder) } : {}),
     })),
-    goals: (state.goals ?? []).slice(0, 40).map((g) => ({
-      id: g.id.slice(0, 80),
-      title: stripControlChars(g.title).slice(0, 140),
-      category: g.category,
-      targetDate: g.targetDate.slice(0, 20),
-      whyItMatters: stripControlChars(g.whyItMatters).slice(0, 400),
-      milestones: (g.milestones ?? []).slice(0, 30).map((m) => ({
-        id: m.id.slice(0, 80),
-        title: stripControlChars(m.title).slice(0, 120),
-        done: Boolean(m.done),
-      })),
-    })),
+    goals: (state.goals ?? []).slice(0, 40).map((g) => {
+      const safeBanner = sanitizeCoverBanner(g.coverBanner);
+      return {
+        id: g.id.slice(0, 80),
+        title: stripControlChars(g.title).slice(0, 140),
+        category: g.category,
+        targetDate: g.targetDate.slice(0, 20),
+        whyItMatters: stripControlChars(g.whyItMatters).slice(0, 400),
+        milestones: (g.milestones ?? []).slice(0, 30).map((m) => ({
+          id: m.id.slice(0, 80),
+          title: stripControlChars(m.title).slice(0, 120),
+          done: Boolean(m.done),
+          ...(typeof m.weight === 'number' ? { weight: Math.max(0.1, Math.min(10, m.weight)) } : {}),
+          ...(m.dueDate ? { dueDate: m.dueDate.slice(0, 16) } : {}),
+          ...(m.kind ? { kind: m.kind } : {}),
+          ...(typeof m.currentValue === 'number' ? { currentValue: Math.max(0, m.currentValue) } : {}),
+          ...(typeof m.targetValue === 'number' ? { targetValue: Math.max(0.01, m.targetValue) } : {}),
+          ...(m.unit ? { unit: stripControlChars(m.unit).slice(0, 24) } : {}),
+        })),
+        ...(g.parentGoalId ? { parentGoalId: g.parentGoalId.slice(0, 80) } : {}),
+        ...(g.horizon ? { horizon: g.horizon } : {}),
+        ...(g.status ? { status: g.status } : {}),
+        ...(typeof g.isNorthStar === 'boolean' ? { isNorthStar: g.isNorthStar } : {}),
+        ...(safeBanner ? { coverBanner: safeBanner } : {}),
+        ...(g.icon ? { icon: stripControlChars(g.icon).slice(0, 32) } : {}),
+        ...(g.accentColor ? { accentColor: stripControlChars(g.accentColor).slice(0, 16) } : {}),
+        ...(g.woop ? { woop: {
+          wish: stripControlChars(g.woop.wish ?? '').slice(0, 240),
+          outcome: stripControlChars(g.woop.outcome ?? '').slice(0, 240),
+          obstacle: stripControlChars(g.woop.obstacle ?? '').slice(0, 240),
+          ifThenPlan: stripControlChars(g.woop.ifThenPlan ?? '').slice(0, 300),
+        } } : {}),
+        ...(g.rewardNote ? { rewardNote: stripControlChars(g.rewardNote).slice(0, 240) } : {}),
+        ...(g.autoRollup ? { autoRollup: g.autoRollup } : {}),
+        ...(Array.isArray(g.linkedHabitIds) && g.linkedHabitIds.length > 0 ? { linkedHabitIds: g.linkedHabitIds.slice(0, 20) } : {}),
+        ...(Array.isArray(g.linkedTaskIds) && g.linkedTaskIds.length > 0 ? { linkedTaskIds: g.linkedTaskIds.slice(0, 30) } : {}),
+        ...(Array.isArray(g.linkedNoteIds) && g.linkedNoteIds.length > 0 ? { linkedNoteIds: g.linkedNoteIds.slice(0, 20) } : {}),
+        ...(Array.isArray(g.weeklyCheckIns) && g.weeklyCheckIns.length > 0 ? { weeklyCheckIns: g.weeklyCheckIns.slice(0, 24) } : {}),
+        ...(Array.isArray(g.activityLog) && g.activityLog.length > 0 ? { activityLog: g.activityLog.slice(0, 40) } : {}),
+        ...(typeof g.checkInWeekday === 'number' ? { checkInWeekday: Math.max(0, Math.min(6, Math.round(g.checkInWeekday))) } : {}),
+        ...(typeof g.sortOrder === 'number' ? { sortOrder: Math.round(g.sortOrder) } : {}),
+      };
+    }),
     notes: (state.notes ?? []).slice(0, 100).map((n) => {
       const normalizedTags = normalizeNoteTags(n.tags);
       return {
@@ -318,6 +413,13 @@ export function buildCloudSelfImprovementDocument(params: {
       reflection: stripControlChars(s.reflection).slice(0, 600),
       keptBestStreak: Math.max(0, Math.floor(s.keptBestStreak)),
     })),
+    ...(Array.isArray(state.habitStacks) ? { habitStacks: state.habitStacks.slice(0, 20) } : {}),
+    ...(state.habitSettings ? { habitSettings: state.habitSettings } : {}),
+    ...(Array.isArray(state.smartTaskFilters) ? { smartTaskFilters: state.smartTaskFilters.slice(0, 20) } : {}),
+    ...(Array.isArray(state.taskTemplates) ? { taskTemplates: state.taskTemplates.slice(0, 30) } : {}),
+    ...(typeof state.autoRolloverOverdue === 'boolean' ? { autoRolloverOverdue: state.autoRolloverOverdue } : {}),
+    ...(Array.isArray(state.goalTemplates) ? { goalTemplates: state.goalTemplates.slice(0, 20) } : {}),
+    ...(Array.isArray(state.northStarGoalIds) ? { northStarGoalIds: state.northStarGoalIds.slice(0, 3) } : {}),
     lastModifiedBy: source,
     updatedAtMs: Math.max(0, Math.floor(nowMs)),
   };
@@ -360,5 +462,28 @@ export function applyCloudSelfImprovementToLocal(
     slipLogs: Array.isArray(cloud.slipLogs)
       ? (cloud.slipLogs as SlipLogEntry[]).slice(0, 100)
       : fallback.slipLogs,
+    habitStacks: Array.isArray(cloud.habitStacks)
+      ? (cloud.habitStacks as HabitStack[]).slice(0, 20)
+      : fallback.habitStacks,
+    habitSettings:
+      cloud.habitSettings && typeof cloud.habitSettings === 'object'
+        ? (cloud.habitSettings as HabitSettings)
+        : fallback.habitSettings,
+    smartTaskFilters: Array.isArray(cloud.smartTaskFilters)
+      ? (cloud.smartTaskFilters as SmartTaskFilter[]).slice(0, 20)
+      : fallback.smartTaskFilters,
+    taskTemplates: Array.isArray(cloud.taskTemplates)
+      ? (cloud.taskTemplates as TaskTemplate[]).slice(0, 30)
+      : fallback.taskTemplates,
+    autoRolloverOverdue:
+      typeof cloud.autoRolloverOverdue === 'boolean'
+        ? cloud.autoRolloverOverdue
+        : fallback.autoRolloverOverdue,
+    goalTemplates: Array.isArray(cloud.goalTemplates)
+      ? (cloud.goalTemplates as GoalTemplate[]).slice(0, 20)
+      : fallback.goalTemplates,
+    northStarGoalIds: Array.isArray(cloud.northStarGoalIds)
+      ? cloud.northStarGoalIds.filter((x): x is string => typeof x === 'string').slice(0, 3)
+      : fallback.northStarGoalIds,
   };
 }

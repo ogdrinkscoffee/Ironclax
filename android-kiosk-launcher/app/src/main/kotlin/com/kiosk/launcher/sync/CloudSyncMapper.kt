@@ -7,19 +7,43 @@ import com.kiosk.launcher.admin.InAppBrowserPolicy
 import com.kiosk.launcher.admin.KioskNetworkPolicy
 import com.kiosk.launcher.data.KioskPreferences
 import com.kiosk.launcher.selfimprovement.Goal
+import com.kiosk.launcher.selfimprovement.GoalActivityEntry
+import com.kiosk.launcher.selfimprovement.GoalAutoRollupConfig
 import com.kiosk.launcher.selfimprovement.GoalCategories
+import com.kiosk.launcher.selfimprovement.GoalHorizons
+import com.kiosk.launcher.selfimprovement.GoalStatuses
+import com.kiosk.launcher.selfimprovement.GoalTemplate
+import com.kiosk.launcher.selfimprovement.GoalWeeklyCheckIn
+import com.kiosk.launcher.selfimprovement.GoalWoop
+import com.kiosk.launcher.selfimprovement.GrowthEngines
 import com.kiosk.launcher.selfimprovement.Habit
 import com.kiosk.launcher.selfimprovement.HabitCategories
+import com.kiosk.launcher.selfimprovement.HabitLogEntry
+import com.kiosk.launcher.selfimprovement.HabitModes
+import com.kiosk.launcher.selfimprovement.HabitRelapseEntry
+import com.kiosk.launcher.selfimprovement.HabitScheduleTypes
+import com.kiosk.launcher.selfimprovement.HabitSettings
+import com.kiosk.launcher.selfimprovement.HabitStack
+import com.kiosk.launcher.selfimprovement.HabitStackStep
+import com.kiosk.launcher.selfimprovement.HabitTargetTypes
+import com.kiosk.launcher.selfimprovement.HabitTimeOfDay
 import com.kiosk.launcher.selfimprovement.Milestone
 import com.kiosk.launcher.selfimprovement.Note
 import com.kiosk.launcher.selfimprovement.NoteHelpers
-import com.kiosk.launcher.selfimprovement.RichNoteHtml
 import com.kiosk.launcher.selfimprovement.Notebooks
+import com.kiosk.launcher.selfimprovement.RichNoteHtml
 import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.selfimprovement.SlipLog
+import com.kiosk.launcher.selfimprovement.SmartTaskFilter
+import com.kiosk.launcher.selfimprovement.SmartTaskFilterCriteria
 import com.kiosk.launcher.selfimprovement.Task
 import com.kiosk.launcher.selfimprovement.TaskCategories
+import com.kiosk.launcher.selfimprovement.TaskEnergyLevels
+import com.kiosk.launcher.selfimprovement.TaskLink
 import com.kiosk.launcher.selfimprovement.TaskPriorities
+import com.kiosk.launcher.selfimprovement.TaskRecurrence
+import com.kiosk.launcher.selfimprovement.TaskTemplate
+import com.kiosk.launcher.selfimprovement.EisenhowerQuadrants
 import com.kiosk.launcher.usage.DailyUsageTracker
 import java.util.Calendar
 import java.util.Locale
@@ -299,7 +323,38 @@ object CloudSyncMapper {
                 "id" to h.id.take(80),
                 "title" to h.title.trim().take(120),
                 "category" to h.category.ifBlank { HabitCategories.RECOVERY },
-                "completedDates" to h.days.distinct().sorted().takeLast(180).map(::epochDayToIso).filter { it.isNotEmpty() }
+                "completedDates" to h.days.distinct().sorted().takeLast(180).map(::epochDayToIso).filter { it.isNotEmpty() },
+                "mode" to h.mode,
+                "targetType" to h.targetType,
+                "targetValue" to h.targetValue,
+                "minTargetValue" to h.minTargetValue,
+                "targetUnit" to h.targetUnit.take(20),
+                "timeOfDay" to h.timeOfDay,
+                "scheduleType" to h.scheduleType,
+                "scheduleWeekdays" to h.scheduleWeekdays,
+                "weeklyTarget" to h.weeklyTarget.coerceIn(1, 7),
+                "intervalDays" to h.intervalDays.coerceAtLeast(1),
+                "reminderTimes" to h.reminderTimes.take(6),
+                "logs" to h.logs.take(180).map { l ->
+                    linkedMapOf<String, Any>(
+                        "date" to l.date,
+                        "status" to l.status,
+                        "note" to l.note.take(240),
+                        "mood" to l.mood.take(20),
+                        "trigger" to l.trigger.take(120)
+                    ).apply { if (l.value != null) put("value", l.value) }
+                },
+                "relapseLogs" to h.relapseLogs.take(40).map { r ->
+                    linkedMapOf("id" to r.id, "date" to r.date, "trigger" to r.trigger.take(120), "note" to r.note.take(240))
+                },
+                "freezeDays" to h.freezeDays.take(60),
+                "linkedFocusMinutes" to h.linkedFocusMinutes.coerceIn(0, 240),
+                "autoCompleteOnFocus" to h.autoCompleteOnFocus,
+                "icon" to h.icon.take(4),
+                "accentColor" to h.accentColor,
+                "tags" to h.tags.take(8),
+                "sortOrder" to h.sortOrder,
+                "archived" to h.archived
             )
         }
 
@@ -311,7 +366,30 @@ object CloudSyncMapper {
                 "category" to t.category.ifBlank { TaskCategories.GENERAL },
                 "dueTime" to t.dueTime.trim().take(16),
                 "dueDate" to t.dueDate.trim().take(16),
-                "completed" to t.done
+                "completed" to t.done,
+                "parentTaskId" to t.parentTaskId.take(80),
+                "blockedByIds" to t.blockedByIds.take(12),
+                "estimatedMinutes" to t.estimatedMinutes.coerceAtLeast(0),
+                "actualMinutes" to t.actualMinutes.coerceAtLeast(0),
+                "timeBlockStart" to t.timeBlockStart.take(8),
+                "timeBlockEnd" to t.timeBlockEnd.take(8),
+                "startDate" to t.startDate.take(16),
+                "recurrenceRule" to t.recurrenceRule.ifBlank { TaskRecurrence.NONE },
+                "recurrenceIntervalDays" to t.recurrenceIntervalDays.coerceAtLeast(1),
+                "notesHtml" to RichNoteHtml.ensureHtml(t.notesHtml).take(6000),
+                "links" to t.links.filter { GrowthEngines.isSafeHttpUrl(it.url) }.take(12).map { linkedMapOf("title" to it.title.take(80), "url" to it.url.take(500)) },
+                "tags" to t.tags.take(8),
+                "energyLevel" to t.energyLevel,
+                "contextTag" to t.contextTag.take(24),
+                "isInbox" to t.isInbox,
+                "reminderAtIso" to t.reminderAtIso.take(32),
+                "eisenhowerQuadrant" to t.eisenhowerQuadrant,
+                "completedAtIso" to t.completedAtIso.take(20),
+                "archived" to t.archived,
+                "linkedGoalIds" to t.linkedGoalIds.take(10),
+                "linkedHabitIds" to t.linkedHabitIds.take(10),
+                "linkedNoteIds" to t.linkedNoteIds.take(10),
+                "sortOrder" to t.sortOrder
             )
         }
 
@@ -322,14 +400,38 @@ object CloudSyncMapper {
                 "category" to g.category.ifBlank { GoalCategories.RECOVERY },
                 "targetDate" to g.targetDate.trim().take(20),
                 "whyItMatters" to g.why.trim().take(400),
+                "parentGoalId" to g.parentGoalId.take(80),
+                "horizon" to g.horizon,
+                "status" to g.status,
+                "isNorthStar" to g.isNorthStar,
+                "coverBanner" to GrowthEngines.sanitizeCoverBanner(g.coverBanner),
+                "icon" to g.icon.take(4),
+                "accentColor" to g.accentColor,
+                "rewardNote" to g.rewardNote.take(240),
+                "linkedHabitIds" to g.linkedHabitIds.take(12),
+                "linkedTaskIds" to g.linkedTaskIds.take(20),
+                "linkedNoteIds" to g.linkedNoteIds.take(12),
+                "weeklyCheckIns" to g.weeklyCheckIns.take(24).map { linkedMapOf("date" to it.date, "confidence" to it.confidence, "progressPercent" to it.progressPercent, "note" to it.note.take(240)) },
+                "activityLog" to g.activityLog.take(40).map { linkedMapOf("atIso" to it.atIso, "summary" to it.summary.take(120)) },
+                "checkInWeekday" to g.checkInWeekday.coerceIn(0, 6),
+                "sortOrder" to g.sortOrder,
                 "milestones" to g.milestones.take(30).map { m ->
                     linkedMapOf<String, Any>(
                         "id" to m.id.take(80),
                         "title" to m.title.trim().take(120),
-                        "done" to m.done
+                        "done" to m.done,
+                        "weight" to m.weight.coerceIn(1, 10),
+                        "dueDate" to m.dueDate.take(16),
+                        "kind" to m.kind,
+                        "currentValue" to m.currentValue,
+                        "targetValue" to m.targetValue,
+                        "unit" to m.unit.take(20)
                     )
                 }
-            )
+            ).apply {
+                g.woop?.let { w -> put("woop", linkedMapOf("wish" to w.wish.take(200), "outcome" to w.outcome.take(200), "obstacle" to w.obstacle.take(200), "ifThenPlan" to w.ifThenPlan.take(240))) }
+                g.autoRollup?.let { ar -> put("autoRollup", linkedMapOf("includeLinkedHabits" to ar.includeLinkedHabits, "includeLinkedTasks" to ar.includeLinkedTasks, "targetFocusHours" to ar.targetFocusHours)) }
+            }
         }
 
         val notesPayload = repo.notes().take(100).map { n ->
@@ -356,6 +458,59 @@ object CloudSyncMapper {
             )
         }
 
+        val stacksPayload = repo.habitStacks().take(20).map { s ->
+            linkedMapOf<String, Any>(
+                "id" to s.id.take(80),
+                "title" to s.title.take(80),
+                "timeOfDay" to s.timeOfDay,
+                "steps" to s.steps.take(16).map { linkedMapOf("habitId" to it.habitId, "durationSeconds" to it.durationSeconds, "order" to it.order) }
+            )
+        }
+        val hs = repo.habitSettings()
+        val settingsPayload = linkedMapOf<String, Any>(
+            "vacationPauseEnabled" to hs.vacationPauseEnabled,
+            "vacationPauseStart" to hs.vacationPauseStart.take(16),
+            "vacationPauseEnd" to hs.vacationPauseEnd.take(16),
+            "bonusXp" to hs.bonusXp.coerceAtLeast(0),
+            "unlockedBadges" to hs.unlockedBadges.take(30)
+        )
+        val filtersPayload = repo.smartTaskFilters().take(20).map { f ->
+            linkedMapOf<String, Any>(
+                "id" to f.id.take(80),
+                "name" to f.name.take(32),
+                "criteria" to linkedMapOf(
+                    "query" to f.criteria.query.take(80),
+                    "tag" to f.criteria.tag.take(24),
+                    "priority" to f.criteria.priority,
+                    "energyLevel" to f.criteria.energyLevel,
+                    "contextTag" to f.criteria.contextTag.take(24),
+                    "status" to f.criteria.status
+                )
+            )
+        }
+        val taskTemplatesPayload = repo.taskTemplates().take(30).map { tpl ->
+            linkedMapOf<String, Any>(
+                "id" to tpl.id.take(80),
+                "name" to tpl.name.take(40),
+                "title" to tpl.title.take(140),
+                "priority" to tpl.priority,
+                "category" to tpl.category,
+                "subtaskTitles" to tpl.subtaskTitles.take(20)
+            )
+        }
+        val goalTemplatesPayload = repo.goalTemplates().take(20).map { tpl ->
+            linkedMapOf<String, Any>(
+                "id" to tpl.id.take(80),
+                "name" to tpl.name.take(80),
+                "category" to tpl.category,
+                "horizon" to tpl.horizon,
+                "whyItMatters" to tpl.whyItMatters.take(300),
+                "milestoneTitles" to tpl.milestoneTitles.take(20),
+                "coverBanner" to GrowthEngines.sanitizeCoverBanner(tpl.coverBanner),
+                "accentColor" to tpl.accentColor
+            )
+        }
+
         return linkedMapOf(
             "ownerId" to uid.trim().take(128),
             "cleanStreakDays" to prefs.streak.coerceIn(0, 36_500),
@@ -371,6 +526,13 @@ object CloudSyncMapper {
             "goals" to goalsPayload,
             "notes" to notesPayload,
             "slipLogs" to slipsPayload,
+            "habitStacks" to stacksPayload,
+            "habitSettings" to settingsPayload,
+            "smartTaskFilters" to filtersPayload,
+            "taskTemplates" to taskTemplatesPayload,
+            "autoRolloverOverdue" to repo.autoRolloverOverdue,
+            "goalTemplates" to goalTemplatesPayload,
+            "northStarGoalIds" to repo.northStarGoalIds().take(3),
             "lastModifiedBy" to "mobile_app",
             "updatedAtMs" to nowMs.coerceAtLeast(0L)
         )
@@ -504,11 +666,53 @@ object CloudSyncMapper {
             val title = (m["title"] as? String)?.trim().orEmpty()
             if (title.isEmpty()) return@mapNotNull null
             val days = (m["completedDates"] as? List<*>)?.mapNotNull { isoToEpochDay(it as? String) }.orEmpty()
+            val logs = (m["logs"] as? List<*>)?.mapNotNull { rl ->
+                val lm = rl as? Map<*, *> ?: return@mapNotNull null
+                val d = (lm["date"] as? String)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                HabitLogEntry(
+                    date = d,
+                    status = (lm["status"] as? String) ?: "full",
+                    value = (lm["value"] as? Number)?.toDouble(),
+                    note = (lm["note"] as? String).orEmpty(),
+                    mood = (lm["mood"] as? String).orEmpty(),
+                    trigger = (lm["trigger"] as? String).orEmpty()
+                )
+            }.orEmpty()
+            val relapses = (m["relapseLogs"] as? List<*>)?.mapNotNull { rr ->
+                val rm = rr as? Map<*, *> ?: return@mapNotNull null
+                HabitRelapseEntry(
+                    id = (rm["id"] as? String).orEmpty(),
+                    date = (rm["date"] as? String).orEmpty(),
+                    trigger = (rm["trigger"] as? String).orEmpty(),
+                    note = (rm["note"] as? String).orEmpty()
+                )
+            }.orEmpty()
             Habit(
                 id = (m["id"] as? String).orEmpty(),
                 title = title,
                 category = (m["category"] as? String) ?: HabitCategories.RECOVERY,
-                days = days
+                days = days,
+                weeklyTarget = (m["weeklyTarget"] as? Number)?.toInt()?.coerceIn(1, 7) ?: 7,
+                mode = (m["mode"] as? String) ?: HabitModes.BUILD,
+                targetType = (m["targetType"] as? String) ?: HabitTargetTypes.BOOLEAN,
+                targetValue = (m["targetValue"] as? Number)?.toDouble() ?: 1.0,
+                minTargetValue = (m["minTargetValue"] as? Number)?.toDouble() ?: 1.0,
+                targetUnit = (m["targetUnit"] as? String).orEmpty(),
+                timeOfDay = (m["timeOfDay"] as? String) ?: HabitTimeOfDay.ANYTIME,
+                scheduleType = (m["scheduleType"] as? String) ?: HabitScheduleTypes.DAILY,
+                scheduleWeekdays = (m["scheduleWeekdays"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }.orEmpty(),
+                intervalDays = (m["intervalDays"] as? Number)?.toInt()?.coerceAtLeast(1) ?: 1,
+                reminderTimes = (m["reminderTimes"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                logs = logs,
+                relapseLogs = relapses,
+                freezeDays = (m["freezeDays"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                linkedFocusMinutes = (m["linkedFocusMinutes"] as? Number)?.toInt() ?: 0,
+                autoCompleteOnFocus = (m["autoCompleteOnFocus"] as? Boolean) ?: false,
+                icon = (m["icon"] as? String).orEmpty(),
+                accentColor = (m["accentColor"] as? String) ?: "#0284c7",
+                tags = (m["tags"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                sortOrder = (m["sortOrder"] as? Number)?.toInt() ?: 0,
+                archived = (m["archived"] as? Boolean) ?: false
             )
         } ?: repo.habits()
 
@@ -516,6 +720,11 @@ object CloudSyncMapper {
             val m = raw as? Map<*, *> ?: return@mapNotNull null
             val title = (m["title"] as? String)?.trim().orEmpty()
             if (title.isEmpty()) return@mapNotNull null
+            val links = (m["links"] as? List<*>)?.mapNotNull { rl ->
+                val lm = rl as? Map<*, *> ?: return@mapNotNull null
+                val url = (lm["url"] as? String).orEmpty()
+                if (GrowthEngines.isSafeHttpUrl(url)) TaskLink((lm["title"] as? String) ?: url, url) else null
+            }.orEmpty()
             Task(
                 id = (m["id"] as? String).orEmpty(),
                 title = title,
@@ -523,7 +732,30 @@ object CloudSyncMapper {
                 dueTime = (m["dueTime"] as? String).orEmpty(),
                 done = (m["completed"] as? Boolean) ?: false,
                 dueDate = (m["dueDate"] as? String).orEmpty(),
-                category = (m["category"] as? String)?.ifBlank { TaskCategories.GENERAL } ?: TaskCategories.GENERAL
+                category = (m["category"] as? String)?.ifBlank { TaskCategories.GENERAL } ?: TaskCategories.GENERAL,
+                parentTaskId = (m["parentTaskId"] as? String).orEmpty(),
+                blockedByIds = (m["blockedByIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                estimatedMinutes = (m["estimatedMinutes"] as? Number)?.toInt() ?: 0,
+                actualMinutes = (m["actualMinutes"] as? Number)?.toInt() ?: 0,
+                timeBlockStart = (m["timeBlockStart"] as? String).orEmpty(),
+                timeBlockEnd = (m["timeBlockEnd"] as? String).orEmpty(),
+                startDate = (m["startDate"] as? String).orEmpty(),
+                recurrenceRule = (m["recurrenceRule"] as? String) ?: TaskRecurrence.NONE,
+                recurrenceIntervalDays = (m["recurrenceIntervalDays"] as? Number)?.toInt()?.coerceAtLeast(1) ?: 1,
+                notesHtml = (m["notesHtml"] as? String).orEmpty(),
+                links = links,
+                tags = (m["tags"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                energyLevel = (m["energyLevel"] as? String) ?: TaskEnergyLevels.NONE,
+                contextTag = (m["contextTag"] as? String).orEmpty(),
+                isInbox = (m["isInbox"] as? Boolean) ?: false,
+                reminderAtIso = (m["reminderAtIso"] as? String).orEmpty(),
+                eisenhowerQuadrant = (m["eisenhowerQuadrant"] as? String) ?: EisenhowerQuadrants.AUTO,
+                completedAtIso = (m["completedAtIso"] as? String).orEmpty(),
+                archived = (m["archived"] as? Boolean) ?: false,
+                linkedGoalIds = (m["linkedGoalIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                linkedHabitIds = (m["linkedHabitIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                linkedNoteIds = (m["linkedNoteIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                sortOrder = (m["sortOrder"] as? Number)?.toInt() ?: 0
             )
         } ?: repo.tasks()
 
@@ -538,8 +770,30 @@ object CloudSyncMapper {
                 Milestone(
                     id = (mm["id"] as? String).orEmpty(),
                     title = mTitle,
-                    done = (mm["done"] as? Boolean) ?: false
+                    done = (mm["done"] as? Boolean) ?: false,
+                    weight = (mm["weight"] as? Number)?.toInt()?.coerceIn(1, 10) ?: 1,
+                    dueDate = (mm["dueDate"] as? String).orEmpty(),
+                    kind = (mm["kind"] as? String) ?: "checklist",
+                    currentValue = (mm["currentValue"] as? Number)?.toDouble() ?: 0.0,
+                    targetValue = (mm["targetValue"] as? Number)?.toDouble() ?: 1.0,
+                    unit = (mm["unit"] as? String).orEmpty()
                 )
+            }.orEmpty()
+            val wm = m["woop"] as? Map<*, *>
+            val woop = wm?.let {
+                GoalWoop((it["wish"] as? String).orEmpty(), (it["outcome"] as? String).orEmpty(), (it["obstacle"] as? String).orEmpty(), (it["ifThenPlan"] as? String).orEmpty())
+            }
+            val arm = m["autoRollup"] as? Map<*, *>
+            val rollup = arm?.let {
+                GoalAutoRollupConfig((it["includeLinkedHabits"] as? Boolean) ?: true, (it["includeLinkedTasks"] as? Boolean) ?: true, (it["targetFocusHours"] as? Number)?.toInt() ?: 0)
+            }
+            val checkIns = (m["weeklyCheckIns"] as? List<*>)?.mapNotNull { rc ->
+                val cm = rc as? Map<*, *> ?: return@mapNotNull null
+                GoalWeeklyCheckIn((cm["date"] as? String).orEmpty(), (cm["confidence"] as? Number)?.toInt() ?: 7, (cm["progressPercent"] as? Number)?.toInt() ?: 0, (cm["note"] as? String).orEmpty())
+            }.orEmpty()
+            val acts = (m["activityLog"] as? List<*>)?.mapNotNull { ra ->
+                val am = ra as? Map<*, *> ?: return@mapNotNull null
+                GoalActivityEntry((am["atIso"] as? String).orEmpty(), (am["summary"] as? String).orEmpty())
             }.orEmpty()
             Goal(
                 id = (m["id"] as? String).orEmpty(),
@@ -547,7 +801,24 @@ object CloudSyncMapper {
                 category = (m["category"] as? String) ?: GoalCategories.RECOVERY,
                 targetDate = (m["targetDate"] as? String).orEmpty(),
                 why = (m["whyItMatters"] as? String).orEmpty(),
-                milestones = ms
+                milestones = ms,
+                parentGoalId = (m["parentGoalId"] as? String).orEmpty(),
+                horizon = (m["horizon"] as? String) ?: GoalHorizons.QUARTERLY,
+                status = (m["status"] as? String) ?: GoalStatuses.ACTIVE,
+                isNorthStar = (m["isNorthStar"] as? Boolean) ?: false,
+                coverBanner = GrowthEngines.sanitizeCoverBanner(m["coverBanner"] as? String),
+                icon = (m["icon"] as? String).orEmpty(),
+                accentColor = (m["accentColor"] as? String) ?: "#0284c7",
+                woop = woop,
+                rewardNote = (m["rewardNote"] as? String).orEmpty(),
+                autoRollup = rollup,
+                linkedHabitIds = (m["linkedHabitIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                linkedTaskIds = (m["linkedTaskIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                linkedNoteIds = (m["linkedNoteIds"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                weeklyCheckIns = checkIns,
+                activityLog = acts,
+                checkInWeekday = (m["checkInWeekday"] as? Number)?.toInt() ?: 0,
+                sortOrder = (m["sortOrder"] as? Number)?.toInt() ?: 0
             )
         } ?: repo.goals()
 
@@ -585,6 +856,67 @@ object CloudSyncMapper {
             )
         } ?: repo.slipLogs()
 
+        val stacks = (remote["habitStacks"] as? List<*>)?.mapNotNull { raw ->
+            val m = raw as? Map<*, *> ?: return@mapNotNull null
+            val steps = (m["steps"] as? List<*>)?.mapIndexedNotNull { idx, rs ->
+                val sm = rs as? Map<*, *> ?: return@mapIndexedNotNull null
+                HabitStackStep((sm["habitId"] as? String).orEmpty(), (sm["durationSeconds"] as? Number)?.toInt() ?: 180, (sm["order"] as? Number)?.toInt() ?: idx)
+            }.orEmpty()
+            HabitStack((m["id"] as? String).orEmpty(), (m["title"] as? String).orEmpty(), (m["timeOfDay"] as? String) ?: HabitTimeOfDay.MORNING, steps)
+        }
+        val hsMap = remote["habitSettings"] as? Map<*, *>
+        val habitSettings = hsMap?.let {
+            HabitSettings(
+                vacationPauseEnabled = (it["vacationPauseEnabled"] as? Boolean) ?: false,
+                vacationPauseStart = (it["vacationPauseStart"] as? String).orEmpty(),
+                vacationPauseEnd = (it["vacationPauseEnd"] as? String).orEmpty(),
+                bonusXp = (it["bonusXp"] as? Number)?.toInt() ?: 0,
+                unlockedBadges = (it["unlockedBadges"] as? List<*>)?.mapNotNull { b -> b as? String }.orEmpty()
+            )
+        }
+        val smartFilters = (remote["smartTaskFilters"] as? List<*>)?.mapNotNull { raw ->
+            val m = raw as? Map<*, *> ?: return@mapNotNull null
+            val cm = m["criteria"] as? Map<*, *>
+            SmartTaskFilter(
+                id = (m["id"] as? String).orEmpty(),
+                name = (m["name"] as? String).orEmpty(),
+                criteria = SmartTaskFilterCriteria(
+                    query = (cm?.get("query") as? String).orEmpty(),
+                    tag = (cm?.get("tag") as? String).orEmpty(),
+                    priority = (cm?.get("priority") as? String).orEmpty(),
+                    energyLevel = (cm?.get("energyLevel") as? String).orEmpty(),
+                    contextTag = (cm?.get("contextTag") as? String).orEmpty(),
+                    status = (cm?.get("status") as? String) ?: "active"
+                )
+            )
+        }
+        val taskTemplates = (remote["taskTemplates"] as? List<*>)?.mapNotNull { raw ->
+            val m = raw as? Map<*, *> ?: return@mapNotNull null
+            TaskTemplate(
+                id = (m["id"] as? String).orEmpty(),
+                name = (m["name"] as? String).orEmpty(),
+                title = (m["title"] as? String).orEmpty(),
+                priority = (m["priority"] as? String) ?: TaskPriorities.MEDIUM,
+                category = (m["category"] as? String) ?: TaskCategories.GENERAL,
+                subtaskTitles = (m["subtaskTitles"] as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+            )
+        }
+        val goalTemplates = (remote["goalTemplates"] as? List<*>)?.mapNotNull { raw ->
+            val m = raw as? Map<*, *> ?: return@mapNotNull null
+            GoalTemplate(
+                id = (m["id"] as? String).orEmpty(),
+                name = (m["name"] as? String).orEmpty(),
+                category = (m["category"] as? String) ?: GoalCategories.RECOVERY,
+                horizon = (m["horizon"] as? String) ?: GoalHorizons.QUARTERLY,
+                whyItMatters = (m["whyItMatters"] as? String).orEmpty(),
+                milestoneTitles = (m["milestoneTitles"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                coverBanner = GrowthEngines.sanitizeCoverBanner(m["coverBanner"] as? String),
+                accentColor = (m["accentColor"] as? String) ?: "#0284c7"
+            )
+        }
+        val northStarIds = (remote["northStarGoalIds"] as? List<*>)?.mapNotNull { it as? String }?.take(3)
+        val autoRollover = remote["autoRolloverOverdue"] as? Boolean
+
         repo.replaceStateFromCloud(
             cleanStreakDays = cleanStreak,
             longestCleanStreakDays = longestStreak,
@@ -596,7 +928,14 @@ object CloudSyncMapper {
             tasks = tasks,
             goals = goals,
             notes = notes,
-            slipLogs = slips
+            slipLogs = slips,
+            habitStacks = stacks,
+            habitSettings = habitSettings,
+            smartTaskFilters = smartFilters,
+            taskTemplates = taskTemplates,
+            autoRollover = autoRollover,
+            goalTemplates = goalTemplates,
+            northStarIds = northStarIds
         )
         return true
     }

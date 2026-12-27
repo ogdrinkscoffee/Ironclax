@@ -263,6 +263,34 @@
         "slipLogs": {
           "type": "array"
         },
+        "habitStacks": {
+          "type": "array",
+          "description": "Ordered habit stacks with guided step timers (up to 20)."
+        },
+        "habitSettings": {
+          "type": "object",
+          "description": "Vacation pause window, bonus XP, and unlocked habit badges."
+        },
+        "smartTaskFilters": {
+          "type": "array",
+          "description": "Saved custom task filter views (up to 20)."
+        },
+        "taskTemplates": {
+          "type": "array",
+          "description": "Reusable task templates with pre-filled subtasks (up to 30)."
+        },
+        "autoRolloverOverdue": {
+          "type": "boolean",
+          "description": "Automatically roll overdue incomplete tasks forward to today."
+        },
+        "goalTemplates": {
+          "type": "array",
+          "description": "User-saved custom goal blueprints (up to 20)."
+        },
+        "northStarGoalIds": {
+          "type": "array",
+          "description": "Up to 3 pinned North Star goal IDs displayed on the Today dashboard."
+        },
         "lastModifiedBy": {
           "type": "string",
           "enum": ["mobile_app", "web_simulator", "pc_web"]

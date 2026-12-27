@@ -157,6 +157,7 @@ interface SignedInDashboardProps {
   ) => void;
   onDeleteNote: (noteId: string) => void;
   onToggleHabitToday: (habitId: string) => void;
+  onUpdateSelfImprovement?: (updater: (prev: SelfImprovementState) => SelfImprovementState) => void;
 }
 
 export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
@@ -905,6 +906,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     onCreateNote={props.onCreateNote}
                     onUpdateNote={props.onUpdateNote}
                     onDeleteNote={props.onDeleteNote}
+                    onUpdateSelfImprovement={props.onUpdateSelfImprovement}
                   />
                 )}
 

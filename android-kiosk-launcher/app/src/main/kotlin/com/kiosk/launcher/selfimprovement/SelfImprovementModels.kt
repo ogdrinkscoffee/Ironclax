@@ -9,12 +9,74 @@ object HabitCategories {
     val ALL = listOf(RECOVERY, DISCIPLINE, FOCUS, HEALTH)
 }
 
+object HabitModes {
+    const val BUILD = "build"
+    const val QUIT = "quit"
+    const val NEUTRAL = "neutral"
+    val ALL = listOf(BUILD, QUIT, NEUTRAL)
+}
+
+object HabitTargetTypes {
+    const val BOOLEAN = "boolean"
+    const val NUMERIC = "numeric"
+    const val TIMER = "timer"
+    val ALL = listOf(BOOLEAN, NUMERIC, TIMER)
+}
+
+object HabitTimeOfDay {
+    const val MORNING = "morning"
+    const val AFTERNOON = "afternoon"
+    const val EVENING = "evening"
+    const val ANYTIME = "anytime"
+    val ALL = listOf(MORNING, AFTERNOON, EVENING, ANYTIME)
+}
+
+object HabitScheduleTypes {
+    const val DAILY = "daily"
+    const val WEEKDAYS = "weekdays"
+    const val WEEKLY_COUNT = "weekly_count"
+    const val INTERVAL = "interval"
+    val ALL = listOf(DAILY, WEEKDAYS, WEEKLY_COUNT, INTERVAL)
+}
+
+object HabitLogStatus {
+    const val FULL = "full"
+    const val MIN = "min"
+    const val MISSED = "missed"
+    val ALL = listOf(FULL, MIN, MISSED)
+}
+
+object HabitMoods {
+    const val GREAT = "great"
+    const val GOOD = "good"
+    const val OKAY = "okay"
+    const val LOW = "low"
+    const val STRESSED = "stressed"
+    val ALL = listOf(GREAT, GOOD, OKAY, LOW, STRESSED)
+}
+
 object GoalCategories {
     const val RECOVERY = "Recovery"
     const val FITNESS = "Fitness"
     const val CAREER = "Career & Study"
     const val MINDSET = "Mindset"
     val ALL = listOf(RECOVERY, FITNESS, CAREER, MINDSET)
+}
+
+object GoalHorizons {
+    const val ANNUAL = "annual"
+    const val QUARTERLY = "quarterly"
+    const val MONTHLY = "monthly"
+    const val SPRINT_90 = "sprint_90"
+    val ALL = listOf(ANNUAL, QUARTERLY, MONTHLY, SPRINT_90)
+}
+
+object GoalStatuses {
+    const val ACTIVE = "active"
+    const val PAUSED = "paused"
+    const val COMPLETED = "completed"
+    const val ARCHIVED = "archived"
+    val ALL = listOf(ACTIVE, PAUSED, COMPLETED, ARCHIVED)
 }
 
 object TaskPriorities {
@@ -38,7 +100,27 @@ object TaskRecurrence {
     const val DAILY = "daily"
     const val WEEKDAYS = "weekdays"
     const val WEEKLY = "weekly"
-    val ALL = listOf(NONE, DAILY, WEEKDAYS, WEEKLY)
+    const val MONTHLY = "monthly"
+    const val INTERVAL = "interval"
+    const val AFTER_COMPLETION = "after_completion"
+    val ALL = listOf(NONE, DAILY, WEEKDAYS, WEEKLY, MONTHLY, INTERVAL, AFTER_COMPLETION)
+}
+
+object TaskEnergyLevels {
+    const val NONE = "none"
+    const val LOW = "low"
+    const val MEDIUM = "medium"
+    const val HIGH = "high"
+    val ALL = listOf(NONE, LOW, MEDIUM, HIGH)
+}
+
+object EisenhowerQuadrants {
+    const val AUTO = "auto"
+    const val DO = "do"
+    const val SCHEDULE = "schedule"
+    const val DELEGATE = "delegate"
+    const val ELIMINATE = "eliminate"
+    val ALL = listOf(AUTO, DO, SCHEDULE, DELEGATE, ELIMINATE)
 }
 
 object TaskFilters {
@@ -75,6 +157,43 @@ object AmbientSounds {
     val ALL = listOf(OFF, RAIN, BROWN, WHITE)
 }
 
+data class HabitLogEntry(
+    val date: String,
+    val status: String,
+    val value: Double? = null,
+    val note: String = "",
+    val mood: String = "",
+    val trigger: String = ""
+)
+
+data class HabitRelapseEntry(
+    val id: String,
+    val date: String,
+    val trigger: String,
+    val note: String = ""
+)
+
+data class HabitStackStep(
+    val habitId: String,
+    val durationSeconds: Int = 180,
+    val order: Int = 0
+)
+
+data class HabitStack(
+    val id: String,
+    val title: String,
+    val timeOfDay: String = HabitTimeOfDay.MORNING,
+    val steps: List<HabitStackStep> = emptyList()
+)
+
+data class HabitSettings(
+    val vacationPauseEnabled: Boolean = false,
+    val vacationPauseStart: String = "",
+    val vacationPauseEnd: String = "",
+    val bonusXp: Int = 0,
+    val unlockedBadges: List<String> = emptyList()
+)
+
 data class Habit(
     val id: String,
     val title: String,
@@ -86,7 +205,61 @@ data class Habit(
     val reminderHour: Int = -1,
     val reminderMinute: Int = 0,
     /** Local epoch day protected by a weekly grace/freeze day (0 if unused). */
-    val graceDayEpochDay: Long = 0L
+    val graceDayEpochDay: Long = 0L,
+    // Extended Growth fields (all optional for backward compatibility)
+    val mode: String = HabitModes.BUILD,
+    val targetType: String = HabitTargetTypes.BOOLEAN,
+    val targetValue: Double = 1.0,
+    val minTargetValue: Double = 1.0,
+    val targetUnit: String = "",
+    val timeOfDay: String = HabitTimeOfDay.ANYTIME,
+    val scheduleType: String = HabitScheduleTypes.DAILY,
+    val scheduleWeekdays: List<Int> = emptyList(),
+    val intervalDays: Int = 1,
+    val reminderTimes: List<String> = emptyList(),
+    val logs: List<HabitLogEntry> = emptyList(),
+    val relapseLogs: List<HabitRelapseEntry> = emptyList(),
+    val freezeDays: List<String> = emptyList(),
+    val linkedFocusMinutes: Int = 0,
+    val autoCompleteOnFocus: Boolean = false,
+    val icon: String = "",
+    val accentColor: String = "#0284c7",
+    val tags: List<String> = emptyList(),
+    val sortOrder: Int = 0,
+    val archived: Boolean = false
+)
+
+data class TaskLink(
+    val title: String,
+    val url: String
+)
+
+data class SmartTaskFilterCriteria(
+    val query: String = "",
+    val tag: String = "",
+    val priority: String = "",
+    val energyLevel: String = "",
+    val contextTag: String = "",
+    val status: String = "active"
+)
+
+data class SmartTaskFilter(
+    val id: String,
+    val name: String,
+    val criteria: SmartTaskFilterCriteria = SmartTaskFilterCriteria()
+)
+
+data class TaskTemplate(
+    val id: String,
+    val name: String,
+    val title: String,
+    val priority: String = TaskPriorities.MEDIUM,
+    val category: String = TaskCategories.GENERAL,
+    val estimatedMinutes: Int = 0,
+    val energyLevel: String = TaskEnergyLevels.NONE,
+    val contextTag: String = "",
+    val tags: List<String> = emptyList(),
+    val subtaskTitles: List<String> = emptyList()
 )
 
 data class Task(
@@ -99,10 +272,82 @@ data class Task(
     val dueDate: String = "",
     val category: String = TaskCategories.GENERAL,
     val recurrence: String = TaskRecurrence.NONE,
-    val focusedMinutes: Int = 0
+    val focusedMinutes: Int = 0,
+    // Extended Growth fields
+    val parentTaskId: String = "",
+    val blockedByIds: List<String> = emptyList(),
+    val estimatedMinutes: Int = 0,
+    val actualMinutes: Int = 0,
+    val timeBlockStart: String = "",
+    val timeBlockEnd: String = "",
+    val startDate: String = "",
+    val recurrenceRule: String = TaskRecurrence.NONE,
+    val recurrenceIntervalDays: Int = 1,
+    val notesHtml: String = "",
+    val links: List<TaskLink> = emptyList(),
+    val tags: List<String> = emptyList(),
+    val energyLevel: String = TaskEnergyLevels.NONE,
+    val contextTag: String = "",
+    val isInbox: Boolean = false,
+    val reminderAtIso: String = "",
+    val eisenhowerQuadrant: String = EisenhowerQuadrants.AUTO,
+    val completedAtIso: String = "",
+    val archived: Boolean = false,
+    val linkedGoalIds: List<String> = emptyList(),
+    val linkedHabitIds: List<String> = emptyList(),
+    val linkedNoteIds: List<String> = emptyList(),
+    val sortOrder: Int = 0
 )
 
-data class Milestone(val id: String, val title: String, val done: Boolean)
+data class Milestone(
+    val id: String,
+    val title: String,
+    val done: Boolean,
+    val weight: Int = 1,
+    val dueDate: String = "",
+    val kind: String = "checklist",
+    val currentValue: Double = 0.0,
+    val targetValue: Double = 1.0,
+    val unit: String = ""
+)
+
+data class GoalWoop(
+    val wish: String = "",
+    val outcome: String = "",
+    val obstacle: String = "",
+    val ifThenPlan: String = ""
+)
+
+data class GoalWeeklyCheckIn(
+    val date: String,
+    val confidence: Int = 7,
+    val progressPercent: Int = 0,
+    val note: String = ""
+)
+
+data class GoalActivityEntry(
+    val atIso: String,
+    val summary: String
+)
+
+data class GoalAutoRollupConfig(
+    val includeLinkedHabits: Boolean = true,
+    val includeLinkedTasks: Boolean = true,
+    val targetFocusHours: Int = 0
+)
+
+data class GoalTemplate(
+    val id: String,
+    val name: String,
+    val category: String = GoalCategories.RECOVERY,
+    val horizon: String = GoalHorizons.QUARTERLY,
+    val whyItMatters: String = "",
+    val milestoneTitles: List<String> = emptyList(),
+    val coverBanner: String = "preset:sky",
+    val accentColor: String = "#0284c7",
+    val woop: GoalWoop? = null,
+    val isBuiltIn: Boolean = false
+)
 
 data class Goal(
     val id: String,
@@ -110,11 +355,40 @@ data class Goal(
     val category: String,
     val targetDate: String,
     val why: String,
-    val milestones: List<Milestone>
+    val milestones: List<Milestone>,
+    // Extended Growth fields
+    val parentGoalId: String = "",
+    val horizon: String = GoalHorizons.QUARTERLY,
+    val status: String = GoalStatuses.ACTIVE,
+    val isNorthStar: Boolean = false,
+    val coverBanner: String = "",
+    val icon: String = "",
+    val accentColor: String = "#0284c7",
+    val woop: GoalWoop? = null,
+    val rewardNote: String = "",
+    val autoRollup: GoalAutoRollupConfig? = null,
+    val linkedHabitIds: List<String> = emptyList(),
+    val linkedTaskIds: List<String> = emptyList(),
+    val linkedNoteIds: List<String> = emptyList(),
+    val weeklyCheckIns: List<GoalWeeklyCheckIn> = emptyList(),
+    val activityLog: List<GoalActivityEntry> = emptyList(),
+    val checkInWeekday: Int = 0,
+    val sortOrder: Int = 0
 ) {
     val progressPercent: Int
-        get() = if (milestones.isEmpty()) 0
-        else Math.round(milestones.count { it.done } * 100f / milestones.size)
+        get() {
+            if (milestones.isEmpty()) return 0
+            val totalWeight = milestones.sumOf { it.weight.coerceAtLeast(1) }
+            val earned = milestones.sumOf { m ->
+                val ratio = if (m.kind == "key_result" && m.targetValue > 0.0) {
+                    (m.currentValue / m.targetValue).coerceIn(0.0, 1.0)
+                } else {
+                    if (m.done) 1.0 else 0.0
+                }
+                ratio * m.weight.coerceAtLeast(1)
+            }
+            return Math.round((earned / totalWeight) * 100.0).toInt().coerceIn(0, 100)
+        }
 }
 
 data class Note(

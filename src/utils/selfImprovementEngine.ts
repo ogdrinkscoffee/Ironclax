@@ -6,11 +6,94 @@ export type NoteNotebook = 'Diary' | 'Goals & Vision' | 'Urge Reflection' | 'Not
 export type TaskPriority = 'High' | 'Medium' | 'Low';
 export type TaskFilter = 'all' | 'active' | 'completed';
 
+export type HabitMode = 'build' | 'quit' | 'neutral';
+export type HabitTargetType = 'boolean' | 'numeric' | 'timer';
+export type HabitTimeOfDay = 'morning' | 'afternoon' | 'evening' | 'anytime';
+export type HabitScheduleType = 'daily' | 'weekdays' | 'weekly_count' | 'interval';
+export type HabitLogStatus = 'full' | 'min' | 'missed';
+export type HabitMood = 'great' | 'good' | 'okay' | 'low' | 'stressed';
+
+export interface HabitLogEntry {
+  date: string; // YYYY-MM-DD
+  status: HabitLogStatus;
+  value?: number;
+  note?: string;
+  mood?: HabitMood;
+  trigger?: string;
+}
+
+export interface HabitRelapseEntry {
+  id: string;
+  date: string;
+  trigger: string;
+  note?: string;
+}
+
 export interface HabitItem {
   id: string;
   title: string;
   category: 'Recovery' | 'Focus' | 'Health' | 'Discipline';
   completedDates: string[];
+  // Extended Growth features (all optional for full backward compatibility)
+  mode?: HabitMode;
+  targetType?: HabitTargetType;
+  targetValue?: number;
+  minTargetValue?: number;
+  targetUnit?: string;
+  timeOfDay?: HabitTimeOfDay;
+  scheduleType?: HabitScheduleType;
+  weeklyTarget?: number;
+  scheduleWeekdays?: number[]; // 0 = Sun .. 6 = Sat
+  intervalDays?: number;
+  reminderTimes?: string[]; // ['08:00', '20:30']
+  logs?: HabitLogEntry[];
+  relapseLogs?: HabitRelapseEntry[];
+  freezeDates?: string[];
+  linkedFocusMinutes?: number;
+  autoCompleteOnFocus?: boolean;
+  icon?: string;
+  accentColor?: string;
+  tags?: string[];
+  sortOrder?: number;
+  archived?: boolean;
+}
+
+export interface HabitStackStep {
+  habitId: string;
+  durationSeconds: number;
+  order: number;
+}
+
+export interface HabitStack {
+  id: string;
+  title: string;
+  timeOfDay: HabitTimeOfDay;
+  steps: HabitStackStep[];
+}
+
+export interface HabitSettings {
+  vacationPauseEnabled: boolean;
+  vacationPauseStart?: string;
+  vacationPauseEnd?: string;
+  bonusXp?: number;
+  unlockedBadges?: string[];
+}
+
+export type TaskRecurrenceKind =
+  | 'none'
+  | 'daily'
+  | 'weekdays'
+  | 'weekly'
+  | 'monthly'
+  | 'interval'
+  | 'after_completion';
+
+export type TaskEnergyLevel = 'none' | 'low' | 'medium' | 'high';
+export type EisenhowerQuadrant = 'auto' | 'do' | 'schedule' | 'delegate' | 'eliminate';
+
+export interface TaskLink {
+  title: string;
+  url: string;
 }
 
 export interface TaskItem {
@@ -21,12 +104,97 @@ export interface TaskItem {
   dueTime: string;
   dueDate?: string;
   completed: boolean;
+  // Extended Growth features (all optional for backward compatibility)
+  parentTaskId?: string | null;
+  blockedByIds?: string[];
+  estimatedMinutes?: number;
+  actualMinutes?: number;
+  timeBlockStart?: string; // HH:MM
+  timeBlockEnd?: string; // HH:MM
+  startDate?: string; // YYYY-MM-DD
+  recurrenceRule?: TaskRecurrenceKind;
+  recurrenceIntervalDays?: number;
+  notesHtml?: string;
+  links?: TaskLink[];
+  tags?: string[];
+  energyLevel?: TaskEnergyLevel;
+  contextTag?: string; // e.g. @desk, @phone, @errands
+  isInbox?: boolean;
+  reminderAtIso?: string;
+  eisenhowerQuadrant?: EisenhowerQuadrant;
+  completedAtIso?: string;
+  archived?: boolean;
+  linkedGoalIds?: string[];
+  linkedHabitIds?: string[];
+  linkedNoteIds?: string[];
+  sortOrder?: number;
+}
+
+export interface SmartTaskFilter {
+  id: string;
+  name: string;
+  criteria: {
+    query?: string;
+    priority?: TaskPriority | 'all';
+    energy?: TaskEnergyLevel | 'all';
+    tag?: string;
+    context?: string;
+    status?: 'all' | 'active' | 'completed' | 'inbox' | 'overdue';
+  };
+}
+
+export interface TaskTemplate {
+  id: string;
+  name: string;
+  title: string;
+  priority: TaskPriority;
+  category: string;
+  estimatedMinutes?: number;
+  energyLevel?: TaskEnergyLevel;
+  contextTag?: string;
+  tags?: string[];
+  subtaskTitles: string[];
 }
 
 export interface GoalMilestone {
   id: string;
   title: string;
   done: boolean;
+  // Extended OKR & pacing fields
+  weight?: number;
+  dueDate?: string;
+  kind?: 'checklist' | 'key_result';
+  currentValue?: number;
+  targetValue?: number;
+  unit?: string;
+}
+
+export type GoalHorizon = 'annual' | 'quarterly' | 'monthly' | 'sprint_90';
+export type GoalStatus = 'active' | 'paused' | 'completed' | 'archived';
+
+export interface GoalWoop {
+  wish: string;
+  outcome: string;
+  obstacle: string;
+  ifThenPlan: string;
+}
+
+export interface GoalWeeklyCheckIn {
+  date: string;
+  confidence: number; // 1..10
+  progressPercent: number;
+  note: string;
+}
+
+export interface GoalActivityEntry {
+  atIso: string;
+  summary: string;
+}
+
+export interface GoalAutoRollupConfig {
+  includeLinkedHabits: boolean;
+  includeLinkedTasks: boolean;
+  targetFocusHours?: number;
 }
 
 export interface GoalItem {
@@ -36,6 +204,38 @@ export interface GoalItem {
   targetDate: string;
   whyItMatters: string;
   milestones: GoalMilestone[];
+  // Extended Growth features (all optional for backward compatibility)
+  parentGoalId?: string | null;
+  horizon?: GoalHorizon;
+  status?: GoalStatus;
+  isNorthStar?: boolean;
+  coverBanner?: string; // 'preset:<id>' or validated https:// URL
+  icon?: string;
+  accentColor?: string;
+  woop?: GoalWoop;
+  rewardNote?: string;
+  autoRollup?: GoalAutoRollupConfig;
+  linkedHabitIds?: string[];
+  linkedTaskIds?: string[];
+  linkedNoteIds?: string[];
+  weeklyCheckIns?: GoalWeeklyCheckIn[];
+  activityLog?: GoalActivityEntry[];
+  checkInWeekday?: number; // 0..6
+  sortOrder?: number;
+}
+
+export interface GoalTemplate {
+  id: string;
+  name: string;
+  category: GoalItem['category'];
+  horizon: GoalHorizon;
+  whyItMatters: string;
+  milestoneTitles: string[];
+  woop?: Partial<GoalWoop>;
+  accentColor?: string;
+  icon?: string;
+  coverBanner?: string;
+  isBuiltIn?: boolean;
 }
 
 export interface RichNote {
@@ -136,6 +336,14 @@ export interface SelfImprovementState {
   notes: RichNote[];
   slipLogs: SlipLogEntry[];
   unlockedMilestones: number[];
+  // Extended Growth collections (all optional for backward compatibility)
+  habitStacks?: HabitStack[];
+  habitSettings?: HabitSettings;
+  smartTaskFilters?: SmartTaskFilter[];
+  taskTemplates?: TaskTemplate[];
+  autoRolloverOverdue?: boolean;
+  goalTemplates?: GoalTemplate[];
+  northStarGoalIds?: string[];
 }
 
 export function computeUnlockedMilestones(bestStreakDays: number): number[] {
