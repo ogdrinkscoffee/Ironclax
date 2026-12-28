@@ -697,7 +697,7 @@ object GrowthSheets {
 
                     if (idx > 0) {
                         row.addView(iconActionBtn(context, "↑", context.getString(R.string.action_move_up)) {
-                            it.hapticTick()
+                            row.hapticTick()
                             val ids = subs.map { s -> s.id }.toMutableList()
                             java.util.Collections.swap(ids, idx, idx - 1)
                             repo.reorderSubHabits(h.id, ids)
@@ -707,7 +707,7 @@ object GrowthSheets {
                     }
                     if (idx < subs.lastIndex) {
                         row.addView(iconActionBtn(context, "↓", context.getString(R.string.action_move_down)) {
-                            it.hapticTick()
+                            row.hapticTick()
                             val ids = subs.map { s -> s.id }.toMutableList()
                             java.util.Collections.swap(ids, idx, idx + 1)
                             repo.reorderSubHabits(h.id, ids)
@@ -716,7 +716,7 @@ object GrowthSheets {
                         })
                     }
                     row.addView(iconActionBtn(context, "×", context.getString(R.string.btn_delete), isDanger = true) {
-                        it.hapticTick()
+                        row.hapticTick()
                         repo.removeSubHabit(h.id, sub.id)
                         renderSubHabits()
                         onChanged()
@@ -1375,7 +1375,7 @@ object GrowthSheets {
                     })
                     if (idx > 0) {
                         row.addView(iconActionBtn(context, "↑", context.getString(R.string.action_move_up)) {
-                            it.hapticTick()
+                            row.hapticTick()
                             val ids = children.map { c -> c.id }.toMutableList()
                             java.util.Collections.swap(ids, idx, idx - 1)
                             repo.reorderSubtasks(initialTask.id, ids)
@@ -1385,7 +1385,7 @@ object GrowthSheets {
                     }
                     if (idx < children.lastIndex) {
                         row.addView(iconActionBtn(context, "↓", context.getString(R.string.action_move_down)) {
-                            it.hapticTick()
+                            row.hapticTick()
                             val ids = children.map { c -> c.id }.toMutableList()
                             java.util.Collections.swap(ids, idx, idx + 1)
                             repo.reorderSubtasks(initialTask.id, ids)
@@ -1394,14 +1394,14 @@ object GrowthSheets {
                         })
                     }
                     row.addView(iconActionBtn(context, "↗", context.getString(R.string.subtask_promote_btn)) {
-                        it.hapticConfirm()
+                        row.hapticConfirm()
                         repo.promoteSubtaskToStandalone(child.id)
                         renderSubtasks()
                         onChanged()
                         sheetSnackbar(sheet, root, context.getString(R.string.subtask_promoted_toast))
                     })
                     row.addView(iconActionBtn(context, "×", context.getString(R.string.btn_delete), isDanger = true) {
-                        it.hapticTick()
+                        row.hapticTick()
                         val removedTree = repo.removeTaskWithChildren(child.id)
                         renderSubtasks()
                         onChanged()
@@ -1819,7 +1819,7 @@ object GrowthSheets {
                 ciList.removeAllViews()
                 g.weeklyCheckIns.take(4).forEach { ci ->
                     ciList.addView(TextView(context).apply {
-                        text = "${ci.dateIso} (${ci.confidence}/10) ${ci.note}".trim()
+                        text = "${ci.date} (${ci.confidence}/10) ${ci.note}".trim()
                         textSize = 12f
                         tag = AppearanceController.ROLE_TEXT_SECONDARY
                         setPadding(0, dp(context, 3), 0, dp(context, 3))
