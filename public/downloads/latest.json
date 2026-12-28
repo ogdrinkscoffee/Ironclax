@@ -1,31 +1,31 @@
 {
   "version": "3.4.3",
-  "versionCode": 53,
+  "versionCode": 54,
   "apkUrl": "https://ironclax-os.freecode.page/downloads/IronclaxOS.apk",
-  "sha256": "5d291d913769ef5594ebbb590d2ae390770009dbf3790e4ee0102c5cac70d5ab",
-  "sizeBytes": 62245845,
-  "generatedAt": "2026-12-27T21:32:36.363Z",
+  "sha256": "5094feb7637ca2bd172bac9f98def0f3cb40348ccda21ef986b2bf2b8d4b698c",
+  "sizeBytes": 62290969,
+  "generatedAt": "2026-12-28T14:48:41.593Z",
   "patches": [
     {
       "fromVersionCode": 44,
       "fromSha256": "2176a25ebf78e92efc80f1d7bef21599eec1703026b215fde6b5e7d11c281ba6",
-      "url": "https://github.com/ogdrinkscoffee/Ironclax/releases/download/v3.4.3/IronclaxOS-44-to-53.patch",
-      "sha256": "981815f1623c3713522280b028054a2ab0a63e4db967a9480f52751edc4afb19",
-      "sizeBytes": 8481781
+      "url": "https://github.com/ogdrinkscoffee/Ironclax/releases/download/v3.4.3/IronclaxOS-44-to-54.patch",
+      "sha256": "235dd1c8319348ac9c32505595909372ace61793aa5b8039fdef441bb6b3b89e",
+      "sizeBytes": 8503834
     },
     {
       "fromVersionCode": 43,
       "fromSha256": "4dc3ab16e4ef150eb67da44f81993ce8dc66c468588016cf0a284c7a3950021c",
-      "url": "https://github.com/ogdrinkscoffee/Ironclax/releases/download/v3.4.3/IronclaxOS-43-to-53.patch",
-      "sha256": "6cc545fb06b84e04db33cf61fb80af323be2c0afba748c55ff95b3bd92e3d385",
-      "sizeBytes": 8485624
+      "url": "https://github.com/ogdrinkscoffee/Ironclax/releases/download/v3.4.3/IronclaxOS-43-to-54.patch",
+      "sha256": "3d067072dcf828074e89a47a1eeb4eb3a8dd24362251441ea00a8622fc848331",
+      "sizeBytes": 8506029
     },
     {
       "fromVersionCode": 42,
       "fromSha256": "95ff38cbff58afccd39f87e5ad7779360541b7904f28420b0c39853cb3585e5f",
-      "url": "https://github.com/ogdrinkscoffee/Ironclax/releases/download/v3.4.3/IronclaxOS-42-to-53.patch",
-      "sha256": "ecf7882a0c9e854d22b8c4bfa94f2652059703a7dd891f4c4753df7c107cd5f3",
-      "sizeBytes": 8490457
+      "url": "https://github.com/ogdrinkscoffee/Ironclax/releases/download/v3.4.3/IronclaxOS-42-to-54.patch",
+      "sha256": "31753898ed61df78c67b0463eaf90491e3816e5e865484f1735190b4a09ab98a",
+      "sizeBytes": 8512310
     }
   ]
 }
