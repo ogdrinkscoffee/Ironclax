@@ -52,6 +52,22 @@ internal object GrowthJsonCodec {
                 put(JSONObject().put("id", r.id).put("date", r.date).put("trigger", r.trigger.take(120)).put("note", r.note.take(240)))
             }
         }
+        val subHabitsArr = JSONArray().apply {
+            h.subHabits.sortedBy { it.sortOrder }.take(20).forEachIndexed { idx, s ->
+                val doneArr = JSONArray().apply {
+                    s.doneDates.map { it.trim() }.filter { it.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$")) }
+                        .distinct().sorted().takeLast(180).forEach { put(it) }
+                }
+                put(
+                    JSONObject()
+                        .put("id", s.id.trim().take(80))
+                        .put("title", s.title.trim().take(120))
+                        .put("note", s.note.trim().take(240))
+                        .put("doneDates", doneArr)
+                        .put("sortOrder", idx)
+                )
+            }
+        }
         return JSONObject()
             .put("id", h.id)
             .put("title", h.title.trim().take(120))
@@ -74,6 +90,7 @@ internal object GrowthJsonCodec {
             .put("logs", logsArr)
             .put("relapseLogs", relapseArr)
             .put("freezeDays", jsonStringArray(h.freezeDays, 60, 16))
+            .put("subHabits", subHabitsArr)
             .put("linkedFocusMinutes", h.linkedFocusMinutes.coerceIn(0, 240))
             .put("autoCompleteOnFocus", h.autoCompleteOnFocus)
             .put("icon", h.icon.take(4))
@@ -116,6 +133,29 @@ internal object GrowthJsonCodec {
             }
         } ?: emptyList()
 
+        val subHabits = item.optJSONArray("subHabits")?.let { arr ->
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.let { s ->
+                    val title = s.optString("title", "").trim()
+                    if (title.isEmpty()) return@let null
+                    val id = s.optString("id", "sh-$i").trim().ifEmpty { "sh-$i" }.take(80)
+                    val doneDates = stringList(s.optJSONArray("doneDates"))
+                        .map { it.trim() }
+                        .filter { it.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$")) }
+                        .distinct()
+                        .sorted()
+                        .takeLast(180)
+                    SubHabit(
+                        id = id,
+                        title = title.take(120),
+                        note = s.optString("note", "").trim().take(240),
+                        doneDates = doneDates,
+                        sortOrder = s.optInt("sortOrder", i)
+                    )
+                }
+            }.sortedBy { it.sortOrder }.take(20)
+        } ?: emptyList()
+
         return Habit(
             id = item.optString("id"),
             title = item.optString("title"),
@@ -138,6 +178,7 @@ internal object GrowthJsonCodec {
             logs = logs,
             relapseLogs = relapses,
             freezeDays = stringList(item.optJSONArray("freezeDays")),
+            subHabits = subHabits,
             linkedFocusMinutes = item.optInt("linkedFocusMinutes", 0).coerceAtLeast(0),
             autoCompleteOnFocus = item.optBoolean("autoCompleteOnFocus", false),
             icon = item.optString("icon", ""),

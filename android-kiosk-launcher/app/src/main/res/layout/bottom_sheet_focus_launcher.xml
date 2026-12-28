@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/surface_elevated">
+    android:background="@color/surface_elevated"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -159,6 +160,7 @@
             android:layout_marginTop="14dp"
             android:background="@drawable/bg_input_rounded"
             android:hint="@string/focus_intention_hint"
+            android:imeOptions="actionDone"
             android:inputType="textCapSentences"
             android:minHeight="48dp"
             android:paddingStart="14dp"
@@ -269,4 +271,4 @@
             app:backgroundTint="@color/accent"
             app:cornerRadius="16dp" />
     </LinearLayout>
-</ScrollView>
+</androidx.core.widget.NestedScrollView>

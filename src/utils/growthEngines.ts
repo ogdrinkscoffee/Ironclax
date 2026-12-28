@@ -11,6 +11,7 @@ import {
   RichNote,
   SelfImprovementState,
   SmartTaskFilter,
+  SubHabitItem,
   TaskEnergyLevel,
   TaskItem,
   TaskPriority,
@@ -1021,3 +1022,293 @@ export function getLinkedRelationsForGoal(
     notes: state.notes.filter((n) => noteIds.has(n.id)),
   };
 }
+
+// ---------- Subhabits Pure Engines (Daily Reset + History + Auto-Complete) ----------
+
+export const MAX_SUB_HABITS = 20;
+export const MAX_SUB_HABIT_DATES = 180;
+const ISO_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Normalizes and bounds untrusted subHabits arrays for safe storage and Firestore sync. */
+export function normalizeSubHabits(raw: unknown): SubHabitItem[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SubHabitItem[] = [];
+  const seenIds = new Set<string>();
+  for (let i = 0; i < raw.length && out.length < MAX_SUB_HABITS; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Partial<SubHabitItem>;
+    const title = stripControlChars(String(obj.title ?? '')).trim().slice(0, 120);
+    if (!title) continue;
+    const baseId = stripControlChars(String(obj.id ?? '')).trim().slice(0, 80) || `sub-${i}`;
+    if (seenIds.has(baseId)) continue;
+    seenIds.add(baseId);
+    const note = obj.note ? stripControlChars(String(obj.note)).trim().slice(0, 240) : '';
+    const doneDates = Array.isArray(obj.doneDates)
+      ? Array.from(
+          new Set(
+            obj.doneDates
+              .filter((d): d is string => typeof d === 'string' && ISO_DAY_RE.test(d.trim()))
+              .map((d) => d.trim())
+          )
+        )
+          .sort()
+          .slice(-MAX_SUB_HABIT_DATES)
+      : [];
+    out.push({
+      id: baseId,
+      title,
+      ...(note ? { note } : {}),
+      doneDates,
+      sortOrder: typeof obj.sortOrder === 'number' && Number.isFinite(obj.sortOrder) ? Math.round(obj.sortOrder) : out.length,
+    });
+  }
+  return out.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+}
+
+export function isSubHabitDoneOn(sub: SubHabitItem, dateIso: string): boolean {
+  return (sub.doneDates ?? []).includes(dateIso);
+}
+
+export function getSubHabitProgress(
+  habit: HabitItem,
+  dateIso: string
+): { done: number; total: number; percent: number } {
+  const subs = habit.subHabits ?? [];
+  if (subs.length === 0) return { done: 0, total: 0, percent: 0 };
+  const done = subs.filter((s) => isSubHabitDoneOn(s, dateIso)).length;
+  return {
+    done,
+    total: subs.length,
+    percent: Math.round((done / subs.length) * 100),
+  };
+}
+
+export function shouldAutoCompleteParentFromSubHabits(habit: HabitItem, dateIso: string): boolean {
+  const subs = habit.subHabits ?? [];
+  return subs.length > 0 && subs.every((s) => isSubHabitDoneOn(s, dateIso));
+}
+
+export function addSubHabitToState(
+  state: SelfImprovementState,
+  habitId: string,
+  title: string,
+  note = ''
+): { state: SelfImprovementState; added: SubHabitItem | null } {
+  const cleanTitle = stripControlChars(title).trim().slice(0, 120);
+  if (!cleanTitle) return { state, added: null };
+  const cleanNote = stripControlChars(note).trim().slice(0, 240);
+  let created: SubHabitItem | null = null;
+  const nextState: SelfImprovementState = {
+    ...state,
+    habits: state.habits.map((h) => {
+      if (h.id !== habitId) return h;
+      const current = h.subHabits ?? [];
+      if (current.length >= MAX_SUB_HABITS) return h;
+      created = {
+        id: `sh-${Date.now()}-${current.length}`,
+        title: cleanTitle,
+        ...(cleanNote ? { note: cleanNote } : {}),
+        doneDates: [],
+        sortOrder: current.length,
+      };
+      return { ...h, subHabits: [...current, created] };
+    }),
+  };
+  return { state: nextState, added: created };
+}
+
+/**
+ * Toggles a subhabit for `dateIso` (resetting naturally each calendar day while preserving
+ * up to 180 days of per-day history). When all subhabits are checked for `dateIso`,
+ * automatically marks the parent habit as completed (`full`). If a subhabit is unchecked
+ * while the parent was completed on `dateIso`, transitions that day to `min` (partial) if
+ * any remain checked, or `missed` if none remain checked.
+ */
+export function toggleSubHabitOnDate(
+  state: SelfImprovementState,
+  habitId: string,
+  subHabitId: string,
+  dateIso: string
+): { state: SelfImprovementState; autoCompletedParent: boolean; uncheckedParent: boolean } {
+  let autoCompletedParent = false;
+  let uncheckedParent = false;
+  let targetHabitAfter: HabitItem | null = null;
+  let toggledOn = false;
+
+  let nextState: SelfImprovementState = {
+    ...state,
+    habits: state.habits.map((h) => {
+      if (h.id !== habitId) return h;
+      const nextSubs = (h.subHabits ?? []).map((s) => {
+        if (s.id !== subHabitId) return s;
+        const set = new Set(s.doneDates ?? []);
+        if (set.has(dateIso)) {
+          set.delete(dateIso);
+          toggledOn = false;
+        } else {
+          set.add(dateIso);
+          toggledOn = true;
+        }
+        return { ...s, doneDates: Array.from(set).sort().slice(-MAX_SUB_HABIT_DATES) };
+      });
+      const updated: HabitItem = { ...h, subHabits: nextSubs };
+      targetHabitAfter = updated;
+      return updated;
+    }),
+  };
+
+  if (targetHabitAfter) {
+    const habit = targetHabitAfter as HabitItem;
+    const progress = getSubHabitProgress(habit, dateIso);
+    const parentStatus = getHabitDayStatus(habit, dateIso);
+    if (toggledOn && shouldAutoCompleteParentFromSubHabits(habit, dateIso) && parentStatus !== 'full') {
+      nextState = upsertHabitLog(nextState, habitId, {
+        date: dateIso,
+        status: 'full',
+        ...(habit.targetType && habit.targetType !== 'boolean' ? { value: habit.targetValue ?? 1 } : {}),
+      });
+      autoCompletedParent = true;
+    } else if (!toggledOn && (parentStatus === 'full' || parentStatus === 'min')) {
+      const nextStatus: HabitLogStatus = progress.done > 0 ? 'min' : 'missed';
+      if (nextStatus !== parentStatus) {
+        nextState = upsertHabitLog(nextState, habitId, {
+          date: dateIso,
+          status: nextStatus,
+          ...(habit.targetType && habit.targetType !== 'boolean'
+            ? { value: nextStatus === 'min' ? habit.minTargetValue ?? 1 : 0 }
+            : {}),
+        });
+        if (parentStatus === 'full') uncheckedParent = true;
+      }
+    }
+  }
+
+  return { state: nextState, autoCompletedParent, uncheckedParent };
+}
+
+export function updateSubHabit(
+  state: SelfImprovementState,
+  habitId: string,
+  subHabitId: string,
+  patch: { title?: string; note?: string }
+): SelfImprovementState {
+  return {
+    ...state,
+    habits: state.habits.map((h) => {
+      if (h.id !== habitId) return h;
+      const nextSubs = (h.subHabits ?? []).map((s) => {
+        if (s.id !== subHabitId) return s;
+        const nextTitle =
+          patch.title !== undefined ? stripControlChars(patch.title).trim().slice(0, 120) || s.title : s.title;
+        const nextNote =
+          patch.note !== undefined ? stripControlChars(patch.note).trim().slice(0, 240) : s.note ?? '';
+        return {
+          ...s,
+          title: nextTitle,
+          ...(nextNote ? { note: nextNote } : { note: undefined }),
+        };
+      });
+      return { ...h, subHabits: nextSubs };
+    }),
+  };
+}
+
+export function reorderSubHabits(
+  state: SelfImprovementState,
+  habitId: string,
+  orderedIds: string[]
+): SelfImprovementState {
+  const rank = new Map<string, number>();
+  orderedIds.forEach((id, idx) => rank.set(id, idx));
+  return {
+    ...state,
+    habits: state.habits.map((h) => {
+      if (h.id !== habitId) return h;
+      const nextSubs = [...(h.subHabits ?? [])]
+        .map((s) => ({ ...s, sortOrder: rank.has(s.id) ? rank.get(s.id)! : 999 }))
+        .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999))
+        .map((s, idx) => ({ ...s, sortOrder: idx }));
+      return { ...h, subHabits: nextSubs };
+    }),
+  };
+}
+
+export function removeSubHabit(
+  state: SelfImprovementState,
+  habitId: string,
+  subHabitId: string
+): SelfImprovementState {
+  return {
+    ...state,
+    habits: state.habits.map((h) => {
+      if (h.id !== habitId) return h;
+      const remaining = (h.subHabits ?? [])
+        .filter((s) => s.id !== subHabitId)
+        .map((s, idx) => ({ ...s, sortOrder: idx }));
+      return { ...h, subHabits: remaining };
+    }),
+  };
+}
+
+// ---------- Task Subtask Controls (Rename, Reorder, Promote, Delete Tree) ----------
+
+export function renameTaskTitle(state: SelfImprovementState, taskId: string, newTitle: string): SelfImprovementState {
+  const clean = stripControlChars(newTitle).trim().slice(0, 160);
+  if (!clean) return state;
+  return {
+    ...state,
+    tasks: state.tasks.map((t) => (t.id === taskId ? { ...t, title: clean } : t)),
+  };
+}
+
+export function promoteSubtaskToStandalone(state: SelfImprovementState, subtaskId: string): SelfImprovementState {
+  return {
+    ...state,
+    tasks: state.tasks.map((t) =>
+      t.id === subtaskId ? { ...t, parentTaskId: null, isInbox: false } : t
+    ),
+  };
+}
+
+export function reorderSubtasks(
+  state: SelfImprovementState,
+  parentTaskId: string,
+  orderedChildIds: string[]
+): SelfImprovementState {
+  const rank = new Map<string, number>();
+  orderedChildIds.forEach((id, idx) => rank.set(id, idx));
+  return {
+    ...state,
+    tasks: state.tasks.map((t) =>
+      t.parentTaskId === parentTaskId && rank.has(t.id)
+        ? { ...t, sortOrder: rank.get(t.id)! }
+        : t
+    ),
+  };
+}
+
+/** Recursively collects a task and all descendant subtask IDs (cycle-safe) for safe delete & undo. */
+export function collectTaskTreeIds(tasks: TaskItem[], rootId: string): Set<string> {
+  const ids = new Set<string>([rootId]);
+  const queue = [rootId];
+  while (queue.length > 0) {
+    const curr = queue.shift()!;
+    for (const t of tasks) {
+      if (t.parentTaskId === curr && !ids.has(t.id)) {
+        ids.add(t.id);
+        queue.push(t.id);
+      }
+    }
+  }
+  return ids;
+}
+
+export function removeTaskWithChildren(state: SelfImprovementState, taskId: string): SelfImprovementState {
+  const removeSet = collectTaskTreeIds(state.tasks, taskId);
+  return {
+    ...state,
+    tasks: state.tasks.filter((t) => !removeSet.has(t.id)),
+  };
+}
+

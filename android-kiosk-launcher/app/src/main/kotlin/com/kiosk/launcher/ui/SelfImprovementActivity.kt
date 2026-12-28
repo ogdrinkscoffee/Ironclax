@@ -19,12 +19,18 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
@@ -33,6 +39,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.widget.NestedScrollView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.kiosk.launcher.sync.CloudSyncManager
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -88,6 +96,7 @@ class SelfImprovementActivity : AppCompatActivity() {
     private lateinit var repo: SelfImprovementRepository
     private lateinit var bottomNav: BottomNavigationView
     private lateinit var scrollView: NestedScrollView
+    private lateinit var swipeRefresh: SwipeRefreshLayout
 
     private lateinit var todaySection: View
     private lateinit var habitsSection: View
@@ -127,11 +136,16 @@ class SelfImprovementActivity : AppCompatActivity() {
 
     // Habits
     private lateinit var habitsSummary: TextView
+    private lateinit var habitsSearchInput: EditText
+    private lateinit var habitsSearchClearBtn: View
     private lateinit var habitsEmpty: View
     private lateinit var habitsContainer: LinearLayout
+    private val expandedHabitIds = mutableSetOf<String>()
 
     // Tasks
     private lateinit var tasksSummary: TextView
+    private lateinit var tasksSearchInput: EditText
+    private lateinit var tasksSearchClearBtn: View
     private lateinit var tasksEmpty: View
     private lateinit var tasksTodayHeader: View
     private lateinit var tasksTodayContainer: LinearLayout
@@ -140,9 +154,12 @@ class SelfImprovementActivity : AppCompatActivity() {
     private lateinit var tasksCompletedToggle: MaterialButton
     private lateinit var tasksCompletedContainer: LinearLayout
     private var completedExpanded = false
+    private val expandedTaskIds = mutableSetOf<String>()
 
     // Goals
     private lateinit var goalsSummary: TextView
+    private lateinit var goalsSearchInput: EditText
+    private lateinit var goalsSearchClearBtn: View
     private lateinit var goalsEmpty: View
     private lateinit var goalsContainer: LinearLayout
 
@@ -150,6 +167,7 @@ class SelfImprovementActivity : AppCompatActivity() {
     private lateinit var notesSummary: TextView
     private lateinit var notesReminderBtn: MaterialButton
     private lateinit var notesSearchInput: EditText
+    private lateinit var notesSearchClearBtn: View
     private lateinit var notesTagScroll: View
     private lateinit var notesTagGroup: ChipGroup
     private lateinit var notesEmpty: View
@@ -197,10 +215,13 @@ class SelfImprovementActivity : AppCompatActivity() {
 
         bottomNav = findViewById(R.id.focusBottomNav)
         scrollView = findViewById(R.id.siScroll)
+        swipeRefresh = findViewById(R.id.siSwipeRefresh)
         applyEdgeToEdge(toolbar, bottomNav)
         applyResponsiveMaxWidth(findViewById(R.id.siContent), R.dimen.si_max_content_width)
 
         bindViews()
+        wireSwipeRefresh()
+        enableCooperativeHorizontalScrolling(findViewById(R.id.siContent))
         wireToday()
         wireHabits()
         wireTasks()
@@ -302,10 +323,14 @@ class SelfImprovementActivity : AppCompatActivity() {
         whyInput = findViewById(R.id.siWhyInput)
 
         habitsSummary = findViewById(R.id.habitsSummarySubtitle)
+        habitsSearchInput = findViewById(R.id.habitsSearchInput)
+        habitsSearchClearBtn = findViewById(R.id.habitsSearchClearBtn)
         habitsEmpty = findViewById(R.id.habitsEmpty)
         habitsContainer = findViewById(R.id.habitsContainer)
 
         tasksSummary = findViewById(R.id.tasksSummarySubtitle)
+        tasksSearchInput = findViewById(R.id.tasksSearchInput)
+        tasksSearchClearBtn = findViewById(R.id.tasksSearchClearBtn)
         tasksEmpty = findViewById(R.id.tasksEmpty)
         tasksTodayHeader = findViewById(R.id.tasksTodayHeader)
         tasksTodayContainer = findViewById(R.id.tasksTodayContainer)
@@ -315,12 +340,15 @@ class SelfImprovementActivity : AppCompatActivity() {
         tasksCompletedContainer = findViewById(R.id.tasksCompletedContainer)
 
         goalsSummary = findViewById(R.id.goalsSummarySubtitle)
+        goalsSearchInput = findViewById(R.id.goalsSearchInput)
+        goalsSearchClearBtn = findViewById(R.id.goalsSearchClearBtn)
         goalsEmpty = findViewById(R.id.goalsEmpty)
         goalsContainer = findViewById(R.id.goalsContainer)
 
         notesSummary = findViewById(R.id.notesSummarySubtitle)
         notesReminderBtn = findViewById(R.id.notesReminderBtn)
         notesSearchInput = findViewById(R.id.notesSearchInput)
+        notesSearchClearBtn = findViewById(R.id.notesSearchClearBtn)
         notesTagScroll = findViewById(R.id.notesTagScroll)
         notesTagGroup = findViewById(R.id.notesTagGroup)
         notesEmpty = findViewById(R.id.notesEmpty)
@@ -710,12 +738,202 @@ class SelfImprovementActivity : AppCompatActivity() {
         )
     }
 
+    private fun wireSwipeRefresh() {
+        swipeRefresh.setColorSchemeColors(colorOf(R.color.accent))
+        swipeRefresh.setProgressBackgroundColorSchemeColor(colorOf(R.color.surface_elevated))
+        swipeRefresh.setOnRefreshListener {
+            if (CloudSyncManager.isSignedIn(this)) {
+                CloudSyncManager.syncAllNow(this, "manual") { result ->
+                    if (!isFinishing && !isDestroyed) {
+                        swipeRefresh.isRefreshing = false
+                        refreshAll()
+                        GrowthWidgets.refreshAll(this)
+                        if (!result.success && result.message.isNotBlank()) {
+                            toast(result.message)
+                        }
+                    }
+                }
+            } else {
+                refreshAll()
+                GrowthWidgets.refreshAll(this)
+                swipeRefresh.isRefreshing = false
+                toast(getString(R.string.growth_refreshed_local))
+            }
+        }
+    }
+
+    private fun enableCooperativeHorizontalScrolling(root: View?) {
+        if (root == null) return
+        if (root is HorizontalScrollView) {
+            val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+            var startX = 0f
+            var startY = 0f
+            root.setOnTouchListener { v, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startX = event.x
+                        startY = event.y
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = kotlin.math.abs(event.x - startX)
+                        val dy = kotlin.math.abs(event.y - startY)
+                        if (dx > touchSlop && dx > dy * 1.2f) {
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                }
+                false
+            }
+        } else if (root is ViewGroup) {
+            for (i in 0 until root.childCount) {
+                enableCooperativeHorizontalScrolling(root.getChildAt(i))
+            }
+        }
+    }
+
+    private fun wireSearchBar(input: EditText, clearBtn: View, onQueryChanged: () -> Unit) {
+        clearBtn.setOnClickListener {
+            input.setText("")
+            clearBtn.visibility = View.GONE
+            onQueryChanged()
+        }
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                clearBtn.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+                onQueryChanged()
+            }
+        })
+    }
+
+    private fun attachSwipeActions(
+        target: View,
+        onSwipeComplete: () -> Unit,
+        onSwipeDelete: () -> Unit
+    ) {
+        val touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        val threshold = dp(92).toFloat()
+        val isRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        var downX = 0f
+        var downY = 0f
+        var draggingHorizontal = false
+        target.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    draggingHorizontal = false
+                    false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (!draggingHorizontal && kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.4f) {
+                        draggingHorizontal = true
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (draggingHorizontal) {
+                        v.translationX = (dx * 0.65f).coerceIn(-threshold * 1.35f, threshold * 1.35f)
+                        v.alpha = (1f - (kotlin.math.abs(v.translationX) / (threshold * 3.2f))).coerceAtLeast(0.62f)
+                        true
+                    } else false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (draggingHorizontal) {
+                        val dx = event.rawX - downX
+                        val effectiveDx = if (isRtl) -dx else dx
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                        v.animate().translationX(0f).alpha(1f).setDuration(160L).start()
+                        draggingHorizontal = false
+                        if (event.actionMasked == MotionEvent.ACTION_UP) {
+                            when {
+                                effectiveDx >= threshold -> onSwipeComplete()
+                                effectiveDx <= -threshold -> onSwipeDelete()
+                            }
+                        }
+                        true
+                    } else false
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun confirmDeleteItem(title: String, message: String, onConfirm: () -> Unit) {
+        val d = MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.confirm_delete_title, title))
+            .setMessage(message)
+            .setNegativeButton(R.string.btn_cancel, null)
+            .setPositiveButton(R.string.btn_delete) { _, _ -> onConfirm() }
+            .create()
+        d.setOnShowListener { AppearanceController.applyToDialog(d, prefs) }
+        d.show()
+    }
+
+    private fun deleteHabitSafely(habit: Habit) {
+        val doDelete = {
+            FocusReminderScheduler.cancelHabitReminder(this, habit.id)
+            repo.removeHabit(habit.id)
+            GrowthWidgets.refreshAll(this)
+            refreshHabits()
+            refreshToday()
+            showUndoSnackbar(R.string.habit_deleted_toast) {
+                repo.restoreHabit(habit)
+                if (habit.reminderHour >= 0) {
+                    FocusReminderScheduler.scheduleHabitReminder(this, habit)
+                }
+                GrowthWidgets.refreshAll(this)
+                refreshHabits()
+                refreshToday()
+            }
+        }
+        if (habit.subHabits.isNotEmpty()) {
+            confirmDeleteItem(
+                habit.title,
+                getString(R.string.confirm_delete_habit_children, habit.subHabits.size),
+                doDelete
+            )
+        } else {
+            doDelete()
+        }
+    }
+
+    private fun deleteTaskSafely(task: Task) {
+        val tree = repo.collectTaskTree(task.id)
+        val childCount = (tree.size - 1).coerceAtLeast(0)
+        val doDelete = {
+            val removed = repo.removeTaskWithChildren(task.id)
+            refreshTasks()
+            refreshToday()
+            showUndoSnackbar(R.string.task_deleted_toast) {
+                repo.restoreTasks(removed)
+                refreshTasks()
+                refreshToday()
+            }
+        }
+        if (childCount > 0) {
+            confirmDeleteItem(
+                task.title,
+                getString(R.string.confirm_delete_task_children, childCount),
+                doDelete
+            )
+        } else {
+            doDelete()
+        }
+    }
+
     // ----------------------------------------------------------------- HABITS
     private fun wireHabits() {
         findViewById<View>(R.id.habitOpenSheetBtn).setOnClickListener {
             it.hapticLightTap()
             openHabitEditorSheet()
         }
+        wireSearchBar(habitsSearchInput, habitsSearchClearBtn) { refreshHabits() }
     }
 
     private fun rootAnchor(): View =
@@ -917,19 +1135,29 @@ class SelfImprovementActivity : AppCompatActivity() {
     }
 
     private fun refreshHabits() {
-        val allHabits = repo.habits()
+        val query = habitsSearchInput.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val allHabits = repo.habits().filter { h ->
+            if (query.isEmpty()) true
+            else h.title.lowercase(Locale.ROOT).contains(query) ||
+                h.category.lowercase(Locale.ROOT).contains(query) ||
+                h.tags.any { it.lowercase(Locale.ROOT).contains(query) } ||
+                h.subHabits.any { sh ->
+                    sh.title.lowercase(Locale.ROOT).contains(query) ||
+                        sh.note.lowercase(Locale.ROOT).contains(query)
+                }
+        }
         val habits = allHabits.filter { !it.archived }
         val archivedCount = allHabits.count { it.archived }
         val today = repo.today()
         val todayIso = repo.todayIso()
         val settings = repo.habitSettings()
         val prog = repo.todayHabitProgress()
-        val xp = GrowthEngines.computeHabitXpAndBadges(allHabits, prefs.streak, repo.focusSessions().size, settings, todayIso)
+        val xp = GrowthEngines.computeHabitXpAndBadges(repo.habits(), prefs.streak, repo.focusSessions().size, settings, todayIso)
         val vacationSuffix = if (GrowthEngines.isDateInVacationPause(settings, todayIso)) {
-            " · ${getString(R.string.growth_vacation_paused_short)}"
+            " (${getString(R.string.growth_vacation_paused_short)})"
         } else ""
         habitsSummary.text = getString(R.string.focus_habits_ratio_fmt, prog.completed, prog.total) +
-            " · Lv.${xp.level}" + vacationSuffix
+            ", Lv.${xp.level}" + vacationSuffix
         habitsEmpty.visibility = if (habits.isEmpty() && archivedCount == 0) View.VISIBLE else View.GONE
         habitsContainer.removeAllViews()
 
@@ -1016,7 +1244,7 @@ class SelfImprovementActivity : AppCompatActivity() {
         })
         titleCol.addView(TextView(this).apply {
             text = getString(R.string.habit_card_meta_fmt, habit.category, streak, weekCount, habit.weeklyTarget, rate30) +
-                " · ${strength}% strength · ${habit.mode} · ${habit.timeOfDay}"
+                ", ${strength}% strength, ${GrowthSheets.formatEnumLabel(habit.mode)}, ${GrowthSheets.formatEnumLabel(habit.timeOfDay)}"
             textSize = 12f
             setTextColor(colorOf(R.color.text_secondary))
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -1127,6 +1355,77 @@ class SelfImprovementActivity : AppCompatActivity() {
                 }
             }
         })
+        // Expandable inline subhabits on card (auto-complete parent when all done!)
+        val subs = habit.subHabits.sortedBy { it.sortOrder }
+        if (subs.isNotEmpty()) {
+            val doneSubs = subs.count { it.doneDates.contains(todayIso) }
+            val isExpanded = expandedHabitIds.contains(habit.id)
+            val expandBtn = MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                text = (if (isExpanded) "▾ " else "▸ ") + getString(R.string.subhabit_section_fmt, doneSubs, subs.size)
+                isAllCaps = false
+                minimumHeight = dp(40)
+                setTextColor(colorOf(R.color.accent))
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setOnClickListener {
+                    it.hapticTick()
+                    if (expandedHabitIds.contains(habit.id)) expandedHabitIds.remove(habit.id)
+                    else expandedHabitIds.add(habit.id)
+                    refreshHabits()
+                }
+            }
+            card.addView(expandBtn)
+            if (isExpanded) {
+                val subList = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(8), 0, 0, dp(4))
+                }
+                subs.forEach { sh ->
+                    val checked = sh.doneDates.contains(todayIso)
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                    row.addView(CheckBox(this).apply {
+                        isChecked = checked
+                        minimumWidth = dp(42)
+                        minimumHeight = dp(42)
+                        setOnClickListener {
+                            hapticConfirm()
+                            val res = repo.toggleSubHabitOnDate(habit.id, sh.id, todayIso)
+                            GrowthWidgets.refreshAll(this@SelfImprovementActivity)
+                            refreshHabits()
+                            refreshToday()
+                            if (res.autoCompletedParent) {
+                                toast(getString(R.string.subhabit_parent_autocompleted))
+                            }
+                        }
+                    })
+                    val txtCol = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                    txtCol.addView(TextView(this).apply {
+                        text = sh.title
+                        textSize = 13.5f
+                        setTextColor(colorOf(if (checked) R.color.text_secondary else R.color.text_primary))
+                        if (checked) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                    })
+                    if (sh.note.isNotBlank()) {
+                        txtCol.addView(TextView(this).apply {
+                            text = sh.note
+                            textSize = 11.5f
+                            setTextColor(colorOf(R.color.text_secondary))
+                            textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+                        })
+                    }
+                    row.addView(txtCol)
+                    subList.addView(row)
+                }
+                card.addView(subList)
+            }
+        }
+
         actions.addView(View(this).apply {
             layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
         })
@@ -1136,23 +1435,24 @@ class SelfImprovementActivity : AppCompatActivity() {
             minimumHeight = dp(48)
             setTextColor(colorOf(R.color.danger))
             setOnClickListener {
-                FocusReminderScheduler.cancelHabitReminder(this@SelfImprovementActivity, habit.id)
-                repo.removeHabit(habit.id)
-                GrowthWidgets.refreshAll(this@SelfImprovementActivity)
-                refreshHabits()
-                refreshToday()
-                showUndoSnackbar(R.string.habit_deleted_toast) {
-                    repo.restoreHabit(habit)
-                    if (habit.reminderHour >= 0) {
-                        FocusReminderScheduler.scheduleHabitReminder(this@SelfImprovementActivity, habit)
-                    }
-                    GrowthWidgets.refreshAll(this@SelfImprovementActivity)
-                    refreshHabits()
-                    refreshToday()
-                }
+                deleteHabitSafely(habit)
             }
         })
         card.addView(actions)
+        attachSwipeActions(
+            card,
+            onSwipeComplete = {
+                card.hapticConfirm()
+                repo.toggleHabitDay(habit.id, today)
+                GrowthWidgets.refreshAll(this@SelfImprovementActivity)
+                refreshHabits()
+                refreshToday()
+            },
+            onSwipeDelete = {
+                card.hapticTick()
+                deleteHabitSafely(habit)
+            }
+        )
         return card
     }
 
@@ -1162,6 +1462,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             it.hapticLightTap()
             openTaskEditorSheet()
         }
+        wireSearchBar(tasksSearchInput, tasksSearchClearBtn) { refreshTasks() }
         tasksCompletedToggle.setOnClickListener {
             it.hapticTick()
             completedExpanded = !completedExpanded
@@ -1297,12 +1598,24 @@ class SelfImprovementActivity : AppCompatActivity() {
     }
 
     private fun refreshTasks() {
-        val grouped = repo.groupedTasks()
-        val totalOpen = grouped.today.size + grouped.upcoming.size
-        tasksSummary.text = getString(R.string.focus_tasks_summary_fmt, totalOpen, grouped.completed.size)
-        tasksEmpty.visibility = if (totalOpen == 0 && grouped.completed.isEmpty()) View.VISIBLE else View.GONE
+        val groupedRaw = repo.groupedTasks()
+        val allTasks = repo.tasks()
+        val query = tasksSearchInput.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        fun matchesTaskQuery(task: Task): Boolean {
+            if (query.isEmpty()) return true
+            if (task.title.lowercase(Locale.ROOT).contains(query)) return true
+            if (task.category.lowercase(Locale.ROOT).contains(query)) return true
+            if (task.tags.any { it.lowercase(Locale.ROOT).contains(query) }) return true
+            return GrowthEngines.getChildTasks(allTasks, task.id).any { it.title.lowercase(Locale.ROOT).contains(query) }
+        }
+        val todayList = groupedRaw.today.filter(::matchesTaskQuery)
+        val upcomingList = groupedRaw.upcoming.filter(::matchesTaskQuery)
+        val completedList = groupedRaw.completed.filter(::matchesTaskQuery)
+        val totalOpen = groupedRaw.today.size + groupedRaw.upcoming.size
+        tasksSummary.text = getString(R.string.focus_tasks_summary_fmt, totalOpen, groupedRaw.completed.size)
+        tasksEmpty.visibility = if (todayList.isEmpty() && upcomingList.isEmpty() && completedList.isEmpty()) View.VISIBLE else View.GONE
 
-        tasksTodayHeader.visibility = if (grouped.today.isEmpty()) View.GONE else View.VISIBLE
+        tasksTodayHeader.visibility = if (todayList.isEmpty()) View.GONE else View.VISIBLE
         tasksTodayContainer.removeAllViews()
         val taskToolsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1336,17 +1649,17 @@ class SelfImprovementActivity : AppCompatActivity() {
             }
         })
         tasksTodayContainer.addView(taskToolsRow)
-        grouped.today.forEach { tasksTodayContainer.addView(buildTaskRow(it)) }
+        todayList.forEach { tasksTodayContainer.addView(buildTaskRow(it)) }
 
-        tasksUpcomingHeader.visibility = if (grouped.upcoming.isEmpty()) View.GONE else View.VISIBLE
+        tasksUpcomingHeader.visibility = if (upcomingList.isEmpty()) View.GONE else View.VISIBLE
         tasksUpcomingContainer.removeAllViews()
-        grouped.upcoming.forEach { tasksUpcomingContainer.addView(buildTaskRow(it)) }
+        upcomingList.forEach { tasksUpcomingContainer.addView(buildTaskRow(it)) }
 
-        tasksCompletedToggle.visibility = if (grouped.completed.isEmpty()) View.GONE else View.VISIBLE
-        updateCompletedToggleLabel(grouped.completed.size)
-        tasksCompletedContainer.visibility = if (completedExpanded && grouped.completed.isNotEmpty()) View.VISIBLE else View.GONE
+        tasksCompletedToggle.visibility = if (completedList.isEmpty()) View.GONE else View.VISIBLE
+        updateCompletedToggleLabel(completedList.size)
+        tasksCompletedContainer.visibility = if (completedExpanded && completedList.isNotEmpty()) View.VISIBLE else View.GONE
         tasksCompletedContainer.removeAllViews()
-        grouped.completed.forEach { tasksCompletedContainer.addView(buildTaskRow(it)) }
+        completedList.forEach { tasksCompletedContainer.addView(buildTaskRow(it)) }
     }
 
     private fun updateCompletedToggleLabel(count: Int) {
@@ -1357,15 +1670,18 @@ class SelfImprovementActivity : AppCompatActivity() {
     }
 
     private fun buildTaskRow(task: Task): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val wrapper = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_tonal_card)
-            setPadding(dp(12), dp(12), dp(10), dp(12))
+            setPadding(dp(12), dp(10), dp(10), dp(10))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(8) }
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
 
         val check = CheckBox(this).apply {
@@ -1414,16 +1730,16 @@ class SelfImprovementActivity : AppCompatActivity() {
         })
         val allTasks = repo.tasks()
         val blockers = GrowthEngines.getUnresolvedBlockers(task, allTasks)
+        val children = GrowthEngines.getChildTasks(allTasks, task.id).sortedBy { it.sortOrder }
         val subProg = GrowthEngines.getSubtaskProgress(allTasks, task.id)
-        val metaParts = mutableListOf(task.priority, task.category)
+        val metaParts = mutableListOf(GrowthSheets.formatEnumLabel(task.priority), task.category)
         if (task.dueDate.isNotBlank()) metaParts.add(task.dueDate)
         if (task.dueTime.isNotBlank()) metaParts.add(task.dueTime)
         if (task.recurrence != TaskRecurrence.NONE) metaParts.add(GrowthSheets.formatEnumLabel(task.recurrence))
         if (task.focusedMinutes > 0) metaParts.add(getString(R.string.focus_minutes_short_fmt, task.focusedMinutes))
-        if (subProg.total > 0) metaParts.add(getString(R.string.task_subtasks_fmt, subProg.done, subProg.total))
         if (blockers.isNotEmpty()) metaParts.add(getString(R.string.task_blocked_fmt, blockers.size))
         textCol.addView(TextView(this).apply {
-            text = metaParts.joinToString(" · ")
+            text = metaParts.joinToString(", ")
             textSize = 11.5f
             setTextColor(
                 colorOf(
@@ -1459,17 +1775,113 @@ class SelfImprovementActivity : AppCompatActivity() {
             minimumHeight = dp(48)
             setTextColor(colorOf(R.color.text_secondary))
             setOnClickListener {
-                repo.removeTask(task.id)
-                refreshTasks()
-                refreshToday()
-                showUndoSnackbar(R.string.task_deleted_toast) {
-                    repo.restoreTask(task)
-                    refreshTasks()
-                    refreshToday()
-                }
+                deleteTaskSafely(task)
             }
         })
-        return row
+        wrapper.addView(row)
+
+        // Expandable inline subtasks directly on task card
+        if (children.isNotEmpty()) {
+            val isExpanded = expandedTaskIds.contains(task.id)
+            wrapper.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+                text = (if (isExpanded) "▾ " else "▸ ") + getString(R.string.task_subtasks_fmt, subProg.done, subProg.total)
+                isAllCaps = false
+                minimumHeight = dp(38)
+                setTextColor(colorOf(R.color.accent))
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setOnClickListener {
+                    it.hapticTick()
+                    if (expandedTaskIds.contains(task.id)) expandedTaskIds.remove(task.id)
+                    else expandedTaskIds.add(task.id)
+                    refreshTasks()
+                }
+            })
+            if (isExpanded) {
+                val subBox = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(20), 0, 0, dp(4))
+                }
+                children.forEach { child ->
+                    subBox.addView(CheckBox(this).apply {
+                        text = child.title
+                        isChecked = child.done
+                        textSize = 13.5f
+                        minimumHeight = dp(40)
+                        setTextColor(colorOf(if (child.done) R.color.text_secondary else R.color.text_primary))
+                        if (child.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                        setOnClickListener {
+                            hapticConfirm()
+                            repo.setTaskDone(child.id, isChecked)
+                            refreshTasks()
+                            refreshToday()
+                        }
+                    })
+                }
+                val quickSub = EditText(this).apply {
+                    hint = getString(R.string.subtask_add_hint)
+                    setBackgroundResource(R.drawable.bg_input_rounded)
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                    textSize = 12.5f
+                    setSingleLine(true)
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    imeOptions = EditorInfo.IME_ACTION_DONE
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(40)
+                    ).apply { topMargin = dp(4) }
+                }
+                quickSub.setOnEditorActionListener { _, actionId, event ->
+                    val done = actionId == EditorInfo.IME_ACTION_DONE ||
+                        (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+                    if (done) {
+                        val t = quickSub.text?.toString()?.trim().orEmpty()
+                        if (t.isNotEmpty()) {
+                            repo.saveTask(
+                                Task(
+                                    id = UUID.randomUUID().toString(),
+                                    title = t,
+                                    priority = TaskPriorities.MEDIUM,
+                                    dueTime = "",
+                                    done = false,
+                                    parentTaskId = task.id,
+                                    category = task.category,
+                                    sortOrder = children.size
+                                )
+                            )
+                            quickSub.hapticConfirm()
+                            refreshTasks()
+                            refreshToday()
+                        }
+                        true
+                    } else false
+                }
+                subBox.addView(quickSub)
+                wrapper.addView(subBox)
+            }
+        }
+
+        attachSwipeActions(
+            wrapper,
+            onSwipeComplete = {
+                wrapper.hapticConfirm()
+                val nextDone = !task.done
+                repo.setTaskDone(task.id, nextDone)
+                refreshTasks()
+                refreshToday()
+                if (nextDone) {
+                    showUndoSnackbar(R.string.task_completed_toast) {
+                        repo.setTaskDone(task.id, false)
+                        refreshTasks()
+                        refreshToday()
+                    }
+                }
+            },
+            onSwipeDelete = {
+                wrapper.hapticTick()
+                deleteTaskSafely(task)
+            }
+        )
+        return wrapper
     }
 
     // ------------------------------------------------------------------ GOALS
@@ -1478,6 +1890,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             it.hapticLightTap()
             openGoalEditorSheet()
         }
+        wireSearchBar(goalsSearchInput, goalsSearchClearBtn) { refreshGoals() }
     }
 
     private fun openGoalEditorSheet() {
@@ -1527,8 +1940,16 @@ class SelfImprovementActivity : AppCompatActivity() {
     }
 
     private fun refreshGoals() {
-        val goals = repo.goals()
-        goalsSummary.text = getString(R.string.goals_summary_fmt, goals.size, repo.goalProgress())
+        val query = goalsSearchInput.text?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val allGoals = repo.goals()
+        val goals = allGoals.filter { g ->
+            if (query.isEmpty()) true
+            else g.title.lowercase(Locale.ROOT).contains(query) ||
+                g.category.lowercase(Locale.ROOT).contains(query) ||
+                g.why.lowercase(Locale.ROOT).contains(query) ||
+                g.milestones.any { it.title.lowercase(Locale.ROOT).contains(query) }
+        }
+        goalsSummary.text = getString(R.string.goals_summary_fmt, allGoals.size, repo.goalProgress())
         goalsEmpty.visibility = if (goals.isEmpty()) View.VISIBLE else View.GONE
         goalsContainer.removeAllViews()
         val toolsRow = LinearLayout(this).apply {
@@ -1642,7 +2063,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             else getString(R.string.goal_overdue_fmt, goal.category, -daysLeft)
         } else goal.category
         metaCol.addView(TextView(this).apply {
-            text = "$sub · ${goal.horizon} · $pacing"
+            text = "$sub, ${GrowthSheets.formatEnumLabel(goal.horizon)}, $pacing"
             textSize = 12.5f
             setTextColor(colorOf(R.color.accent))
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
@@ -1767,11 +2188,22 @@ class SelfImprovementActivity : AppCompatActivity() {
             minimumHeight = dp(48)
             setTextColor(colorOf(R.color.danger))
             setOnClickListener {
-                repo.removeGoal(goal.id)
-                refreshGoals()
-                showUndoSnackbar(R.string.goal_deleted_toast) {
-                    repo.restoreGoal(goal)
+                val doDelete = {
+                    repo.removeGoal(goal.id)
                     refreshGoals()
+                    showUndoSnackbar(R.string.goal_deleted_toast) {
+                        repo.restoreGoal(goal)
+                        refreshGoals()
+                    }
+                }
+                if (goal.milestones.isNotEmpty()) {
+                    confirmDeleteItem(
+                        goal.title,
+                        getString(R.string.confirm_delete_goal_children, goal.milestones.size),
+                        doDelete
+                    )
+                } else {
+                    doDelete()
                 }
             }
         })
@@ -1844,11 +2276,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                 ).show()
             }
         }
-        notesSearchInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) = renderNotesList()
-        })
+        wireSearchBar(notesSearchInput, notesSearchClearBtn) { renderNotesList() }
 
         updateJournalReminderButton()
     }

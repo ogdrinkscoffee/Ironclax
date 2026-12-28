@@ -11,8 +11,11 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.webkit.JavascriptInterface
+import kotlin.math.abs
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -252,6 +255,8 @@ class NoteEditorActivity : AppCompatActivity() {
 
         fmtUnderline.paintFlags = fmtUnderline.paintFlags or Paint.UNDERLINE_TEXT_FLAG
         fmtStrike.paintFlags = fmtStrike.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+        undoBtn.alpha = 0.4f
+        redoBtn.alpha = 0.4f
     }
 
     private fun applyChromePalette() {
@@ -467,6 +472,60 @@ class NoteEditorActivity : AppCompatActivity() {
         findViewById<View>(R.id.neFindCloseBtn).setOnClickListener { findBar.visibility = View.GONE }
         findViewById<View>(R.id.neReplaceOneBtn).setOnClickListener { replaceMatch(all = false) }
         findViewById<View>(R.id.neReplaceAllBtn).setOnClickListener { replaceMatch(all = true) }
+
+        tagsInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_NEXT) {
+                webEditor.requestFocus()
+                evalJs("window.IronclaxEditor && window.IronclaxEditor.focusEditor();")
+                true
+            } else {
+                false
+            }
+        }
+        findInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                navigateFind(1)
+                true
+            } else {
+                false
+            }
+        }
+        replaceInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                replaceMatch(all = false)
+                true
+            } else {
+                false
+            }
+        }
+        listOf(R.id.neTemplatesScroll, R.id.neFormatScroll).forEach { id ->
+            findViewById<View>(id)?.let { scroll ->
+                var sx = 0f
+                var sy = 0f
+                scroll.setOnTouchListener { v, ev ->
+                    when (ev.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            sx = ev.x
+                            sy = ev.y
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            val dx = abs(ev.x - sx)
+                            val dy = abs(ev.y - sy)
+                            if (dy > dx * 1.4f && dy > 16f) {
+                                v.parent?.requestDisallowInterceptTouchEvent(false)
+                            } else if (dx > 8f) {
+                                v.parent?.requestDisallowInterceptTouchEvent(true)
+                            }
+                        }
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            v.parent?.requestDisallowInterceptTouchEvent(false)
+                        }
+                    }
+                    false
+                }
+            }
+        }
 
         // Bottom toolbar controls
         undoBtn.setOnClickListener {
@@ -995,7 +1054,7 @@ class NoteEditorActivity : AppCompatActivity() {
         val parts = mutableListOf(getString(R.string.note_words_fmt, count))
         if (readMin > 0) parts.add(getString(R.string.note_read_time_fmt, readMin))
         if (stats.total > 0) parts.add(getString(R.string.note_checklist_stats_fmt, stats.checked, stats.total))
-        wordCountText.text = parts.joinToString(" · ")
+        wordCountText.text = parts.joinToString(", ")
     }
 
     private fun evalJs(script: String) {

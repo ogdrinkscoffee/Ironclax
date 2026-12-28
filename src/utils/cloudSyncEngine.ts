@@ -26,7 +26,7 @@ import {
   createInitialSelfImprovementState,
   normalizeNoteTags,
 } from './selfImprovementEngine';
-import { isSafeHttpUrl, sanitizeCoverBanner } from './growthEngines';
+import { isSafeHttpUrl, normalizeSubHabits, sanitizeCoverBanner } from './growthEngines';
 import { ensureRichHtml, sanitizeRichHtml, stripControlChars } from './validation';
 
 export interface CloudDeviceDocument extends LocalDeviceSnapshot {
@@ -302,6 +302,9 @@ export function buildCloudSelfImprovementDocument(params: {
       ...(Array.isArray(h.logs) && h.logs.length > 0 ? { logs: h.logs.slice(0, 180) } : {}),
       ...(Array.isArray(h.relapseLogs) && h.relapseLogs.length > 0 ? { relapseLogs: h.relapseLogs.slice(0, 60) } : {}),
       ...(Array.isArray(h.freezeDates) && h.freezeDates.length > 0 ? { freezeDates: h.freezeDates.slice(-60) } : {}),
+      ...(Array.isArray(h.subHabits) && h.subHabits.length > 0
+        ? { subHabits: normalizeSubHabits(h.subHabits) }
+        : {}),
       ...(typeof h.linkedFocusMinutes === 'number' ? { linkedFocusMinutes: Math.max(1, Math.min(240, Math.round(h.linkedFocusMinutes))) } : {}),
       ...(typeof h.autoCompleteOnFocus === 'boolean' ? { autoCompleteOnFocus: h.autoCompleteOnFocus } : {}),
       ...(h.icon ? { icon: stripControlChars(h.icon).slice(0, 32) } : {}),
@@ -512,7 +515,14 @@ export function applyCloudSelfImprovementToLocal(
       typeof cloud.whyIStarted === 'string'
         ? stripControlChars(cloud.whyIStarted).slice(0, 2000)
         : fallback.whyIStarted,
-    habits: Array.isArray(cloud.habits) ? (cloud.habits as HabitItem[]).slice(0, 50) : fallback.habits,
+    habits: Array.isArray(cloud.habits)
+      ? (cloud.habits as HabitItem[]).slice(0, 50).map((h) => ({
+          ...h,
+          ...(Array.isArray(h.subHabits) && h.subHabits.length > 0
+            ? { subHabits: normalizeSubHabits(h.subHabits) }
+            : {}),
+        }))
+      : fallback.habits,
     tasks: normalizedTasks,
     goals: Array.isArray(cloud.goals) ? (cloud.goals as GoalItem[]).slice(0, 40) : fallback.goals,
     notes: normalizedNotes,

@@ -1400,6 +1400,9 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
       newP.appendChild(newSpan);
       checkP.after(newP);
       placeCaretAtStart(newSpan);
+      if (typeof newP.scrollIntoView === 'function') {
+        newP.scrollIntoView({ block: 'nearest' });
+      }
       syncHtmlFromEditor();
       return;
     }
@@ -1703,12 +1706,22 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
             </label>
             <input
               id="notes-search-input"
-              type="search"
+              type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={tr('Search notes, content, or tags...')}
-              className="h-11 w-full rounded-xl bg-slate-100 ps-10 pe-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.05] dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="h-11 w-full rounded-xl bg-slate-100 ps-10 pe-9 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-2 focus:outline-sky-500 dark:bg-white/[0.05] dark:text-slate-100 dark:placeholder:text-slate-500"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label={tr('Clear search')}
+                onClick={() => setSearchQuery('')}
+                className="absolute end-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
           {/* Tag Filter Bar */}
@@ -2141,6 +2154,8 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
               <input
                 id="active-note-title"
                 type="text"
+                autoCapitalize="sentences"
+                enterKeyHint="next"
                 maxLength={160}
                 value={activeNote.title}
                 onChange={(e) => onUpdateNote(activeNote.id, { title: e.target.value })}
@@ -2189,7 +2204,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
               <div
                 role="toolbar"
                 aria-label={tr('Note formatting controls')}
-                className="flex flex-nowrap items-center gap-1 overflow-x-auto pt-1 pb-0.5 sm:flex-wrap sm:overflow-visible"
+                className="flex flex-nowrap items-center gap-1 overflow-x-auto overscroll-x-contain pt-1 pb-1 sm:flex-wrap sm:overflow-visible [&>*]:shrink-0"
               >
                 <button
                   type="button"
@@ -2604,7 +2619,7 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                   className="absolute inset-y-0 end-0 z-20 flex w-60 shrink-0 flex-col gap-1 overflow-y-auto border-s border-slate-200 bg-white/95 p-4 shadow-xl backdrop-blur md:static md:w-56 md:bg-slate-50/60 md:shadow-none dark:border-white/[0.08] dark:bg-[#101824]/95 md:dark:bg-white/[0.02]"
                 >
                   <div className="mb-1 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                       {tr('Outline')}
                     </span>
                     <button
@@ -2648,26 +2663,19 @@ export const RichNotesEditor: React.FC<RichNotesEditorProps> = ({
                 {editorToast ? (
                   <span className="font-medium text-sky-700 dark:text-sky-400">{editorToast}</span>
                 ) : (
-                  tr('Type / for blocks · [] for checklist · Tab to indent · Alt+↑/↓ to move')
+                  tr('Type / for blocks, [] for checklist, Tab to indent, Alt+Up/Down to move')
                 )}
               </span>
-              <div className="flex flex-wrap items-center gap-2.5 font-mono tabular-nums">
+              <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
                 <span>{tr('{n} words', { n: wordCount })}</span>
                 {readingMinutes > 0 && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{tr('{n} min read', { n: readingMinutes })}</span>
-                  </>
+                  <span>{tr('{n} min read', { n: readingMinutes })}</span>
                 )}
                 {checklistStats.total > 0 && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>
-                      {checklistStats.checked}/{checklistStats.total} {tr('done')}
-                    </span>
-                  </>
+                  <span>
+                    {checklistStats.checked}/{checklistStats.total} {tr('done')}
+                  </span>
                 )}
-                <span aria-hidden="true">·</span>
                 <span>{activeNote.updatedAt}</span>
               </div>
             </div>

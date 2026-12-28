@@ -194,6 +194,15 @@ data class HabitSettings(
     val unlockedBadges: List<String> = emptyList()
 )
 
+data class SubHabit(
+    val id: String,
+    val title: String,
+    val note: String = "",
+    /** Sorted YYYY-MM-DD dates when this subhabit was checked off (bounded to latest 180). */
+    val doneDates: List<String> = emptyList(),
+    val sortOrder: Int = 0
+)
+
 data class Habit(
     val id: String,
     val title: String,
@@ -220,6 +229,7 @@ data class Habit(
     val logs: List<HabitLogEntry> = emptyList(),
     val relapseLogs: List<HabitRelapseEntry> = emptyList(),
     val freezeDays: List<String> = emptyList(),
+    val subHabits: List<SubHabit> = emptyList(),
     val linkedFocusMinutes: Int = 0,
     val autoCompleteOnFocus: Boolean = false,
     val icon: String = "",

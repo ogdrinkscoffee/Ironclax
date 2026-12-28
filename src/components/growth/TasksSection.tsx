@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
+  ArrowUpRight,
   Calendar,
   Check,
   ChevronDown,
@@ -10,6 +11,7 @@ import {
   ExternalLink,
   Filter,
   Grid,
+  GripVertical,
   Inbox,
   LayoutList,
   Link2,
@@ -34,6 +36,7 @@ import {
 import {
   addDaysIso,
   applyAutoRolloverOverdue,
+  collectTaskTreeIds,
   computeNextTaskRecurrenceDate,
   evaluateSmartTaskFilter,
   getChildTasks,
@@ -42,6 +45,10 @@ import {
   getUnresolvedBlockers,
   isSafeHttpUrl,
   parseQuickAddTask,
+  promoteSubtaskToStandalone,
+  removeTaskWithChildren,
+  renameTaskTitle,
+  reorderSubtasks,
   resolveEisenhowerQuadrant,
 } from '../../utils/growthEngines';
 import { sanitizeRichHtml } from '../../utils/validation';
@@ -85,6 +92,14 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
   const [quickPriority, setQuickPriority] = useState<TaskPriority | 'auto'>('auto');
   const [showDrawerAdvanced, setShowDrawerAdvanced] = useState(false);
 
+  // Subtask everyday controls & safe delete state
+  const [expandedTaskIds, setExpandedTaskIds] = useState<string[]>([]);
+  const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
+  const [editingSubtaskTitle, setEditingSubtaskTitle] = useState('');
+  const [draggingSubtaskId, setDraggingSubtaskId] = useState<string | null>(null);
+  const [pendingDeleteTaskId, setPendingDeleteTaskId] = useState<string | null>(null);
+  const subtaskInputRef = useRef<HTMLInputElement | null>(null);
+
   // Template creator
   const [tplName, setTplName] = useState('');
   const [tplTitle, setTplTitle] = useState('');
@@ -112,9 +127,14 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
     }
     if (!searchQuery.trim()) return base;
     const q = searchQuery.toLowerCase();
-    return base.filter((t) =>
-      `${t.title} ${t.category} ${(t.tags ?? []).join(' ')} ${t.contextTag ?? ''}`.toLowerCase().includes(q)
-    );
+    return base.filter((t) => {
+      const childText = getChildTasks(state.tasks, t.id)
+        .map((c) => c.title)
+        .join(' ');
+      return `${t.title} ${t.category} ${(t.tags ?? []).join(' ')} ${t.contextTag ?? ''} ${childText}`
+        .toLowerCase()
+        .includes(q);
+    });
   }, [state.tasks, scope, activeSmartFilter, searchQuery, today]);
 
   const detailTask = useMemo(
@@ -245,20 +265,88 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
     );
   };
 
+  const getSortedChildTasks = (parentId: string) =>
+    [...getChildTasks(state.tasks, parentId)].sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+
+  const toggleExpandTask = (taskId: string) => {
+    setExpandedTaskIds((prev) =>
+      prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId]
+    );
+  };
+
   const handleAddSubtask = (parentId: string) => {
     const title = newSubtaskTitle.trim();
     if (!title) return;
+    const existingChildren = getChildTasks(state.tasks, parentId);
     const child: TaskItem = {
-      id: `task-${Date.now()}-sub`,
+      id: `task-${Date.now()}-${existingChildren.length}-sub`,
       title: title.slice(0, 140),
       priority: 'Medium',
       category: detailTask?.category ?? 'Focus',
       dueTime: '',
       completed: false,
       parentTaskId: parentId,
+      sortOrder: existingChildren.length,
     };
     onUpdateState((prev) => ({ ...prev, tasks: [...prev.tasks, child] }));
     setNewSubtaskTitle('');
+    window.requestAnimationFrame(() => subtaskInputRef.current?.focus());
+  };
+
+  const handleCommitSubtaskRename = (subtaskId: string) => {
+    const clean = editingSubtaskTitle.trim();
+    if (clean) {
+      onUpdateState((prev) => renameTaskTitle(prev, subtaskId, clean));
+    }
+    setEditingSubtaskId(null);
+    setEditingSubtaskTitle('');
+  };
+
+  const handleDeleteSubtask = (sub: TaskItem) => {
+    const prevSnapshot = state.tasks;
+    onUpdateState((prev) => removeTaskWithChildren(prev, sub.id));
+    onNotify(tr('Subtask deleted.'), () =>
+      onUpdateState((prev) => ({ ...prev, tasks: prevSnapshot }))
+    );
+  };
+
+  const handlePromoteSubtask = (sub: TaskItem) => {
+    const prevSnapshot = state.tasks;
+    onUpdateState((prev) => promoteSubtaskToStandalone(prev, sub.id));
+    onNotify(tr('Promoted to standalone task.'), () =>
+      onUpdateState((prev) => ({ ...prev, tasks: prevSnapshot }))
+    );
+  };
+
+  const handleDropReorderSubtask = (parentId: string, targetId: string) => {
+    if (!draggingSubtaskId || draggingSubtaskId === targetId) return;
+    const ids = getSortedChildTasks(parentId).map((c) => c.id);
+    const fromIdx = ids.indexOf(draggingSubtaskId);
+    const toIdx = ids.indexOf(targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    ids.splice(fromIdx, 1);
+    ids.splice(toIdx, 0, draggingSubtaskId);
+    onUpdateState((prev) => reorderSubtasks(prev, parentId, ids));
+    setDraggingSubtaskId(null);
+  };
+
+  const executeDeleteTaskTree = (taskId: string) => {
+    const prevSnapshot = state.tasks;
+    onUpdateState((prev) => removeTaskWithChildren(prev, taskId));
+    setDetailTaskId(null);
+    setPendingDeleteTaskId(null);
+    onNotify(tr('Task deleted.'), () =>
+      onUpdateState((prev) => ({ ...prev, tasks: prevSnapshot }))
+    );
+  };
+
+  const requestDeleteTask = (task: TaskItem) => {
+    const childCount = getChildTasks(state.tasks, task.id).length;
+    if (childCount > 0) {
+      setPendingDeleteTaskId(task.id);
+      return;
+    }
+    executeDeleteTaskTree(task.id);
   };
 
   const handleRunRollover = () => {
@@ -378,6 +466,24 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
               </div>
             )}
           </button>
+          {!compact && sub.total > 0 && (
+            <button
+              type="button"
+              onClick={() => toggleExpandTask(task.id)}
+              aria-expanded={expandedTaskIds.includes(task.id)}
+              aria-label={expandedTaskIds.includes(task.id) ? tr('Collapse subtasks') : tr('Expand subtasks')}
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 px-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
+            >
+              {expandedTaskIds.includes(task.id) ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+              <span className="font-mono tabular-nums">
+                {sub.done}/{sub.total}
+              </span>
+            </button>
+          )}
           {!compact && !task.completed && (
             <button
               type="button"
@@ -389,6 +495,56 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
             </button>
           )}
         </div>
+
+        {/* Expandable inline subtasks directly on the task card */}
+        {!compact && expandedTaskIds.includes(task.id) && (
+          <div className="mt-2.5 space-y-1.5 border-t border-slate-200/70 pt-2.5 pl-9 dark:border-white/[0.08]">
+            {getSortedChildTasks(task.id).map((child) => (
+              <div
+                key={child.id}
+                className="flex items-center gap-2 rounded-lg bg-slate-50/90 px-2.5 py-1.5 text-xs dark:bg-white/[0.04]"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleToggleTask(child)}
+                  aria-label={child.completed ? tr('Reopen subtask') : tr('Complete subtask')}
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                    child.completed
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : 'border-slate-300 bg-white dark:border-white/20 dark:bg-transparent'
+                  }`}
+                >
+                  <Check className="h-3 w-3" />
+                </button>
+                <span
+                  className={`min-w-0 flex-1 truncate ${
+                    child.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'
+                  }`}
+                >
+                  {child.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handlePromoteSubtask(child)}
+                  title={tr('Promote to task')}
+                  aria-label={tr('Promote to task')}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-slate-200/70 hover:text-sky-600 dark:hover:bg-white/10"
+                >
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteSubtask(child)}
+                  title={tr('Delete subtask')}
+                  aria-label={tr('Delete subtask')}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   };
@@ -549,8 +705,19 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={tr('Search tasks...')}
-              className="min-h-9 w-44 rounded-lg border border-slate-200 bg-white pl-8 pr-2.5 text-xs dark:border-white/10 dark:bg-[#111926] dark:text-white"
+              aria-label={tr('Search tasks')}
+              className="min-h-9 w-48 rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-xs dark:border-white/10 dark:bg-[#111926] dark:text-white"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label={tr('Clear search')}
+                className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
           <button
             type="button"
@@ -911,25 +1078,27 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
               exit={{ x: '100%' }}
               transition={{ duration: 0.22, ease: EASE_SETTLE }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full max-w-lg flex-col overflow-y-auto border-l border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f172a]"
+              className="flex h-full w-full max-w-lg flex-col border-l border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f172a]"
             >
-              <div className="flex items-start justify-between gap-2 pb-4 border-b border-slate-200 dark:border-white/10">
+              <div className="flex shrink-0 items-start justify-between gap-2 border-b border-slate-200 px-6 py-4 dark:border-white/10">
                 <input
                   type="text"
                   value={detailTask.title}
                   onChange={(e) => updateTask(detailTask.id, { title: e.target.value })}
+                  autoCapitalize="sentences"
                   className="font-display w-full bg-transparent text-xl font-bold text-slate-900 focus:outline-none dark:text-white"
                 />
                 <button
                   type="button"
                   onClick={() => setDetailTaskId(null)}
+                  aria-label={tr('Close')}
                   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="flex-1 space-y-5 py-5 text-xs">
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-xs">
                 {/* Core schedule & priority card */}
                 <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.08] dark:bg-white/[0.03]">
                   <div className="font-semibold text-slate-800 dark:text-slate-100">{tr('Schedule and priority')}</div>
@@ -1119,44 +1288,112 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
                   )}
                 </div>
 
-                {/* Nested Subtasks */}
+                {/* Nested Subtasks with rapid Enter loop, inline rename, drag reorder, promote & undo delete */}
                 <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-white/10">
-                  <div className="font-bold uppercase tracking-wider text-slate-500">{tr('Nested subtasks')}</div>
-                  {getChildTasks(state.tasks, detailTask.id).map((sub) => (
-                    <div key={sub.id} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 dark:border-white/10">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">{tr('Subtasks')}</span>
+                    <span className="font-mono text-[11px] tabular-nums text-slate-500">
+                      {getSubtaskProgress(state.tasks, detailTask.id).done}/
+                      {getSubtaskProgress(state.tasks, detailTask.id).total}
+                    </span>
+                  </div>
+                  {getSortedChildTasks(detailTask.id).map((sub) => (
+                    <div
+                      key={sub.id}
+                      draggable
+                      onDragStart={() => setDraggingSubtaskId(sub.id)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => handleDropReorderSubtask(detailTask.id, sub.id)}
+                      className={`flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2 dark:border-white/10 dark:bg-white/[0.03] ${
+                        draggingSubtaskId === sub.id ? 'opacity-50' : ''
+                      }`}
+                    >
+                      <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-slate-300 dark:text-slate-600" aria-hidden="true" />
                       <button
                         type="button"
                         onClick={() => handleToggleTask(sub)}
-                        className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                          sub.completed ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'
+                        aria-label={sub.completed ? tr('Reopen subtask') : tr('Complete subtask')}
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                          sub.completed ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 dark:border-white/25'
                         }`}
                       >
                         <Check className="h-3 w-3" />
                       </button>
+                      {editingSubtaskId === sub.id ? (
+                        <input
+                          type="text"
+                          autoFocus
+                          value={editingSubtaskTitle}
+                          onChange={(e) => setEditingSubtaskTitle(e.target.value)}
+                          onBlur={() => handleCommitSubtaskRename(sub.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleCommitSubtaskRename(sub.id);
+                            } else if (e.key === 'Escape') {
+                              setEditingSubtaskId(null);
+                              setEditingSubtaskTitle('');
+                            }
+                          }}
+                          className="min-h-8 flex-1 rounded-lg border border-sky-500 bg-white px-2 text-xs text-slate-900 focus:outline-none dark:bg-[#0f172a] dark:text-white"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSubtaskId(sub.id);
+                            setEditingSubtaskTitle(sub.title);
+                          }}
+                          title={tr('Tap to rename')}
+                          className={`min-w-0 flex-1 truncate text-start ${
+                            sub.completed ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'
+                          }`}
+                        >
+                          {sub.title}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => setDetailTaskId(sub.id)}
-                        className={`flex-1 text-start ${sub.completed ? 'line-through text-slate-400' : ''}`}
+                        onClick={() => handlePromoteSubtask(sub)}
+                        title={tr('Promote to task')}
+                        aria-label={tr('Promote to task')}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200/70 hover:text-sky-600 dark:hover:bg-white/10"
                       >
-                        {sub.title}
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteSubtask(sub)}
+                        title={tr('Delete subtask')}
+                        aria-label={tr('Delete subtask')}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
                   <div className="flex gap-2">
                     <input
+                      ref={subtaskInputRef}
                       type="text"
                       value={newSubtaskTitle}
                       onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                      autoCapitalize="sentences"
+                      enterKeyHint="done"
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
                           e.preventDefault();
                           handleAddSubtask(detailTask.id);
                         }
                       }}
-                      placeholder={tr('Add subtask...')}
-                      className="min-h-9 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                      placeholder={tr('Add subtask (press Enter to add another)')}
+                      className="min-h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
                     />
-                    <button type="button" onClick={() => handleAddSubtask(detailTask.id)} className="rounded-lg bg-sky-600 px-3 font-semibold text-white">
+                    <button
+                      type="button"
+                      onClick={() => handleAddSubtask(detailTask.id)}
+                      className="min-h-10 rounded-xl bg-sky-600 px-3.5 font-semibold text-white hover:bg-sky-700"
+                    >
                       {tr('Add')}
                     </button>
                   </div>
@@ -1338,17 +1575,10 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
                 </div>
               </div>
 
-              <div className="flex justify-between gap-2 border-t border-slate-200 pt-4 dark:border-white/10">
+              <div className="flex shrink-0 justify-between gap-2 border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-[#0f172a]">
                 <button
                   type="button"
-                  onClick={() => {
-                    const snap = detailTask;
-                    onUpdateState((prev) => ({ ...prev, tasks: prev.tasks.filter((t) => t.id !== snap.id) }));
-                    setDetailTaskId(null);
-                    onNotify(tr('Task deleted.'), () =>
-                      onUpdateState((prev) => ({ ...prev, tasks: [snap, ...prev.tasks] }))
-                    );
-                  }}
+                  onClick={() => requestDeleteTask(detailTask)}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/50 dark:text-red-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -1361,6 +1591,60 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
             </motion.div>
           </motion.div>
         )}
+      </AnimatePresence>
+
+      {/* Safe Delete Confirmation Modal for Tasks with Subtasks */}
+      <AnimatePresence>
+        {pendingDeleteTaskId && (() => {
+          const target = state.tasks.find((t) => t.id === pendingDeleteTaskId);
+          if (!target) return null;
+          const descCount = Math.max(0, collectTaskTreeIds(state.tasks, target.id).size - 1);
+          return (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setPendingDeleteTaskId(null)}
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+            >
+              <motion.div
+                initial={{ scale: 0.96, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.96, opacity: 0 }}
+                onClick={(e) => e.stopPropagation()}
+                role="alertdialog"
+                aria-modal="true"
+                className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f172a]"
+              >
+                <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                  {descCount === 1
+                    ? tr('Delete task and 1 subtask?')
+                    : tr('Delete task and {n} subtasks?', { n: descCount })}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {tr('You can undo immediately after deleting.')}
+                </p>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPendingDeleteTaskId(null)}
+                    className="btn-quiet min-h-10 px-4 text-xs"
+                  >
+                    {tr('Cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => executeDeleteTaskTree(target.id)}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{tr('Delete all')}</span>
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
       </AnimatePresence>
     </div>
   );

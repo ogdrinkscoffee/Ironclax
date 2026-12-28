@@ -9,6 +9,7 @@ import {
   Gift,
   LayoutGrid,
   Plus,
+  Search,
   Share2,
   Sparkles,
   Star,
@@ -82,12 +83,15 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
   const [layout, setLayout] = useState<GoalLayoutView>('cards');
   const [horizonFilter, setHorizonFilter] = useState<GoalHorizon | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<GoalStatus | 'all'>('all');
+  const [goalSearch, setGoalSearch] = useState('');
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showBlueprints, setShowBlueprints] = useState(false);
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [pendingDeleteGoalId, setPendingDeleteGoalId] = useState<string | null>(null);
   const [celebratingGoal, setCelebratingGoal] = useState<GoalItem | null>(null);
   const [shareCardGoal, setShareCardGoal] = useState<GoalItem | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const msInputRef = useRef<HTMLInputElement | null>(null);
 
   // Create form
   const [newTitle, setNewTitle] = useState('');
@@ -114,12 +118,15 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
   const [checkInNote, setCheckInNote] = useState('');
 
   const filteredGoals = useMemo(() => {
+    const q = goalSearch.trim().toLowerCase();
     return state.goals.filter((g) => {
       if (horizonFilter !== 'all' && (g.horizon ?? 'quarterly') !== horizonFilter) return false;
       if (statusFilter !== 'all' && (g.status ?? 'active') !== statusFilter) return false;
-      return true;
+      if (!q) return true;
+      const msText = g.milestones.map((m) => m.title).join(' ');
+      return `${g.title} ${g.category} ${g.whyItMatters} ${msText}`.toLowerCase().includes(q);
     });
-  }, [state.goals, horizonFilter, statusFilter]);
+  }, [state.goals, horizonFilter, statusFilter, goalSearch]);
 
   const selectedGoal = useMemo(
     () => state.goals.find((g) => g.id === selectedGoalId) ?? null,
@@ -240,7 +247,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '600 22px system-ui, sans-serif';
-    ctx.fillText(`IRONCLAX OS · ${formatHorizonLabel(goal.horizon).toUpperCase()}`, 56, 86);
+    ctx.fillText(`Ironclax OS | ${formatHorizonLabel(goal.horizon)}`, 56, 86);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 44px system-ui, sans-serif';
@@ -248,7 +255,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
 
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '400 24px system-ui, sans-serif';
-    ctx.fillText(`${goal.category} · ${pacing} · Target ${goal.targetDate}`, 56, 204);
+    ctx.fillText(`${goal.category}, ${pacing}, Target ${goal.targetDate}`, 56, 204);
 
     // Progress bar
     ctx.fillStyle = '#1e293b';
@@ -262,7 +269,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '500 20px system-ui, sans-serif';
-    ctx.fillText(`${goal.milestones.filter((m) => m.done).length}/${goal.milestones.length} milestones · Updated ${today}`, 56, 412);
+    ctx.fillText(`${goal.milestones.filter((m) => m.done).length}/${goal.milestones.length} milestones, updated ${today}`, 56, 412);
   };
 
   React.useEffect(() => {
@@ -325,6 +332,27 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={goalSearch}
+              onChange={(e) => setGoalSearch(e.target.value)}
+              placeholder={tr('Search goals...')}
+              aria-label={tr('Search goals')}
+              className="min-h-9 w-44 rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-xs dark:border-white/10 dark:bg-[#111926] dark:text-white"
+            />
+            {goalSearch && (
+              <button
+                type="button"
+                onClick={() => setGoalSearch('')}
+                aria-label={tr('Clear search')}
+                className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => setShowBlueprints((v) => !v)}
@@ -684,10 +712,10 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                 exit={{ x: '100%' }}
                 transition={{ duration: 0.22, ease: EASE_SETTLE }}
                 onClick={(e) => e.stopPropagation()}
-                className="flex h-full w-full max-w-xl flex-col overflow-y-auto border-l border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f172a]"
+                className="flex h-full w-full max-w-xl flex-col border-l border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f172a]"
               >
                 {bannerCss && <div className="h-20 w-full shrink-0" style={{ background: bannerCss }} />}
-                <div className="space-y-6 p-6 text-xs">
+                <div className="flex-1 space-y-6 overflow-y-auto p-6 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1">
                       <span className={`font-bold ${pacingColor(pacing)}`}>{tr(pacing)} ({prog.percent}%)</span>
@@ -837,9 +865,33 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                     ))}
                     <div className="flex flex-wrap gap-2">
                       <input
+                        ref={msInputRef}
                         type="text"
                         value={msTitle}
                         onChange={(e) => setMsTitle(e.target.value)}
+                        autoCapitalize="sentences"
+                        enterKeyHint="done"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && msTitle.trim()) {
+                            e.preventDefault();
+                            const ms: GoalMilestone = {
+                              id: `ms-${Date.now()}`,
+                              title: msTitle.trim(),
+                              done: false,
+                              kind: msKind,
+                              weight: Math.max(1, Number(msWeight) || 1),
+                              ...(msDue ? { dueDate: msDue } : {}),
+                              ...(msKind === 'key_result' ? { currentValue: 0, targetValue: Math.max(1, Number(msTargetVal) || 10), unit: msUnit.trim() || 'units' } : {}),
+                            };
+                            updateGoal(selectedGoal.id, (g) => ({
+                              ...g,
+                              milestones: [...g.milestones, ms],
+                              activityLog: appendActivity(g, `Added milestone: ${ms.title}`),
+                            }));
+                            setMsTitle('');
+                            window.requestAnimationFrame(() => msInputRef.current?.focus());
+                          }
+                        }}
                         placeholder={tr('Milestone or Key Result title')}
                         className="min-h-9 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
                       />
@@ -878,6 +930,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                             activityLog: appendActivity(g, `Added milestone: ${ms.title}`),
                           }));
                           setMsTitle('');
+                          window.requestAnimationFrame(() => msInputRef.current?.focus());
                         }}
                         className="rounded-lg bg-sky-600 px-3 font-semibold text-white"
                       >
@@ -1096,6 +1149,23 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                         type="text"
                         value={checkInNote}
                         onChange={(e) => setCheckInNote(e.target.value)}
+                        autoCapitalize="sentences"
+                        enterKeyHint="done"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            updateGoal(selectedGoal.id, (g) => ({
+                              ...g,
+                              weeklyCheckIns: [
+                                { date: today, confidence: checkInConfidence, progressPercent: prog.percent, note: checkInNote.trim() },
+                                ...(g.weeklyCheckIns ?? []),
+                              ].slice(0, 24),
+                              activityLog: appendActivity(g, `Weekly check-in (${checkInConfidence}/10)`),
+                            }));
+                            setCheckInNote('');
+                            onNotify(tr('Check-in recorded.'));
+                          }
+                        }}
                         placeholder={tr('Quick progress reflection...')}
                         className="min-h-9 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
                       />
@@ -1153,25 +1223,89 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex justify-between border-t border-slate-200 pt-4 dark:border-white/10">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const snap = selectedGoal;
-                        onUpdateState((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== snap.id) }));
-                        setSelectedGoalId(null);
-                        onNotify(tr('Goal deleted.'), () =>
-                          onUpdateState((prev) => ({ ...prev, goals: [snap, ...prev.goals] }))
-                        );
-                      }}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" /> {tr('Delete')}
-                    </button>
-                    <button type="button" onClick={() => setSelectedGoalId(null)} className="btn-primary min-h-11 px-5 text-xs">
-                      {tr('Done')}
-                    </button>
-                  </div>
+                </div>
+
+                {/* Pinned Footer Bar */}
+                <div className="flex shrink-0 justify-between border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-[#0f172a]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedGoal.milestones.length > 0) {
+                        setPendingDeleteGoalId(selectedGoal.id);
+                        return;
+                      }
+                      const snap = selectedGoal;
+                      onUpdateState((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== snap.id) }));
+                      setSelectedGoalId(null);
+                      onNotify(tr('Goal deleted.'), () =>
+                        onUpdateState((prev) => ({ ...prev, goals: [snap, ...prev.goals] }))
+                      );
+                    }}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> {tr('Delete')}
+                  </button>
+                  <button type="button" onClick={() => setSelectedGoalId(null)} className="btn-primary min-h-11 px-5 text-xs">
+                    {tr('Done')}
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
+      </AnimatePresence>
+
+      {/* Safe Delete Confirmation Modal for Goals with Milestones */}
+      <AnimatePresence>
+        {pendingDeleteGoalId && (() => {
+          const target = state.goals.find((g) => g.id === pendingDeleteGoalId);
+          if (!target) return null;
+          const count = target.milestones.length;
+          return (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setPendingDeleteGoalId(null)}
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+            >
+              <motion.div
+                initial={{ scale: 0.96, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.96, opacity: 0 }}
+                onClick={(e) => e.stopPropagation()}
+                role="alertdialog"
+                aria-modal="true"
+                className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f172a]"
+              >
+                <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                  {count === 1
+                    ? tr('Delete goal and 1 milestone?')
+                    : tr('Delete goal and {n} milestones?', { n: count })}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {tr('You can undo immediately after deleting.')}
+                </p>
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setPendingDeleteGoalId(null)} className="btn-quiet min-h-10 px-4 text-xs">
+                    {tr('Cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const snap = target;
+                      onUpdateState((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== snap.id) }));
+                      setSelectedGoalId(null);
+                      setPendingDeleteGoalId(null);
+                      onNotify(tr('Goal deleted.'), () =>
+                        onUpdateState((prev) => ({ ...prev, goals: [snap, ...prev.goals] }))
+                      );
+                    }}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{tr('Delete all')}</span>
+                  </button>
                 </div>
               </motion.div>
             </motion.div>

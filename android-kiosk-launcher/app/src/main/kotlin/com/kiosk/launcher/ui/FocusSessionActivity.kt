@@ -9,13 +9,17 @@ import android.os.CountDownTimer
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import kotlin.math.abs
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -48,6 +52,7 @@ class FocusSessionActivity : AppCompatActivity() {
 
     private val uiHandler = Handler(Looper.getMainLooper())
     private var strictTimer: CountDownTimer? = null
+    private var strictDialog: AlertDialog? = null
     private var ignoreAmbientCallback = false
 
     private val stateReceiver = object : BroadcastReceiver() {
@@ -128,6 +133,44 @@ class FocusSessionActivity : AppCompatActivity() {
             FocusTimerService.setAmbientSound(this, sound)
         }
 
+        findViewById<View>(R.id.fsAmbientScroll)?.let { scroll ->
+            var startX = 0f
+            var startY = 0f
+            scroll.setOnTouchListener { v, ev ->
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startX = ev.x
+                        startY = ev.y
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = abs(ev.x - startX)
+                        val dy = abs(ev.y - startY)
+                        if (dy > dx * 1.4f && dy > 16f) {
+                            v.parent?.requestDisallowInterceptTouchEvent(false)
+                        } else if (dx > 8f) {
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                }
+                false
+            }
+        }
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val session = ActiveFocusSession.load(prefs)
+                if (session != null && session.shouldRequireStrictExit(SystemClock.elapsedRealtime(), System.currentTimeMillis())) {
+                    handleCancelAttempt()
+                } else {
+                    finish()
+                }
+            }
+        })
+
         render()
     }
 
@@ -151,6 +194,8 @@ class FocusSessionActivity : AppCompatActivity() {
     override fun onDestroy() {
         strictTimer?.cancel()
         strictTimer = null
+        strictDialog?.dismiss()
+        strictDialog = null
         super.onDestroy()
     }
 
@@ -257,8 +302,12 @@ class FocusSessionActivity : AppCompatActivity() {
                 FocusTimerService.cancelAndStop(this)
                 finish()
             }
-            .setOnDismissListener { strictTimer?.cancel() }
+            .setOnDismissListener {
+                strictTimer?.cancel()
+                strictDialog = null
+            }
             .create()
+        strictDialog = dialog
         dialog.setOnShowListener { AppearanceController.applyToDialog(dialog, prefs) }
         dialog.show()
 

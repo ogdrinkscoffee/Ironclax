@@ -212,6 +212,7 @@
             android:layout_marginTop="2dp"
             android:background="@null"
             android:hint="@string/note_tags_hint"
+            android:imeOptions="actionNext"
             android:inputType="text"
             android:maxLines="1"
             android:paddingTop="4dp"
@@ -254,6 +255,7 @@
                 android:layout_height="40dp"
                 android:layout_weight="1"
                 android:hint="@string/note_find_hint"
+                android:imeOptions="actionSearch"
                 android:inputType="text"
                 android:maxLines="1"
                 android:paddingStart="10dp"
@@ -316,6 +318,7 @@
                 android:layout_height="40dp"
                 android:layout_weight="1"
                 android:hint="@string/note_replace_hint"
+                android:imeOptions="actionDone"
                 android:inputType="text"
                 android:maxLines="1"
                 android:paddingStart="10dp"
@@ -411,6 +414,7 @@
             android:background="@color/divider" />
 
         <HorizontalScrollView
+            android:id="@+id/neFormatScroll"
             android:layout_width="match_parent"
             android:layout_height="48dp"
             android:clipToPadding="false"

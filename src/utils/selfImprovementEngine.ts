@@ -29,6 +29,15 @@ export interface HabitRelapseEntry {
   note?: string;
 }
 
+export interface SubHabitItem {
+  id: string;
+  title: string;
+  note?: string;
+  /** Sorted YYYY-MM-DD dates when this subhabit was checked off (bounded to latest 180). */
+  doneDates: string[];
+  sortOrder?: number;
+}
+
 export interface HabitItem {
   id: string;
   title: string;
@@ -49,6 +58,7 @@ export interface HabitItem {
   logs?: HabitLogEntry[];
   relapseLogs?: HabitRelapseEntry[];
   freezeDates?: string[];
+  subHabits?: SubHabitItem[];
   linkedFocusMinutes?: number;
   autoCompleteOnFocus?: boolean;
   icon?: string;

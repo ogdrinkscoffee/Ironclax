@@ -599,6 +599,13 @@
     savedRange = range.cloneRange();
   }
 
+  function revealBlock(el) {
+    if (!el || !el.scrollIntoView) return;
+    requestAnimationFrame(function () {
+      try { el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* detached */ }
+    });
+  }
+
   function findDirectBlock(node) {
     var curr = node;
     while (curr && curr !== editor) {
@@ -931,6 +938,7 @@
         block.replaceWith(hr);
         hr.after(nextP);
         placeCaretAtStart(nextP);
+        revealBlock(nextP);
         emitContentNow();
         return true;
       }
@@ -1188,6 +1196,7 @@
           plainP.innerHTML = '<br>';
           checkP.replaceWith(plainP);
           placeCaretAtStart(plainP);
+          revealBlock(plainP);
         }
         emitContentNow();
         return;
@@ -1211,6 +1220,7 @@
       newP.appendChild(newSpan);
       checkP.after(newP);
       placeCaretAtStart(newSpan);
+      revealBlock(newP);
       emitContentNow();
       return;
     }

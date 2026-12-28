@@ -293,6 +293,123 @@ class SelfImprovementRepository(
         prefs.putRaw(KEY_HABITS, arr.toString())
     }
 
+    data class SubHabitToggleResult(
+        val autoCompletedParent: Boolean,
+        val uncheckedParent: Boolean,
+        val doneCount: Int,
+        val totalCount: Int
+    )
+
+    fun addSubHabit(habitId: String, title: String, note: String = ""): SubHabit? {
+        val cleanTitle = title.trim().take(120)
+        if (cleanTitle.isEmpty()) return null
+        val habit = habits().firstOrNull { it.id == habitId } ?: return null
+        if (habit.subHabits.size >= 20) return null
+        val created = SubHabit(
+            id = "sh-${UUID.randomUUID().toString().take(12)}",
+            title = cleanTitle,
+            note = note.trim().take(240),
+            doneDates = emptyList(),
+            sortOrder = habit.subHabits.size
+        )
+        saveHabit(habit.copy(subHabits = habit.subHabits + created))
+        return created
+    }
+
+    fun updateSubHabit(habitId: String, subHabitId: String, title: String, note: String) {
+        val habit = habits().firstOrNull { it.id == habitId } ?: return
+        val cleanTitle = title.trim().take(120)
+        val cleanNote = note.trim().take(240)
+        val next = habit.subHabits.map { s ->
+            if (s.id == subHabitId) s.copy(title = cleanTitle.ifEmpty { s.title }, note = cleanNote) else s
+        }
+        saveHabit(habit.copy(subHabits = next))
+    }
+
+    fun reorderSubHabits(habitId: String, orderedIds: List<String>) {
+        val habit = habits().firstOrNull { it.id == habitId } ?: return
+        val rank = orderedIds.withIndex().associate { it.value to it.index }
+        val next = habit.subHabits
+            .sortedBy { rank[it.id] ?: (orderedIds.size + it.sortOrder) }
+            .mapIndexed { idx, s -> s.copy(sortOrder = idx) }
+        saveHabit(habit.copy(subHabits = next))
+    }
+
+    fun removeSubHabit(habitId: String, subHabitId: String) {
+        val habit = habits().firstOrNull { it.id == habitId } ?: return
+        val next = habit.subHabits
+            .filterNot { it.id == subHabitId }
+            .mapIndexed { idx, s -> s.copy(sortOrder = idx) }
+        saveHabit(habit.copy(subHabits = next))
+    }
+
+    fun restoreSubHabit(habitId: String, subHabit: SubHabit) {
+        val habit = habits().firstOrNull { it.id == habitId } ?: return
+        if (habit.subHabits.any { it.id == subHabit.id } || habit.subHabits.size >= 20) return
+        val next = (habit.subHabits + subHabit).sortedBy { it.sortOrder }
+        saveHabit(habit.copy(subHabits = next))
+    }
+
+    fun toggleSubHabitOnDate(
+        habitId: String,
+        subHabitId: String,
+        dateIso: String = todayIso()
+    ): SubHabitToggleResult {
+        val habit = habits().firstOrNull { it.id == habitId }
+            ?: return SubHabitToggleResult(false, false, 0, 0)
+        var toggledOn = false
+        val nextSubs = habit.subHabits.map { s ->
+            if (s.id != subHabitId) s
+            else {
+                val set = s.doneDates.toMutableSet()
+                if (set.contains(dateIso)) {
+                    set.remove(dateIso)
+                    toggledOn = false
+                } else {
+                    set.add(dateIso)
+                    toggledOn = true
+                }
+                s.copy(doneDates = set.sorted().takeLast(180))
+            }
+        }
+        val updatedHabit = habit.copy(subHabits = nextSubs)
+        saveHabit(updatedHabit)
+
+        val doneCount = nextSubs.count { it.doneDates.contains(dateIso) }
+        val totalCount = nextSubs.size
+        val parentStatus = GrowthEngines.getHabitDayStatus(updatedHabit, dateIso)
+        var autoCompleted = false
+        var uncheckedParent = false
+
+        if (toggledOn && totalCount > 0 && doneCount == totalCount && parentStatus != HabitLogStatus.FULL) {
+            upsertHabitLog(
+                habitId,
+                HabitLogEntry(
+                    date = dateIso,
+                    status = HabitLogStatus.FULL,
+                    value = if (updatedHabit.targetType != HabitTargetTypes.BOOLEAN) updatedHabit.targetValue else null
+                )
+            )
+            autoCompleted = true
+        } else if (!toggledOn && (parentStatus == HabitLogStatus.FULL || parentStatus == HabitLogStatus.MIN)) {
+            val nextStatus = if (doneCount > 0) HabitLogStatus.MIN else HabitLogStatus.MISSED
+            if (nextStatus != parentStatus) {
+                upsertHabitLog(
+                    habitId,
+                    HabitLogEntry(
+                        date = dateIso,
+                        status = nextStatus,
+                        value = if (updatedHabit.targetType != HabitTargetTypes.BOOLEAN) {
+                            if (nextStatus == HabitLogStatus.MIN) updatedHabit.minTargetValue else 0.0
+                        } else null
+                    )
+                )
+                if (parentStatus == HabitLogStatus.FULL) uncheckedParent = true
+            }
+        }
+        return SubHabitToggleResult(autoCompleted, uncheckedParent, doneCount, totalCount)
+    }
+
     fun toggleHabitDay(habitId: String, day: Long = today()) {
         val habit = habits().firstOrNull { it.id == habitId } ?: return
         val iso = TaskScheduler.todayIso(day)
@@ -444,6 +561,63 @@ class SelfImprovementRepository(
     }
 
     fun removeTask(id: String) = remove(KEY_TASKS, id)
+
+    fun renameTask(id: String, newTitle: String) {
+        val clean = newTitle.trim().take(160)
+        if (clean.isEmpty()) return
+        val existing = tasks().firstOrNull { it.id == id } ?: return
+        saveTask(existing.copy(title = clean))
+    }
+
+    fun promoteSubtaskToStandalone(subtaskId: String) {
+        val existing = tasks().firstOrNull { it.id == subtaskId } ?: return
+        saveTask(existing.copy(parentTaskId = "", isInbox = false))
+    }
+
+    fun reorderSubtasks(parentTaskId: String, orderedChildIds: List<String>) {
+        val all = tasks()
+        val rank = orderedChildIds.withIndex().associate { it.value to it.index }
+        val updated = all.map { t ->
+            if (t.parentTaskId == parentTaskId && rank.containsKey(t.id)) {
+                t.copy(sortOrder = rank[t.id] ?: t.sortOrder)
+            } else t
+        }
+        val arr = JSONArray()
+        updated.forEach { arr.put(GrowthJsonCodec.taskToJson(it)) }
+        prefs.putRaw(KEY_TASKS, arr.toString())
+    }
+
+    fun collectTaskTree(rootId: String): List<Task> {
+        val all = tasks()
+        val visited = linkedSetOf(rootId)
+        val queue = ArrayDeque<String>()
+        queue.add(rootId)
+        while (queue.isNotEmpty()) {
+            val cur = queue.removeFirst()
+            all.forEach { t ->
+                if (t.parentTaskId == cur && visited.add(t.id)) queue.add(t.id)
+            }
+        }
+        return all.filter { visited.contains(it.id) }
+    }
+
+    fun removeTaskWithChildren(rootId: String): List<Task> {
+        val tree = collectTaskTree(rootId)
+        val ids = tree.map { it.id }.toSet()
+        mutate(KEY_TASKS) { list -> list.removeAll { ids.contains(it.optString("id")) } }
+        return tree
+    }
+
+    fun restoreTasks(tasksToRestore: List<Task>) {
+        mutate(KEY_TASKS) { list ->
+            val existingIds = list.map { it.optString("id") }.toMutableSet()
+            tasksToRestore.forEach { t ->
+                if (existingIds.add(t.id)) {
+                    list.add(0, GrowthJsonCodec.taskToJson(t))
+                }
+            }
+        }
+    }
 
     fun smartTaskFilters(): List<SmartTaskFilter> = objects(KEY_SMART_FILTERS).map(GrowthJsonCodec::filterFromJson)
 

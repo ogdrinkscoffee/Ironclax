@@ -36,6 +36,7 @@ import com.kiosk.launcher.selfimprovement.SelfImprovementRepository
 import com.kiosk.launcher.selfimprovement.SlipLog
 import com.kiosk.launcher.selfimprovement.SmartTaskFilter
 import com.kiosk.launcher.selfimprovement.SmartTaskFilterCriteria
+import com.kiosk.launcher.selfimprovement.SubHabit
 import com.kiosk.launcher.selfimprovement.Task
 import com.kiosk.launcher.selfimprovement.TaskCategories
 import com.kiosk.launcher.selfimprovement.TaskEnergyLevels
@@ -348,6 +349,17 @@ object CloudSyncMapper {
                     linkedMapOf("id" to r.id, "date" to r.date, "trigger" to r.trigger.take(120), "note" to r.note.take(240))
                 },
                 "freezeDays" to h.freezeDays.take(60),
+                "subHabits" to h.subHabits.sortedBy { it.sortOrder }.take(20).mapIndexed { idx, s ->
+                    linkedMapOf<String, Any>(
+                        "id" to s.id.trim().take(80),
+                        "title" to s.title.trim().take(120),
+                        "note" to s.note.trim().take(240),
+                        "doneDates" to s.doneDates.map { it.trim() }
+                            .filter { it.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$")) }
+                            .distinct().sorted().takeLast(180),
+                        "sortOrder" to idx
+                    )
+                },
                 "linkedFocusMinutes" to h.linkedFocusMinutes.coerceIn(0, 240),
                 "autoCompleteOnFocus" to h.autoCompleteOnFocus,
                 "icon" to h.icon.take(4),
@@ -687,6 +699,24 @@ object CloudSyncMapper {
                     note = (rm["note"] as? String).orEmpty()
                 )
             }.orEmpty()
+            val subHabits = (m["subHabits"] as? List<*>)?.mapIndexedNotNull { idx, rs ->
+                val sm = rs as? Map<*, *> ?: return@mapIndexedNotNull null
+                val sTitle = (sm["title"] as? String)?.trim().orEmpty()
+                if (sTitle.isEmpty()) return@mapIndexedNotNull null
+                val doneDates = (sm["doneDates"] as? List<*>)
+                    ?.mapNotNull { (it as? String)?.trim()?.takeIf { d -> d.matches(Regex("^\\d{4}-\\d{2}-\\d{2}$")) } }
+                    ?.distinct()
+                    ?.sorted()
+                    ?.takeLast(180)
+                    .orEmpty()
+                SubHabit(
+                    id = ((sm["id"] as? String)?.trim().orEmpty()).ifEmpty { "sh-$idx" }.take(80),
+                    title = sTitle.take(120),
+                    note = (sm["note"] as? String)?.trim().orEmpty().take(240),
+                    doneDates = doneDates,
+                    sortOrder = (sm["sortOrder"] as? Number)?.toInt() ?: idx
+                )
+            }?.sortedBy { it.sortOrder }?.take(20).orEmpty()
             Habit(
                 id = (m["id"] as? String).orEmpty(),
                 title = title,
@@ -706,6 +736,7 @@ object CloudSyncMapper {
                 logs = logs,
                 relapseLogs = relapses,
                 freezeDays = (m["freezeDays"] as? List<*>)?.mapNotNull { it as? String }.orEmpty(),
+                subHabits = subHabits,
                 linkedFocusMinutes = (m["linkedFocusMinutes"] as? Number)?.toInt() ?: 0,
                 autoCompleteOnFocus = (m["autoCompleteOnFocus"] as? Boolean) ?: false,
                 icon = (m["icon"] as? String).orEmpty(),

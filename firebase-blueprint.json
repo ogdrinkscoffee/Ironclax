@@ -249,7 +249,8 @@
           "type": "number"
         },
         "habits": {
-          "type": "array"
+          "type": "array",
+          "description": "Up to 50 habits; each habit may embed up to 20 subHabits ({ id, title, note?, doneDates[] bounded to 180 ISO dates, sortOrder })."
         },
         "tasks": {
           "type": "array"

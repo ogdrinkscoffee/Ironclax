@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  MAX_SUB_HABITS,
+  MAX_SUB_HABIT_DATES,
+  addSubHabitToState,
   applyAutoRolloverOverdue,
+  collectTaskTreeIds,
   computeGoalPacing,
   computeHabitStrength,
   computeHabitStreakWithPauses,
@@ -11,16 +15,29 @@ import {
   exportGoalToMarkdown,
   exportHabitsToCsv,
   getGoalCompositeProgress,
+  getHabitDayStatus,
+  getSubHabitProgress,
   getSubtaskProgress,
   getUnresolvedBlockers,
   isHabitDueOnDate,
   isSafeHttpUrl,
+  isSubHabitDoneOn,
   logHabitRelapse,
+  normalizeSubHabits,
   parseQuickAddTask,
+  promoteSubtaskToStandalone,
+  removeSubHabit,
+  removeTaskWithChildren,
+  renameTaskTitle,
+  reorderSubHabits,
+  reorderSubtasks,
   resolveEisenhowerQuadrant,
   sanitizeCoverBanner,
+  shouldAutoCompleteParentFromSubHabits,
   shouldSkipHabitReminder,
   toggleHabitFreezeDate,
+  toggleSubHabitOnDate,
+  updateSubHabit,
   upsertHabitLog,
 } from './growthEngines';
 import { createInitialSelfImprovementState, HabitItem, TaskItem } from './selfImprovementEngine';
@@ -193,3 +210,99 @@ test('safety helpers reject dangerous URLs and cloud sync round-trips extended G
   assert.equal(restored.habitSettings?.vacationPauseEnabled, true);
   assert.equal(restored.habitStacks?.[0].title, 'Morning Reset');
 });
+
+test('subhabits enforce bounds, reset daily while keeping history, and auto-complete parent habit', () => {
+  const manyDates = Array.from({ length: 210 }, (_, i) => {
+    const d = new Date(Date.UTC(2026, 0, 1 + i));
+    return d.toISOString().slice(0, 10);
+  });
+  const manySubs = Array.from({ length: 25 }, (_, i) => ({
+    id: `sh-${i}`,
+    title: `Step ${i}`,
+    note: i === 0 ? 'Keep bottle by desk' : '',
+    doneDates: [...manyDates, 'not-a-date'],
+    sortOrder: i,
+  }));
+  const normalized = normalizeSubHabits(manySubs);
+  assert.equal(normalized.length, MAX_SUB_HABITS);
+  assert.equal(normalized[0].doneDates.length, MAX_SUB_HABIT_DATES);
+  assert.equal(normalized[0].doneDates.includes('not-a-date'), false);
+
+  let state = createInitialSelfImprovementState('2026-12-20');
+  const hId = state.habits[0].id;
+  const r1 = addSubHabitToState(state, hId, 'Fill water glass', '500ml');
+  state = r1.state;
+  const r2 = addSubHabitToState(state, hId, 'Drink before phone');
+  state = r2.state;
+  assert.equal(r1.added?.note, '500ml');
+  assert.equal(r2.added?.title, 'Drink before phone');
+
+  // Check first subhabit on Dec 20
+  let t = toggleSubHabitOnDate(state, hId, r1.added!.id, '2026-12-20');
+  state = t.state;
+  assert.equal(t.autoCompletedParent, false);
+  assert.equal(getSubHabitProgress(state.habits[0], '2026-12-20').done, 1);
+
+  // Check second subhabit on Dec 20 -> auto-completes parent
+  t = toggleSubHabitOnDate(state, hId, r2.added!.id, '2026-12-20');
+  state = t.state;
+  assert.equal(t.autoCompletedParent, true);
+  assert.equal(shouldAutoCompleteParentFromSubHabits(state.habits[0], '2026-12-20'), true);
+  assert.equal(getHabitDayStatus(state.habits[0], '2026-12-20'), 'full');
+
+  // Daily reset: on Dec 21 check state is reset while Dec 20 history remains intact
+  assert.equal(isSubHabitDoneOn(state.habits[0].subHabits![0], '2026-12-21'), false);
+  assert.equal(isSubHabitDoneOn(state.habits[0].subHabits![0], '2026-12-20'), true);
+  assert.equal(getSubHabitProgress(state.habits[0], '2026-12-21').done, 0);
+
+  // Uncheck one on Dec 20 -> parent transitions cleanly to partial ('min')
+  t = toggleSubHabitOnDate(state, hId, r1.added!.id, '2026-12-20');
+  state = t.state;
+  assert.equal(t.uncheckedParent, true);
+  assert.equal(getHabitDayStatus(state.habits[0], '2026-12-20'), 'min');
+
+  // Rename, reorder, remove
+  state = updateSubHabit(state, hId, r1.added!.id, { title: 'Pour tall glass', note: 'Cold water' });
+  assert.equal(state.habits[0].subHabits![0].title, 'Pour tall glass');
+  state = reorderSubHabits(state, hId, [r2.added!.id, r1.added!.id]);
+  assert.equal(state.habits[0].subHabits![0].id, r2.added!.id);
+  state = removeSubHabit(state, hId, r2.added!.id);
+  assert.equal(state.habits[0].subHabits!.length, 1);
+
+  // Cloud sync round-trip preserves subHabits inside existing habit doc
+  const doc = buildCloudSelfImprovementDocument({ ownerId: 'u1', state });
+  const restored = applyCloudSelfImprovementToLocal(doc as unknown as Record<string, unknown>);
+  assert.equal(restored.habits[0].subHabits?.length, 1);
+  assert.equal(restored.habits[0].subHabits?.[0].note, 'Cold water');
+});
+
+test('task subtask helpers rename, promote, reorder, and delete full tree safely', () => {
+  let state = createInitialSelfImprovementState('2026-12-20');
+  state = {
+    ...state,
+    tasks: [
+      { id: 'p1', title: 'Launch', priority: 'High', category: 'Work', dueTime: '', completed: false },
+      { id: 'c1', title: 'Write notes', priority: 'Medium', category: 'Work', dueTime: '', completed: false, parentTaskId: 'p1', sortOrder: 0 },
+      { id: 'c2', title: 'Run checks', priority: 'Medium', category: 'Work', dueTime: '', completed: false, parentTaskId: 'p1', sortOrder: 1 },
+      { id: 'g1', title: 'Verify logs', priority: 'Low', category: 'Work', dueTime: '', completed: false, parentTaskId: 'c2', sortOrder: 0 },
+    ],
+  };
+
+  state = renameTaskTitle(state, 'c1', 'Write release notes');
+  assert.equal(state.tasks.find((t) => t.id === 'c1')?.title, 'Write release notes');
+
+  state = reorderSubtasks(state, 'p1', ['c2', 'c1']);
+  assert.equal(state.tasks.find((t) => t.id === 'c2')?.sortOrder, 0);
+  assert.equal(state.tasks.find((t) => t.id === 'c1')?.sortOrder, 1);
+
+  state = promoteSubtaskToStandalone(state, 'c1');
+  assert.equal(state.tasks.find((t) => t.id === 'c1')?.parentTaskId, null);
+
+  assert.deepEqual(Array.from(collectTaskTreeIds(state.tasks, 'p1')).sort(), ['c2', 'g1', 'p1']);
+  state = removeTaskWithChildren(state, 'p1');
+  assert.deepEqual(
+    state.tasks.map((t) => t.id),
+    ['c1']
+  );
+});
+

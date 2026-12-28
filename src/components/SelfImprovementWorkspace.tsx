@@ -190,6 +190,12 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
     toastTimerRef.current = window.setTimeout(() => setToast(null), 5000);
   };
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   const applyUpdate = (updater: (prev: SelfImprovementState) => SelfImprovementState) => {
     if (onUpdateSelfImprovement) {
       onUpdateSelfImprovement(updater);
@@ -727,13 +733,15 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                             {tr('days')}
                           </span>
                         </div>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">
-                          {tr('Best: {b} days', { b: state.longestCleanStreakDays })} ·{' '}
-                          {tr('{n} urges resisted', { n: state.urgeVictories })} ·{' '}
-                          {tr('{c}/{t} habits today', {
-                            c: dailyProgress.completed,
-                            t: dailyProgress.total,
-                          })}
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-slate-500 dark:text-slate-400">
+                          <span>{tr('Best: {b} days', { b: state.longestCleanStreakDays })}</span>
+                          <span>{tr('{n} urges resisted', { n: state.urgeVictories })}</span>
+                          <span>
+                            {tr('{c}/{t} habits today', {
+                              c: dailyProgress.completed,
+                              t: dailyProgress.total,
+                            })}
+                          </span>
                         </p>
                       </div>
                     </div>
@@ -904,6 +912,8 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
 
                       <input
                         type="text"
+                        autoCapitalize="sentences"
+                        enterKeyHint="done"
                         value={focusIntention}
                         onChange={(e) => {
                           setFocusIntentionDirty(true);
@@ -1159,13 +1169,13 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                             {tr('Today habit checklist')}
                           </h2>
                           {onVacation && (
-                            <span className="text-xs font-semibold text-sky-600 dark:text-sky-400">
-                              · {tr('Paused')}
+                            <span className="rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                              {tr('Paused')}
                             </span>
                           )}
                         </div>
                         <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums">
-                          Lv.{xp.level} · {dailyProgress.completed}/{dailyProgress.total}
+                          Lv.{xp.level} ({dailyProgress.completed}/{dailyProgress.total})
                         </span>
                       </div>
                       <div className="space-y-2">
@@ -1199,7 +1209,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
                                 <span className="truncate text-sm font-medium text-slate-900 dark:text-white">{h.title}</span>
                               </div>
                               <span className="font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap">
-                                {streak}d · {strength}%
+                                {streak}d, {strength}%
                               </span>
                             </button>
                           );
@@ -1419,6 +1429,8 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               </div>
               <input
                 type="text"
+                autoCapitalize="sentences"
+                enterKeyHint="next"
                 value={slipTrigger}
                 onChange={(e) => setSlipTrigger(e.target.value)}
                 placeholder={tr('What triggered it? (e.g. Late night boredom)')}
@@ -1426,6 +1438,7 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
               />
               <textarea
                 rows={3}
+                autoCapitalize="sentences"
                 value={slipReflection}
                 onChange={(e) => setSlipReflection(e.target.value)}
                 placeholder={tr('What safeguard will help next time?')}

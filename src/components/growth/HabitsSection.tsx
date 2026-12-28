@@ -17,6 +17,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  Search,
   Settings2,
   ShieldAlert,
   Snowflake,
@@ -42,18 +43,26 @@ import {
 import {
   ACCENT_SWATCHES,
   HABIT_TIME_GROUPS,
+  MAX_SUB_HABITS,
+  addSubHabitToState,
   computeHabitStrength,
   computeHabitStreakWithPauses,
   computeHabitXpAndBadges,
   exportHabitsToCsv,
   getHabitDayStatus,
   getHabitLogForDate,
+  getSubHabitProgress,
   isDateInVacationPause,
   isHabitDueOnDate,
+  isSubHabitDoneOn,
   logHabitRelapse,
+  removeSubHabit,
   reorderHabits,
+  reorderSubHabits,
   shouldSkipHabitReminder,
   toggleHabitFreezeDate,
+  toggleSubHabitOnDate,
+  updateSubHabit,
   upsertHabitLog,
 } from '../../utils/growthEngines';
 import { EASE_SETTLE, SPRING_MODAL } from '../MotionPrimitives';
@@ -107,6 +116,16 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
 
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [habitSearch, setHabitSearch] = useState('');
+  const [expandedHabitIds, setExpandedHabitIds] = useState<string[]>([]);
+  const [newSubHabitTitle, setNewSubHabitTitle] = useState('');
+  const [newSubHabitNote, setNewSubHabitNote] = useState('');
+  const [editingSubHabitId, setEditingSubHabitId] = useState<string | null>(null);
+  const [editingSubHabitTitle, setEditingSubHabitTitle] = useState('');
+  const [editingSubHabitNote, setEditingSubHabitNote] = useState('');
+  const [draggingSubHabitId, setDraggingSubHabitId] = useState<string | null>(null);
+  const [pendingDeleteHabitId, setPendingDeleteHabitId] = useState<string | null>(null);
+  const subHabitInputRef = useRef<HTMLInputElement | null>(null);
   const [hoveredCell, setHoveredCell] = useState<{
     habitTitle: string;
     date: string;
@@ -147,8 +166,21 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
     return [...state.habits].sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
   }, [state.habits]);
 
-  const activeHabits = useMemo(() => sortedHabits.filter((h) => !h.archived), [sortedHabits]);
-  const archivedHabits = useMemo(() => sortedHabits.filter((h) => h.archived), [sortedHabits]);
+  const activeHabits = useMemo(() => {
+    const base = sortedHabits.filter((h) => !h.archived);
+    const q = habitSearch.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((h) => {
+      const subText = (h.subHabits ?? []).map((s) => `${s.title} ${s.note ?? ''}`).join(' ');
+      return `${h.title} ${h.category} ${(h.tags ?? []).join(' ')} ${subText}`.toLowerCase().includes(q);
+    });
+  }, [sortedHabits, habitSearch]);
+  const archivedHabits = useMemo(() => {
+    const base = sortedHabits.filter((h) => h.archived);
+    const q = habitSearch.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((h) => `${h.title} ${h.category}`.toLowerCase().includes(q));
+  }, [sortedHabits, habitSearch]);
   const selectedHabit = useMemo(
     () => state.habits.find((h) => h.id === selectedHabitId) ?? null,
     [state.habits, selectedHabitId]
@@ -314,6 +346,96 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
     }));
   };
 
+  const toggleExpandHabit = (habitId: string) => {
+    setExpandedHabitIds((prev) =>
+      prev.includes(habitId) ? prev.filter((id) => id !== habitId) : [...prev, habitId]
+    );
+  };
+
+  const handleToggleSubHabit = (habitId: string, subHabitId: string) => {
+    let autoCompleted = false;
+    let uncheckedParent = false;
+    onUpdateState((prev) => {
+      const result = toggleSubHabitOnDate(prev, habitId, subHabitId, today);
+      autoCompleted = result.autoCompletedParent;
+      uncheckedParent = result.uncheckedParent;
+      return result.state;
+    });
+    window.setTimeout(() => {
+      if (autoCompleted) onNotify(tr('All steps done. Habit marked complete for today.'));
+      else if (uncheckedParent) onNotify(tr('Habit updated to partial progress for today.'));
+    }, 0);
+  };
+
+  const handleAddSubHabit = (habitId: string) => {
+    const title = newSubHabitTitle.trim();
+    if (!title) return;
+    const habit = state.habits.find((h) => h.id === habitId);
+    if ((habit?.subHabits ?? []).length >= MAX_SUB_HABITS) {
+      onNotify(tr('Maximum of {n} subhabits reached.', { n: MAX_SUB_HABITS }));
+      return;
+    }
+    onUpdateState((prev) => addSubHabitToState(prev, habitId, title, newSubHabitNote).state);
+    setNewSubHabitTitle('');
+    setNewSubHabitNote('');
+    window.requestAnimationFrame(() => subHabitInputRef.current?.focus());
+  };
+
+  const handleCommitSubHabitEdit = (habitId: string, subHabitId: string) => {
+    onUpdateState((prev) =>
+      updateSubHabit(prev, habitId, subHabitId, {
+        title: editingSubHabitTitle,
+        note: editingSubHabitNote,
+      })
+    );
+    setEditingSubHabitId(null);
+    setEditingSubHabitTitle('');
+    setEditingSubHabitNote('');
+  };
+
+  const handleDeleteSubHabit = (habitId: string, subHabitId: string) => {
+    const prevSnapshot = state.habits;
+    onUpdateState((prev) => removeSubHabit(prev, habitId, subHabitId));
+    onNotify(tr('Subhabit deleted.'), () =>
+      onUpdateState((prev) => ({ ...prev, habits: prevSnapshot }))
+    );
+  };
+
+  const handleDropReorderSubHabit = (habit: HabitItem, targetId: string) => {
+    if (!draggingSubHabitId || draggingSubHabitId === targetId) return;
+    const ids = [...(habit.subHabits ?? [])]
+      .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999))
+      .map((s) => s.id);
+    const fromIdx = ids.indexOf(draggingSubHabitId);
+    const toIdx = ids.indexOf(targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+    ids.splice(fromIdx, 1);
+    ids.splice(toIdx, 0, draggingSubHabitId);
+    onUpdateState((prev) => reorderSubHabits(prev, habit.id, ids));
+    setDraggingSubHabitId(null);
+  };
+
+  const executeDeleteHabit = (habit: HabitItem) => {
+    const snapshot = habit;
+    onUpdateState((prev) => ({
+      ...prev,
+      habits: prev.habits.filter((h) => h.id !== snapshot.id),
+    }));
+    setSelectedHabitId(null);
+    setPendingDeleteHabitId(null);
+    onNotify(tr('Habit deleted.'), () =>
+      onUpdateState((prev) => ({ ...prev, habits: [...prev.habits, snapshot] }))
+    );
+  };
+
+  const requestDeleteHabit = (habit: HabitItem) => {
+    if ((habit.subHabits ?? []).length > 0) {
+      setPendingDeleteHabitId(habit.id);
+      return;
+    }
+    executeDeleteHabit(habit);
+  };
+
   const renderHabitRow = (habit: HabitItem) => {
     const status = getHabitDayStatus(habit, today);
     const strength = computeHabitStrength(habit, today, state.habitSettings);
@@ -323,6 +445,10 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
     const accent = habit.accentColor || '#0284c7';
     const skipReminder = shouldSkipHabitReminder(habit, today, state.habitSettings);
 
+    const subProg = getSubHabitProgress(habit, today);
+    const sortedSubs = [...(habit.subHabits ?? [])].sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+    const isExpanded = expandedHabitIds.includes(habit.id);
+
     return (
       <div
         key={habit.id}
@@ -330,10 +456,11 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
         onDragStart={() => setDraggingId(habit.id)}
         onDragOver={(e) => e.preventDefault()}
         onDrop={() => handleDropReorder(habit.id)}
-        className={`group flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white px-3.5 py-3 transition-colors hover:bg-slate-50/90 dark:border-white/[0.08] dark:bg-[#111926] dark:hover:bg-white/[0.04] ${
+        className={`group rounded-xl border border-slate-200/80 bg-white px-3.5 py-3 transition-colors hover:bg-slate-50/90 dark:border-white/[0.08] dark:bg-[#111926] dark:hover:bg-white/[0.04] ${
           draggingId === habit.id ? 'opacity-50' : ''
         }`}
       >
+        <div className="flex items-center gap-3">
         {!habit.archived && (
           <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-slate-300 dark:text-slate-600" aria-hidden="true" />
         )}
@@ -416,6 +543,20 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
         </button>
 
         <div className="flex shrink-0 items-center gap-1">
+          {subProg.total > 0 && (
+            <button
+              type="button"
+              onClick={() => toggleExpandHabit(habit.id)}
+              aria-expanded={isExpanded}
+              aria-label={isExpanded ? tr('Collapse subhabits') : tr('Expand subhabits')}
+              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
+            >
+              {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              <span className="font-mono tabular-nums">
+                {subProg.done}/{subProg.total}
+              </span>
+            </button>
+          )}
           {habit.mode === 'quit' && !habit.archived && (
             <button
               type="button"
@@ -453,6 +594,53 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
             <Settings2 className="h-4 w-4" />
           </button>
         </div>
+        </div>
+
+        {/* Expandable inline subhabits directly on the habit card (resets daily) */}
+        {isExpanded && sortedSubs.length > 0 && (
+          <div className="mt-2.5 space-y-1.5 border-t border-slate-200/70 pt-2.5 pl-12 dark:border-white/[0.08]">
+            {sortedSubs.map((sh) => {
+              const checked = isSubHabitDoneOn(sh, today);
+              return (
+                <button
+                  key={sh.id}
+                  type="button"
+                  onClick={() => handleToggleSubHabit(habit.id, sh.id)}
+                  className="flex w-full items-start gap-2.5 rounded-lg bg-slate-50/90 px-2.5 py-2 text-start text-xs hover:bg-slate-100 dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
+                >
+                  <span
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                      checked
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-slate-300 bg-white dark:border-white/25 dark:bg-transparent'
+                    }`}
+                  >
+                    {checked && <Check className="h-3 w-3" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={`block font-medium ${
+                        checked ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'
+                      }`}
+                    >
+                      {sh.title}
+                    </span>
+                    {sh.note && (
+                      <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                        {sh.note}
+                      </span>
+                    )}
+                  </span>
+                  {(sh.doneDates ?? []).length > 0 && (
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-400">
+                      {sh.doneDates.length}d
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   };
@@ -576,29 +764,52 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
         </section>
       )}
 
-      {/* Sub-view Switcher */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            { id: 'today', label: 'Today' },
-            { id: 'all', label: 'Heatmap & All' },
-            { id: 'stacks', label: `Stacks (${(state.habitStacks ?? []).length})` },
-            { id: 'archived', label: `Archived (${archivedHabits.length})` },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setViewMode(tab.id)}
-            className={`min-h-10 rounded-lg border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-              viewMode === tab.id
-                ? 'border-sky-600 bg-sky-600 text-white'
-                : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-white/10 dark:bg-[#111926] dark:text-slate-300'
-            }`}
-          >
-            {tr(tab.label)}
-          </button>
-        ))}
+      {/* Sub-view Switcher + Live Search with quick clear */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: 'today', label: 'Today' },
+              { id: 'all', label: 'Heatmap & All' },
+              { id: 'stacks', label: `Stacks (${(state.habitStacks ?? []).length})` },
+              { id: 'archived', label: `Archived (${archivedHabits.length})` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setViewMode(tab.id)}
+              className={`min-h-10 rounded-lg border px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                viewMode === tab.id
+                  ? 'border-sky-600 bg-sky-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-white/10 dark:bg-[#111926] dark:text-slate-300'
+              }`}
+            >
+              {tr(tab.label)}
+            </button>
+          ))}
+        </div>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={habitSearch}
+            onChange={(e) => setHabitSearch(e.target.value)}
+            placeholder={tr('Search habits...')}
+            aria-label={tr('Search habits')}
+            className="min-h-10 w-52 rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-xs dark:border-white/10 dark:bg-[#111926] dark:text-white"
+          />
+          {habitSearch && (
+            <button
+              type="button"
+              onClick={() => setHabitSearch('')}
+              aria-label={tr('Clear search')}
+              className="absolute right-1.5 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Add Habit Bar — Smooth Segmented Sheet */}
@@ -1122,9 +1333,9 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
               exit={{ x: '100%' }}
               transition={{ duration: 0.22, ease: EASE_SETTLE }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f172a]"
+              className="flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white dark:border-white/10 dark:bg-[#0f172a]"
             >
-              <div className="flex items-start justify-between gap-2 pb-4 border-b border-slate-200 dark:border-white/10">
+              <div className="flex shrink-0 items-start justify-between gap-2 border-b border-slate-200 px-6 py-4 dark:border-white/10">
                 <div>
                   <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
                     {selectedHabit.title}
@@ -1144,7 +1355,187 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
                 </button>
               </div>
 
-              <div className="flex-1 space-y-5 py-5 text-sm">
+              <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5 text-sm">
+                {/* Subhabits (daily reset, per-day history, auto-complete parent) */}
+                <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-xs dark:border-white/[0.08] dark:bg-white/[0.03]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      {tr('Subhabits')}
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+                      {getSubHabitProgress(selectedHabit, today).done}/
+                      {getSubHabitProgress(selectedHabit, today).total} {tr('today')}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {tr('Checkmarks reset daily and keep history. Completing all steps completes this habit.')}
+                  </p>
+                  <div className="space-y-1.5">
+                    {[...(selectedHabit.subHabits ?? [])]
+                      .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999))
+                      .map((sh) => {
+                        const checked = isSubHabitDoneOn(sh, today);
+                        return (
+                          <div
+                            key={sh.id}
+                            draggable
+                            onDragStart={() => setDraggingSubHabitId(sh.id)}
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={() => handleDropReorderSubHabit(selectedHabit, sh.id)}
+                            className={`flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-2 dark:border-white/10 dark:bg-[#0f172a] ${
+                              draggingSubHabitId === sh.id ? 'opacity-50' : ''
+                            }`}
+                          >
+                            <GripVertical className="mt-1 h-4 w-4 shrink-0 cursor-grab text-slate-300 dark:text-slate-600" aria-hidden="true" />
+                            <button
+                              type="button"
+                              onClick={() => handleToggleSubHabit(selectedHabit.id, sh.id)}
+                              aria-label={checked ? tr('Uncheck subhabit') : tr('Check subhabit')}
+                              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                                checked
+                                  ? 'border-emerald-600 bg-emerald-600 text-white'
+                                  : 'border-slate-300 dark:border-white/25'
+                              }`}
+                            >
+                              {checked && <Check className="h-3 w-3" />}
+                            </button>
+                            {editingSubHabitId === sh.id ? (
+                              <div className="flex-1 space-y-1.5">
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={editingSubHabitTitle}
+                                  onChange={(e) => setEditingSubHabitTitle(e.target.value)}
+                                  autoCapitalize="sentences"
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleCommitSubHabitEdit(selectedHabit.id, sh.id);
+                                    } else if (e.key === 'Escape') {
+                                      setEditingSubHabitId(null);
+                                    }
+                                  }}
+                                  className="min-h-8 w-full rounded-lg border border-sky-500 bg-white px-2 text-xs text-slate-900 dark:bg-[#0b1220] dark:text-white"
+                                />
+                                <input
+                                  type="text"
+                                  value={editingSubHabitNote}
+                                  onChange={(e) => setEditingSubHabitNote(e.target.value)}
+                                  placeholder={tr('Optional note')}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleCommitSubHabitEdit(selectedHabit.id, sh.id);
+                                    } else if (e.key === 'Escape') {
+                                      setEditingSubHabitId(null);
+                                    }
+                                  }}
+                                  className="min-h-8 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 text-[11px] text-slate-700 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-200"
+                                />
+                                <div className="flex justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingSubHabitId(null)}
+                                    className="rounded-md px-2 py-1 text-[11px] text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+                                  >
+                                    {tr('Cancel')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCommitSubHabitEdit(selectedHabit.id, sh.id)}
+                                    className="rounded-md bg-sky-600 px-2 py-1 text-[11px] font-semibold text-white"
+                                  >
+                                    {tr('Save')}
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSubHabitId(sh.id);
+                                  setEditingSubHabitTitle(sh.title);
+                                  setEditingSubHabitNote(sh.note ?? '');
+                                }}
+                                title={tr('Tap to edit subhabit')}
+                                className="min-w-0 flex-1 text-start"
+                              >
+                                <span
+                                  className={`block font-medium ${
+                                    checked
+                                      ? 'line-through text-slate-400 dark:text-slate-500'
+                                      : 'text-slate-800 dark:text-slate-100'
+                                  }`}
+                                >
+                                  {sh.title}
+                                </span>
+                                {sh.note && (
+                                  <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                                    {sh.note}
+                                  </span>
+                                )}
+                                {(sh.doneDates ?? []).length > 0 && (
+                                  <span className="font-mono text-[10px] tabular-nums text-slate-400">
+                                    {tr('{n} days logged', { n: sh.doneDates.length })}
+                                  </span>
+                                )}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSubHabit(selectedHabit.id, sh.id)}
+                              aria-label={tr('Delete subhabit')}
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                  </div>
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex gap-2">
+                      <input
+                        ref={subHabitInputRef}
+                        type="text"
+                        value={newSubHabitTitle}
+                        onChange={(e) => setNewSubHabitTitle(e.target.value)}
+                        autoCapitalize="sentences"
+                        enterKeyHint="done"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddSubHabit(selectedHabit.id);
+                          }
+                        }}
+                        placeholder={tr('Add subhabit (Enter to add another)')}
+                        className="min-h-10 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleAddSubHabit(selectedHabit.id)}
+                        className="min-h-10 rounded-xl bg-sky-600 px-3.5 text-xs font-semibold text-white hover:bg-sky-700"
+                      >
+                        {tr('Add')}
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      value={newSubHabitNote}
+                      onChange={(e) => setNewSubHabitNote(e.target.value)}
+                      autoCapitalize="sentences"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddSubHabit(selectedHabit.id);
+                        }
+                      }}
+                      placeholder={tr('Optional note for this step')}
+                      className="min-h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-[11px] dark:border-white/10 dark:bg-[#0f172a] dark:text-slate-200"
+                    />
+                  </div>
+                </div>
+
                 {/* Today's Check-In & Reflection */}
                 <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.08] dark:bg-white/[0.03]">
                   <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -1476,40 +1867,101 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center justify-between gap-2 border-t border-slate-200 pt-4 dark:border-white/10">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-white px-6 py-4 dark:border-white/10 dark:bg-[#0f172a]">
                 <button
                   type="button"
                   onClick={() => {
-                    updateSelectedHabit({ archived: !selectedHabit.archived });
+                    const prevVal = Boolean(selectedHabit.archived);
+                    const id = selectedHabit.id;
+                    updateSelectedHabit({ archived: !prevVal });
                     setSelectedHabitId(null);
+                    onNotify(prevVal ? tr('Habit restored.') : tr('Habit archived.'), () =>
+                      onUpdateState((prev) => ({
+                        ...prev,
+                        habits: prev.habits.map((h) => (h.id === id ? { ...h, archived: prevVal } : h)),
+                      }))
+                    );
                   }}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 dark:border-white/15 dark:text-slate-200"
                 >
                   <Archive className="h-3.5 w-3.5" />
                   <span>{selectedHabit.archived ? tr('Restore') : tr('Archive')}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const snapshot = selectedHabit;
-                    onUpdateState((prev) => ({
-                      ...prev,
-                      habits: prev.habits.filter((h) => h.id !== snapshot.id),
-                    }));
-                    setSelectedHabitId(null);
-                    onNotify(tr('Habit deleted.'), () =>
-                      onUpdateState((prev) => ({ ...prev, habits: [...prev.habits, snapshot] }))
-                    );
-                  }}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/50 dark:text-red-300"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>{tr('Delete')}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => requestDeleteHabit(selectedHabit)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/50 dark:text-red-300"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{tr('Delete')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedHabitId(null)}
+                    className="btn-primary min-h-11 px-4 text-xs"
+                  >
+                    {tr('Done')}
+                  </button>
+                </div>
               </div>
             </motion.div>
           </motion.div>
         )}
+      </AnimatePresence>
+
+      {/* Safe Delete Confirmation Modal for Habits with Subhabits */}
+      <AnimatePresence>
+        {pendingDeleteHabitId && (() => {
+          const target = state.habits.find((h) => h.id === pendingDeleteHabitId);
+          if (!target) return null;
+          const count = (target.subHabits ?? []).length;
+          return (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setPendingDeleteHabitId(null)}
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+            >
+              <motion.div
+                initial={{ scale: 0.96, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.96, opacity: 0 }}
+                onClick={(e) => e.stopPropagation()}
+                role="alertdialog"
+                aria-modal="true"
+                className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-white/10 dark:bg-[#0f172a]"
+              >
+                <h3 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                  {count === 1
+                    ? tr('Delete habit and 1 subhabit?')
+                    : tr('Delete habit and {n} subhabits?', { n: count })}
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300">
+                  {tr('You can undo immediately after deleting.')}
+                </p>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPendingDeleteHabitId(null)}
+                    className="btn-quiet min-h-10 px-4 text-xs"
+                  >
+                    {tr('Cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => executeDeleteHabit(target)}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{tr('Delete all')}</span>
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
       </AnimatePresence>
 
       {/* RELAPSE LOG MODAL */}
@@ -1578,8 +2030,8 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
             className="fixed inset-0 z-50 flex items-center justify-center bg-[#070d16]/95 p-6 text-white"
           >
             <div className="w-full max-w-md space-y-6 text-center">
-              <div className="text-xs font-semibold uppercase tracking-widest text-sky-400">
-                {activeStack.title} · {stackStepIdx + 1}/{activeStack.steps.length}
+              <div className="text-xs font-semibold text-sky-400">
+                {activeStack.title} ({stackStepIdx + 1}/{activeStack.steps.length})
               </div>
               <h3 className="font-display text-3xl font-bold">
                 {state.habits.find((h) => h.id === activeStack.steps[stackStepIdx]?.habitId)?.title ?? tr('Step')}
