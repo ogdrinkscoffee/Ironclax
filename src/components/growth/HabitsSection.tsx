@@ -2,7 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   Award,
+  Bell,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Download,
   Flame,
@@ -87,6 +90,7 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
   const { tr } = useI18n();
   const [viewMode, setViewMode] = useState<HabitViewMode>('today');
   const [newTitle, setNewTitle] = useState('');
+  const [newIcon, setNewIcon] = useState('');
   const [newCat, setNewCat] = useState<HabitItem['category']>('Recovery');
   const [newMode, setNewMode] = useState<HabitMode>('build');
   const [newTimeOfDay, setNewTimeOfDay] = useState<HabitTimeOfDay>('morning');
@@ -94,6 +98,12 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
   const [newTargetValue, setNewTargetValue] = useState('20');
   const [newTargetUnit, setNewTargetUnit] = useState('pages');
   const [newScheduleType, setNewScheduleType] = useState<HabitScheduleType>('daily');
+  const [newWeekdays, setNewWeekdays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [newWeeklyTarget, setNewWeeklyTarget] = useState(4);
+  const [newReminderEnabled, setNewReminderEnabled] = useState(false);
+  const [newReminderTime, setNewReminderTime] = useState('08:00');
+  const [showAddOptions, setShowAddOptions] = useState(false);
+  const [showDrawerAdvanced, setShowDrawerAdvanced] = useState(false);
 
   const [selectedHabitId, setSelectedHabitId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -168,6 +178,24 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
     };
   }, [activeStack, stackRunning]);
 
+  const HABIT_ICONS = ['', 'R', 'W', 'M', 'F', 'S', 'D', 'P', 'J'];
+
+  const getWeeklyDueHelper = (type: HabitScheduleType, days: number[], count: number) => {
+    if (type === 'daily') return tr('Due every day.');
+    if (type === 'weekdays') {
+      const selected = Math.max(1, days.length);
+      return selected === 1
+        ? tr('Due 1 selected day per week.')
+        : tr('Due {n} selected days per week.', { n: selected });
+    }
+    if (type === 'weekly_count') {
+      return count === 1
+        ? tr('Due 1 day per week.')
+        : tr('Due {n} days per week.', { n: count });
+    }
+    return tr('Repeats on a fixed day interval.');
+  };
+
   const handleCreateHabit = (e: React.FormEvent) => {
     e.preventDefault();
     const title = newTitle.trim();
@@ -176,6 +204,7 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
     const created: HabitItem = {
       id: `hab-${Date.now()}-${state.habits.length}`,
       title: title.slice(0, 120),
+      ...(newIcon ? { icon: newIcon } : {}),
       category: newCat,
       completedDates: [],
       mode: newMode,
@@ -189,13 +218,16 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
           }
         : {}),
       scheduleType: newScheduleType,
-      ...(newScheduleType === 'weekdays' ? { scheduleWeekdays: [1, 2, 3, 4, 5] } : {}),
-      ...(newScheduleType === 'weekly_count' ? { weeklyTarget: 4 } : {}),
+      ...(newScheduleType === 'weekdays' ? { scheduleWeekdays: newWeekdays.length > 0 ? newWeekdays : [1, 2, 3, 4, 5] } : {}),
+      ...(newScheduleType === 'weekly_count' ? { weeklyTarget: Math.max(1, Math.min(7, newWeeklyTarget)) } : {}),
       ...(newScheduleType === 'interval' ? { intervalDays: 2 } : {}),
+      ...(newReminderEnabled && newReminderTime ? { reminderTimes: [newReminderTime] } : {}),
       sortOrder: state.habits.length,
     };
     onUpdateState((prev) => ({ ...prev, habits: [...prev.habits, created] }));
     setNewTitle('');
+    setNewIcon('');
+    setNewReminderEnabled(false);
     onNotify(tr('Habit added.'));
   };
 
@@ -522,7 +554,7 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
                 aria-label={tr('Vacation start')}
                 className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono dark:border-white/15 dark:bg-[#0f172a] dark:text-white"
               />
-              <span className="text-slate-500">→</span>
+              <span className="text-xs font-medium text-slate-500">{tr('to')}</span>
               <input
                 type="date"
                 value={state.habitSettings?.vacationPauseEnd ?? ''}
@@ -569,94 +601,250 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
         ))}
       </div>
 
-      {/* Add Habit Bar */}
+      {/* Add Habit Bar — Smooth Segmented Sheet */}
       {viewMode !== 'stacks' && viewMode !== 'archived' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111926]">
-          <form onSubmit={handleCreateHabit} className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2.5">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111926]">
+          <form onSubmit={handleCreateHabit} className="space-y-4">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const idx = HABIT_ICONS.indexOf(newIcon);
+                  setNewIcon(HABIT_ICONS[(idx + 1) % HABIT_ICONS.length]);
+                }}
+                aria-label={tr('Change habit icon')}
+                title={tr('Click to cycle icon letter')}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-sm font-bold text-slate-700 transition-colors hover:border-sky-400 hover:text-sky-700 dark:border-white/15 dark:bg-white/[0.07] dark:text-slate-100"
+              >
+                {newIcon || '?'}
+              </button>
               <input
                 type="text"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder={tr('Add a habit (e.g. Read 20 pages, No social feeds)')}
+                placeholder={tr('Read for 20 minutes')}
                 aria-label={tr('Habit title')}
                 className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
               />
-              <button type="submit" className="btn-primary min-h-11 px-5 text-sm">
+              <button type="submit" className="btn-primary min-h-11 shrink-0 px-4 sm:px-5 text-sm">
                 <Plus className="h-4 w-4" />
-                <span>{tr('Add habit')}</span>
+                <span className="hidden sm:inline">{tr('Add habit')}</span>
+                <span className="sm:hidden">{tr('Add')}</span>
               </button>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <select
-                value={newCat}
-                onChange={(e) => setNewCat(e.target.value as HabitItem['category'])}
-                className="min-h-9 rounded-lg border border-slate-200 bg-slate-50 px-2.5 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-              >
-                <option value="Recovery">{tr('Recovery')}</option>
-                <option value="Focus">{tr('Focus')}</option>
-                <option value="Health">{tr('Health')}</option>
-                <option value="Discipline">{tr('Discipline')}</option>
-              </select>
-              <select
-                value={newMode}
-                onChange={(e) => setNewMode(e.target.value as HabitMode)}
-                className="min-h-9 rounded-lg border border-slate-200 bg-slate-50 px-2.5 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-              >
-                <option value="build">{tr('Build')}</option>
-                <option value="quit">{tr('Quit / Abstain')}</option>
-                <option value="neutral">{tr('Neutral Track')}</option>
-              </select>
-              <select
-                value={newTimeOfDay}
-                onChange={(e) => setNewTimeOfDay(e.target.value as HabitTimeOfDay)}
-                className="min-h-9 rounded-lg border border-slate-200 bg-slate-50 px-2.5 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-              >
-                {HABIT_TIME_GROUPS.map((g) => (
-                  <option key={g.id} value={g.id}>{tr(g.label)}</option>
-                ))}
-              </select>
-              <select
-                value={newTargetType}
-                onChange={(e) => setNewTargetType(e.target.value as HabitTargetType)}
-                className="min-h-9 rounded-lg border border-slate-200 bg-slate-50 px-2.5 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-              >
-                <option value="boolean">{tr('Yes / No')}</option>
-                <option value="numeric">{tr('Numeric target')}</option>
-                <option value="timer">{tr('Timer target')}</option>
-              </select>
-              {newTargetType !== 'boolean' && (
-                <>
-                  <input
-                    type="number"
-                    min={1}
-                    max={999}
-                    value={newTargetValue}
-                    onChange={(e) => setNewTargetValue(e.target.value)}
-                    className="min-h-9 w-20 rounded-lg border border-slate-200 bg-slate-50 px-2.5 font-mono tabular-nums dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    aria-label={tr('Target value')}
-                  />
-                  <input
-                    type="text"
-                    value={newTargetUnit}
-                    onChange={(e) => setNewTargetUnit(e.target.value)}
-                    placeholder="min / pages"
-                    className="min-h-9 w-24 rounded-lg border border-slate-200 bg-slate-50 px-2.5 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    aria-label={tr('Target unit')}
-                  />
-                </>
-              )}
-              <select
-                value={newScheduleType}
-                onChange={(e) => setNewScheduleType(e.target.value as HabitScheduleType)}
-                className="min-h-9 rounded-lg border border-slate-200 bg-slate-50 px-2.5 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-              >
-                <option value="daily">{tr('Every day')}</option>
-                <option value="weekdays">{tr('Specific weekdays')}</option>
-                <option value="weekly_count">{tr('X times / week')}</option>
-                <option value="interval">{tr('Every N days')}</option>
-              </select>
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {tr('How do you track it?')}
+                </span>
+                <div className="grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+                  <button
+                    type="button"
+                    onClick={() => setNewTargetType('boolean')}
+                    className={`min-h-10 rounded-lg text-xs font-semibold transition-colors ${
+                      newTargetType === 'boolean'
+                        ? 'bg-sky-600 text-white'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    }`}
+                  >
+                    {tr('Check off')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewTargetType(newTargetType === 'boolean' ? 'numeric' : newTargetType)}
+                    className={`min-h-10 rounded-lg text-xs font-semibold transition-colors ${
+                      newTargetType !== 'boolean'
+                        ? 'bg-sky-600 text-white'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    }`}
+                  >
+                    {tr('Amount')}
+                  </button>
+                </div>
+                {newTargetType !== 'boolean' && (
+                  <div className="flex items-center gap-2 pt-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={999}
+                      value={newTargetValue}
+                      onChange={(e) => setNewTargetValue(e.target.value)}
+                      className="min-h-10 w-20 rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-xs tabular-nums dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                      aria-label={tr('Target value')}
+                    />
+                    <input
+                      type="text"
+                      value={newTargetUnit}
+                      onChange={(e) => setNewTargetUnit(e.target.value)}
+                      placeholder={tr('min / pages')}
+                      className="min-h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                      aria-label={tr('Target unit')}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {tr('How often?')}
+                </span>
+                <div className="grid grid-cols-3 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/[0.04]">
+                  {(
+                    [
+                      { id: 'daily', label: 'Daily' },
+                      { id: 'weekdays', label: 'Some days' },
+                      { id: 'weekly_count', label: 'Weekly' },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setNewScheduleType(opt.id)}
+                      className={`min-h-10 rounded-lg px-2 text-xs font-semibold transition-colors ${
+                        newScheduleType === opt.id
+                          ? 'bg-sky-600 text-white'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                      }`}
+                    >
+                      {tr(opt.label)}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {getWeeklyDueHelper(newScheduleType, newWeekdays, newWeeklyTarget)}
+                </p>
+              </div>
             </div>
+
+            {newScheduleType === 'weekdays' && (
+              <div className="flex flex-wrap gap-1.5">
+                {WEEKDAY_LABELS.map((label, idx) => {
+                  const active = newWeekdays.includes(idx);
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() =>
+                        setNewWeekdays((prev) =>
+                          prev.includes(idx)
+                            ? prev.length > 1
+                              ? prev.filter((d) => d !== idx)
+                              : prev
+                            : [...prev, idx].sort()
+                        )
+                      }
+                      className={`min-h-10 min-w-10 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                        active
+                          ? 'border-sky-600 bg-sky-600 text-white'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300'
+                      }`}
+                    >
+                      {tr(label)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {newScheduleType === 'weekly_count' && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-slate-600 dark:text-slate-300">{tr('Target days')}</span>
+                <select
+                  value={newWeeklyTarget}
+                  onChange={(e) => setNewWeeklyTarget(Number(e.target.value))}
+                  className="min-h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 font-medium dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                  aria-label={tr('Days per week')}
+                >
+                  {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? tr('1 day per week') : tr('{n} days per week', { n })}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+              <label className="flex min-h-10 cursor-pointer items-center gap-2.5">
+                <Bell className="h-4 w-4 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+                <div>
+                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    {tr('Remind me')}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {tr('On days it is due, until it is done')}
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={newReminderEnabled}
+                  onChange={(e) => setNewReminderEnabled(e.target.checked)}
+                  className="ml-2 h-4 w-4 accent-sky-600"
+                />
+              </label>
+              <div className="flex items-center gap-2">
+                {newReminderEnabled && (
+                  <input
+                    type="time"
+                    value={newReminderTime}
+                    onChange={(e) => setNewReminderTime(e.target.value)}
+                    aria-label={tr('Reminder time')}
+                    className="min-h-10 rounded-xl border border-slate-200 bg-white px-2.5 font-mono text-xs dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowAddOptions((v) => !v)}
+                  className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#0f172a] dark:text-slate-200"
+                >
+                  <span>{tr('More options')}</span>
+                  {showAddOptions ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            {showAddOptions && (
+              <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs sm:grid-cols-3 dark:border-white/[0.08] dark:bg-white/[0.02]">
+                <label className="space-y-1">
+                  <span className="text-slate-500 dark:text-slate-400">{tr('Category')}</span>
+                  <select
+                    value={newCat}
+                    onChange={(e) => setNewCat(e.target.value as HabitItem['category'])}
+                    className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                  >
+                    <option value="Recovery">{tr('Recovery')}</option>
+                    <option value="Focus">{tr('Focus')}</option>
+                    <option value="Health">{tr('Health')}</option>
+                    <option value="Discipline">{tr('Discipline')}</option>
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="text-slate-500 dark:text-slate-400">{tr('Habit type')}</span>
+                  <select
+                    value={newMode}
+                    onChange={(e) => setNewMode(e.target.value as HabitMode)}
+                    className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                  >
+                    <option value="build">{tr('Build')}</option>
+                    <option value="quit">{tr('Quit / Abstain')}</option>
+                    <option value="neutral">{tr('Neutral Track')}</option>
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="text-slate-500 dark:text-slate-400">{tr('Time of day')}</span>
+                  <select
+                    value={newTimeOfDay}
+                    onChange={(e) => setNewTimeOfDay(e.target.value as HabitTimeOfDay)}
+                    className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                  >
+                    {HABIT_TIME_GROUPS.map((g) => (
+                      <option key={g.id} value={g.id}>{tr(g.label)}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
           </form>
         </section>
       )}
@@ -722,12 +910,12 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
                 {tr('30-day habit strength heatmap')}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {tr('Emerald = Full · Amber = Minimum · Sky = Freeze · Click any cell to toggle')}
+                {tr('Emerald for full, amber for minimum, sky for freeze. Click any cell to toggle.')}
               </p>
             </div>
             <span className="text-xs text-slate-500 dark:text-slate-400">
               {hoveredCell
-                ? `${hoveredCell.habitTitle} · ${hoveredCell.date} · ${hoveredCell.status}`
+                ? `${hoveredCell.habitTitle} on ${hoveredCell.date} (${hoveredCell.status})`
                 : tr('Hover a square for details')}
             </span>
           </div>
@@ -740,7 +928,7 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-slate-900 dark:text-white">{habit.title}</span>
                     <span className="font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                      {streak}d · {strength}% {tr('strength')}
+                      {streak}d streak, {strength}% {tr('strength')}
                     </span>
                   </div>
                   <div className="grid gap-1" style={{ gridTemplateColumns: 'repeat(30, minmax(0, 1fr))' }}>
@@ -942,14 +1130,15 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
                     {selectedHabit.title}
                   </h3>
                   <p className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                    {computeHabitStreakWithPauses(selectedHabit, today, state.habitSettings)}d streak ·{' '}
+                    {computeHabitStreakWithPauses(selectedHabit, today, state.habitSettings)}d streak,{' '}
                     {computeHabitStrength(selectedHabit, today, state.habitSettings)}% strength
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedHabitId(null)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+                  aria-label={tr('Close drawer')}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -957,8 +1146,8 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
 
               <div className="flex-1 space-y-5 py-5 text-sm">
                 {/* Today's Check-In & Reflection */}
-                <div className="space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                     {tr('Log for')} {today}
                   </div>
                   <div className="grid grid-cols-3 gap-2">
@@ -1044,9 +1233,16 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
 
                 {/* Schedule, Focus Link, Icon & Accent */}
                 <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-white/10">
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    {tr('Schedule & personalization')}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowDrawerAdvanced((v) => !v)}
+                    className="flex min-h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+                  >
+                    <span>{tr('Schedule and advanced settings')}</span>
+                    {showDrawerAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                  {showDrawerAdvanced && (
+                    <div className="space-y-3 pt-1">
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <label className="space-y-1">
                       <span className="text-slate-500">{tr('Time of day')}</span>
@@ -1257,6 +1453,8 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
                       </label>
                     )}
                   </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Recent Relapse Logs (for Quit habits) */}
@@ -1285,7 +1483,7 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
                     updateSelectedHabit({ archived: !selectedHabit.archived });
                     setSelectedHabitId(null);
                   }}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 dark:border-white/15 dark:text-slate-200"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 dark:border-white/15 dark:text-slate-200"
                 >
                   <Archive className="h-3.5 w-3.5" />
                   <span>{selectedHabit.archived ? tr('Restore') : tr('Archive')}</span>
@@ -1303,7 +1501,7 @@ export const HabitsSection: React.FC<HabitsSectionProps> = ({
                       onUpdateState((prev) => ({ ...prev, habits: [...prev.habits, snapshot] }))
                     );
                   }}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-red-50 px-3 text-xs font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/50 dark:text-red-300"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/50 dark:text-red-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>{tr('Delete')}</span>

@@ -4,6 +4,8 @@ import {
   Archive,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   ExternalLink,
   Filter,
@@ -77,6 +79,11 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
   const [newLinkUrl, setNewLinkUrl] = useState('');
   const [newFilterName, setNewFilterName] = useState('');
   const [showFilterSave, setShowFilterSave] = useState(false);
+  const [quickDateMode, setQuickDateMode] = useState<'none' | 'today' | 'tomorrow' | 'pick'>('none');
+  const [quickDate, setQuickDate] = useState('');
+  const [quickTime, setQuickTime] = useState('');
+  const [quickPriority, setQuickPriority] = useState<TaskPriority | 'auto'>('auto');
+  const [showDrawerAdvanced, setShowDrawerAdvanced] = useState(false);
 
   // Template creator
   const [tplName, setTplName] = useState('');
@@ -120,15 +127,26 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
     if (!quickInput.trim()) return;
     const parsed = parseQuickAddTask(quickInput, today);
     if (!parsed.title) return;
+    const resolvedDate =
+      quickDateMode === 'today'
+        ? today
+        : quickDateMode === 'tomorrow'
+        ? addDaysIso(today, 1)
+        : quickDateMode === 'pick' && quickDate
+        ? quickDate
+        : parsed.dueDate;
+    const resolvedTime = quickTime || parsed.dueTime || '';
+    const resolvedPriority: TaskPriority =
+      quickPriority !== 'auto' ? quickPriority : parsed.priority ?? 'Medium';
     const created: TaskItem = {
       id: `task-${Date.now()}-${state.tasks.length}`,
       title: parsed.title,
-      priority: parsed.priority ?? 'Medium',
+      priority: resolvedPriority,
       category: parsed.tags[0] ? parsed.tags[0] : 'Focus',
-      dueTime: parsed.dueTime ?? '',
-      ...(parsed.dueDate ? { dueDate: parsed.dueDate } : {}),
+      dueTime: resolvedTime,
+      ...(resolvedDate ? { dueDate: resolvedDate } : {}),
       completed: false,
-      isInbox: scope === 'inbox' || (!parsed.dueDate && parsed.tags.length === 0 && !parsed.dueTime && scope !== 'active'),
+      isInbox: scope === 'inbox' || (!resolvedDate && parsed.tags.length === 0 && !resolvedTime && scope !== 'active'),
       ...(parsed.tags.length > 0 ? { tags: parsed.tags } : {}),
       ...(parsed.contextTag ? { contextTag: parsed.contextTag } : {}),
       ...(parsed.estimatedMinutes ? { estimatedMinutes: parsed.estimatedMinutes } : {}),
@@ -136,6 +154,10 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
     };
     onUpdateState((prev) => ({ ...prev, tasks: [created, ...prev.tasks] }));
     setQuickInput('');
+    setQuickDateMode('none');
+    setQuickDate('');
+    setQuickTime('');
+    setQuickPriority('auto');
     onNotify(tr('Task added.'));
   };
 
@@ -284,13 +306,13 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
             type="button"
             onClick={() => handleToggleTask(task)}
             aria-label={task.completed ? tr('Reopen task') : tr('Complete task')}
-            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors ${
+            className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
               task.completed
                 ? 'border-emerald-600 bg-emerald-600 text-white'
                 : 'border-slate-300 bg-white text-transparent hover:border-sky-500 hover:text-sky-500 dark:border-white/20 dark:bg-white/5'
             }`}
           >
-            <Check className="h-3.5 w-3.5" />
+            <Check className="h-4 w-4" />
           </button>
           <button
             type="button"
@@ -391,30 +413,89 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Quick-add NLP Bar */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111926]">
-        <form onSubmit={handleQuickAdd} className="space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2.5">
+      {/* Quick-add Compact Sheet */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 dark:border-white/[0.08] dark:bg-[#111926]">
+        <form onSubmit={handleQuickAdd} className="space-y-3">
+          <div className="flex items-center gap-2.5">
             <input
               type="text"
               value={quickInput}
               onChange={(e) => setQuickInput(e.target.value)}
-              placeholder={tr('Quick-add: "Review budget tomorrow 14:00 #finance @desk ~30m !high"')}
+              placeholder={tr('What needs to get done?')}
               aria-label={tr('Quick add task')}
               className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-sky-500 focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
             />
-            <button type="submit" className="btn-primary min-h-11 px-5 text-sm">
+            <button type="submit" className="btn-primary min-h-11 shrink-0 px-4 sm:px-5 text-sm">
               <Plus className="h-4 w-4" />
-              <span>{tr('Add task')}</span>
+              <span className="hidden sm:inline">{tr('Add task')}</span>
+              <span className="sm:hidden">{tr('Add')}</span>
             </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: 'none', label: 'No date' },
+                { id: 'today', label: 'Today' },
+                { id: 'tomorrow', label: 'Tomorrow' },
+              ] as const
+            ).map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setQuickDateMode(chip.id)}
+                className={`min-h-9 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                  quickDateMode === chip.id
+                    ? 'border-sky-600 bg-sky-600 text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300'
+                }`}
+              >
+                {tr(chip.label)}
+              </button>
+            ))}
+            <input
+              type="date"
+              value={quickDate}
+              onChange={(e) => {
+                setQuickDate(e.target.value);
+                setQuickDateMode(e.target.value ? 'pick' : 'none');
+              }}
+              aria-label={tr('Pick due date')}
+              className="min-h-9 rounded-xl border border-slate-200 bg-slate-50 px-2.5 font-mono text-xs text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+            />
+            <input
+              type="time"
+              value={quickTime}
+              onChange={(e) => setQuickTime(e.target.value)}
+              aria-label={tr('Due time')}
+              className="min-h-9 rounded-xl border border-slate-200 bg-slate-50 px-2.5 font-mono text-xs text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+            />
+            <select
+              value={quickPriority}
+              onChange={(e) => setQuickPriority(e.target.value as TaskPriority | 'auto')}
+              aria-label={tr('Task priority')}
+              className="min-h-9 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+            >
+              <option value="auto">{tr('Priority')}</option>
+              <option value="High">{tr('High')}</option>
+              <option value="Medium">{tr('Medium')}</option>
+              <option value="Low">{tr('Low')}</option>
+            </select>
           </div>
           {quickInput.trim() && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-              <span>{tr('Parsed:')}</span>
+              <span>{tr('Preview:')}</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200">{parsedPreview.title || '...'}</span>
-              {parsedPreview.dueDate && <span className="font-mono">{parsedPreview.dueDate}</span>}
-              {parsedPreview.dueTime && <span className="font-mono">{parsedPreview.dueTime}</span>}
-              {parsedPreview.priority && <span className="font-semibold text-amber-600">{parsedPreview.priority}</span>}
+              {(quickDateMode === 'today' ? today : quickDateMode === 'tomorrow' ? addDaysIso(today, 1) : quickDateMode === 'pick' ? quickDate : parsedPreview.dueDate) && (
+                <span className="font-mono">
+                  {quickDateMode === 'today' ? today : quickDateMode === 'tomorrow' ? addDaysIso(today, 1) : quickDateMode === 'pick' ? quickDate : parsedPreview.dueDate}
+                </span>
+              )}
+              {(quickTime || parsedPreview.dueTime) && <span className="font-mono">{quickTime || parsedPreview.dueTime}</span>}
+              {(quickPriority !== 'auto' ? quickPriority : parsedPreview.priority) && (
+                <span className="font-semibold text-amber-600">
+                  {quickPriority !== 'auto' ? quickPriority : parsedPreview.priority}
+                </span>
+              )}
               {parsedPreview.estimatedMinutes && <span className="font-mono">~{parsedPreview.estimatedMinutes}m</span>}
               {parsedPreview.contextTag && <span className="font-mono">{parsedPreview.contextTag}</span>}
               {parsedPreview.tags.map((tag) => (
@@ -685,7 +766,7 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
                 <div>
                   <div className="text-sm font-bold text-slate-900 dark:text-white">{tpl.name}</div>
                   <div className="text-xs text-slate-500">
-                    {tpl.title} · {tpl.subtaskTitles.length} {tr('subtasks')}
+                    {tpl.title}, {tpl.subtaskTitles.length} {tr('subtasks')}
                   </div>
                 </div>
                 <button
@@ -844,176 +925,193 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
               </div>
 
               <div className="flex-1 space-y-5 py-5 text-xs">
-                {/* Core properties grid */}
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Priority')}</span>
-                    <select
-                      value={detailTask.priority}
-                      onChange={(e) => updateTask(detailTask.id, { priority: e.target.value as TaskPriority })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    >
-                      <option value="High">High</option>
-                      <option value="Medium">Medium</option>
-                      <option value="Low">Low</option>
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Eisenhower Quadrant')}</span>
-                    <select
-                      value={detailTask.eisenhowerQuadrant ?? 'auto'}
-                      onChange={(e) => updateTask(detailTask.id, { eisenhowerQuadrant: e.target.value as EisenhowerQuadrant })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    >
-                      <option value="auto">{tr('Auto')}</option>
-                      <option value="do">{tr('Do First')}</option>
-                      <option value="schedule">{tr('Schedule')}</option>
-                      <option value="delegate">{tr('Delegate')}</option>
-                      <option value="eliminate">{tr('Later')}</option>
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Start date')}</span>
-                    <input
-                      type="date"
-                      value={detailTask.startDate ?? ''}
-                      onChange={(e) => updateTask(detailTask.id, { startDate: e.target.value })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Due date')}</span>
-                    <input
-                      type="date"
-                      value={detailTask.dueDate ?? ''}
-                      onChange={(e) => updateTask(detailTask.id, { dueDate: e.target.value, isInbox: false })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Time-block start')}</span>
-                    <input
-                      type="time"
-                      value={detailTask.timeBlockStart ?? ''}
-                      onChange={(e) => updateTask(detailTask.id, { timeBlockStart: e.target.value })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Time-block end')}</span>
-                    <input
-                      type="time"
-                      value={detailTask.timeBlockEnd ?? ''}
-                      onChange={(e) => updateTask(detailTask.id, { timeBlockEnd: e.target.value })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Estimate (mins)')}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={detailTask.estimatedMinutes ?? ''}
-                      onChange={(e) => updateTask(detailTask.id, { estimatedMinutes: Number(e.target.value) || 0 })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Actual (mins)')}</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={detailTask.actualMinutes ?? ''}
-                      onChange={(e) => updateTask(detailTask.id, { actualMinutes: Number(e.target.value) || 0 })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Recurrence')}</span>
-                    <select
-                      value={detailTask.recurrenceRule ?? 'none'}
-                      onChange={(e) => updateTask(detailTask.id, { recurrenceRule: e.target.value as TaskRecurrenceKind })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    >
-                      <option value="none">{tr('None')}</option>
-                      <option value="daily">{tr('Daily')}</option>
-                      <option value="weekdays">{tr('Weekdays')}</option>
-                      <option value="weekly">{tr('Weekly')}</option>
-                      <option value="monthly">{tr('Monthly')}</option>
-                      <option value="interval">{tr('Every N days')}</option>
-                      <option value="after_completion">{tr('After completion')}</option>
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Energy & Context')}</span>
-                    <select
-                      value={detailTask.energyLevel ?? 'none'}
-                      onChange={(e) => updateTask(detailTask.id, { energyLevel: e.target.value as TaskEnergyLevel })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    >
-                      <option value="none">{tr('Any energy')}</option>
-                      <option value="low">{tr('Low energy')}</option>
-                      <option value="medium">{tr('Medium energy')}</option>
-                      <option value="high">{tr('High energy')}</option>
-                    </select>
-                  </label>
-                  {(detailTask.recurrenceRule === 'interval' || detailTask.recurrenceRule === 'after_completion') && (
+                {/* Core schedule & priority card */}
+                <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                  <div className="font-semibold text-slate-800 dark:text-slate-100">{tr('Schedule and priority')}</div>
+                  <div className="grid grid-cols-2 gap-3">
                     <label className="space-y-1">
-                      <span className="text-slate-500">{tr('Interval (days)')}</span>
+                      <span className="text-slate-500 dark:text-slate-400">{tr('Priority')}</span>
+                      <select
+                        value={detailTask.priority}
+                        onChange={(e) => updateTask(detailTask.id, { priority: e.target.value as TaskPriority })}
+                        className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                      >
+                        <option value="High">{tr('High')}</option>
+                        <option value="Medium">{tr('Medium')}</option>
+                        <option value="Low">{tr('Low')}</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-slate-500 dark:text-slate-400">{tr('Due date')}</span>
                       <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        value={detailTask.recurrenceIntervalDays ?? 3}
-                        onChange={(e) => updateTask(detailTask.id, { recurrenceIntervalDays: Math.max(1, Math.min(365, Number(e.target.value) || 1)) })}
-                        className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono tabular-nums dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                        type="date"
+                        value={detailTask.dueDate ?? ''}
+                        onChange={(e) => updateTask(detailTask.id, { dueDate: e.target.value, isInbox: false })}
+                        className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 font-mono dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
                       />
                     </label>
-                  )}
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Context tag')}</span>
-                    <input
-                      type="text"
-                      value={detailTask.contextTag ?? ''}
-                      onChange={(e) => updateTask(detailTask.id, { contextTag: e.target.value.slice(0, 24) })}
-                      placeholder="@desk / @phone"
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="text-slate-500">{tr('Tags (comma-separated)')}</span>
-                    <input
-                      type="text"
-                      value={(detailTask.tags ?? []).join(', ')}
-                      onChange={(e) =>
-                        updateTask(detailTask.id, {
-                          tags: e.target.value
-                            .split(',')
-                            .map((s) => s.trim().toLowerCase().replace(/^#/, ''))
-                            .filter(Boolean)
-                            .slice(0, 8),
-                        })
-                      }
-                      placeholder="work, deep"
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    />
-                  </label>
-                  <label className="col-span-2 space-y-1">
-                    <span className="text-slate-500">{tr('Custom reminder')}</span>
-                    <input
-                      type="datetime-local"
-                      value={detailTask.reminderAtIso ? detailTask.reminderAtIso.slice(0, 16) : ''}
-                      onChange={(e) => updateTask(detailTask.id, { reminderAtIso: e.target.value ? e.target.value : undefined })}
-                      className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-2 font-mono dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-                    />
-                  </label>
+                    <label className="space-y-1">
+                      <span className="text-slate-500 dark:text-slate-400">{tr('Time-block start')}</span>
+                      <input
+                        type="time"
+                        value={detailTask.timeBlockStart ?? ''}
+                        onChange={(e) => updateTask(detailTask.id, { timeBlockStart: e.target.value })}
+                        className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 font-mono dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-slate-500 dark:text-slate-400">{tr('Time-block end')}</span>
+                      <input
+                        type="time"
+                        value={detailTask.timeBlockEnd ?? ''}
+                        onChange={(e) => updateTask(detailTask.id, { timeBlockEnd: e.target.value })}
+                        className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 font-mono dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                      />
+                    </label>
+                    <label className="col-span-2 space-y-1">
+                      <span className="text-slate-500 dark:text-slate-400">{tr('Reminder')}</span>
+                      <input
+                        type="datetime-local"
+                        value={detailTask.reminderAtIso ? detailTask.reminderAtIso.slice(0, 16) : ''}
+                        onChange={(e) => updateTask(detailTask.id, { reminderAtIso: e.target.value ? e.target.value : undefined })}
+                        className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 font-mono dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                      />
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" onClick={() => updateTask(detailTask.id, { dueDate: today, isInbox: false })} className="min-h-9 rounded-xl border border-slate-200 bg-white px-3 font-medium dark:border-white/10 dark:bg-[#0f172a]">{tr('Today')}</button>
+                    <button type="button" onClick={() => handleSnooze(detailTask.id, 1)} className="min-h-9 rounded-xl border border-slate-200 bg-white px-3 font-medium dark:border-white/10 dark:bg-[#0f172a]">{tr('Tomorrow')}</button>
+                    <button type="button" onClick={() => handleSnooze(detailTask.id, 7)} className="min-h-9 rounded-xl border border-slate-200 bg-white px-3 font-medium dark:border-white/10 dark:bg-[#0f172a]">{tr('Next week')}</button>
+                  </div>
                 </div>
 
-                {/* One-tap snooze */}
-                <div className="flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => handleSnooze(detailTask.id, 1)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-white/10">{tr('Tomorrow')}</button>
-                  <button type="button" onClick={() => handleSnooze(detailTask.id, 7)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-white/10">{tr('Next week')}</button>
-                  <button type="button" onClick={() => updateTask(detailTask.id, { dueDate: today, isInbox: false })} className="rounded-lg border border-slate-200 px-2.5 py-1.5 dark:border-white/10">{tr('Today')}</button>
+                {/* Collapsible advanced details */}
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowDrawerAdvanced((v) => !v)}
+                    className="flex min-h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+                  >
+                    <span>{tr('Advanced details')}</span>
+                    {showDrawerAdvanced ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                  {showDrawerAdvanced && (
+                    <div className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-slate-50/40 p-4 dark:border-white/[0.08] dark:bg-white/[0.02]">
+                      <label className="space-y-1">
+                        <span className="text-slate-500">{tr('Start date')}</span>
+                        <input
+                          type="date"
+                          value={detailTask.startDate ?? ''}
+                          onChange={(e) => updateTask(detailTask.id, { startDate: e.target.value })}
+                          className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 font-mono dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-slate-500">{tr('Eisenhower Quadrant')}</span>
+                        <select
+                          value={detailTask.eisenhowerQuadrant ?? 'auto'}
+                          onChange={(e) => updateTask(detailTask.id, { eisenhowerQuadrant: e.target.value as EisenhowerQuadrant })}
+                          className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                        >
+                          <option value="auto">{tr('Auto')}</option>
+                          <option value="do">{tr('Do First')}</option>
+                          <option value="schedule">{tr('Schedule')}</option>
+                          <option value="delegate">{tr('Delegate')}</option>
+                          <option value="eliminate">{tr('Later')}</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-slate-500">{tr('Estimate (mins)')}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={detailTask.estimatedMinutes ?? ''}
+                          onChange={(e) => updateTask(detailTask.id, { estimatedMinutes: Number(e.target.value) || 0 })}
+                          className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 font-mono dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-slate-500">{tr('Actual (mins)')}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={detailTask.actualMinutes ?? ''}
+                          onChange={(e) => updateTask(detailTask.id, { actualMinutes: Number(e.target.value) || 0 })}
+                          className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 font-mono dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                        />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-slate-500">{tr('Recurrence')}</span>
+                        <select
+                          value={detailTask.recurrenceRule ?? 'none'}
+                          onChange={(e) => updateTask(detailTask.id, { recurrenceRule: e.target.value as TaskRecurrenceKind })}
+                          className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                        >
+                          <option value="none">{tr('None')}</option>
+                          <option value="daily">{tr('Daily')}</option>
+                          <option value="weekdays">{tr('Weekdays')}</option>
+                          <option value="weekly">{tr('Weekly')}</option>
+                          <option value="monthly">{tr('Monthly')}</option>
+                          <option value="interval">{tr('Every N days')}</option>
+                          <option value="after_completion">{tr('After completion')}</option>
+                        </select>
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-slate-500">{tr('Energy level')}</span>
+                        <select
+                          value={detailTask.energyLevel ?? 'none'}
+                          onChange={(e) => updateTask(detailTask.id, { energyLevel: e.target.value as TaskEnergyLevel })}
+                          className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                        >
+                          <option value="none">{tr('Any energy')}</option>
+                          <option value="low">{tr('Low energy')}</option>
+                          <option value="medium">{tr('Medium energy')}</option>
+                          <option value="high">{tr('High energy')}</option>
+                        </select>
+                      </label>
+                      {(detailTask.recurrenceRule === 'interval' || detailTask.recurrenceRule === 'after_completion') && (
+                        <label className="space-y-1">
+                          <span className="text-slate-500">{tr('Interval (days)')}</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={365}
+                            value={detailTask.recurrenceIntervalDays ?? 3}
+                            onChange={(e) => updateTask(detailTask.id, { recurrenceIntervalDays: Math.max(1, Math.min(365, Number(e.target.value) || 1)) })}
+                            className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 font-mono tabular-nums dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                          />
+                        </label>
+                      )}
+                      <label className="space-y-1">
+                        <span className="text-slate-500">{tr('Context tag')}</span>
+                        <input
+                          type="text"
+                          value={detailTask.contextTag ?? ''}
+                          onChange={(e) => updateTask(detailTask.id, { contextTag: e.target.value.slice(0, 24) })}
+                          placeholder="@desk / @phone"
+                          className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 font-mono dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                        />
+                      </label>
+                      <label className="col-span-2 space-y-1">
+                        <span className="text-slate-500">{tr('Tags (comma-separated)')}</span>
+                        <input
+                          type="text"
+                          value={(detailTask.tags ?? []).join(', ')}
+                          onChange={(e) =>
+                            updateTask(detailTask.id, {
+                              tags: e.target.value
+                                .split(',')
+                                .map((s) => s.trim().toLowerCase().replace(/^#/, ''))
+                                .filter(Boolean)
+                                .slice(0, 8),
+                            })
+                          }
+                          placeholder="work, deep"
+                          className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
+                        />
+                      </label>
+                    </div>
+                  )}
                 </div>
 
                 {/* Nested Subtasks */}
@@ -1246,12 +1344,12 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
                       onUpdateState((prev) => ({ ...prev, tasks: [snap, ...prev.tasks] }))
                     );
                   }}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-red-50 px-3 text-xs font-semibold text-red-700 dark:bg-red-950/50 dark:text-red-300"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/50 dark:text-red-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>{tr('Delete')}</span>
                 </button>
-                <button type="button" onClick={() => setDetailTaskId(null)} className="btn-primary min-h-10 px-4 text-xs">
+                <button type="button" onClick={() => setDetailTaskId(null)} className="btn-primary min-h-11 px-5 text-xs">
                   {tr('Done')}
                 </button>
               </div>

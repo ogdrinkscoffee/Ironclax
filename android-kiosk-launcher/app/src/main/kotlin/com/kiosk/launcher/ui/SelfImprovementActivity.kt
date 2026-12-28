@@ -20,6 +20,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
@@ -36,6 +37,7 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -56,6 +58,8 @@ import com.kiosk.launcher.selfimprovement.Habit
 import com.kiosk.launcher.selfimprovement.HabitAnalytics
 import com.kiosk.launcher.selfimprovement.HabitCategories
 import com.kiosk.launcher.selfimprovement.HabitLogStatus
+import com.kiosk.launcher.selfimprovement.HabitScheduleTypes
+import com.kiosk.launcher.selfimprovement.HabitTargetTypes
 import com.kiosk.launcher.selfimprovement.Note
 import com.kiosk.launcher.selfimprovement.NoteHelpers
 import com.kiosk.launcher.selfimprovement.Notebooks
@@ -72,6 +76,7 @@ import com.kiosk.launcher.usage.DailyUsageTracker
 import com.kiosk.launcher.widget.GrowthWidgets
 import java.util.Calendar
 import java.util.Locale
+import java.util.UUID
 
 /**
  * Upgraded Focus & Growth workspace organized into 5 calm Material 3 tabs:
@@ -713,33 +718,150 @@ class SelfImprovementActivity : AppCompatActivity() {
         }
     }
 
+    private fun rootAnchor(): View =
+        this@SelfImprovementActivity.findViewById<View>(R.id.siRoot) ?: window.decorView
+
+    private fun showUndoSnackbar(messageRes: Int, onUndo: () -> Unit) {
+        Snackbar.make(rootAnchor(), messageRes, Snackbar.LENGTH_LONG)
+            .setAction(R.string.btn_undo) { onUndo() }
+            .show()
+    }
+
     private fun openHabitEditorSheet() {
         val sheet = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.bottom_sheet_habit_editor, null)
         sheet.setContentView(view)
 
+        val iconBtn = view.findViewById<MaterialButton>(R.id.heIconBtn)
         val titleInput = view.findViewById<EditText>(R.id.heTitleInput)
-        val catSpinner = view.findViewById<Spinner>(R.id.heCategorySpinner)
+        val trackGroup = view.findViewById<MaterialButtonToggleGroup>(R.id.heTrackGroup)
+        val amountRow = view.findViewById<View>(R.id.heAmountRow)
+        val amountValueInput = view.findViewById<EditText>(R.id.heAmountValueInput)
+        val amountUnitInput = view.findViewById<EditText>(R.id.heAmountUnitInput)
+        val cadenceGroup = view.findViewById<MaterialButtonToggleGroup>(R.id.heCadenceGroup)
+        val cadenceHelper = view.findViewById<TextView>(R.id.heCadenceHelper)
+        val weekdaysGroup = view.findViewById<ChipGroup>(R.id.heWeekdaysGroup)
         val targetSpinner = view.findViewById<Spinner>(R.id.heWeeklyTargetSpinner)
-        val reminderBtn = view.findViewById<MaterialButton>(R.id.heReminderBtn)
+        val reminderSwitch = view.findViewById<MaterialSwitch>(R.id.heReminderSwitch)
+        val reminderSubtitle = view.findViewById<TextView>(R.id.heReminderSubtitle)
+        val reminderRow = view.findViewById<View>(R.id.heReminderRow)
+        val catSpinner = view.findViewById<Spinner>(R.id.heCategorySpinner)
+
+        val iconChoices = listOf("", "📖", "💪", "🧘", "💧", "✍️", "🎯", "🌙", "🚶", "🛡️")
+        var iconIndex = 0
+        iconBtn.setOnClickListener {
+            it.hapticTick()
+            iconIndex = (iconIndex + 1) % iconChoices.size
+            val nextIcon = iconChoices[iconIndex]
+            iconBtn.text = if (nextIcon.isEmpty()) "?" else nextIcon
+        }
 
         catSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, HabitCategories.ALL)
-        val targets = (7 downTo 1).map { getString(R.string.habit_weekly_target_item_fmt, it) }
+        val targetCounts = (7 downTo 1).toList()
+        val targets = targetCounts.map { count ->
+            resources.getQuantityString(R.plurals.habit_weekly_target_item, count, count)
+        }
         targetSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, targets)
+        targetSpinner.setSelection(4) // 3 days per week default when switching to Weekly
 
-        var remHour = -1
+        val dayRes = listOf(
+            R.string.habit_day_sun,
+            R.string.habit_day_mon,
+            R.string.habit_day_tue,
+            R.string.habit_day_wed,
+            R.string.habit_day_thu,
+            R.string.habit_day_fri,
+            R.string.habit_day_sat
+        )
+        val selectedWeekdays = mutableSetOf(1, 2, 3, 4, 5)
+        dayRes.forEachIndexed { idx, resId ->
+            val chip = Chip(this).apply {
+                text = getString(resId)
+                isCheckable = true
+                isChecked = selectedWeekdays.contains(idx)
+                minHeight = dp(48)
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) selectedWeekdays.add(idx) else selectedWeekdays.remove(idx)
+                }
+            }
+            weekdaysGroup.addView(chip)
+        }
+
+        trackGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            amountRow.visibility = if (checkedId == R.id.heTrackAmount) View.VISIBLE else View.GONE
+        }
+
+        fun updateCadenceHelper() {
+            when (cadenceGroup.checkedButtonId) {
+                R.id.heCadenceSomeDays -> {
+                    weekdaysGroup.visibility = View.VISIBLE
+                    targetSpinner.visibility = View.GONE
+                    cadenceHelper.text = getString(R.string.habit_due_some_days)
+                }
+                R.id.heCadenceWeekly -> {
+                    weekdaysGroup.visibility = View.GONE
+                    targetSpinner.visibility = View.VISIBLE
+                    val count = targetCounts.getOrElse(targetSpinner.selectedItemPosition) { 3 }
+                    cadenceHelper.text = resources.getQuantityString(R.plurals.habit_due_weekly_hint, count, count)
+                }
+                else -> {
+                    weekdaysGroup.visibility = View.GONE
+                    targetSpinner.visibility = View.GONE
+                    cadenceHelper.text = getString(R.string.habit_due_every_day)
+                }
+            }
+        }
+        cadenceGroup.addOnButtonCheckedListener { _, _, isChecked ->
+            if (isChecked) updateCadenceHelper()
+        }
+        targetSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                updateCadenceHelper()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        var remHour = 8
         var remMin = 0
-        reminderBtn.setOnClickListener {
-            TimePickerDialog(
+        var reminderEnabled = false
+        fun pickReminderTime(disableOnCancel: Boolean) {
+            val picker = TimePickerDialog(
                 this,
                 { _, h, m ->
-                    remHour = h; remMin = m
-                    reminderBtn.text = getString(R.string.habit_reminder_set_fmt, h, m)
+                    remHour = h
+                    remMin = m
+                    reminderEnabled = true
+                    reminderSwitch.isChecked = true
+                    reminderSubtitle.text = getString(R.string.habit_reminder_time_fmt, h, m)
                 },
-                if (remHour >= 0) remHour else 8,
+                remHour,
                 remMin,
                 false
-            ).show()
+            )
+            if (disableOnCancel) {
+                picker.setOnCancelListener {
+                    reminderEnabled = false
+                    reminderSwitch.isChecked = false
+                    reminderSubtitle.text = getString(R.string.habit_reminder_subtitle)
+                }
+            }
+            picker.show()
+        }
+        reminderSwitch.setOnCheckedChangeListener { _, checked ->
+            if (checked && !reminderEnabled) {
+                pickReminderTime(disableOnCancel = true)
+            } else if (!checked) {
+                reminderEnabled = false
+                reminderSubtitle.text = getString(R.string.habit_reminder_subtitle)
+            }
+        }
+        reminderRow.setOnClickListener {
+            if (reminderSwitch.isChecked) {
+                pickReminderTime(disableOnCancel = false)
+            } else {
+                reminderSwitch.isChecked = true
+            }
         }
 
         view.findViewById<View>(R.id.heSaveBtn).setOnClickListener {
@@ -749,9 +871,35 @@ class SelfImprovementActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             val cat = HabitCategories.ALL.getOrElse(catSpinner.selectedItemPosition) { HabitCategories.RECOVERY }
-            val weeklyTarget = 7 - targetSpinner.selectedItemPosition
-            val newId = repo.addHabit(title, cat, weeklyTarget, remHour, remMin)
-            if (newId != null && remHour >= 0) {
+            val isAmount = trackGroup.checkedButtonId == R.id.heTrackAmount
+            val targetType = if (isAmount) HabitTargetTypes.NUMERIC else HabitTargetTypes.BOOLEAN
+            val targetValue = if (isAmount) amountValueInput.text?.toString()?.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0 else 1.0
+            val targetUnit = if (isAmount) amountUnitInput.text?.toString()?.trim().orEmpty() else ""
+            val (scheduleType, weeklyTarget, weekdays) = when (cadenceGroup.checkedButtonId) {
+                R.id.heCadenceSomeDays -> {
+                    val days = if (selectedWeekdays.isEmpty()) listOf(1, 2, 3, 4, 5) else selectedWeekdays.sorted()
+                    Triple(HabitScheduleTypes.WEEKDAYS, days.size.coerceIn(1, 7), days)
+                }
+                R.id.heCadenceWeekly -> {
+                    val count = targetCounts.getOrElse(targetSpinner.selectedItemPosition) { 3 }
+                    Triple(HabitScheduleTypes.WEEKLY_COUNT, count, emptyList())
+                }
+                else -> Triple(HabitScheduleTypes.DAILY, 7, emptyList())
+            }
+            val newId = repo.addHabit(
+                title = title,
+                category = cat,
+                weeklyTarget = weeklyTarget,
+                reminderHour = if (reminderEnabled) remHour else -1,
+                reminderMinute = if (reminderEnabled) remMin else 0,
+                icon = iconChoices[iconIndex],
+                targetType = targetType,
+                targetValue = targetValue,
+                targetUnit = targetUnit,
+                scheduleType = scheduleType,
+                scheduleWeekdays = weekdays
+            )
+            if (newId != null && reminderEnabled) {
                 maybeRequestNotificationPermission()
                 repo.habits().firstOrNull { it.id == newId }?.let {
                     FocusReminderScheduler.scheduleHabitReminder(this, it)
@@ -809,7 +957,7 @@ class SelfImprovementActivity : AppCompatActivity() {
         if (archivedCount > 0) {
             toolsRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
             toolsRow.addView(TextView(this).apply {
-                text = "$archivedCount archived"
+                text = getString(R.string.habit_archived_count_fmt, archivedCount)
                 textSize = 12f
                 setTextColor(colorOf(R.color.text_secondary))
             })
@@ -858,7 +1006,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val titlePrefix = if (habit.icon.isNotBlank()) "${habit.icon} " else ""
-        val archivedTag = if (habit.archived) " (archived)" else ""
+        val archivedTag = if (habit.archived) " ${getString(R.string.habit_archived_badge)}" else ""
         titleCol.addView(TextView(this).apply {
             text = "$titlePrefix${habit.title}$archivedTag"
             textSize = 16f
@@ -985,6 +1133,7 @@ class SelfImprovementActivity : AppCompatActivity() {
         actions.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
             text = getString(R.string.btn_delete)
             isAllCaps = false
+            minimumHeight = dp(48)
             setTextColor(colorOf(R.color.danger))
             setOnClickListener {
                 FocusReminderScheduler.cancelHabitReminder(this@SelfImprovementActivity, habit.id)
@@ -992,6 +1141,15 @@ class SelfImprovementActivity : AppCompatActivity() {
                 GrowthWidgets.refreshAll(this@SelfImprovementActivity)
                 refreshHabits()
                 refreshToday()
+                showUndoSnackbar(R.string.habit_deleted_toast) {
+                    repo.restoreHabit(habit)
+                    if (habit.reminderHour >= 0) {
+                        FocusReminderScheduler.scheduleHabitReminder(this@SelfImprovementActivity, habit)
+                    }
+                    GrowthWidgets.refreshAll(this@SelfImprovementActivity)
+                    refreshHabits()
+                    refreshToday()
+                }
             }
         })
         card.addView(actions)
@@ -1018,26 +1176,35 @@ class SelfImprovementActivity : AppCompatActivity() {
         sheet.setContentView(view)
 
         val titleInput = view.findViewById<EditText>(R.id.teTitleInput)
-        val prioritySpinner = view.findViewById<Spinner>(R.id.tePrioritySpinner)
-        val categorySpinner = view.findViewById<Spinner>(R.id.teCategorySpinner)
-        val recurrenceSpinner = view.findViewById<Spinner>(R.id.teRecurrenceSpinner)
+        val quickDateGroup = view.findViewById<ChipGroup>(R.id.teQuickDateGroup)
         val dateBtn = view.findViewById<MaterialButton>(R.id.teDateBtn)
         val timeBtn = view.findViewById<MaterialButton>(R.id.teTimeBtn)
+        val priorityBtn = view.findViewById<MaterialButton>(R.id.tePriorityChipBtn)
+        val moreOptionsBtn = view.findViewById<MaterialButton>(R.id.teMoreOptionsBtn)
 
-        prioritySpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, TaskPriorities.ALL)
-        prioritySpinner.setSelection(1)
-        categorySpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, TaskCategories.ALL)
-        val recLabels = listOf(
-            getString(R.string.task_rec_none),
-            getString(R.string.task_rec_daily),
-            getString(R.string.task_rec_weekdays),
-            getString(R.string.task_rec_weekly)
-        )
-        recurrenceSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, recLabels)
-
-        var chosenDate = repo.todayIso()
+        val todayIso = repo.todayIso()
+        val tomorrowIso = GrowthEngines.addDaysIso(todayIso, 1)
+        var chosenDate = todayIso
         var chosenTime = ""
-        dateBtn.text = chosenDate
+        var priorityIdx = 1 // Medium default
+        priorityBtn.text = TaskPriorities.ALL[priorityIdx]
+
+        quickDateGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            when (checkedIds.firstOrNull()) {
+                R.id.teChipNoDate -> {
+                    chosenDate = ""
+                    dateBtn.text = getString(R.string.task_pick_date)
+                }
+                R.id.teChipTomorrow -> {
+                    chosenDate = tomorrowIso
+                    dateBtn.text = getString(R.string.task_pick_date)
+                }
+                R.id.teChipToday -> {
+                    chosenDate = todayIso
+                    dateBtn.text = getString(R.string.task_pick_date)
+                }
+            }
+        }
 
         dateBtn.setOnClickListener {
             val cal = Calendar.getInstance()
@@ -1046,6 +1213,7 @@ class SelfImprovementActivity : AppCompatActivity() {
                 { _, y, m, d ->
                     chosenDate = String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, d)
                     dateBtn.text = chosenDate
+                    quickDateGroup.clearCheck()
                 },
                 cal.get(Calendar.YEAR),
                 cal.get(Calendar.MONTH),
@@ -1064,6 +1232,32 @@ class SelfImprovementActivity : AppCompatActivity() {
                 false
             ).show()
         }
+        priorityBtn.setOnClickListener {
+            it.hapticTick()
+            priorityIdx = (priorityIdx + 1) % TaskPriorities.ALL.size
+            priorityBtn.text = TaskPriorities.ALL[priorityIdx]
+        }
+
+        moreOptionsBtn.setOnClickListener {
+            val draftTitle = titleInput.text?.toString()?.trim().orEmpty()
+            val pri = TaskPriorities.ALL[priorityIdx]
+            val draftTask = Task(
+                id = UUID.randomUUID().toString(),
+                title = draftTitle.ifEmpty { getString(R.string.task_add_title) },
+                priority = pri,
+                dueTime = chosenTime,
+                dueDate = chosenDate,
+                done = false,
+                category = TaskCategories.GENERAL,
+                isInbox = chosenDate.isEmpty()
+            )
+            sheet.dismiss()
+            GrowthSheets.openTaskDetailSheet(this, prefs, repo, draftTask) {
+                refreshTasks()
+                refreshToday()
+                refreshGoals()
+            }
+        }
 
         view.findViewById<View>(R.id.teSaveBtn).setOnClickListener {
             val title = titleInput.text?.toString()?.trim().orEmpty()
@@ -1071,10 +1265,26 @@ class SelfImprovementActivity : AppCompatActivity() {
                 toast(getString(R.string.task_title_required))
                 return@setOnClickListener
             }
-            val pri = TaskPriorities.ALL.getOrElse(prioritySpinner.selectedItemPosition) { TaskPriorities.MEDIUM }
-            val cat = TaskCategories.ALL.getOrElse(categorySpinner.selectedItemPosition) { TaskCategories.GENERAL }
-            val rec = TaskRecurrence.ALL.getOrElse(recurrenceSpinner.selectedItemPosition) { TaskRecurrence.NONE }
-            repo.addTask(title, pri, chosenTime, chosenDate, cat, rec)
+            val pri = TaskPriorities.ALL[priorityIdx]
+            val parsed = GrowthEngines.parseQuickAddTask(title, todayIso)
+            val finalDate = if (parsed.dueDate.isNotEmpty()) parsed.dueDate else chosenDate
+            val finalTime = if (parsed.dueTime.isNotEmpty()) parsed.dueTime else chosenTime
+            val finalPriority = if (parsed.priority.isNotEmpty()) parsed.priority else pri
+            val newTask = Task(
+                id = UUID.randomUUID().toString(),
+                title = parsed.title.ifEmpty { title },
+                priority = finalPriority,
+                dueTime = finalTime,
+                dueDate = finalDate,
+                done = false,
+                category = parsed.tags.firstOrNull() ?: TaskCategories.GENERAL,
+                tags = parsed.tags,
+                contextTag = parsed.contextTag,
+                estimatedMinutes = parsed.estimatedMinutes,
+                energyLevel = parsed.energyLevel.ifEmpty { "none" },
+                isInbox = finalDate.isEmpty() && parsed.tags.isEmpty() && finalTime.isEmpty()
+            )
+            repo.saveTask(newTask)
             it.hapticConfirm()
             sheet.dismiss()
             refreshTasks()
@@ -1103,20 +1313,19 @@ class SelfImprovementActivity : AppCompatActivity() {
             ).apply { bottomMargin = dp(8) }
         }
         taskToolsRow.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
-            text = "Quick-Add"
+            text = getString(R.string.tasks_quick_add_btn)
             isAllCaps = false
+            minimumHeight = dp(48)
             setTextColor(colorOf(R.color.accent))
             setOnClickListener {
                 it.hapticTick()
-                GrowthSheets.openQuickAddTaskDialog(this@SelfImprovementActivity, repo) {
-                    refreshTasks()
-                    refreshToday()
-                }
+                openTaskEditorSheet()
             }
         })
         taskToolsRow.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
-            text = "Views & Tools"
+            text = getString(R.string.tasks_views_tools_btn)
             isAllCaps = false
+            minimumHeight = dp(48)
             setTextColor(colorOf(R.color.text_secondary))
             setOnClickListener {
                 it.hapticTick()
@@ -1161,8 +1370,8 @@ class SelfImprovementActivity : AppCompatActivity() {
 
         val check = CheckBox(this).apply {
             isChecked = task.done
-            minimumWidth = dp(44)
-            minimumHeight = dp(44)
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
             setOnClickListener {
                 hapticConfirm()
                 val newDone = isChecked
@@ -1170,13 +1379,11 @@ class SelfImprovementActivity : AppCompatActivity() {
                 refreshTasks()
                 refreshToday()
                 if (newDone) {
-                    Snackbar.make(findViewById(R.id.siRoot), R.string.task_completed_toast, Snackbar.LENGTH_LONG)
-                        .setAction(R.string.btn_undo) {
-                            repo.setTaskDone(task.id, false)
-                            refreshTasks()
-                            refreshToday()
-                        }
-                        .show()
+                    showUndoSnackbar(R.string.task_completed_toast) {
+                        repo.setTaskDone(task.id, false)
+                        refreshTasks()
+                        refreshToday()
+                    }
                 }
             }
         }
@@ -1213,8 +1420,8 @@ class SelfImprovementActivity : AppCompatActivity() {
         if (task.dueTime.isNotBlank()) metaParts.add(task.dueTime)
         if (task.recurrence != TaskRecurrence.NONE) metaParts.add(task.recurrence)
         if (task.focusedMinutes > 0) metaParts.add(getString(R.string.focus_minutes_short_fmt, task.focusedMinutes))
-        if (subProg.total > 0) metaParts.add("${subProg.done}/${subProg.total} subtasks")
-        if (blockers.isNotEmpty()) metaParts.add("${blockers.size} blocked")
+        if (subProg.total > 0) metaParts.add(getString(R.string.task_subtasks_fmt, subProg.done, subProg.total))
+        if (blockers.isNotEmpty()) metaParts.add(getString(R.string.task_blocked_fmt, blockers.size))
         textCol.addView(TextView(this).apply {
             text = metaParts.joinToString(" · ")
             textSize = 11.5f
@@ -1246,20 +1453,20 @@ class SelfImprovementActivity : AppCompatActivity() {
         }
         row.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
             text = "×"
+            contentDescription = getString(R.string.task_delete_btn)
             textSize = 18f
-            minimumWidth = dp(40)
+            minimumWidth = dp(48)
+            minimumHeight = dp(48)
             setTextColor(colorOf(R.color.text_secondary))
             setOnClickListener {
                 repo.removeTask(task.id)
                 refreshTasks()
                 refreshToday()
-                Snackbar.make(findViewById(R.id.siRoot), R.string.task_deleted_toast, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.btn_undo) {
-                        repo.restoreTask(task)
-                        refreshTasks()
-                        refreshToday()
-                    }
-                    .show()
+                showUndoSnackbar(R.string.task_deleted_toast) {
+                    repo.restoreTask(task)
+                    refreshTasks()
+                    refreshToday()
+                }
             }
         })
         return row
@@ -1557,10 +1764,15 @@ class SelfImprovementActivity : AppCompatActivity() {
         footer.addView(MaterialButton(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
             text = getString(R.string.btn_delete)
             isAllCaps = false
+            minimumHeight = dp(48)
             setTextColor(colorOf(R.color.danger))
             setOnClickListener {
                 repo.removeGoal(goal.id)
                 refreshGoals()
+                showUndoSnackbar(R.string.goal_deleted_toast) {
+                    repo.restoreGoal(goal)
+                    refreshGoals()
+                }
             }
         })
         card.addView(footer)

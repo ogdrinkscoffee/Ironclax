@@ -189,11 +189,25 @@ class SelfImprovementRepository(
         category: String = HabitCategories.RECOVERY,
         weeklyTarget: Int = 7,
         reminderHour: Int = -1,
-        reminderMinute: Int = 0
+        reminderMinute: Int = 0,
+        icon: String = "",
+        mode: String = HabitModes.BUILD,
+        targetType: String = HabitTargetTypes.BOOLEAN,
+        targetValue: Double = 1.0,
+        targetUnit: String = "",
+        scheduleType: String = HabitScheduleTypes.DAILY,
+        scheduleWeekdays: List<Int> = emptyList(),
+        timeOfDay: String = HabitTimeOfDay.ANYTIME
     ): String? {
         if (title.isBlank()) return null
         val id = UUID.randomUUID().toString()
         val existingCount = habits().size
+        val reminderTimes = if (reminderHour in 0..23) {
+            listOf(String.format(java.util.Locale.US, "%02d:%02d", reminderHour, reminderMinute.coerceIn(0, 59)))
+        } else {
+            emptyList()
+        }
+        val safeTarget = targetValue.coerceAtLeast(1.0)
         val h = Habit(
             id = id,
             title = title.trim(),
@@ -202,10 +216,28 @@ class SelfImprovementRepository(
             weeklyTarget = weeklyTarget.coerceIn(1, 7),
             reminderHour = reminderHour.coerceIn(-1, 23),
             reminderMinute = reminderMinute.coerceIn(0, 59),
+            mode = mode,
+            targetType = targetType,
+            targetValue = safeTarget,
+            minTargetValue = if (targetType == HabitTargetTypes.BOOLEAN) 1.0 else (safeTarget * 0.5).coerceAtLeast(1.0),
+            targetUnit = targetUnit.trim().take(20),
+            timeOfDay = timeOfDay,
+            scheduleType = scheduleType,
+            scheduleWeekdays = scheduleWeekdays.filter { it in 0..6 }.distinct().sorted(),
+            reminderTimes = reminderTimes,
+            icon = icon.trim().take(8),
             sortOrder = existingCount
         )
         mutate(KEY_HABITS) { list -> list.add(GrowthJsonCodec.habitToJson(h)) }
         return id
+    }
+
+    fun restoreHabit(habit: Habit) {
+        mutate(KEY_HABITS) { list ->
+            if (list.none { it.optString("id") == habit.id }) {
+                list.add(GrowthJsonCodec.habitToJson(habit))
+            }
+        }
     }
 
     fun saveHabit(habit: Habit) {
@@ -505,6 +537,14 @@ class SelfImprovementRepository(
     }
 
     fun removeGoal(id: String) = remove(KEY_GOALS, id)
+
+    fun restoreGoal(goal: Goal) {
+        mutate(KEY_GOALS) { list ->
+            if (list.none { it.optString("id") == goal.id }) {
+                list.add(0, GrowthJsonCodec.goalToJson(goal))
+            }
+        }
+    }
 
     fun northStarGoalIds(): List<String> {
         val raw = prefs.raw(KEY_NORTH_STAR_IDS) ?: return emptyList()

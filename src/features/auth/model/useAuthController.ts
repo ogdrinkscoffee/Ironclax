@@ -58,6 +58,9 @@ function mapFirebaseAuthError(err: unknown): string {
       return 'This sign-in provider is not enabled yet in Firebase Console for ironclaxos.';
     case 'auth/unauthorized-domain':
       return 'Add this domain to Firebase Console -> Authentication -> Settings -> Authorized domains.';
+    case 'auth/invalid-action-code':
+    case 'auth/expired-action-code':
+      return 'This account link is expired or from an older project. Request a fresh link from ironclaxos and try again.';
     case 'auth/network-request-failed':
       return 'Network unavailable. Local offline kiosk mode remains active.';
     default:

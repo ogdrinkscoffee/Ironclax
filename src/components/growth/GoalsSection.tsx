@@ -3,6 +3,8 @@ import {
   BookOpen,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronUp,
   Download,
   Gift,
   LayoutGrid,
@@ -90,6 +92,8 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
   const [newBanner, setNewBanner] = useState('preset:sky');
   const [newReward, setNewReward] = useState('');
   const [newMilestones, setNewMilestones] = useState('');
+  const [showCreateAdvanced, setShowCreateAdvanced] = useState(false);
+  const [showGoalWoop, setShowGoalWoop] = useState(false);
 
   // Inline milestone/OKR form inside drawer
   const [msTitle, setMsTitle] = useState('');
@@ -392,20 +396,20 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
 
       {/* Create Goal Form */}
       {showCreateForm && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-white/[0.08] dark:bg-[#111926]">
-          <form onSubmit={handleSubmitNewGoal} className="space-y-3">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/[0.08] dark:bg-[#111926]">
+          <form onSubmit={handleSubmitNewGoal} className="space-y-3.5">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <input
                 type="text"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder={tr('Goal title')}
-                className="min-h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm md:col-span-2 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm md:col-span-2 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
               />
               <select
                 value={newCat}
                 onChange={(e) => setNewCat(e.target.value as GoalItem['category'])}
-                className="min-h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
               >
                 <option value="Recovery">{tr('Recovery')}</option>
                 <option value="Fitness">{tr('Fitness')}</option>
@@ -413,11 +417,11 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                 <option value="Mindset">{tr('Mindset')}</option>
               </select>
             </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <select
                 value={newHorizon}
                 onChange={(e) => setNewHorizon(e.target.value as GoalHorizon)}
-                className="min-h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                className="min-h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
               >
                 <option value="annual">{tr('Annual')}</option>
                 <option value="quarterly">{tr('Quarterly')}</option>
@@ -428,14 +432,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                 type="date"
                 value={newTarget}
                 onChange={(e) => setNewTarget(e.target.value)}
-                className="min-h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 font-mono text-xs dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
-              />
-              <input
-                type="text"
-                value={newReward}
-                onChange={(e) => setNewReward(e.target.value)}
-                placeholder={tr('Reward when complete (optional)')}
-                className="min-h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                className="min-h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono text-xs dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
               />
             </div>
             <input
@@ -443,32 +440,51 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
               value={newWhy}
               onChange={(e) => setNewWhy(e.target.value)}
               placeholder={tr('Why it matters')}
-              className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+              className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
             />
             <input
               type="text"
               value={newMilestones}
               onChange={(e) => setNewMilestones(e.target.value)}
               placeholder={tr('Initial milestones separated by commas')}
-              className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+              className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
             />
-            <div className="flex flex-wrap items-center gap-2">
-              {COVER_BANNER_PRESETS.map((bp) => (
-                <button
-                  key={bp.id}
-                  type="button"
-                  onClick={() => setNewBanner(`preset:${bp.id}`)}
-                  className={`h-7 w-12 rounded-md border-2 ${newBanner === `preset:${bp.id}` ? 'border-slate-900 dark:border-white' : 'border-transparent'}`}
-                  style={{ background: bp.css }}
-                  title={bp.label}
+            <button
+              type="button"
+              onClick={() => setShowCreateAdvanced((v) => !v)}
+              className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300"
+            >
+              <span>{tr('Banner and reward')}</span>
+              {showCreateAdvanced ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+            {showCreateAdvanced && (
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3 dark:border-white/[0.08] dark:bg-white/[0.02]">
+                <input
+                  type="text"
+                  value={newReward}
+                  onChange={(e) => setNewReward(e.target.value)}
+                  placeholder={tr('Reward when complete (optional)')}
+                  className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-[#0f172a] dark:text-white"
                 />
-              ))}
-            </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {COVER_BANNER_PRESETS.map((bp) => (
+                    <button
+                      key={bp.id}
+                      type="button"
+                      onClick={() => setNewBanner(`preset:${bp.id}`)}
+                      className={`h-7 w-12 rounded-md border-2 ${newBanner === `preset:${bp.id}` ? 'border-slate-900 dark:border-white' : 'border-transparent'}`}
+                      style={{ background: bp.css }}
+                      title={bp.label}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setShowCreateForm(false)} className="btn-quiet min-h-9 px-3 text-xs">
+              <button type="button" onClick={() => setShowCreateForm(false)} className="btn-quiet min-h-10 px-4 text-xs">
                 {tr('Cancel')}
               </button>
-              <button type="submit" className="btn-primary min-h-9 px-4 text-xs">
+              <button type="submit" className="btn-primary min-h-10 px-5 text-xs">
                 {tr('Save goal')}
               </button>
             </div>
@@ -668,10 +684,10 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                 <div className="space-y-6 p-6 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1">
-                      <span className={`font-bold ${pacingColor(pacing)}`}>{tr(pacing)} · {prog.percent}%</span>
+                      <span className={`font-bold ${pacingColor(pacing)}`}>{tr(pacing)} ({prog.percent}%)</span>
                       <h3 className="font-display text-2xl font-bold text-slate-900 dark:text-white">{selectedGoal.title}</h3>
                     </div>
-                    <button type="button" onClick={() => setSelectedGoalId(null)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10">
+                    <button type="button" onClick={() => setSelectedGoalId(null)} aria-label={tr('Close drawer')} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10">
                       <X className="h-4 w-4" />
                     </button>
                   </div>
@@ -768,9 +784,9 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
 
                   {/* Weighted Milestones & OKR Key Results */}
                   <div className="space-y-2.5 border-t border-slate-200 pt-4 dark:border-white/10">
-                    <div className="font-bold uppercase tracking-wider text-slate-500">{tr('Weighted milestones & OKR key results')}</div>
+                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">{tr('Milestones and key results')}</div>
                     {selectedGoal.milestones.map((m) => (
-                      <div key={m.id} className="space-y-1.5 rounded-lg border border-slate-200 p-3 dark:border-white/10">
+                      <div key={m.id} className="space-y-1.5 rounded-xl border border-slate-200 p-3 dark:border-white/10">
                         <div className="flex items-center justify-between gap-2">
                           <button
                             type="button"
@@ -788,7 +804,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                             </span>
                             <span className={m.done ? 'line-through text-slate-400' : ''}>{m.title}</span>
                           </button>
-                          <span className="font-mono text-[11px] text-slate-400">w{m.weight ?? 1}{m.dueDate ? ` · ${m.dueDate}` : ''}</span>
+                          <span className="font-mono text-[11px] text-slate-400">w{m.weight ?? 1}{m.dueDate ? `, ${m.dueDate}` : ''}</span>
                         </div>
                         {m.kind === 'key_result' && (
                           <div className="flex items-center gap-2 pt-1">
@@ -864,9 +880,18 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                     </div>
                   </div>
 
-                  {/* WOOP Plan */}
+                  {/* WOOP Plan (Collapsible) */}
                   <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-white/10">
-                    <div className="font-bold uppercase tracking-wider text-slate-500">{tr('WOOP Framework')}</div>
+                    <button
+                      type="button"
+                      onClick={() => setShowGoalWoop((v) => !v)}
+                      className="flex min-h-10 w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
+                    >
+                      <span>{tr('WOOP reflection plan')}</span>
+                      {showGoalWoop ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                    </button>
+                    {showGoalWoop && (
+                      <div className="space-y-2 pt-1">
                     {(['wish', 'outcome', 'obstacle', 'ifThenPlan'] as const).map((field) => (
                       <input
                         key={field}
@@ -889,14 +914,16 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                             ? tr('If [obstacle], then I will [action]...')
                             : tr(field.charAt(0).toUpperCase() + field.slice(1))
                         }
-                        className="min-h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
+                        className="min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 dark:border-white/10 dark:bg-white/[0.05] dark:text-white"
                       />
                     ))}
+                      </div>
+                    )}
                   </div>
 
                   {/* Linked Habits & Tasks + Accent Color */}
                   <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-white/10">
-                    <div className="font-bold uppercase tracking-wider text-slate-500">{tr('Auto-rollup links')}</div>
+                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">{tr('Auto-rollup links')}</div>
                     <div className="flex flex-wrap gap-1.5">
                       {state.habits.slice(0, 8).map((h) => {
                         const linked = (selectedGoal.linkedHabitIds ?? []).includes(h.id);
@@ -1090,7 +1117,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                         {(selectedGoal.weeklyCheckIns ?? []).slice(0, 3).map((ci, idx) => (
                           <div key={`${ci.date}-${idx}`} className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
                             <span className="truncate">{ci.note || tr('Check-in')}</span>
-                            <span className="shrink-0 font-mono tabular-nums">{ci.progressPercent}% · {ci.confidence}/10 · {ci.date}</span>
+                            <span className="shrink-0 font-mono tabular-nums">{ci.progressPercent}% ({ci.confidence}/10) {ci.date}</span>
                           </div>
                         ))}
                       </div>
@@ -1131,11 +1158,11 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                           onUpdateState((prev) => ({ ...prev, goals: [snap, ...prev.goals] }))
                         );
                       }}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-red-50 px-3 font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-50 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-100 dark:bg-red-950/40 dark:text-red-300"
                     >
                       <Trash2 className="h-3.5 w-3.5" /> {tr('Delete')}
                     </button>
-                    <button type="button" onClick={() => setSelectedGoalId(null)} className="btn-primary min-h-9 px-4">
+                    <button type="button" onClick={() => setSelectedGoalId(null)} className="btn-primary min-h-11 px-5 text-xs">
                       {tr('Done')}
                     </button>
                   </div>

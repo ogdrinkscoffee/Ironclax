@@ -889,6 +889,10 @@ object AppearanceController {
         R.id.lockPreviewButton,
         R.id.openSystemSettingsButton,
         R.id.backupImportButton,
-        R.id.editAllowedAppsButton
+        R.id.editAllowedAppsButton,
+        R.id.heSaveBtn,
+        R.id.teSaveBtn,
+        R.id.geSaveBtn,
+        R.id.flStartBtn
     )
 }
