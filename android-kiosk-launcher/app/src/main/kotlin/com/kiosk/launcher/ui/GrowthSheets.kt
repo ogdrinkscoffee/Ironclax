@@ -14,6 +14,7 @@ import android.os.CountDownTimer
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.EditText
@@ -25,6 +26,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -89,6 +91,25 @@ object GrowthSheets {
         runCatching { context.startActivity(Intent.createChooser(intent, subject)) }
     }
 
+    internal fun formatEnumLabel(raw: String): String = when (raw.lowercase(Locale.ROOT)) {
+        "after_completion" -> "After completion"
+        "weekly_count" -> "Weekly target"
+        "sprint_90" -> "90-day sprint"
+        "do" -> "Do first"
+        "eliminate" -> "Later"
+        "min" -> "Minimum"
+        "boolean" -> "Check off"
+        "numeric" -> "Amount"
+        "quit" -> "Quit"
+        "neutral" -> "Track"
+        else -> raw
+            .replace('_', ' ')
+            .trim()
+            .replaceFirstChar { ch ->
+                if (ch.isLowerCase()) ch.titlecase(Locale.getDefault()) else ch.toString()
+            }
+    }
+
     private fun showThemedSheet(
         context: Context,
         prefs: KioskPreferences,
@@ -96,34 +117,81 @@ object GrowthSheets {
         contentBuilder: (LinearLayout, BottomSheetDialog) -> Unit
     ) {
         val sheet = BottomSheetDialog(context)
-        val scroll = ScrollView(context).apply {
-            isFillViewport = false
-        }
-        val root = LinearLayout(context).apply {
+        val px = dp(context, 20)
+        val outer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            val px = dp(context, 20)
-            setPadding(px, dp(context, 12), px, dp(context, 28))
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         }
-        // Drag handle
-        root.addView(View(context).apply {
+        // Pinned header (stays above ScrollView so scrolled content never clips into rounded corners)
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px, dp(context, 12), px, dp(context, 10))
+        }
+        header.addView(View(context).apply {
             tag = AppearanceController.ROLE_DRAG_HANDLE
             layoutParams = LinearLayout.LayoutParams(dp(context, 40), dp(context, 4)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
-                bottomMargin = dp(context, 14)
+                bottomMargin = dp(context, 12)
             }
         })
-        root.addView(TextView(context).apply {
+        header.addView(TextView(context).apply {
             text = title
-            textSize = 20f
+            textSize = 19f
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTypeface(typeface, Typeface.BOLD)
             tag = AppearanceController.ROLE_TEXT_PRIMARY
             textAlignment = View.TEXT_ALIGNMENT_VIEW_START
-            setPadding(0, 0, 0, dp(context, 10))
         })
+        outer.addView(header)
+        outer.addView(View(context).apply {
+            tag = AppearanceController.ROLE_DIVIDER
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 1))
+        })
+
+        val scroll = object : ScrollView(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val maxBodyPx = (resources.displayMetrics.heightPixels * 0.70f).toInt()
+                val cappedSpec = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
+                    val h = MeasureSpec.getSize(heightMeasureSpec).coerceAtMost(maxBodyPx)
+                    MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
+                } else {
+                    MeasureSpec.makeMeasureSpec(maxBodyPx, MeasureSpec.AT_MOST)
+                }
+                super.onMeasure(widthMeasureSpec, cappedSpec)
+            }
+        }.apply {
+            isFillViewport = false
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px, dp(context, 12), px, dp(context, 24))
+        }
         contentBuilder(root, sheet)
         scroll.addView(root)
-        sheet.setContentView(scroll)
-        sheet.setOnShowListener { AppearanceController.applyToBottomSheet(sheet, prefs) }
+        outer.addView(scroll)
+        sheet.setContentView(outer)
+        sheet.setOnShowListener {
+            sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { bs ->
+                bs.layoutParams = bs.layoutParams.apply {
+                    height = ViewGroup.LayoutParams.WRAP_CONTENT
+                }
+            }
+            sheet.behavior.apply {
+                skipCollapsed = true
+                state = BottomSheetBehavior.STATE_EXPANDED
+            }
+            AppearanceController.applyToBottomSheet(sheet, prefs)
+        }
         sheet.show()
     }
 
@@ -333,10 +401,10 @@ object GrowthSheets {
 
         showThemedSheet(context, prefs, "${habit.title}  ${streak}d  $strength%") { root, sheet ->
             val checkInCard = sectionCard(context, topDp = 4)
-            checkInCard.addView(label(context, "Today's check-in (${HabitModes.ALL.firstOrNull { it == habit.mode } ?: "build"})", topDp = 0))
+            checkInCard.addView(label(context, "Today's check-in (${formatEnumLabel(HabitModes.ALL.firstOrNull { it == habit.mode } ?: "build")})", topDp = 0))
             val statusSpinner = styledSpinner(
                 context,
-                HabitLogStatus.ALL,
+                HabitLogStatus.ALL.map(::formatEnumLabel),
                 HabitLogStatus.ALL.indexOf(existingLog?.status ?: HabitLogStatus.FULL).coerceAtLeast(0)
             )
             val valueInput = styledInput(
@@ -345,11 +413,11 @@ object GrowthSheets {
                 existingLog?.value?.toString() ?: habit.targetValue.toString(),
                 inputTypeFlags = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             )
-            val moodItems = listOf("No mood") + HabitMoods.ALL
+            val moodItems = listOf("No mood") + HabitMoods.ALL.map(::formatEnumLabel)
             val moodSpinner = styledSpinner(
                 context,
                 moodItems,
-                moodItems.indexOf(existingLog?.mood.orEmpty()).coerceAtLeast(0)
+                (HabitMoods.ALL.indexOf(existingLog?.mood.orEmpty()) + 1).coerceAtLeast(0)
             )
             val triggerInput = styledInput(context, "Trigger or context (optional)", existingLog?.trigger.orEmpty())
             val noteInput = styledInput(context, "Quick reflection note", existingLog?.note.orEmpty(), singleLine = false)
@@ -410,10 +478,10 @@ object GrowthSheets {
             }
             root.addView(advToggle)
 
-            val modeSpinner = styledSpinner(context, HabitModes.ALL, HabitModes.ALL.indexOf(habit.mode).coerceAtLeast(0))
-            val todSpinner = styledSpinner(context, HabitTimeOfDay.ALL, HabitTimeOfDay.ALL.indexOf(habit.timeOfDay).coerceAtLeast(0))
-            val schedSpinner = styledSpinner(context, HabitScheduleTypes.ALL, HabitScheduleTypes.ALL.indexOf(habit.scheduleType).coerceAtLeast(0))
-            val targetTypeSpinner = styledSpinner(context, HabitTargetTypes.ALL, HabitTargetTypes.ALL.indexOf(habit.targetType).coerceAtLeast(0))
+            val modeSpinner = styledSpinner(context, HabitModes.ALL.map(::formatEnumLabel), HabitModes.ALL.indexOf(habit.mode).coerceAtLeast(0))
+            val todSpinner = styledSpinner(context, HabitTimeOfDay.ALL.map(::formatEnumLabel), HabitTimeOfDay.ALL.indexOf(habit.timeOfDay).coerceAtLeast(0))
+            val schedSpinner = styledSpinner(context, HabitScheduleTypes.ALL.map(::formatEnumLabel), HabitScheduleTypes.ALL.indexOf(habit.scheduleType).coerceAtLeast(0))
+            val targetTypeSpinner = styledSpinner(context, HabitTargetTypes.ALL.map(::formatEnumLabel), HabitTargetTypes.ALL.indexOf(habit.targetType).coerceAtLeast(0))
             val remindersInput = styledInput(context, "Reminder times (e.g. 08:00, 18:30)", habit.reminderTimes.joinToString(", "))
             val tagsInput = styledInput(context, "Tags (comma-separated)", habit.tags.joinToString(", "))
             val focusAutoSwitch = MaterialSwitch(context).apply {
@@ -847,17 +915,17 @@ object GrowthSheets {
             val advCard = sectionCard(context, topDp = 6).apply { visibility = View.GONE }
             val recSpinner = styledSpinner(
                 context,
-                TaskRecurrence.ALL,
+                TaskRecurrence.ALL.map(::formatEnumLabel),
                 TaskRecurrence.ALL.indexOf(task.recurrenceRule.ifBlank { task.recurrence }).coerceAtLeast(0)
             )
             val energySpinner = styledSpinner(
                 context,
-                TaskEnergyLevels.ALL,
+                TaskEnergyLevels.ALL.map(::formatEnumLabel),
                 TaskEnergyLevels.ALL.indexOf(task.energyLevel).coerceAtLeast(0)
             )
             val quadSpinner = styledSpinner(
                 context,
-                EisenhowerQuadrants.ALL,
+                EisenhowerQuadrants.ALL.map(::formatEnumLabel),
                 EisenhowerQuadrants.ALL.indexOf(task.eisenhowerQuadrant).coerceAtLeast(0)
             )
             val linkUrlInput = styledInput(context, "Add URL link (https://...)", inputTypeFlags = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
@@ -1073,8 +1141,8 @@ object GrowthSheets {
                 textSize = 12.5f
                 tag = AppearanceController.ROLE_TEXT_SECONDARY
             })
-            val statusSpinner = styledSpinner(context, GoalStatuses.ALL, GoalStatuses.ALL.indexOf(goal.status).coerceAtLeast(0))
-            val horizonSpinner = styledSpinner(context, GoalHorizons.ALL, GoalHorizons.ALL.indexOf(goal.horizon).coerceAtLeast(0))
+            val statusSpinner = styledSpinner(context, GoalStatuses.ALL.map(::formatEnumLabel), GoalStatuses.ALL.indexOf(goal.status).coerceAtLeast(0))
+            val horizonSpinner = styledSpinner(context, GoalHorizons.ALL.map(::formatEnumLabel), GoalHorizons.ALL.indexOf(goal.horizon).coerceAtLeast(0))
             val rewardInput = styledInput(context, "Reward when completed", goal.rewardNote)
             val bannerInput = styledInput(context, "Cover banner (preset:sky or https://...)", goal.coverBanner)
             statsCard.addView(label(context, "Status & horizon"))
@@ -1192,7 +1260,7 @@ object GrowthSheets {
         showThemedSheet(context, prefs, "Goal blueprints & templates") { root, sheet ->
             val all = GrowthEngines.BUILT_IN_GOAL_BLUEPRINTS + repo.goalTemplates()
             all.forEach { bp ->
-                root.addView(secondaryButton(context, "${bp.name} (${bp.horizon})") {
+                root.addView(secondaryButton(context, "${bp.name} (${formatEnumLabel(bp.horizon)})") {
                     repo.saveGoal(
                         Goal(
                             id = UUID.randomUUID().toString(),
@@ -1229,7 +1297,7 @@ object GrowthSheets {
             canvas.drawRect(0f, 0f, 960f, 18f, paint)
             paint.color = Color.parseColor("#94a3b8")
             paint.textSize = 24f
-            canvas.drawText("IRONCLAX OS  ${goal.horizon.uppercase()}", 60f, 96f, paint)
+            canvas.drawText("IRONCLAX OS  ${formatEnumLabel(goal.horizon).uppercase(Locale.getDefault())}", 60f, 96f, paint)
             paint.color = Color.WHITE
             paint.textSize = 48f
             paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)

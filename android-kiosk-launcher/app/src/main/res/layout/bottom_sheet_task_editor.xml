@@ -15,7 +15,7 @@
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="14dp"
-        android:tag="surface_drag_handle" />
+        android:tag="drag_handle" />
 
     <TextView
         android:layout_width="wrap_content"

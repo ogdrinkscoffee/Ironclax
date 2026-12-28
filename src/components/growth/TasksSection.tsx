@@ -345,7 +345,12 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
               )}
               {task.recurrenceRule && task.recurrenceRule !== 'none' && (
                 <span className="inline-flex items-center gap-0.5">
-                  <Repeat className="h-3 w-3" /> {tr(task.recurrenceRule)}
+                  <Repeat className="h-3 w-3" />{' '}
+                  {tr(
+                    task.recurrenceRule
+                      .replace(/_/g, ' ')
+                      .replace(/^./, (c) => c.toUpperCase())
+                  )}
                 </span>
               )}
               {task.energyLevel && task.energyLevel !== 'none' && (

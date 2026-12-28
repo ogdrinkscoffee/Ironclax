@@ -1418,7 +1418,7 @@ class SelfImprovementActivity : AppCompatActivity() {
         val metaParts = mutableListOf(task.priority, task.category)
         if (task.dueDate.isNotBlank()) metaParts.add(task.dueDate)
         if (task.dueTime.isNotBlank()) metaParts.add(task.dueTime)
-        if (task.recurrence != TaskRecurrence.NONE) metaParts.add(task.recurrence)
+        if (task.recurrence != TaskRecurrence.NONE) metaParts.add(GrowthSheets.formatEnumLabel(task.recurrence))
         if (task.focusedMinutes > 0) metaParts.add(getString(R.string.focus_minutes_short_fmt, task.focusedMinutes))
         if (subProg.total > 0) metaParts.add(getString(R.string.task_subtasks_fmt, subProg.done, subProg.total))
         if (blockers.isNotEmpty()) metaParts.add(getString(R.string.task_blocked_fmt, blockers.size))

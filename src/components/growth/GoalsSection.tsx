@@ -64,6 +64,12 @@ function downloadBlob(filename: string, content: string, mime: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function formatHorizonLabel(horizon?: string): string {
+  const h = (horizon ?? 'quarterly').toLowerCase();
+  if (h === 'sprint_90') return '90-day Sprint';
+  return h.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+}
+
 export const GoalsSection: React.FC<GoalsSectionProps> = ({
   state,
   today,
@@ -234,7 +240,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '600 22px system-ui, sans-serif';
-    ctx.fillText(`IRONCLAX OS · ${(goal.horizon ?? 'quarterly').toUpperCase()}`, 56, 86);
+    ctx.fillText(`IRONCLAX OS · ${formatHorizonLabel(goal.horizon).toUpperCase()}`, 56, 86);
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 44px system-ui, sans-serif';
@@ -356,7 +362,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
               <div key={bp.id} className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 p-4 dark:border-white/10">
                 <div>
                   <div className="text-[11px] font-semibold uppercase text-slate-400">
-                    {tr(bp.horizon)} · {bp.isBuiltIn ? tr('Blueprint') : tr('Custom')}
+                    {tr(formatHorizonLabel(bp.horizon))} ({bp.isBuiltIn ? tr('Blueprint') : tr('Custom')})
                   </div>
                   <div className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">{bp.name}</div>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{bp.whyItMatters}</p>
@@ -514,7 +520,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                           {tr(goal.category)}
                         </span>
                         <span>/</span>
-                        <span className="capitalize">{tr(goal.horizon ?? 'quarterly')}</span>
+                        <span>{tr(formatHorizonLabel(goal.horizon))}</span>
                         <span>/</span>
                         <span className={`font-semibold ${pacingColor(pacing)}`}>{tr(pacing)}</span>
                       </div>
@@ -588,7 +594,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
             if (list.length === 0) return null;
             return (
               <section key={h} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/[0.08] dark:bg-[#111926]">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">{tr(h)}</h3>
+                <h3 className="text-xs font-bold text-slate-600 dark:text-slate-300">{tr(formatHorizonLabel(h))}</h3>
                 <div className="space-y-2.5">
                   {list.map((goal) => {
                     const prog = getGoalCompositeProgress(goal, state);
@@ -643,7 +649,7 @@ export const GoalsSection: React.FC<GoalsSectionProps> = ({
                     className="h-11 cursor-pointer hover:bg-slate-50 dark:hover:bg-white/[0.04]"
                   >
                     <td className="px-4 font-semibold text-slate-900 dark:text-white">{goal.title}</td>
-                    <td className="px-3 capitalize text-slate-600 dark:text-slate-300">{tr(goal.horizon ?? 'quarterly')}</td>
+                    <td className="px-3 text-slate-600 dark:text-slate-300">{tr(formatHorizonLabel(goal.horizon))}</td>
                     <td className="px-3 capitalize text-slate-600 dark:text-slate-300">{tr(goal.status ?? 'active')}</td>
                     <td className={`px-3 font-semibold ${pacingColor(pacing)}`}>{tr(pacing)}</td>
                     <td className="px-3 text-right font-mono tabular-nums font-bold">{prog.percent}%</td>
