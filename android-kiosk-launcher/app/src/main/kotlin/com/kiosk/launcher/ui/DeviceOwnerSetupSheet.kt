@@ -15,14 +15,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -53,7 +48,6 @@ class DeviceOwnerSetupSheet(
         val scrollContent = root.findViewById<View>(R.id.doSetupScrollContent)
         val baseBottom = scrollContent.paddingBottom
         val palette = AppearanceController.palette(context, prefs)
-        val isDark = AppearanceController.isEffectiveDark(context, prefs)
 
         root.background = GradientDrawable().apply {
             setColor(palette.cardBg)
@@ -64,53 +58,13 @@ class DeviceOwnerSetupSheet(
             )
         }
 
-        dialog.setOnShowListener {
-            dialog.window?.let { win ->
-                WindowCompat.setDecorFitsSystemWindows(win, false)
-                WindowInsetsControllerCompat(win, win.decorView).apply {
-                    isAppearanceLightStatusBars = !isDark
-                    isAppearanceLightNavigationBars = !isDark
-                }
-            }
-            val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            if (sheet != null) {
-                sheet.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                val maxWidth = context.resources.getDimensionPixelSize(R.dimen.launcher_max_content_width)
-                val screenWidth = context.resources.displayMetrics.widthPixels
-                val lp = sheet.layoutParams as? ViewGroup.MarginLayoutParams
-                if (lp != null) {
-                    val target = if (screenWidth > maxWidth) maxWidth else ViewGroup.LayoutParams.MATCH_PARENT
-                    if (lp.width != target) lp.width = target
-                    sheet.layoutParams = lp
-                }
-                ViewCompat.setOnApplyWindowInsetsListener(sheet) { v, insets ->
-                    val statusCutout = insets.getInsetsIgnoringVisibility(
-                        WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
-                    )
-                    val bottomBars = insets.getInsets(
-                        WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.ime()
-                    )
-                    val mlp = v.layoutParams as? ViewGroup.MarginLayoutParams
-                    val desiredTop = statusCutout.top + context.dp(8)
-                    if (mlp != null && mlp.topMargin != desiredTop) {
-                        mlp.topMargin = desiredTop
-                        v.layoutParams = mlp
-                    }
-                    scrollContent.setPaddingRelative(
-                        scrollContent.paddingStart,
-                        scrollContent.paddingTop,
-                        scrollContent.paddingEnd,
-                        baseBottom + bottomBars.bottom
-                    )
-                    insets
-                }
-                ViewCompat.requestApplyInsets(sheet)
-                BottomSheetBehavior.from(sheet).apply {
-                    state = BottomSheetBehavior.STATE_EXPANDED
-                    skipCollapsed = true
-                }
-            }
-        }
+        SheetWindowHelper.configure(
+            dialog = dialog,
+            prefs = prefs,
+            scrollBody = scrollContent,
+            baseBottomPaddingPx = baseBottom,
+            applyAppearance = false
+        )
 
         val statusBanner = root.findViewById<View>(R.id.doSetupStatusBanner)
         val statusTitle = root.findViewById<TextView>(R.id.doSetupStatusTitle)

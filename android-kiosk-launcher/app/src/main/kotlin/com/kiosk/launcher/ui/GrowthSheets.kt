@@ -17,7 +17,6 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.CheckBox
@@ -28,10 +27,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -145,12 +141,7 @@ object GrowthSheets {
     }
 
     private fun scrollViewToFocus(scroll: NestedScrollView, target: View) {
-        scroll.postDelayed({
-            if (target.isAttachedToWindow) {
-                val rect = android.graphics.Rect(0, 0, target.width, target.height + dp(target.context, 24))
-                target.requestRectangleOnScreen(rect, false)
-            }
-        }, 180L)
+        SheetWindowHelper.revealFocusedView(scroll, target)
     }
 
     private fun showThemedSheet(
@@ -198,11 +189,11 @@ object GrowthSheets {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(context, 1))
         })
 
-        // NestedScrollView cooperates smoothly with BottomSheetBehavior vertical dragging
+        // Dynamic height updated by SheetWindowHelper from real visible viewport (above keyboard)
+        var dynamicMaxBodyPx = (context.resources.displayMetrics.heightPixels * (if (footerBuilder != null) 0.72f else 0.80f)).toInt()
         val scroll = object : NestedScrollView(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val maxRatio = if (footerBuilder != null) 0.62f else 0.74f
-                val maxBodyPx = (resources.displayMetrics.heightPixels * maxRatio).toInt()
+                val maxBodyPx = dynamicMaxBodyPx.coerceAtLeast(dp(context, 96))
                 val cappedSpec = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
                     val h = MeasureSpec.getSize(heightMeasureSpec).coerceAtMost(maxBodyPx)
                     MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY)
@@ -223,14 +214,15 @@ object GrowthSheets {
         }
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(px, dp(context, 12), px, dp(context, 20))
+            setPadding(px, dp(context, 8), px, dp(context, 18))
         }
         val setTitle: (String) -> Unit = { next -> titleView.text = next }
         contentBuilder(root, sheet, setTitle, scroll)
         scroll.addView(root)
         outer.addView(scroll)
 
-        // Optional fixed pinned footer bar (Save / Delete / Done stay visible above keyboard)
+        // Optional fixed pinned footer bar (Save / Delete / Done stay flush above keyboard)
+        var footerView: LinearLayout? = null
         if (footerBuilder != null) {
             outer.addView(View(context).apply {
                 tag = AppearanceController.ROLE_DIVIDER
@@ -244,30 +236,24 @@ object GrowthSheets {
             }
             footerBuilder(footer, sheet)
             outer.addView(footer)
-        }
-
-        // Smooth IME resize + edge-to-edge inset padding
-        ViewCompat.setOnApplyWindowInsetsListener(outer) { view, insets ->
-            val imeOrBars = insets.getInsets(WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.navigationBars())
-            view.setPadding(0, 0, 0, imeOrBars.bottom)
-            insets
+            footerView = footer
         }
 
         sheet.setContentView(outer)
-        @Suppress("DEPRECATION")
-        sheet.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        sheet.setOnShowListener {
-            sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { bs ->
-                bs.layoutParams = bs.layoutParams.apply {
-                    height = ViewGroup.LayoutParams.WRAP_CONTENT
+        SheetWindowHelper.configure(
+            dialog = sheet,
+            prefs = prefs,
+            scrollBody = scroll,
+            headerView = header,
+            footerView = footerView,
+            baseBottomPaddingPx = scroll.paddingBottom,
+            onBodyMaxHeightChanged = { availablePx ->
+                if (availablePx != dynamicMaxBodyPx) {
+                    dynamicMaxBodyPx = availablePx
+                    scroll.requestLayout()
                 }
             }
-            sheet.behavior.apply {
-                skipCollapsed = true
-                state = BottomSheetBehavior.STATE_EXPANDED
-            }
-            AppearanceController.applyToBottomSheet(sheet, prefs)
-        }
+        )
         sheet.show()
         return sheet
     }
@@ -330,9 +316,19 @@ object GrowthSheets {
 
     private fun sectionCard(context: Context, topDp: Int = 12): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        tag = AppearanceController.ROLE_TONAL_CARD
-        val p = dp(context, 14)
-        setPadding(p, p, p, p)
+        // Borderless section grouping eliminates cramped double vertical lines around pill inputs
+        if (topDp > 6) {
+            addView(View(context).apply {
+                tag = AppearanceController.ROLE_DIVIDER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(context, 1)
+                ).apply {
+                    bottomMargin = dp(context, 12)
+                }
+            })
+        }
+        setPadding(0, dp(context, 4), 0, dp(context, 4))
         layoutParams = fieldMargins(context, topDp = topDp)
     }
 
@@ -1164,7 +1160,7 @@ object GrowthSheets {
         showThemedSheet(
             context = context,
             prefs = prefs,
-            title = currentTask().title,
+            title = currentTask().title.ifBlank { context.getString(R.string.task_add_title) },
             footerBuilder = { footer, sheet ->
                 if (repo.tasks().any { it.id == initialTask.id }) {
                     footer.addView(dangerButton(context, context.getString(R.string.btn_delete), weight = 1f) {
@@ -1428,7 +1424,11 @@ object GrowthSheets {
                 val t = newSubInput.text.toString().trim()
                 if (t.isNotEmpty()) {
                     val cur = currentTask()
-                    if (repo.tasks().none { it.id == cur.id }) repo.saveTask(cur)
+                    if (repo.tasks().none { it.id == cur.id }) {
+                        val draftTitle = titleInput.text.toString().trim()
+                            .ifEmpty { cur.title.ifBlank { context.getString(R.string.task_add_title) } }
+                        repo.saveTask(cur.copy(title = draftTitle))
+                    }
                     val existingCount = GrowthEngines.getChildTasks(repo.tasks(), cur.id).size
                     repo.saveTask(
                         Task(

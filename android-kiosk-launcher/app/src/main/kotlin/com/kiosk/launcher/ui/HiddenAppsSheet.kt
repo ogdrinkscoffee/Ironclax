@@ -4,13 +4,11 @@ import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import com.google.android.material.bottomsheet.BottomSheetBehavior
+import androidx.core.widget.NestedScrollView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -79,6 +77,7 @@ object HiddenAppsSheet {
             setOnClickListener { dialog.dismiss() }
         })
         root.addView(header)
+        var scrollRef: View? = null
 
         if (hiddenApps.isEmpty()) {
             root.addView(TextView(context).apply {
@@ -176,34 +175,25 @@ object HiddenAppsSheet {
                 listContainer.addView(row)
             }
 
-            val scroll = ScrollView(context).apply {
+            val scroll = NestedScrollView(context).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
                 isFillViewport = false
+                clipToPadding = false
                 addView(listContainer)
             }
+            scrollRef = scroll
             root.addView(scroll)
         }
 
         dialog.setContentView(root)
-        dialog.setOnShowListener {
-            AppearanceController.applyToBottomSheet(dialog, prefs)
-            val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            if (sheet != null) {
-                BottomSheetBehavior.from(sheet).apply {
-                    state = BottomSheetBehavior.STATE_EXPANDED
-                    skipCollapsed = true
-                }
-                val maxW = context.resources.getDimensionPixelSize(R.dimen.launcher_max_content_width)
-                val lp = sheet.layoutParams as? ViewGroup.MarginLayoutParams
-                if (lp != null && context.resources.displayMetrics.widthPixels > maxW) {
-                    lp.width = maxW
-                    sheet.layoutParams = lp
-                }
-            }
-        }
+        SheetWindowHelper.configure(
+            dialog = dialog,
+            prefs = prefs,
+            scrollBody = scrollRef ?: root
+        )
         dialog.show()
     }
 

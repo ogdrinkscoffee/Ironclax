@@ -248,7 +248,6 @@ object AppearanceController {
                     0f, 0f
                 )
                 setColor(p.cardBg)
-                setStroke(ctx.dp(1), p.cardStroke)
             }
             applyGlobalRecursively(sheet, p)
             applyButtonStyle(sheet, prefs.buttonStyle)

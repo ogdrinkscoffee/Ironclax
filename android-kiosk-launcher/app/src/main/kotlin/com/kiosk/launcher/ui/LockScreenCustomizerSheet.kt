@@ -11,7 +11,6 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -19,11 +18,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -74,57 +68,14 @@ class LockScreenCustomizerSheet(
         val scrollContent = root.findViewById<View>(R.id.custScrollContent)
         val baseScrollBottom = scrollContent.paddingBottom
 
-        dialog.setOnShowListener {
-            dialog.window?.let { win ->
-                WindowCompat.setDecorFitsSystemWindows(win, false)
-                WindowInsetsControllerCompat(win, win.decorView).apply {
-                    isAppearanceLightStatusBars = false
-                    isAppearanceLightNavigationBars = false
-                }
-            }
-            val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            if (sheet != null) {
-                sheet.setBackgroundColor(Color.TRANSPARENT)
-                val maxSheetWidth = context.resources.getDimensionPixelSize(R.dimen.launcher_max_content_width)
-                val screenWidth = context.resources.displayMetrics.widthPixels
-                val lp = sheet.layoutParams as? ViewGroup.MarginLayoutParams
-                if (lp != null) {
-                    val targetWidth = if (screenWidth > maxSheetWidth) maxSheetWidth else ViewGroup.LayoutParams.MATCH_PARENT
-                    if (lp.width != targetWidth) {
-                        lp.width = targetWidth
-                    }
-                    sheet.layoutParams = lp
-                }
-
-                ViewCompat.setOnApplyWindowInsetsListener(sheet) { v, insets ->
-                    val statusCutout = insets.getInsetsIgnoringVisibility(
-                        WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
-                    )
-                    val bottomBars = insets.getInsets(
-                        WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.ime()
-                    )
-                    val mlp = v.layoutParams as? ViewGroup.MarginLayoutParams
-                    val desiredTop = statusCutout.top + context.dp(8)
-                    if (mlp != null && mlp.topMargin != desiredTop) {
-                        mlp.topMargin = desiredTop
-                        v.layoutParams = mlp
-                    }
-                    scrollContent.setPaddingRelative(
-                        scrollContent.paddingStart,
-                        scrollContent.paddingTop,
-                        scrollContent.paddingEnd,
-                        baseScrollBottom + bottomBars.bottom
-                    )
-                    insets
-                }
-                ViewCompat.requestApplyInsets(sheet)
-
-                BottomSheetBehavior.from(sheet).apply {
-                    state = BottomSheetBehavior.STATE_EXPANDED
-                    skipCollapsed = true
-                }
-            }
-        }
+        SheetWindowHelper.configure(
+            dialog = dialog,
+            prefs = prefs,
+            scrollBody = scrollContent,
+            baseBottomPaddingPx = baseScrollBottom,
+            forceDarkBars = true,
+            applyAppearance = false
+        )
 
         val previewSurface = root.findViewById<LinearLayout>(R.id.custPreviewSurface)
         val previewBadge = root.findViewById<TextView>(R.id.custPreviewStyleBadge)

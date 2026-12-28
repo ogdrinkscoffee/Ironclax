@@ -614,9 +614,11 @@ class SelfImprovementActivity : AppCompatActivity() {
             sheet.dismiss()
             startActivity(Intent(this, FocusSessionActivity::class.java))
         }
-        sheet.setOnShowListener {
-            AppearanceController.applyToBottomSheet(sheet, prefs)
-        }
+        SheetWindowHelper.configure(
+            dialog = sheet,
+            prefs = prefs,
+            scrollBody = view
+        )
         sheet.show()
     }
 
@@ -1128,9 +1130,11 @@ class SelfImprovementActivity : AppCompatActivity() {
             refreshHabits()
             refreshToday()
         }
-        sheet.setOnShowListener {
-            AppearanceController.applyToBottomSheet(sheet, prefs)
-        }
+        SheetWindowHelper.configure(
+            dialog = sheet,
+            prefs = prefs,
+            scrollBody = view
+        )
         sheet.show()
     }
 
@@ -1544,7 +1548,7 @@ class SelfImprovementActivity : AppCompatActivity() {
             val pri = TaskPriorities.ALL[priorityIdx]
             val draftTask = Task(
                 id = UUID.randomUUID().toString(),
-                title = draftTitle.ifEmpty { getString(R.string.task_add_title) },
+                title = draftTitle,
                 priority = pri,
                 dueTime = chosenTime,
                 dueDate = chosenDate,
@@ -1591,9 +1595,11 @@ class SelfImprovementActivity : AppCompatActivity() {
             refreshTasks()
             refreshToday()
         }
-        sheet.setOnShowListener {
-            AppearanceController.applyToBottomSheet(sheet, prefs)
-        }
+        SheetWindowHelper.configure(
+            dialog = sheet,
+            prefs = prefs,
+            scrollBody = view
+        )
         sheet.show()
     }
 
@@ -1933,9 +1939,11 @@ class SelfImprovementActivity : AppCompatActivity() {
             sheet.dismiss()
             refreshGoals()
         }
-        sheet.setOnShowListener {
-            AppearanceController.applyToBottomSheet(sheet, prefs)
-        }
+        SheetWindowHelper.configure(
+            dialog = sheet,
+            prefs = prefs,
+            scrollBody = view
+        )
         sheet.show()
     }
 

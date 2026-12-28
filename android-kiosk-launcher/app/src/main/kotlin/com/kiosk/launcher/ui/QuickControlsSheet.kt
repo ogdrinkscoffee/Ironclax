@@ -12,7 +12,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -30,7 +29,6 @@ import android.provider.Settings
 import android.telephony.TelephonyManager
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -41,11 +39,6 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.kiosk.launcher.R
@@ -327,60 +320,13 @@ class QuickControlsSheet(
 
     private fun setupInsetsAndBehavior(sheetDialog: BottomSheetDialog, root: View) {
         val scrollContent = root.findViewById<View>(R.id.qcScrollContent)
-        val baseScrollBottom = scrollContent.paddingBottom
-
-        sheetDialog.setOnShowListener {
-            sheetDialog.window?.let { win ->
-                WindowCompat.setDecorFitsSystemWindows(win, false)
-                WindowInsetsControllerCompat(win, win.decorView).apply {
-                    isAppearanceLightStatusBars = !palette.isDark
-                    isAppearanceLightNavigationBars = !palette.isDark
-                }
-            }
-            val sheet =
-                sheetDialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
-            if (sheet != null) {
-                sheet.setBackgroundColor(Color.TRANSPARENT)
-                val maxSheetWidth =
-                    activity.resources.getDimensionPixelSize(R.dimen.launcher_max_content_width)
-                val screenWidth = activity.resources.displayMetrics.widthPixels
-                val lp = sheet.layoutParams as? ViewGroup.MarginLayoutParams
-                if (lp != null) {
-                    val targetWidth =
-                        if (screenWidth > maxSheetWidth) maxSheetWidth else ViewGroup.LayoutParams.MATCH_PARENT
-                    if (lp.width != targetWidth) lp.width = targetWidth
-                    sheet.layoutParams = lp
-                }
-
-                ViewCompat.setOnApplyWindowInsetsListener(sheet) { v, insets ->
-                    val statusCutout = insets.getInsetsIgnoringVisibility(
-                        WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
-                    )
-                    val bottomBars = insets.getInsets(
-                        WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.ime()
-                    )
-                    val mlp = v.layoutParams as? ViewGroup.MarginLayoutParams
-                    val desiredTop = statusCutout.top + activity.dp(8)
-                    if (mlp != null && mlp.topMargin != desiredTop) {
-                        mlp.topMargin = desiredTop
-                        v.layoutParams = mlp
-                    }
-                    scrollContent.setPaddingRelative(
-                        scrollContent.paddingStart,
-                        scrollContent.paddingTop,
-                        scrollContent.paddingEnd,
-                        baseScrollBottom + bottomBars.bottom
-                    )
-                    insets
-                }
-                ViewCompat.requestApplyInsets(sheet)
-
-                BottomSheetBehavior.from(sheet).apply {
-                    state = BottomSheetBehavior.STATE_EXPANDED
-                    skipCollapsed = true
-                }
-            }
-        }
+        SheetWindowHelper.configure(
+            dialog = sheetDialog,
+            prefs = prefs,
+            scrollBody = scrollContent,
+            forceDarkBars = palette.isDark,
+            applyAppearance = false
+        )
     }
 
     private fun wireActions(root: View) {
