@@ -59,6 +59,10 @@ import {
 } from '../utils/kioskEngine';
 import { useI18n } from '../i18n/LocaleProvider';
 import { DEFAULT_PAGE_SIZE, paginateItems } from '../utils/pagination';
+import { AppTimerPolicy } from '../utils/appTimerEngine';
+import { AppTimersPanel } from './AppTimersPanel';
+import type { GuardSuiteBundle } from '../utils/guardSuiteEngine';
+import { GuardSuitePanel } from './GuardSuitePanel';
 
 function formatCoolOffOptionLabel(minutes: number): string {
   if (minutes <= 0) return 'Off';
@@ -69,6 +73,7 @@ function formatCoolOffOptionLabel(minutes: number): string {
 
 interface PolicyInspectorPanelProps {
   state: KioskState;
+  cleanStreakDays?: number;
   onToggleDeviceOwner: () => { ok: boolean; error?: string; pending?: boolean };
   onApplyProtectionProfile: (profileId: ProtectionProfileId) => void;
   onSetCoolOffDelay: (minutes: CoolOffDelayMinutes) => { ok: boolean; error?: string };
@@ -90,6 +95,8 @@ interface PolicyInspectorPanelProps {
   onSetFamilyDnsMode: (mode: FamilyDnsMode) => { ok: boolean; error?: string; pending?: boolean };
   onTestInAppBrowser: (packageName: string) => { allowed: boolean; reason: string };
   onSetAppTimeLimit: (packageName: string, minutes: number) => { ok: boolean; error?: string };
+  onUpdateAppTimerPolicy?: (policy: AppTimerPolicy) => { ok: boolean; error?: string };
+  onUpdateGuardSuiteBundle?: (bundle: GuardSuiteBundle) => { ok: boolean; error?: string };
   onResetAppUsage: (packageName: string) => { ok: boolean; error?: string };
   onUpdateDowntimeSchedule: (patch: Partial<DowntimeSchedule>) => { ok: boolean; error?: string };
   onSetFocusBlockSession: (minutes: number) => { ok: boolean; error?: string };
@@ -226,6 +233,7 @@ const POLICY_SECTIONS: { id: PolicySection; label: string; Icon: React.ElementTy
 
 export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
   state,
+  cleanStreakDays = 0,
   onToggleDeviceOwner,
   onApplyProtectionProfile,
   onSetCoolOffDelay,
@@ -247,6 +255,8 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
   onSetFamilyDnsMode,
   onTestInAppBrowser,
   onSetAppTimeLimit,
+  onUpdateAppTimerPolicy,
+  onUpdateGuardSuiteBundle,
   onResetAppUsage,
   onUpdateDowntimeSchedule,
   onSetFocusBlockSession,
@@ -1056,6 +1066,38 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
           )}
         </div>
       </section>
+
+      {onUpdateAppTimerPolicy && (
+        <AppTimersPanel
+          policy={state.appTimerPolicy}
+          apps={allApps.map((app) => ({ packageName: app.packageName, label: app.label }))}
+          tamperWarningsCount={state.tamperWarningsCount ?? 0}
+          frictionActive={
+            (state.coolOffDelayMinutes ?? 0) > 0 ||
+            (state.releaseMode !== undefined && state.releaseMode !== 'cooldown')
+          }
+          onUpdatePolicy={onUpdateAppTimerPolicy}
+        />
+      )}
+
+      {onUpdateGuardSuiteBundle && (
+        <GuardSuitePanel
+          allowedSchedulePolicy={state.allowedSchedulePolicy}
+          blockScreenPolicy={state.blockScreenPolicy}
+          focusProfilesPolicy={state.focusProfilesPolicy}
+          shieldSuitePolicy={state.shieldSuitePolicy}
+          apps={allApps.map((app) => ({ packageName: app.packageName, label: app.label }))}
+          blockedAttemptsToday={state.blockedAttemptsToday ?? 0}
+          tamperWarningsCount={state.tamperWarningsCount ?? 0}
+          cleanStreakDays={cleanStreakDays}
+          deviceLabel="Web Console"
+          frictionActive={
+            (state.coolOffDelayMinutes ?? 0) > 0 ||
+            (state.releaseMode !== undefined && state.releaseMode !== 'cooldown')
+          }
+          onUpdateBundle={onUpdateGuardSuiteBundle}
+        />
+      )}
 
       </>)}
 

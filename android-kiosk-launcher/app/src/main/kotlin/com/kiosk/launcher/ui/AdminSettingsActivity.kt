@@ -51,6 +51,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.kiosk.launcher.R
 import com.kiosk.launcher.admin.AppPasswordPolicy
+import com.kiosk.launcher.admin.AppTimerPolicy
 import com.kiosk.launcher.admin.AppearancePolicy
 import com.kiosk.launcher.admin.CooldownEngine
 import com.kiosk.launcher.admin.DevicePolicyHelper
@@ -216,6 +217,10 @@ class AdminSettingsActivity : AppCompatActivity() {
     private lateinit var appsSummaryHint: TextView
     private lateinit var editAllowedAppsButton: MaterialButton
     private lateinit var generalIconSettingsButton: MaterialButton
+    private lateinit var appTimersSummaryHint: TextView
+    private lateinit var appTimersButton: MaterialButton
+    private lateinit var guardSuiteSummaryHint: TextView
+    private lateinit var guardSuiteButton: MaterialButton
     private lateinit var allowAllSwitch: SwitchMaterial
     private lateinit var holdToRemoveSwitch: SwitchMaterial
     private lateinit var allowListDayGroup: MaterialButtonToggleGroup
@@ -532,6 +537,10 @@ class AdminSettingsActivity : AppCompatActivity() {
         appsSummaryHint = findViewById(R.id.appsSummaryHint)
         editAllowedAppsButton = findViewById(R.id.editAllowedAppsButton)
         generalIconSettingsButton = findViewById(R.id.generalIconSettingsButton)
+        appTimersSummaryHint = findViewById(R.id.appTimersSummaryHint)
+        appTimersButton = findViewById(R.id.appTimersButton)
+        guardSuiteSummaryHint = findViewById(R.id.guardSuiteSummaryHint)
+        guardSuiteButton = findViewById(R.id.guardSuiteButton)
         allowAllSwitch = findViewById(R.id.allowAllSwitch)
         holdToRemoveSwitch = findViewById(R.id.holdToRemoveSwitch)
         allowListDayGroup = findViewById(R.id.allowListDayGroup)
@@ -684,6 +693,49 @@ class AdminSettingsActivity : AppCompatActivity() {
                 if (loadedApps.isNotEmpty()) renderAllowListRows(loadedApps)
                 renderPolicyLog()
             }
+        }
+        appTimersButton.setOnClickListener {
+            it.hapticTick()
+            AppTimersSheet.show(
+                activity = this,
+                prefs = prefs,
+                policy = policy,
+                installedApps = loadedApps,
+                onRequireReleaseGate = { label, onRevertUi, onAllowed ->
+                    runProtectedReleaseAction(
+                        actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                        label = label,
+                        onRevertUi = onRevertUi,
+                        onAllowed = onAllowed
+                    )
+                },
+                onChanged = {
+                    if (loadedApps.isNotEmpty()) updateAppsSummaryHint(loadedApps)
+                    renderAppTimersSummary()
+                    renderPolicyLog()
+                }
+            )
+        }
+        guardSuiteButton.setOnClickListener {
+            it.hapticTick()
+            GuardSuiteSheet.show(
+                activity = this,
+                prefs = prefs,
+                policy = policy,
+                installedApps = loadedApps,
+                onRequireReleaseGate = { label, onRevertUi, onAllowed ->
+                    runProtectedReleaseAction(
+                        actionType = CooldownEngine.ACTION_WEAKEN_SHIELD,
+                        label = label,
+                        onRevertUi = onRevertUi,
+                        onAllowed = onAllowed
+                    )
+                },
+                onChanged = {
+                    renderGuardSuiteSummary()
+                    renderPolicyLog()
+                }
+            )
         }
 
         editingWeekendAllowlist = KioskSchedule.isWeekend(System.currentTimeMillis())
@@ -4022,6 +4074,38 @@ class AdminSettingsActivity : AppCompatActivity() {
         } else {
             countText
         }
+        renderAppTimersSummary()
+    }
+
+    private fun renderAppTimersSummary() {
+        val timerConfig = prefs.appTimerPolicy()
+        val activeRules = timerConfig.rules.values.count { it.hasActiveConstraint() }
+        val activeGroups = timerConfig.groups.count { it.hasActiveConstraint() }
+        val runtime = prefs.appTimerRuntime()
+        appTimersSummaryHint.text = when {
+            runtime.clockTamperActive -> getString(R.string.app_timers_summary_tamper)
+            activeRules == 0 && activeGroups == 0 -> getString(R.string.app_timers_summary_none)
+            else -> getString(
+                R.string.app_timers_summary_fmt,
+                activeRules,
+                activeGroups,
+                AppTimerPolicy.formatResetHour(timerConfig.resetHour)
+            )
+        }
+        renderGuardSuiteSummary()
+    }
+
+    private fun renderGuardSuiteSummary() {
+        val sched = prefs.allowedSchedulePolicy()
+        val focus = prefs.focusProfilesPolicy()
+        val sh = prefs.shieldSuitePolicy()
+        val packs = listOf(sh.packAdult, sh.packGambling, sh.packSocialVideo, sh.packGamingShoppingNewsDating).count { it }
+        guardSuiteSummaryHint.text = getString(
+            R.string.guard_summary_fmt,
+            if (sched.enabled) sched.appWindows.size else 0,
+            if (focus.enabled) focus.profiles.size else 0,
+            packs
+        )
     }
 
     private fun renderAllowListRows(installed: List<AppEntry>) {

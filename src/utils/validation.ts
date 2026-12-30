@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import { sanitizeAppTimerPolicy } from './appTimerEngine';
+import {
+  sanitizeAllowedSchedulePolicy,
+  sanitizeBlockScreenPolicy,
+  sanitizeFocusProfilesPolicy,
+  sanitizeShieldSuitePolicy,
+} from './guardSuiteEngine';
 import {
   AllowedAppConfig,
   COOL_OFF_DELAY_OPTIONS,
@@ -1106,6 +1113,14 @@ export function parseStoredKioskPayload(raw: unknown, fallback: KioskState): Kio
       strictShieldLockUntilMs: z.coerce.number().int().min(0).catch(0).parse(bsRaw.strictShieldLockUntilMs),
     },
     appTimeLimits: sanitizeNumberRecord(obj.appTimeLimits, MAX_DAILY_APP_LIMIT_MINUTES, 100),
+    appTimerPolicy: sanitizeAppTimerPolicy(
+      obj.appTimerPolicy,
+      sanitizeNumberRecord(obj.appTimeLimits, MAX_DAILY_APP_LIMIT_MINUTES, 100)
+    ),
+    allowedSchedulePolicy: sanitizeAllowedSchedulePolicy(obj.allowedSchedulePolicy),
+    blockScreenPolicy: sanitizeBlockScreenPolicy(obj.blockScreenPolicy),
+    focusProfilesPolicy: sanitizeFocusProfilesPolicy(obj.focusProfilesPolicy),
+    shieldSuitePolicy: sanitizeShieldSuitePolicy(obj.shieldSuitePolicy),
     appUsageSeconds: sanitizeNumberRecord(obj.appUsageSeconds, 86400, 100),
     usageDateIso:
       typeof obj.usageDateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.usageDateIso)

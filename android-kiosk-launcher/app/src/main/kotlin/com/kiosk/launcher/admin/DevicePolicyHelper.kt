@@ -23,6 +23,7 @@ import com.kiosk.launcher.recovery.KioskWatchdog
 import com.kiosk.launcher.recovery.RecoveryPolicy
 import com.kiosk.launcher.schedule.ScheduleAlarm
 import com.kiosk.launcher.ui.KioskLauncherActivity
+import com.kiosk.launcher.usage.AppTimerEnforcer
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
 
@@ -170,6 +171,9 @@ class DevicePolicyHelper(context: Context) {
         runCatching {
             dpm.setPackagesSuspended(admin, UNSUPPORTED_BROWSERS, state.suspendUnsupportedBrowsers)
         }
+        runCatching {
+            AppTimerEnforcer.reconcileAndEnforce(appContext, "enforce_policy")
+        }
 
         runCatching {
             dpm.setGlobalSetting(
@@ -242,6 +246,15 @@ class DevicePolicyHelper(context: Context) {
         }
         applyAlwaysOnVpnPolicy(enabled = false)
         runCatching { dpm.setPackagesSuspended(admin, UNSUPPORTED_BROWSERS, false) }
+        val timerSuspended = prefs.timerSuspendedPackages()
+        val guardSuspended = prefs.guardSuspendedPackages()
+        val combinedSuspended = timerSuspended + guardSuspended
+        if (combinedSuspended.isNotEmpty()) {
+            setTimerSuspendedPackages(combinedSuspended, false)
+            prefs.setTimerSuspendedPackages(emptySet())
+            prefs.setGuardSuspendedPackages(emptySet())
+        }
+        runCatching { AppTimerEnforcer.cancelBoundaryAlarms(appContext) }
         // Release is the mirror of enforce for lock task too: no package may start it. The
         // features themselves are re-derived from the toggles on the next enforce pass and
         // are never set to LOCK_TASK_FEATURE_NONE, which would override every Admin toggle.
@@ -254,6 +267,26 @@ class DevicePolicyHelper(context: Context) {
             runCatching { dpm.clearUserRestriction(admin, UserManager.DISALLOW_CONFIG_PRIVATE_DNS) }
         }
         DirectBootPolicyMirror.syncFromPrefs(appContext, prefs)
+    }
+
+    /**
+     * Suspends or unsuspends packages solely on behalf of Allowed App Timers.
+     * Always excludes own package, calling/emergency dialer apps, essential system packages,
+     * and UNSUPPORTED_BROWSERS so browser blocking and app timers never overwrite each other.
+     */
+    fun setTimerSuspendedPackages(packages: Set<String>, suspended: Boolean) {
+        if (!isDeviceOwner || packages.isEmpty()) return
+        val exempt = LinkedHashSet<String>().apply {
+            add(appContext.packageName)
+            addAll(callingPackages())
+            addAll(essentialSystemPackages())
+            addAll(UNSUPPORTED_BROWSERS)
+        }
+        val targets = packages.filter { it.isNotBlank() && it !in exempt }.distinct().toTypedArray()
+        if (targets.isEmpty()) return
+        runCatching {
+            dpm.setPackagesSuspended(admin, targets, suspended)
+        }
     }
 
     private fun applyAlwaysOnVpnPolicy(enabled: Boolean) {
@@ -543,29 +576,34 @@ class DevicePolicyHelper(context: Context) {
         }
     }
 
-    private fun restrictionState(): KioskRestrictions.EnforcedState = KioskRestrictions.computeEnforced(
-        KioskRestrictions.Config(
-            disallowSafeBoot = prefs.disallowSafeBoot,
-            disallowFactoryReset = prefs.disallowFactoryReset,
-            disallowAddUser = prefs.disallowAddUser,
-            disallowAppsControl = prefs.disallowAppsControl,
-            dateTimeLocked = prefs.dateTimeLocked,
-            usbLocked = prefs.usbLocked,
-            wifiLocked = prefs.wifiLocked,
-            bluetoothLocked = prefs.bluetoothLocked,
-            adbLocked = prefs.adbLocked,
-            unknownSourcesLocked = prefs.unknownSourcesLocked && !prefs.isInstallingUpdate(),
-            vpnConfigLocked = prefs.vpnDnsEnabled,
-            statusBarLocked = prefs.statusBarLocked,
-            keyguardDisabled = prefs.keyguardDisabled,
-            cameraDisabled = prefs.cameraDisabled,
-            screenCaptureDisabled = prefs.screenCaptureDisabled,
-            blockUnsupportedBrowsers = prefs.blockUnsupportedBrowsers,
-            stayAwake = prefs.stayAwake,
-            temporaryAdminUnlockActive = prefs.isAdminTemporarilyUnlocked(),
-            customLockScreenEnabled = prefs.customLockScreenEnabled
+    private fun restrictionState(): KioskRestrictions.EnforcedState {
+        val shield = prefs.shieldSuitePolicy()
+        val focusActive = shield.blockSideloadAndDevDuringFocus &&
+            com.kiosk.launcher.usage.GuardSuiteEnforcer.resolveActiveFocus(appContext) != null
+        return KioskRestrictions.computeEnforced(
+            KioskRestrictions.Config(
+                disallowSafeBoot = prefs.disallowSafeBoot,
+                disallowFactoryReset = prefs.disallowFactoryReset,
+                disallowAddUser = prefs.disallowAddUser,
+                disallowAppsControl = prefs.disallowAppsControl,
+                dateTimeLocked = prefs.dateTimeLocked,
+                usbLocked = prefs.usbLocked,
+                wifiLocked = prefs.wifiLocked,
+                bluetoothLocked = prefs.bluetoothLocked,
+                adbLocked = prefs.adbLocked || focusActive,
+                unknownSourcesLocked = (prefs.unknownSourcesLocked || focusActive) && !prefs.isInstallingUpdate(),
+                vpnConfigLocked = prefs.vpnDnsEnabled,
+                statusBarLocked = prefs.statusBarLocked,
+                keyguardDisabled = prefs.keyguardDisabled,
+                cameraDisabled = prefs.cameraDisabled,
+                screenCaptureDisabled = prefs.screenCaptureDisabled,
+                blockUnsupportedBrowsers = prefs.blockUnsupportedBrowsers,
+                stayAwake = prefs.stayAwake,
+                temporaryAdminUnlockActive = prefs.isAdminTemporarilyUnlocked(),
+                customLockScreenEnabled = prefs.customLockScreenEnabled
+            )
         )
-    )
+    }
 
     /**
      * Resolves phone, in-call UI, and emergency calling packages dynamically alongside static

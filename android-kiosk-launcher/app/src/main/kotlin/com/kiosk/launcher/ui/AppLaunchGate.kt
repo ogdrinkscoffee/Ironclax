@@ -6,6 +6,9 @@ import com.kiosk.launcher.R
 import com.kiosk.launcher.data.AppEntry
 import com.kiosk.launcher.data.InstalledAppsRepository
 import com.kiosk.launcher.data.KioskPreferences
+import com.kiosk.launcher.admin.GuardSuitePolicy
+import com.kiosk.launcher.usage.AppTimerEnforcer
+import com.kiosk.launcher.usage.GuardSuiteEnforcer
 
 /**
  * The one rule for opening an app from either surface.
@@ -36,9 +39,44 @@ object AppLaunchGate {
             return
         }
         if (!prefs.isAllowed(entry.packageName)) {
-            prefs.recordBlockedEvent()
+            GuardSuiteEnforcer.dispatchBlockScreen(
+                context = activity,
+                packageName = entry.packageName,
+                category = GuardSuitePolicy.CAT_APPS_AND_TIMERS,
+                reason = activity.getString(R.string.app_not_allowed_fmt, entry.label)
+            )
             toast(activity, activity.getString(R.string.app_not_allowed_fmt, entry.label))
             return
+        }
+        val guardEval = GuardSuiteEnforcer.evaluateAppGate(activity, entry.packageName, recordOpen = false)
+        if (!guardEval.allowed) {
+            val launchedPopup = GuardSuiteEnforcer.dispatchBlockScreen(
+                context = activity,
+                packageName = entry.packageName,
+                category = guardEval.category,
+                reason = guardEval.reason,
+                resetLabel = guardEval.resetLabel,
+                showPeekOption = guardEval.showPeekOption,
+                showEarnedOption = guardEval.showEarnedOption
+            )
+            if (!launchedPopup) {
+                toast(activity, guardEval.reason)
+            }
+            return
+        }
+        if (guardEval.graceWarning && guardEval.graceMinutesLeft != null) {
+            toast(
+                activity,
+                activity.getString(R.string.guard_grace_warning_fmt, entry.label, guardEval.graceMinutesLeft)
+            )
+        }
+        val runtime = GuardSuiteEnforcer.rolloverRuntime(prefs)
+        val hasTempPass = GuardSuiteEnforcer.hasActiveTemporaryPass(runtime, entry.packageName, System.currentTimeMillis())
+        if (!hasTempPass) {
+            val timerEval = AppTimerEnforcer.evaluateLaunch(activity, entry.packageName)
+            if (timerEval.blocked && !timerEval.exempt) {
+                return
+            }
         }
         if (prefs.isAppProtected(entry.packageName)) {
             AppAccessPinGate.prompt(activity, entry.label) {
@@ -56,13 +94,23 @@ object AppLaunchGate {
         prefs: KioskPreferences,
         onLaunched: () -> Unit
     ) {
-        val pauseSeconds = prefs.mindfulPauseSeconds(entry.packageName)
-        if (pauseSeconds > 0) {
-            MindfulLaunchPauseDialog.prompt(activity, entry, pauseSeconds) {
+        val iv = prefs.shieldSuitePolicy().mindfulInterventions[entry.packageName]
+        if (iv != null && iv.style != GuardSuitePolicy.INTERVENTION_NONE) {
+            MindfulInterventionDialog.prompt(activity, entry, iv) {
+                GuardSuiteEnforcer.evaluateAppGate(activity, entry.packageName, recordOpen = true)
                 launch(activity, entry, apps, onLaunched)
             }
             return
         }
+        val pauseSeconds = prefs.mindfulPauseSeconds(entry.packageName)
+        if (pauseSeconds > 0) {
+            MindfulLaunchPauseDialog.prompt(activity, entry, pauseSeconds) {
+                GuardSuiteEnforcer.evaluateAppGate(activity, entry.packageName, recordOpen = true)
+                launch(activity, entry, apps, onLaunched)
+            }
+            return
+        }
+        GuardSuiteEnforcer.evaluateAppGate(activity, entry.packageName, recordOpen = true)
         launch(activity, entry, apps, onLaunched)
     }
 

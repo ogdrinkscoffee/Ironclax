@@ -97,13 +97,23 @@ class KioskDnsVpnService : VpnService() {
             val qname = extractDnsQuestionDomain(parsed.udpPayload)
             val upstreamIp = upstreamDnsIpFor(prefs)
 
+            val shieldPolicy = prefs.shieldSuitePolicy()
+            val blockedByShield = qname != null &&
+                com.kiosk.launcher.admin.GuardSuitePolicy.isDomainBlockedByShield(shieldPolicy, qname)
+            val allowOverride = qname != null &&
+                shieldPolicy.customAllowedUrls.any {
+                    com.kiosk.launcher.admin.GuardSuitePolicy.wildcardMatches(it, qname)
+                }
+
             val responsePayload: ByteArray = if (
-                qname != null &&
-                isDomainBlocked(
-                    domain = qname,
-                    blockedKeywords = prefs.blockedKeywords(),
-                    allowedDomains = prefs.domains()
-                )
+                qname != null && !allowOverride && (
+                    blockedByShield ||
+                        isDomainBlocked(
+                            domain = qname,
+                            blockedKeywords = prefs.blockedKeywords(),
+                            allowedDomains = prefs.domains()
+                        )
+                    )
             ) {
                 val now = System.currentTimeMillis()
                 if (now - lastAuditMs > 5_000L) {
@@ -130,6 +140,10 @@ class KioskDnsVpnService : VpnService() {
     }
 
     private fun upstreamDnsIpFor(prefs: KioskPreferences): String {
+        val shield = prefs.shieldSuitePolicy()
+        if (shield.safeSearchEnabled || shield.youtubeRestrictedMode) {
+            return "185.228.168.168"
+        }
         val mode = KioskNetworkPolicy.normalizeDnsMode(prefs.privateDnsMode)
         return when (mode) {
             KioskNetworkPolicy.DNS_MODE_CLOUDFLARE -> "1.1.1.3"

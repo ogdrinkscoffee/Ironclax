@@ -1211,6 +1211,46 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="@string/general_icon_settings_btn" />
+
+                    <TextView
+                        android:id="@+id/appTimersSummaryHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/app_timers_summary_none"
+                        android:textAlignment="viewStart"
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/appTimersButton"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
+                        android:text="@string/app_timers_open_btn" />
+
+                    <TextView
+                        android:id="@+id/guardSuiteSummaryHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/guard_summary_default"
+                        android:textAlignment="viewStart"
+                        android:textAppearance="@style/TextAppearance.IronclaxOS.Mono"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11.5sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/guardSuiteButton"
+                        style="@style/Widget.IronclaxOS.Button.Outlined"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
+                        android:text="@string/guard_open_btn" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

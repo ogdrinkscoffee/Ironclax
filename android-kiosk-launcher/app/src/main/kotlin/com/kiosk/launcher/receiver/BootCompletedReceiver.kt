@@ -53,6 +53,11 @@ class BootCompletedReceiver : BroadcastReceiver() {
 
         runCatching { policy.applyPolicy() }
             .onFailure { Log.e(TAG, "applyPolicy failed on boot/update", it) }
+        runCatching {
+            if (prefs.appTimerPolicy().integrity.resuspendOnUpdateAndBoot) {
+                com.kiosk.launcher.usage.AppTimerEnforcer.reconcileAndEnforce(context, "boot_or_update:$action")
+            }
+        }.onFailure { Log.e(TAG, "AppTimerEnforcer reconcile failed on boot/update", it) }
         runCatching { DirectBootPolicyMirror.syncFromPrefs(context, prefs) }
             .onFailure { Log.w(TAG, "DirectBootPolicyMirror sync failed", it) }
         runCatching { ScreenLockService.sync(context) }

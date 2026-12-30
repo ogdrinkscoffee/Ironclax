@@ -29,6 +29,24 @@ function assertDeniedRuleChecks(
     if (Array.isArray(payload.allowedPackages) && payload.allowedPackages.length > 120) return true;
     if (typeof payload.kioskTitle === 'string' && (payload.kioskTitle.length === 0 || payload.kioskTitle.length > 80)) return true;
     if ('blockedAttemptsToday' in payload && typeof payload.blockedAttemptsToday !== 'number') return true;
+    if ('appTimerPolicy' in payload) {
+      const tp = payload.appTimerPolicy;
+      if (!tp || typeof tp !== 'object' || Array.isArray(tp)) return true;
+      if (Object.keys(tp as Record<string, unknown>).length > 8) return true;
+    }
+    const mapLimits: Array<[string, number]> = [
+      ['allowedSchedulePolicy', 8],
+      ['blockScreenPolicy', 12],
+      ['focusProfilesPolicy', 10],
+      ['shieldSuitePolicy', 16],
+    ];
+    for (const [key, maxKeys] of mapLimits) {
+      if (key in payload) {
+        const val = payload[key];
+        if (!val || typeof val !== 'object' || Array.isArray(val)) return true;
+        if (Object.keys(val as Record<string, unknown>).length > maxKeys) return true;
+      }
+    }
   }
 
   if (collection === 'selfImprovement') {
@@ -153,6 +171,56 @@ test('Dirty Dozen adversarial payloads all evaluate to PERMISSION_DENIED', () =>
         ownerId: 'userA',
         deviceId: 'pixel8',
         blockedAttemptsToday: 'not-a-number',
+      },
+    },
+    {
+      name: '13. Array injection on appTimerPolicy',
+      auth: { uid: 'userA' },
+      userId: 'userA',
+      docId: 'pixel8',
+      collection: 'device',
+      payload: {
+        ownerId: 'userA',
+        deviceId: 'pixel8',
+        appTimerPolicy: ['bad'],
+      },
+    },
+    {
+      name: '14. Oversized appTimerPolicy map keys',
+      auth: { uid: 'userA' },
+      userId: 'userA',
+      docId: 'pixel8',
+      collection: 'device',
+      payload: {
+        ownerId: 'userA',
+        deviceId: 'pixel8',
+        appTimerPolicy: {
+          k1: 1, k2: 2, k3: 3, k4: 4, k5: 5, k6: 6, k7: 7, k8: 8, k9: 9,
+        },
+      },
+    },
+    {
+      name: '15. Array injection on focusProfilesPolicy',
+      auth: { uid: 'userA' },
+      userId: 'userA',
+      docId: 'pixel8',
+      collection: 'device',
+      payload: {
+        ownerId: 'userA',
+        deviceId: 'pixel8',
+        focusProfilesPolicy: ['bad'],
+      },
+    },
+    {
+      name: '16. Oversized shieldSuitePolicy map keys',
+      auth: { uid: 'userA' },
+      userId: 'userA',
+      docId: 'pixel8',
+      collection: 'device',
+      payload: {
+        ownerId: 'userA',
+        deviceId: 'pixel8',
+        shieldSuitePolicy: Object.fromEntries(Array.from({ length: 18 }, (_, i) => [`k${i}`, true])),
       },
     },
   ];

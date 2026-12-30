@@ -1,3 +1,14 @@
+import { AppTimerPolicy, sanitizeAppTimerPolicy } from './appTimerEngine';
+import {
+  AllowedSchedulePolicy,
+  BlockScreenPolicy,
+  FocusProfilesPolicy,
+  ShieldSuitePolicy,
+  sanitizeAllowedSchedulePolicy,
+  sanitizeBlockScreenPolicy,
+  sanitizeFocusProfilesPolicy,
+  sanitizeShieldSuitePolicy,
+} from './guardSuiteEngine';
 import {
   AuditEventEntry,
   BlockerShieldPolicies,
@@ -44,6 +55,11 @@ export interface LocalDeviceSnapshot {
   hardwareLocks: HardwareLockPolicies;
   blockerShields: BlockerShieldPolicies;
   appTimeLimits: Record<string, number>;
+  appTimerPolicy?: AppTimerPolicy;
+  allowedSchedulePolicy?: AllowedSchedulePolicy;
+  blockScreenPolicy?: BlockScreenPolicy;
+  focusProfilesPolicy?: FocusProfilesPolicy;
+  shieldSuitePolicy?: ShieldSuitePolicy;
   appUsageSeconds: Record<string, number>;
   downtimeSchedule: DowntimeSchedule;
   focusBlockUntilMs: number;
@@ -228,6 +244,11 @@ export function buildLocalDeviceSnapshot(params: {
       strictShieldLockUntilMs: Math.max(0, Math.floor(bs.strictShieldLockUntilMs ?? 0)),
     },
     appTimeLimits: sanitizeNumberMap(state.appTimeLimits, MAX_DAILY_APP_LIMIT_MINUTES, 100),
+    ...(state.appTimerPolicy ? { appTimerPolicy: sanitizeAppTimerPolicy(state.appTimerPolicy, state.appTimeLimits) } : {}),
+    ...(state.allowedSchedulePolicy ? { allowedSchedulePolicy: sanitizeAllowedSchedulePolicy(state.allowedSchedulePolicy) } : {}),
+    ...(state.blockScreenPolicy ? { blockScreenPolicy: sanitizeBlockScreenPolicy(state.blockScreenPolicy) } : {}),
+    ...(state.focusProfilesPolicy ? { focusProfilesPolicy: sanitizeFocusProfilesPolicy(state.focusProfilesPolicy) } : {}),
+    ...(state.shieldSuitePolicy ? { shieldSuitePolicy: sanitizeShieldSuitePolicy(state.shieldSuitePolicy) } : {}),
     appUsageSeconds: sanitizeNumberMap(state.appUsageSeconds, 86400, 100),
     downtimeSchedule: {
       enabled: Boolean(ds.enabled),

@@ -7,12 +7,16 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import com.kiosk.launcher.admin.AhoCorasickMatcher
+import com.kiosk.launcher.admin.AppTimerPolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
+import com.kiosk.launcher.admin.GuardSuitePolicy
 import com.kiosk.launcher.admin.InAppBrowserPolicy
 import com.kiosk.launcher.data.KioskPreferences
-import com.kiosk.launcher.ui.UrgeResetOverlayActivity
+import com.kiosk.launcher.usage.AppTimerEnforcer
+import com.kiosk.launcher.usage.GuardSuiteEnforcer
 
 /**
  * Window, URL-bar keyword, and short-form-feed guard.
@@ -30,6 +34,8 @@ class KioskGuardAccessibilityService : AccessibilityService() {
     private var lastContentScanElapsedMs: Long = 0L
     private var lastOverlayLaunchElapsedMs: Long = 0L
     private var lastBlockedEventElapsedMs: Long = 0L
+    private var lastTamperWarnElapsedMs: Long = 0L
+    private var lastForegroundPackage: String = ""
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -52,7 +58,10 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         val isOAuthOrBanking: Boolean = false,
         val hasShortFormFeed: Boolean = false,
         val hasBlockedKeyword: Boolean = false,
-        val hasInAppBrowserNode: Boolean = false
+        val hasInAppBrowserNode: Boolean = false,
+        val hasPrivateTab: Boolean = false,
+        val hasBlockedShieldUrl: Boolean = false,
+        val settingsGuardHint: Boolean = false
     )
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -64,10 +73,21 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         if (!isWindowChange && !isContentOrScroll) return
 
         val store = prefs ?: KioskPreferences(this).also { prefs = it }
+        val shield = store.shieldSuitePolicy()
+        val hasAppTimers = AppTimerPolicy.allTimedPackages(store.appTimerPolicy()).isNotEmpty()
+        val hasGuardSuite = store.allowedSchedulePolicy().enabled ||
+            store.focusProfilesPolicy().enabled ||
+            shield.blockPrivateTabs ||
+            shield.scanBrowserTitleAndUrl ||
+            shield.lockGuardSettingsPages ||
+            shield.blockSplitAndFloating ||
+            shield.quarantineNewInstalls
         if (!store.guardEnabled &&
             !store.blockAllInAppBrowsers &&
             !store.blockShortFormFeeds &&
-            !store.isPanicLocked()
+            !store.isPanicLocked() &&
+            !hasAppTimers &&
+            !hasGuardSuite
         ) {
             return
         }
@@ -90,8 +110,53 @@ class KioskGuardAccessibilityService : AccessibilityService() {
 
         if (store.isAdminTemporarilyUnlocked()) return
 
-        val windowClassName = event.className?.toString().orEmpty()
         val nowElapsed = SystemClock.elapsedRealtime()
+        if (shield.blockSplitAndFloating) {
+            val hasSplitDivider = runCatching {
+                windows?.any { it.type == AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER } == true
+            }.getOrDefault(false)
+            if (hasSplitDivider) {
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                dispatchDebounced(
+                    store = store,
+                    packageName = packageName,
+                    category = GuardSuitePolicy.CAT_FOCUS_AND_SCHEDULES,
+                    reason = "Split-screen bypass blocked",
+                    nowElapsed = nowElapsed
+                )
+                return
+            }
+        }
+
+        val isGenuineAppSwitch = isWindowChange && packageName != lastForegroundPackage
+        if (isWindowChange) {
+            lastForegroundPackage = packageName
+        }
+        val guardEval = GuardSuiteEnforcer.evaluateAppGate(this, packageName, recordOpen = isGenuineAppSwitch)
+        if (!guardEval.allowed) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            dispatchDebounced(
+                store = store,
+                packageName = packageName,
+                category = guardEval.category,
+                reason = guardEval.reason,
+                resetLabel = guardEval.resetLabel,
+                showPeekOption = guardEval.showPeekOption,
+                showEarnedOption = guardEval.showEarnedOption,
+                suspendApp = guardEval.category == GuardSuitePolicy.CAT_FOCUS_AND_SCHEDULES,
+                nowElapsed = nowElapsed
+            )
+            return
+        }
+
+        val runtime = GuardSuiteEnforcer.rolloverRuntime(store)
+        val hasTempPass = GuardSuiteEnforcer.hasActiveTemporaryPass(runtime, packageName, System.currentTimeMillis())
+        if (!hasTempPass && hasAppTimers && AppTimerEnforcer.handleForegroundPackage(this, packageName)) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            return
+        }
+
+        val windowClassName = event.className?.toString().orEmpty()
         val shouldScanTree = isWindowChange || (nowElapsed - lastContentScanElapsedMs >= CONTENT_SCAN_THROTTLE_MS)
         val root = if (shouldScanTree) runCatching { rootInActiveWindow }.getOrNull() else null
         if (shouldScanTree) {
@@ -104,6 +169,8 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             emptySet()
         }
         val isInAppWhitelisted = InAppBrowserPolicy.isWhitelistedPackage(packageName, inAppWhitelist)
+        val isSettingsPkg = packageName == "com.android.settings"
+        val isBrowserPkg = packageName in KNOWN_BROWSER_PACKAGES || packageName in DevicePolicyHelper.UNSUPPORTED_BROWSERS
 
         val scanResult = if (root != null) {
             scanTree(
@@ -111,10 +178,32 @@ class KioskGuardAccessibilityService : AccessibilityService() {
                 checkOAuth = store.essentialUtilityExemptions && !store.blockAllInAppBrowsers,
                 checkShortForm = store.blockShortFormFeeds,
                 checkInAppBrowser = store.blockAllInAppBrowsers && !isInAppWhitelisted,
+                checkPrivateTabs = shield.blockPrivateTabs && isBrowserPkg,
+                checkShieldUrls = shield.scanBrowserTitleAndUrl,
+                checkSettingsGuard = false,
+                shieldConfig = shield,
                 matcher = ensureMatcher(store)
             )
         } else {
             TreeScanResult()
+        }
+
+        if (shield.lockGuardSettingsPages && isSettingsPkg &&
+            GuardSuiteEnforcer.isSettingsGuardPageBlocked(windowClassName, "")
+        ) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            if (nowElapsed - lastTamperWarnElapsedMs > TAMPER_DEBOUNCE_MS) {
+                lastTamperWarnElapsedMs = nowElapsed
+                store.tamperWarningsCount += 1
+            }
+            dispatchDebounced(
+                store = store,
+                packageName = packageName,
+                category = GuardSuitePolicy.CAT_FOCUS_AND_SCHEDULES,
+                reason = "Guard permission settings are locked",
+                nowElapsed = nowElapsed
+            )
+            return
         }
 
         // Strict mode: when "Disable all in-app browsing" is enabled, block in-app browsers
@@ -150,17 +239,25 @@ class KioskGuardAccessibilityService : AccessibilityService() {
 
         // Dedicated short-form video apps (TikTok) are blocked immediately.
         if (store.blockShortFormFeeds && InAppBrowserPolicy.isShortFormFeedPackage(packageName)) {
-            triggerUrgeReset(store, "Short-Form Feed")
+            triggerUrgeReset(store, packageName, GuardSuitePolicy.CAT_FEEDS_AND_CLIPBOARD, "Short-Form Feed")
             return
         }
 
         if (shouldScanTree && root != null) {
+            if (shield.blockPrivateTabs && scanResult.hasPrivateTab) {
+                triggerUrgeReset(store, packageName, GuardSuitePolicy.CAT_WEB_AND_BROWSERS, "Private/Incognito tab blocked")
+                return
+            }
+            if (!safeHarborFlow && shield.scanBrowserTitleAndUrl && scanResult.hasBlockedShieldUrl) {
+                triggerUrgeReset(store, packageName, GuardSuitePolicy.CAT_WEB_AND_BROWSERS, "Blocked website or category")
+                return
+            }
             if (store.blockShortFormFeeds && scanResult.hasShortFormFeed) {
-                triggerUrgeReset(store, "Short-Form Feed")
+                triggerUrgeReset(store, packageName, GuardSuitePolicy.CAT_FEEDS_AND_CLIPBOARD, "Short-Form Feed")
                 return
             }
             if (!safeHarborFlow && scanResult.hasBlockedKeyword) {
-                triggerUrgeReset(store, "Blocked Keyword")
+                triggerUrgeReset(store, packageName, GuardSuitePolicy.CAT_WEB_AND_BROWSERS, "Blocked Keyword")
                 return
             }
         }
@@ -168,7 +265,7 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         if (!isWindowChange || !store.guardEnabled) return
 
         if (store.blockUnsupportedBrowsers && packageName in DevicePolicyHelper.UNSUPPORTED_BROWSERS) {
-            triggerUrgeReset(store, "Unsupported Browser")
+            triggerUrgeReset(store, packageName, GuardSuitePolicy.CAT_WEB_AND_BROWSERS, "Unsupported Browser")
             return
         }
 
@@ -192,16 +289,42 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun triggerUrgeReset(store: KioskPreferences, reason: String) {
-        performGlobalAction(GLOBAL_ACTION_HOME)
-        val nowElapsed = SystemClock.elapsedRealtime()
+    private fun dispatchDebounced(
+        store: KioskPreferences,
+        packageName: String,
+        category: String,
+        reason: String,
+        resetLabel: String = "",
+        showPeekOption: Boolean = false,
+        showEarnedOption: Boolean = false,
+        suspendApp: Boolean = false,
+        nowElapsed: Long
+    ) {
         if (nowElapsed - lastOverlayLaunchElapsedMs > OVERLAY_DEBOUNCE_MS) {
             lastOverlayLaunchElapsedMs = nowElapsed
             lastBlockedEventElapsedMs = nowElapsed
-            store.recordBlockedEvent()
-            store.appendAuditEvent("urge_blocked", "Intercepted $reason and launched Urge Reset")
-            UrgeResetOverlayActivity.launch(this, reason)
+            GuardSuiteEnforcer.dispatchBlockScreen(
+                context = this,
+                packageName = packageName,
+                category = category,
+                reason = reason,
+                resetLabel = resetLabel,
+                showPeekOption = showPeekOption,
+                showEarnedOption = showEarnedOption,
+                suspendApp = suspendApp
+            )
         }
+    }
+
+    private fun triggerUrgeReset(store: KioskPreferences, packageName: String, category: String, reason: String) {
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        dispatchDebounced(
+            store = store,
+            packageName = packageName,
+            category = category,
+            reason = reason,
+            nowElapsed = SystemClock.elapsedRealtime()
+        )
     }
 
     private fun ensureMatcher(store: KioskPreferences): AhoCorasickMatcher {
@@ -218,10 +341,14 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         checkOAuth: Boolean,
         checkShortForm: Boolean,
         checkInAppBrowser: Boolean,
+        checkPrivateTabs: Boolean,
+        checkShieldUrls: Boolean,
+        checkSettingsGuard: Boolean,
+        shieldConfig: GuardSuitePolicy.ShieldSuiteConfig,
         matcher: AhoCorasickMatcher
     ): TreeScanResult {
         val checkKeywords = !matcher.isEmpty
-        if (!checkOAuth && !checkShortForm && !checkInAppBrowser && !checkKeywords) {
+        if (!checkOAuth && !checkShortForm && !checkInAppBrowser && !checkKeywords && !checkPrivateTabs && !checkShieldUrls && !checkSettingsGuard) {
             return TreeScanResult()
         }
 
@@ -232,6 +359,9 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         var hasShortForm = false
         var hasKeyword = false
         var hasInAppBrowserNode = false
+        var hasPrivateTab = false
+        var hasBlockedShieldUrl = false
+        var settingsGuardHint = false
 
         while (queue.isNotEmpty() && visited < MAX_INSPECTED_NODES) {
             val node = queue.removeFirst()
@@ -239,6 +369,7 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             val viewId = node.viewIdResourceName
             val nodeClass = node.className?.toString()
             val isAddressBar = InAppBrowserPolicy.isBrowserAddressBarId(viewId)
+            val txt = node.text?.toString()
 
             if (checkInAppBrowser && !hasInAppBrowserNode && node.isVisibleToUser &&
                 (InAppBrowserPolicy.isEmbeddedWebViewClass(nodeClass) ||
@@ -248,7 +379,6 @@ class KioskGuardAccessibilityService : AccessibilityService() {
                 hasInAppBrowserNode = true
             }
             if (checkOAuth && !isOAuth && (isAddressBar || viewId == null)) {
-                val txt = node.text?.toString()
                 if (!txt.isNullOrBlank() && InAppBrowserPolicy.isOAuthOrBankingFlow(txt)) {
                     isOAuth = true
                 }
@@ -258,14 +388,26 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             ) {
                 hasShortForm = true
             }
+            if (checkPrivateTabs && !hasPrivateTab && !txt.isNullOrBlank() && GuardSuiteEnforcer.isPrivateTabHint(txt)) {
+                hasPrivateTab = true
+            }
+            if (checkSettingsGuard && !settingsGuardHint && !txt.isNullOrBlank() &&
+                GuardSuiteEnforcer.isSettingsGuardPageBlocked("", txt)
+            ) {
+                settingsGuardHint = true
+            }
             if (checkKeywords && !hasKeyword && isAddressBar) {
-                val txt = node.text
                 if (!txt.isNullOrBlank() && matcher.containsAny(txt)) {
                     hasKeyword = true
                 }
             }
+            if (checkShieldUrls && !hasBlockedShieldUrl && isAddressBar && !txt.isNullOrBlank()) {
+                if (GuardSuitePolicy.isDomainBlockedByShield(shieldConfig, txt)) {
+                    hasBlockedShieldUrl = true
+                }
+            }
 
-            if (hasInAppBrowserNode || hasShortForm || (isOAuth && !checkKeywords)) {
+            if (hasInAppBrowserNode || hasShortForm || hasPrivateTab || settingsGuardHint || hasBlockedShieldUrl || (isOAuth && !checkKeywords)) {
                 recycleRemaining(node, root, queue)
                 break
             }
@@ -280,7 +422,10 @@ class KioskGuardAccessibilityService : AccessibilityService() {
             isOAuthOrBanking = isOAuth,
             hasShortFormFeed = hasShortForm,
             hasBlockedKeyword = hasKeyword,
-            hasInAppBrowserNode = hasInAppBrowserNode
+            hasInAppBrowserNode = hasInAppBrowserNode,
+            hasPrivateTab = hasPrivateTab,
+            hasBlockedShieldUrl = hasBlockedShieldUrl,
+            settingsGuardHint = settingsGuardHint
         )
     }
 
@@ -357,7 +502,25 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         const val CONTENT_SCAN_THROTTLE_MS = 400L
         const val OVERLAY_DEBOUNCE_MS = 1800L
         const val BLOCK_EVENT_DEBOUNCE_MS = 2_000L
+        const val TAMPER_DEBOUNCE_MS = 30_000L
         const val IME_CACHE_TTL_MS = 60_000L
+
+        val KNOWN_BROWSER_PACKAGES = setOf(
+            "com.android.chrome",
+            "com.chrome.beta",
+            "com.chrome.dev",
+            "org.mozilla.firefox",
+            "org.mozilla.focus",
+            "com.microsoft.emmx",
+            "com.brave.browser",
+            "com.opera.browser",
+            "com.opera.mini.native",
+            "com.sec.android.app.sbrowser",
+            "com.duckduckgo.mobile.android",
+            "com.kiwibrowser.browser",
+            "com.vivaldi.browser",
+            "org.cromite.cromite"
+        )
 
         val TEXT_SELECTION_HELPER_PACKAGES = setOf(
             "com.google.android.as",

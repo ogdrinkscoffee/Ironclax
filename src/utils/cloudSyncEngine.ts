@@ -27,6 +27,13 @@ import {
   normalizeNoteTags,
 } from './selfImprovementEngine';
 import { isSafeHttpUrl, normalizeSubHabits, sanitizeCoverBanner } from './growthEngines';
+import { deriveLegacyAppTimeLimits, sanitizeAppTimerPolicy } from './appTimerEngine';
+import {
+  sanitizeAllowedSchedulePolicy,
+  sanitizeBlockScreenPolicy,
+  sanitizeFocusProfilesPolicy,
+  sanitizeShieldSuitePolicy,
+} from './guardSuiteEngine';
 import { ensureRichHtml, sanitizeRichHtml, stripControlChars } from './validation';
 
 export interface CloudDeviceDocument extends LocalDeviceSnapshot {
@@ -211,7 +218,14 @@ export function parseCloudDeviceDocument(raw: Record<string, unknown>, docId: st
       strictShieldLockUntilMs:
         typeof bsRaw.strictShieldLockUntilMs === 'number' ? Math.max(0, Math.floor(bsRaw.strictShieldLockUntilMs)) : 0,
     },
-    appTimeLimits: safeNumberMap(raw.appTimeLimits),
+    appTimeLimits: raw.appTimerPolicy
+      ? deriveLegacyAppTimeLimits(sanitizeAppTimerPolicy(raw.appTimerPolicy, safeNumberMap(raw.appTimeLimits)))
+      : safeNumberMap(raw.appTimeLimits),
+    appTimerPolicy: sanitizeAppTimerPolicy(raw.appTimerPolicy, safeNumberMap(raw.appTimeLimits)),
+    allowedSchedulePolicy: sanitizeAllowedSchedulePolicy(raw.allowedSchedulePolicy),
+    blockScreenPolicy: sanitizeBlockScreenPolicy(raw.blockScreenPolicy),
+    focusProfilesPolicy: sanitizeFocusProfilesPolicy(raw.focusProfilesPolicy),
+    shieldSuitePolicy: sanitizeShieldSuitePolicy(raw.shieldSuitePolicy),
     appUsageSeconds: safeNumberMap(raw.appUsageSeconds),
     downtimeSchedule: {
       enabled: Boolean(dsRaw.enabled ?? DEFAULT_DOWNTIME_SCHEDULE.enabled),

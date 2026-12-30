@@ -21,6 +21,7 @@ class SelfImprovementRepository(
     private val todayProvider: () -> Long = { KioskPreferences.localEpochDay() }
 ) {
 
+    private val appContext = context.applicationContext
     private val prefs = KioskPreferences(context)
 
     fun today(): Long = todayProvider()
@@ -416,6 +417,9 @@ class SelfImprovementRepository(
         val cur = GrowthEngines.getHabitDayStatus(habit, iso)
         val next = if (cur == HabitLogStatus.FULL) HabitLogStatus.MISSED else HabitLogStatus.FULL
         upsertHabitLog(habitId, HabitLogEntry(date = iso, status = next, value = if (next == HabitLogStatus.FULL) habit.targetValue else 0.0))
+        if (next == HabitLogStatus.FULL && day == today()) {
+            com.kiosk.launcher.usage.GuardSuiteEnforcer.creditHabitEarnedMinutes(appContext, 1)
+        }
     }
 
     fun useHabitGraceDay(habitId: String, day: Long = today()): Boolean {

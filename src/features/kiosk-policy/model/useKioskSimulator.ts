@@ -7,6 +7,25 @@ import {
   writeLocalJson,
 } from '../../../shared/lib/storage';
 import {
+  AppTimerPolicy,
+  DEFAULT_APP_TIMER_POLICY,
+  decideTimerEditTransition,
+  deriveLegacyAppTimeLimits,
+  sanitizeAppTimerPolicy,
+} from '../../../utils/appTimerEngine';
+import {
+  DEFAULT_ALLOWED_SCHEDULE_POLICY,
+  DEFAULT_BLOCK_SCREEN_POLICY,
+  DEFAULT_FOCUS_PROFILES_POLICY,
+  DEFAULT_SHIELD_SUITE_POLICY,
+  decideGuardSuiteEditTransition,
+  sanitizeAllowedSchedulePolicy,
+  sanitizeBlockScreenPolicy,
+  sanitizeFocusProfilesPolicy,
+  sanitizeShieldSuitePolicy,
+  type GuardSuiteBundle,
+} from '../../../utils/guardSuiteEngine';
+import {
   AllyConfig,
   BlockerShieldToggleKey,
   CoolOffDelayMinutes,
@@ -114,6 +133,99 @@ export function useKioskSimulator() {
       const res = setAppTimeLimit(stateRef.current, packageName, minutes, formatClockNow(), Date.now());
       setState(res.nextState);
       return { ok: res.ok, error: res.error };
+    },
+    []
+  );
+
+  const handleUpdateAppTimerPolicy = useCallback(
+    (nextRaw: AppTimerPolicy): { ok: boolean; error?: string } => {
+      const prevState = stateRef.current;
+      const prevPolicy = sanitizeAppTimerPolicy(prevState.appTimerPolicy ?? DEFAULT_APP_TIMER_POLICY);
+      const nextPolicy = sanitizeAppTimerPolicy(nextRaw);
+      const frictionActive =
+        (prevState.coolOffDelayMinutes ?? 0) > 0 ||
+        (prevState.releaseMode !== undefined && prevState.releaseMode !== 'cooldown');
+      const transition = decideTimerEditTransition(
+        prevPolicy,
+        nextPolicy,
+        prevState.isDeviceOwner,
+        frictionActive
+      );
+      if (transition.requiresReleaseGate) {
+        return {
+          ok: false,
+          error: `Release friction is active. Cannot loosen app timers here (${transition.looseningReasons.join(', ')}).`,
+        };
+      }
+      const derivedLimits = deriveLegacyAppTimeLimits(nextPolicy, Date.now());
+      setState((prev) => ({
+        ...prev,
+        appTimerPolicy: nextPolicy,
+        appTimeLimits: derivedLimits,
+        events: [
+          {
+            id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            timestamp: formatClockNow(),
+            apiCall: 'AppTimerEnforcer.reconcileAndEnforce()',
+            detail: 'Updated Allowed App Timers policy and integrity guardrails.',
+            outcome: 'info',
+          },
+          ...prev.events.slice(0, 35),
+        ],
+      }));
+      return { ok: true };
+    },
+    []
+  );
+
+  const handleUpdateGuardSuiteBundle = useCallback(
+    (nextRaw: GuardSuiteBundle): { ok: boolean; error?: string } => {
+      const prevState = stateRef.current;
+      const prevBundle: GuardSuiteBundle = {
+        allowedSchedulePolicy: sanitizeAllowedSchedulePolicy(prevState.allowedSchedulePolicy ?? DEFAULT_ALLOWED_SCHEDULE_POLICY),
+        blockScreenPolicy: sanitizeBlockScreenPolicy(prevState.blockScreenPolicy ?? DEFAULT_BLOCK_SCREEN_POLICY),
+        focusProfilesPolicy: sanitizeFocusProfilesPolicy(prevState.focusProfilesPolicy ?? DEFAULT_FOCUS_PROFILES_POLICY),
+        shieldSuitePolicy: sanitizeShieldSuitePolicy(prevState.shieldSuitePolicy ?? DEFAULT_SHIELD_SUITE_POLICY),
+      };
+      const nextBundle: GuardSuiteBundle = {
+        allowedSchedulePolicy: sanitizeAllowedSchedulePolicy(nextRaw.allowedSchedulePolicy),
+        blockScreenPolicy: sanitizeBlockScreenPolicy(nextRaw.blockScreenPolicy),
+        focusProfilesPolicy: sanitizeFocusProfilesPolicy(nextRaw.focusProfilesPolicy),
+        shieldSuitePolicy: sanitizeShieldSuitePolicy(nextRaw.shieldSuitePolicy),
+      };
+      const frictionActive =
+        (prevState.coolOffDelayMinutes ?? 0) > 0 ||
+        (prevState.releaseMode !== undefined && prevState.releaseMode !== 'cooldown');
+      const transition = decideGuardSuiteEditTransition(
+        prevBundle,
+        nextBundle,
+        prevState.isDeviceOwner,
+        frictionActive
+      );
+      if (transition.requiresGate) {
+        return {
+          ok: false,
+          error: `Release friction is active. Cannot weaken protection rules here (${transition.reasons.join(', ')}).`,
+        };
+      }
+      setState((prev) => ({
+        ...prev,
+        allowedSchedulePolicy: nextBundle.allowedSchedulePolicy,
+        blockScreenPolicy: nextBundle.blockScreenPolicy,
+        focusProfilesPolicy: nextBundle.focusProfilesPolicy,
+        shieldSuitePolicy: nextBundle.shieldSuitePolicy,
+        events: [
+          {
+            id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            timestamp: formatClockNow(),
+            apiCall: 'GuardSuiteEnforcer.syncPolicy()',
+            detail: 'Updated Extended Protection Suite policies.',
+            outcome: 'info',
+          },
+          ...prev.events.slice(0, 35),
+        ],
+      }));
+      return { ok: true };
     },
     []
   );
@@ -281,6 +393,8 @@ export function useKioskSimulator() {
     handleSetFamilyDnsMode,
     handleTestInAppBrowser,
     handleSetAppTimeLimit,
+    handleUpdateAppTimerPolicy,
+    handleUpdateGuardSuiteBundle,
     handleResetAppUsage,
     handleUpdateDowntimeSchedule,
     handleSetFocusBlockSession,

@@ -2,6 +2,7 @@ package com.kiosk.launcher.sync
 
 import android.content.Context
 import android.os.Build
+import com.kiosk.launcher.admin.AppTimerPolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.admin.InAppBrowserPolicy
 import com.kiosk.launcher.admin.KioskNetworkPolicy
@@ -279,7 +280,12 @@ object CloudSyncMapper {
                 "blockedKeywords" to keywordsList,
                 "strictShieldLockUntilMs" to 0L
             ),
-            "appTimeLimits" to emptyMap<String, Long>(),
+            "appTimeLimits" to AppTimerPolicy.deriveLegacyLimits(prefs.appTimerPolicy(), nowMs).mapValues { it.value.toLong() },
+            "appTimerPolicy" to AppTimerPolicy.policyToMap(prefs.appTimerPolicy()),
+            "allowedSchedulePolicy" to com.kiosk.launcher.admin.GuardSuitePolicy.allowedScheduleToMap(prefs.allowedSchedulePolicy()),
+            "blockScreenPolicy" to com.kiosk.launcher.admin.GuardSuitePolicy.blockScreenToMap(prefs.blockScreenPolicy()),
+            "focusProfilesPolicy" to com.kiosk.launcher.admin.GuardSuitePolicy.focusProfilesToMap(prefs.focusProfilesPolicy()),
+            "shieldSuitePolicy" to com.kiosk.launcher.admin.GuardSuitePolicy.shieldSuiteToMap(prefs.shieldSuitePolicy()),
             "appUsageSeconds" to todayUsageMap,
             "downtimeSchedule" to linkedMapOf(
                 "enabled" to prefs.scheduleEnabled,
@@ -647,6 +653,76 @@ object CloudSyncMapper {
                 ?.mapNotNull { (it as? String)?.trim()?.takeIf { s -> s.isNotEmpty() } }
                 ?.toSet()
                 ?.let { prefs.setTrustedWifiSsids(it) }
+
+            @Suppress("UNCHECKED_CAST")
+            val remoteTimerMap = remote["appTimerPolicy"] as? Map<String, Any?>
+            if (remoteTimerMap != null) {
+                val incomingTimer = AppTimerPolicy.policyFromMap(remoteTimerMap)
+                val prevTimer = prefs.appTimerPolicy()
+                val frictionActive = prefs.releaseMode != KioskPreferences.RELEASE_MODE_COOLDOWN ||
+                    prefs.coolOffDelayMinutes > 0 ||
+                    prefs.releaseMode == KioskPreferences.RELEASE_MODE_IRONCLAD ||
+                    prefs.releaseMode == KioskPreferences.RELEASE_MODE_PARTNER_COSIGN ||
+                    prefs.releaseMode == KioskPreferences.RELEASE_MODE_SCHEDULE_WIFI
+                val transition = AppTimerPolicy.decideEditTransition(
+                    prev = prevTimer,
+                    next = incomingTimer,
+                    kioskActive = prefs.isKioskActiveNow(),
+                    frictionActive = frictionActive
+                )
+                if (transition.allowedImmediately) {
+                    prefs.saveAppTimerPolicy(incomingTimer)
+                } else {
+                    prefs.appendAuditEvent(
+                        type = "app_timer_remote_loosening_blocked",
+                        detail = "Blocked remote app timer loosening while release friction is active (${transition.looseningReasons.joinToString(", ")})"
+                    )
+                }
+            }
+
+            val guardFriction = prefs.releaseMode != KioskPreferences.RELEASE_MODE_COOLDOWN ||
+                prefs.coolOffDelayMinutes > 0 ||
+                prefs.releaseMode == KioskPreferences.RELEASE_MODE_IRONCLAD ||
+                prefs.releaseMode == KioskPreferences.RELEASE_MODE_PARTNER_COSIGN ||
+                prefs.releaseMode == KioskPreferences.RELEASE_MODE_SCHEDULE_WIFI
+            @Suppress("UNCHECKED_CAST")
+            (remote["allowedSchedulePolicy"] as? Map<String, Any?>)?.let { raw ->
+                val incoming = com.kiosk.launcher.admin.GuardSuitePolicy.allowedScheduleFromMap(raw)
+                val prev = prefs.allowedSchedulePolicy()
+                if (!guardFriction || !(prev.enabled && !incoming.enabled)) {
+                    prefs.saveAllowedSchedulePolicy(incoming)
+                } else {
+                    prefs.appendAuditEvent("guard_remote_loosening_blocked", "Blocked remote disabling of Allowed App Schedules while friction is active")
+                }
+            }
+            @Suppress("UNCHECKED_CAST")
+            (remote["blockScreenPolicy"] as? Map<String, Any?>)?.let { raw ->
+                prefs.saveBlockScreenPolicy(com.kiosk.launcher.admin.GuardSuitePolicy.blockScreenFromMap(raw))
+            }
+            @Suppress("UNCHECKED_CAST")
+            (remote["focusProfilesPolicy"] as? Map<String, Any?>)?.let { raw ->
+                val incoming = com.kiosk.launcher.admin.GuardSuitePolicy.focusProfilesFromMap(raw)
+                val prev = prefs.focusProfilesPolicy()
+                if (!guardFriction || !(prev.enabled && !incoming.enabled)) {
+                    prefs.saveFocusProfilesPolicy(incoming)
+                } else {
+                    prefs.appendAuditEvent("guard_remote_loosening_blocked", "Blocked remote disabling of Focus Profiles while friction is active")
+                }
+            }
+            @Suppress("UNCHECKED_CAST")
+            (remote["shieldSuitePolicy"] as? Map<String, Any?>)?.let { raw ->
+                val incoming = com.kiosk.launcher.admin.GuardSuitePolicy.shieldSuiteFromMap(raw)
+                val prev = prefs.shieldSuitePolicy()
+                val weakened = (prev.safeSearchEnabled && !incoming.safeSearchEnabled) ||
+                    (prev.youtubeRestrictedMode && !incoming.youtubeRestrictedMode) ||
+                    (prev.blockPrivateTabs && !incoming.blockPrivateTabs) ||
+                    (prev.packAdult && !incoming.packAdult)
+                if (!guardFriction || !weakened) {
+                    prefs.saveShieldSuitePolicy(incoming)
+                } else {
+                    prefs.appendAuditEvent("guard_remote_loosening_blocked", "Blocked remote weakening of Shield Suite while friction is active")
+                }
+            }
         }
 
         prefs.logPolicy("Synced remote policy update from web console")

@@ -99,6 +99,11 @@ service cloud.firestore {
           'hardwareLocks',
           'blockerShields',
           'appTimeLimits',
+          'appTimerPolicy',
+          'allowedSchedulePolicy',
+          'blockScreenPolicy',
+          'focusProfilesPolicy',
+          'shieldSuitePolicy',
           'appUsageSeconds',
           'downtimeSchedule',
           'focusBlockUntilMs',
@@ -169,6 +174,11 @@ service cloud.firestore {
         && (!('hardwareLocks' in data) || data.hardwareLocks is map)
         && (!('blockerShields' in data) || data.blockerShields is map)
         && (!('appTimeLimits' in data) || data.appTimeLimits is map)
+        && (!('appTimerPolicy' in data) || (data.appTimerPolicy is map && data.appTimerPolicy.size() <= 8))
+        && (!('allowedSchedulePolicy' in data) || (data.allowedSchedulePolicy is map && data.allowedSchedulePolicy.size() <= 8))
+        && (!('blockScreenPolicy' in data) || (data.blockScreenPolicy is map && data.blockScreenPolicy.size() <= 12))
+        && (!('focusProfilesPolicy' in data) || (data.focusProfilesPolicy is map && data.focusProfilesPolicy.size() <= 10))
+        && (!('shieldSuitePolicy' in data) || (data.shieldSuitePolicy is map && data.shieldSuitePolicy.size() <= 16))
         && (!('appUsageSeconds' in data) || data.appUsageSeconds is map)
         && (!('downtimeSchedule' in data) || data.downtimeSchedule is map)
         && (!('auditEvents' in data) || (data.auditEvents is list && data.auditEvents.size() <= 60))
@@ -337,6 +347,11 @@ service cloud.firestore {
             'hardwareLocks',
             'blockerShields',
             'appTimeLimits',
+            'appTimerPolicy',
+            'allowedSchedulePolicy',
+            'blockScreenPolicy',
+            'focusProfilesPolicy',
+            'shieldSuitePolicy',
             'appUsageSeconds',
             'downtimeSchedule',
             'focusBlockUntilMs',

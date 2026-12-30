@@ -2156,7 +2156,7 @@ class KioskLockScreenActivity : AppCompatActivity() {
     }
 
     private fun renderNotificationBadge(count: Int) {
-        if (count > 0 && LockScreenNotificationService.isAccessGranted(this)) {
+        if (!prefs.shieldSuitePolicy().hideHomeBadges && count > 0 && LockScreenNotificationService.isAccessGranted(this)) {
             lockNotificationBadge.visibility = View.VISIBLE
             lockNotificationBadge.text = if (count > 99) "99+" else count.toString()
             lockNotificationBadge.contentDescription =

@@ -136,6 +136,7 @@ class FocusTimerService : Service() {
                             mode = current.mode,
                             linkedTaskId = current.linkedTaskId
                         )
+                        com.kiosk.launcher.usage.GuardSuiteEnforcer.creditFocusEarnedMinutes(this, minutes)
                         postCompletionNotification(minutes, current.intention)
                     }
                 }
@@ -192,6 +193,7 @@ class FocusTimerService : Service() {
                 mode = session.mode,
                 linkedTaskId = session.linkedTaskId
             )
+            com.kiosk.launcher.usage.GuardSuiteEnforcer.creditFocusEarnedMinutes(this, mins)
             StreakWidgetProvider.refreshAll(this)
             if (session.isPomodoro) {
                 val next = session.advancePomodoroPhase(nowElapsed, nowWall)

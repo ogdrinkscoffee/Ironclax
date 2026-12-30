@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 import com.kiosk.launcher.admin.AdminSectionPolicy
+import com.kiosk.launcher.admin.AppTimerPolicy
 import com.kiosk.launcher.admin.DigitalDetoxPolicy
 import com.kiosk.launcher.admin.InAppBrowserPolicy
 import com.kiosk.launcher.admin.LockCooldownPolicy
@@ -2062,6 +2063,106 @@ class KioskPreferences(context: Context) {
         get() = prefs.getString(KEY_CLOUD_LAST_ERROR, "") ?: ""
         set(value) { prefs.edit().putString(KEY_CLOUD_LAST_ERROR, value.trim().take(240)).apply() }
 
+    fun appTimerPolicy(): AppTimerPolicy.PolicyConfig =
+        AppTimerPolicy.policyFromJson(prefs.getString(KEY_APP_TIMER_POLICY_JSON, null))
+
+    fun saveAppTimerPolicy(config: AppTimerPolicy.PolicyConfig) {
+        prefs.edit().putString(KEY_APP_TIMER_POLICY_JSON, AppTimerPolicy.policyToJson(config)).apply()
+        markLocalPolicyUpdated()
+    }
+
+    fun appTimerRuntime(nowMs: Long = System.currentTimeMillis()): AppTimerPolicy.RuntimeState {
+        val resetHour = appTimerPolicy().resetHour
+        return AppTimerPolicy.runtimeFromJson(prefs.getString(KEY_APP_TIMER_RUNTIME_JSON, null), nowMs, resetHour)
+    }
+
+    fun saveAppTimerRuntime(state: AppTimerPolicy.RuntimeState) {
+        prefs.edit().putString(KEY_APP_TIMER_RUNTIME_JSON, AppTimerPolicy.runtimeToJson(state)).apply()
+    }
+
+    fun timerSuspendedPackages(): Set<String> =
+        prefs.getStringSet(KEY_TIMER_SUSPENDED_PACKAGES, emptySet())?.toSet().orEmpty()
+
+    fun setTimerSuspendedPackages(packages: Set<String>) {
+        val cleaned = packages.mapNotNull(AppTimerPolicy::sanitizePackageId).toSet()
+        prefs.edit().putStringSet(KEY_TIMER_SUSPENDED_PACKAGES, cleaned).apply()
+    }
+
+    fun guardSuspendedPackages(): Set<String> =
+        prefs.getStringSet(KEY_GUARD_SUSPENDED_PACKAGES, emptySet())?.toSet().orEmpty()
+
+    fun setGuardSuspendedPackages(packages: Set<String>) {
+        val cleaned = packages.mapNotNull(AppTimerPolicy::sanitizePackageId).toSet()
+        prefs.edit().putStringSet(KEY_GUARD_SUSPENDED_PACKAGES, cleaned).apply()
+    }
+
+    var lastTimerTickPackage: String
+        get() = prefs.getString(KEY_TIMER_LAST_TICK_PKG, "") ?: ""
+        set(value) { prefs.edit().putString(KEY_TIMER_LAST_TICK_PKG, value.trim().take(160)).apply() }
+
+    var lastTimerTickElapsedMs: Long
+        get() = prefs.getLong(KEY_TIMER_LAST_TICK_ELAPSED_MS, 0L)
+        set(value) { prefs.edit().putLong(KEY_TIMER_LAST_TICK_ELAPSED_MS, value.coerceAtLeast(0L)).apply() }
+
+    fun allowedSchedulePolicy(): com.kiosk.launcher.admin.GuardSuitePolicy.AllowedScheduleConfig =
+        com.kiosk.launcher.admin.GuardSuitePolicy.allowedScheduleFromMap(
+            com.kiosk.launcher.admin.GuardSuitePolicy.fromJsonMap(prefs.getString(KEY_ALLOWED_SCHEDULE_JSON, null))
+        )
+
+    fun saveAllowedSchedulePolicy(config: com.kiosk.launcher.admin.GuardSuitePolicy.AllowedScheduleConfig) {
+        val json = com.kiosk.launcher.admin.GuardSuitePolicy.toJson(
+            com.kiosk.launcher.admin.GuardSuitePolicy.allowedScheduleToMap(config)
+        )
+        prefs.edit().putString(KEY_ALLOWED_SCHEDULE_JSON, json).apply()
+        markLocalPolicyUpdated()
+    }
+
+    fun blockScreenPolicy(): com.kiosk.launcher.admin.GuardSuitePolicy.BlockScreenConfig =
+        com.kiosk.launcher.admin.GuardSuitePolicy.blockScreenFromMap(
+            com.kiosk.launcher.admin.GuardSuitePolicy.fromJsonMap(prefs.getString(KEY_BLOCK_SCREEN_JSON, null))
+        )
+
+    fun saveBlockScreenPolicy(config: com.kiosk.launcher.admin.GuardSuitePolicy.BlockScreenConfig) {
+        val json = com.kiosk.launcher.admin.GuardSuitePolicy.toJson(
+            com.kiosk.launcher.admin.GuardSuitePolicy.blockScreenToMap(config)
+        )
+        prefs.edit().putString(KEY_BLOCK_SCREEN_JSON, json).apply()
+        markLocalPolicyUpdated()
+    }
+
+    fun focusProfilesPolicy(): com.kiosk.launcher.admin.GuardSuitePolicy.FocusProfilesConfig =
+        com.kiosk.launcher.admin.GuardSuitePolicy.focusProfilesFromMap(
+            com.kiosk.launcher.admin.GuardSuitePolicy.fromJsonMap(prefs.getString(KEY_FOCUS_PROFILES_JSON, null))
+        )
+
+    fun saveFocusProfilesPolicy(config: com.kiosk.launcher.admin.GuardSuitePolicy.FocusProfilesConfig) {
+        val json = com.kiosk.launcher.admin.GuardSuitePolicy.toJson(
+            com.kiosk.launcher.admin.GuardSuitePolicy.focusProfilesToMap(config)
+        )
+        prefs.edit().putString(KEY_FOCUS_PROFILES_JSON, json).apply()
+        markLocalPolicyUpdated()
+    }
+
+    fun shieldSuitePolicy(): com.kiosk.launcher.admin.GuardSuitePolicy.ShieldSuiteConfig =
+        com.kiosk.launcher.admin.GuardSuitePolicy.shieldSuiteFromMap(
+            com.kiosk.launcher.admin.GuardSuitePolicy.fromJsonMap(prefs.getString(KEY_SHIELD_SUITE_JSON, null))
+        )
+
+    fun saveShieldSuitePolicy(config: com.kiosk.launcher.admin.GuardSuitePolicy.ShieldSuiteConfig) {
+        val json = com.kiosk.launcher.admin.GuardSuitePolicy.toJson(
+            com.kiosk.launcher.admin.GuardSuitePolicy.shieldSuiteToMap(config)
+        )
+        prefs.edit().putString(KEY_SHIELD_SUITE_JSON, json).apply()
+        markLocalPolicyUpdated()
+    }
+
+    fun guardSuiteRuntime(): com.kiosk.launcher.usage.GuardSuiteEnforcer.RuntimeState =
+        com.kiosk.launcher.usage.GuardSuiteEnforcer.runtimeFromJson(prefs.getString(KEY_GUARD_SUITE_RUNTIME_JSON, null))
+
+    fun saveGuardSuiteRuntime(state: com.kiosk.launcher.usage.GuardSuiteEnforcer.RuntimeState) {
+        prefs.edit().putString(KEY_GUARD_SUITE_RUNTIME_JSON, com.kiosk.launcher.usage.GuardSuiteEnforcer.runtimeToJson(state)).apply()
+    }
+
     companion object {
         const val DEFAULT_PIN = "1234"
         const val MIN_PIN_LENGTH = 4
@@ -2285,6 +2386,17 @@ class KioskPreferences(context: Context) {
         private const val KEY_HOME_SHOW_FOCUS_BTN = "home_show_focus_btn"
         private const val KEY_HOME_SHOW_ADMIN_BTN = "home_show_admin_btn"
         private const val KEY_HOME_SHOW_PANIC_BTN = "home_show_panic_btn"
+        private const val KEY_APP_TIMER_POLICY_JSON = "app_timer_policy_json"
+        private const val KEY_APP_TIMER_RUNTIME_JSON = "app_timer_runtime_json"
+        private const val KEY_TIMER_SUSPENDED_PACKAGES = "timer_suspended_packages"
+        private const val KEY_GUARD_SUSPENDED_PACKAGES = "guard_suspended_packages"
+        private const val KEY_TIMER_LAST_TICK_PKG = "app_timer_last_tick_pkg"
+        private const val KEY_TIMER_LAST_TICK_ELAPSED_MS = "app_timer_last_tick_elapsed_ms"
+        private const val KEY_ALLOWED_SCHEDULE_JSON = "allowed_schedule_policy_json"
+        private const val KEY_BLOCK_SCREEN_JSON = "block_screen_policy_json"
+        private const val KEY_FOCUS_PROFILES_JSON = "focus_profiles_policy_json"
+        private const val KEY_SHIELD_SUITE_JSON = "shield_suite_policy_json"
+        private const val KEY_GUARD_SUITE_RUNTIME_JSON = "guard_suite_runtime_json"
 
         private val NON_POLICY_BOOL_KEYS = setOf(
             KEY_INSTALLING_UPDATE,

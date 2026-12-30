@@ -1,3 +1,15 @@
+import { AppTimerPolicy, DEFAULT_APP_TIMER_POLICY } from './appTimerEngine';
+import {
+  AllowedSchedulePolicy,
+  BlockScreenPolicy,
+  DEFAULT_ALLOWED_SCHEDULE_POLICY,
+  DEFAULT_BLOCK_SCREEN_POLICY,
+  DEFAULT_FOCUS_PROFILES_POLICY,
+  DEFAULT_SHIELD_SUITE_POLICY,
+  FocusProfilesPolicy,
+  ShieldSuitePolicy,
+} from './guardSuiteEngine';
+
 export type RestrictionKey =
   | 'DISALLOW_SAFE_BOOT'
   | 'DISALLOW_FACTORY_RESET'
@@ -189,6 +201,11 @@ export interface KioskState {
   hardwareLocks: HardwareLockPolicies;
   blockerShields: BlockerShieldPolicies;
   appTimeLimits: Record<string, number>;
+  appTimerPolicy?: AppTimerPolicy;
+  allowedSchedulePolicy?: AllowedSchedulePolicy;
+  blockScreenPolicy?: BlockScreenPolicy;
+  focusProfilesPolicy?: FocusProfilesPolicy;
+  shieldSuitePolicy?: ShieldSuitePolicy;
   appUsageSeconds: Record<string, number>;
   usageDateIso: string;
   dailyUsageHistory?: DailyUsageStat[];
@@ -554,6 +571,25 @@ export function createInitialKioskState(): KioskState {
       blockedKeywords: [...DEFAULT_BLOCKED_KEYWORDS],
     },
     appTimeLimits: {},
+    appTimerPolicy: { ...DEFAULT_APP_TIMER_POLICY, rules: {}, groups: [], integrity: { ...DEFAULT_APP_TIMER_POLICY.integrity } },
+    allowedSchedulePolicy: { ...DEFAULT_ALLOWED_SCHEDULE_POLICY, appWindows: {}, groupWindows: {} },
+    blockScreenPolicy: {
+      ...DEFAULT_BLOCK_SCREEN_POLICY,
+      enabledCategories: { ...DEFAULT_BLOCK_SCREEN_POLICY.enabledCategories },
+    },
+    focusProfilesPolicy: { ...DEFAULT_FOCUS_PROFILES_POLICY, profiles: [], quickPresetsMinutes: [15, 25, 45, 90] },
+    shieldSuitePolicy: {
+      ...DEFAULT_SHIELD_SUITE_POLICY,
+      dailyOpenCaps: {},
+      customBlockedUrls: [],
+      customAllowedUrls: [],
+      mindfulInterventions: {},
+      categoryPacks: { ...DEFAULT_SHIELD_SUITE_POLICY.categoryPacks },
+      notifications: { ...DEFAULT_SHIELD_SUITE_POLICY.notifications },
+      strictGuards: { ...DEFAULT_SHIELD_SUITE_POLICY.strictGuards },
+      partner: { ...DEFAULT_SHIELD_SUITE_POLICY.partner },
+      controlledBreaks: { ...DEFAULT_SHIELD_SUITE_POLICY.controlledBreaks },
+    },
     appUsageSeconds: {},
     usageDateIso: getLocalDateIso(),
     dailyUsageHistory: [],

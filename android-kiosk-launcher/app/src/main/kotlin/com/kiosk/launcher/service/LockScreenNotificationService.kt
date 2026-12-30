@@ -22,6 +22,23 @@ class LockScreenNotificationService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn != null && sbn.packageName != packageName && sbn.isClearable) {
+            runCatching {
+                val prefs = com.kiosk.launcher.data.KioskPreferences(this)
+                val shield = prefs.shieldSuitePolicy()
+                if (shield.muteBlockedDuringFocus && prefs.isKioskActiveNow() && !prefs.isAdminTemporarilyUnlocked()) {
+                    val activeFocus = com.kiosk.launcher.usage.GuardSuiteEnforcer.resolveActiveFocus(this)
+                    val exempt = sbn.packageName in com.kiosk.launcher.admin.DevicePolicyHelper(this).callingPackages()
+                    if (activeFocus != null && !exempt && sbn.packageName !in activeFocus.allowedPackages) {
+                        cancelNotification(sbn.key)
+                        if (shield.digestEnabled) {
+                            val label = com.kiosk.launcher.usage.AppTimerEnforcer.resolveAppLabel(this, sbn.packageName)
+                            com.kiosk.launcher.usage.GuardSuiteEnforcer.recordMutedNotification(this, sbn.packageName, label)
+                        }
+                    }
+                }
+            }
+        }
         recomputeCount()
     }
 

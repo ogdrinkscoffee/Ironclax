@@ -26,6 +26,8 @@ import {
 import type { User } from 'firebase/auth';
 import type { CloudSyncStatus } from '../features/cloud-sync/model/useCloudSync';
 import type { CloudDeviceDocument } from '../utils/cloudSyncEngine';
+import type { AppTimerPolicy } from '../utils/appTimerEngine';
+import type { GuardSuiteBundle } from '../utils/guardSuiteEngine';
 import { APK_DISPLAY_VARS, APK_RELEASE_INFO } from '../utils/apkReleaseInfo';
 import { LOCALE_OPTIONS } from '../i18n/messages';
 import { useI18n } from '../i18n/LocaleProvider';
@@ -125,6 +127,8 @@ interface SignedInDashboardProps {
   onSetFamilyDnsMode: (mode: FamilyDnsMode) => { ok: boolean; error?: string; pending?: boolean };
   onTestInAppBrowser: (packageName: string) => { allowed: boolean; reason: string };
   onSetAppTimeLimit: (packageName: string, minutes: number) => { ok: boolean; error?: string };
+  onUpdateAppTimerPolicy?: (policy: AppTimerPolicy) => { ok: boolean; error?: string };
+  onUpdateGuardSuiteBundle?: (bundle: GuardSuiteBundle) => { ok: boolean; error?: string };
   onResetAppUsage: (packageName: string) => { ok: boolean; error?: string };
   onUpdateDowntimeSchedule: (patch: Partial<DowntimeSchedule>) => { ok: boolean; error?: string };
   onSetFocusBlockSession: (minutes: number) => { ok: boolean; error?: string };
@@ -996,6 +1000,7 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                 {activeSection === 'policy' && (
                   <PolicyInspectorPanel
                     state={localKioskState}
+                    cleanStreakDays={selfImprovement.cleanStreakDays}
                     onToggleDeviceOwner={props.onToggleDeviceOwner}
                     onApplyProtectionProfile={props.onApplyProtectionProfile}
                     onSetCoolOffDelay={props.onSetCoolOffDelay}
@@ -1017,6 +1022,8 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
                     onSetFamilyDnsMode={props.onSetFamilyDnsMode}
                     onTestInAppBrowser={props.onTestInAppBrowser}
                     onSetAppTimeLimit={props.onSetAppTimeLimit}
+                    onUpdateAppTimerPolicy={props.onUpdateAppTimerPolicy}
+                    onUpdateGuardSuiteBundle={props.onUpdateGuardSuiteBundle}
                     onResetAppUsage={props.onResetAppUsage}
                     onUpdateDowntimeSchedule={props.onUpdateDowntimeSchedule}
                     onSetFocusBlockSession={props.onSetFocusBlockSession}

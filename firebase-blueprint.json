@@ -132,6 +132,21 @@
         "appTimeLimits": {
           "type": "object"
         },
+        "appTimerPolicy": {
+          "type": "object"
+        },
+        "allowedSchedulePolicy": {
+          "type": "object"
+        },
+        "blockScreenPolicy": {
+          "type": "object"
+        },
+        "focusProfilesPolicy": {
+          "type": "object"
+        },
+        "shieldSuitePolicy": {
+          "type": "object"
+        },
         "appUsageSeconds": {
           "type": "object"
         },

@@ -151,6 +151,8 @@ export default function App() {
           onSetFamilyDnsMode={kiosk.handleSetFamilyDnsMode}
           onTestInAppBrowser={kiosk.handleTestInAppBrowser}
           onSetAppTimeLimit={kiosk.handleSetAppTimeLimit}
+          onUpdateAppTimerPolicy={kiosk.handleUpdateAppTimerPolicy}
+          onUpdateGuardSuiteBundle={kiosk.handleUpdateGuardSuiteBundle}
           onResetAppUsage={kiosk.handleResetAppUsage}
           onUpdateDowntimeSchedule={kiosk.handleUpdateDowntimeSchedule}
           onSetFocusBlockSession={kiosk.handleSetFocusBlockSession}
