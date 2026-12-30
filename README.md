@@ -144,7 +144,9 @@ Both the Web Console and Android Launcher bundle third-party open-source depende
 - Hardened credential & kiosk lifecycle: 50-character `PinEditText` bulk-paste filter ordering, lock-screen clipboard lockdown (`UNLOCK_LOCK_SCREEN`), `KioskApplication` foreground visibility + 30s delayed heartbeat watchdog, 10s hold-to-remove `ACTION_CANCEL` race fix, and 760/760 EN/AR string parity.
 - Hardened Firestore rules (`ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426`) with "Dirty Dozen" adversarial payload verification, RFC 9457 Problem Details API responses, HMAC-signed cooldown tokens, and ICXD v1 binary delta patch pipeline in CI.
 
-### `[Unreleased]`
+### `[Unreleased]` (`3.4.4` / `versionCode 59` target)
+- Bumped `versionName` to `3.4.4` (`versionCode = 59` in `android-kiosk-launcher/app/build.gradle.kts`, `version = "3.4.4"` in `package.json`); `src/generated/apkMeta.ts` and `public/downloads/latest.json` remain at shipped `3.4.3` (`versionCode 58`) until GitHub Actions CI builds `v3.4.4-b59`.
+- Fixed `GuardSuiteSheet` bottom-sheet rounded corners, drag handle, active-tab highlighting, horizontal tab fading, `NestedScrollView` viewport sizing, and gesture navigation bar footer clearance; switched CI delta releases to immutable `v<version>-b<versionCode>` tags with pre-overwrite APK staging.
 - Consolidated repository documentation into the 5-file Ironclax-specific suite (`AGENTS.md`, `README.md`, `SPEC.md`, `SECURITY_AND_COMPLIANCE.md`, `WORKFLOW_AND_TESTING.md`) alongside `COPYRIGHT.md`.
 - Hardened `server.ts` production posture (`COOLDOWN_HMAC_SECRET` fail-fast, `TURNSTILE_SECRET_KEY` / `ALLOW_UNVERIFIED_AI=1` production guard, HSTS in production, Report-Only CSP, single-instance in-memory store startup notice).
 - Expanded `tsconfig.json` `include` to cover `server.ts` and `firestore.rules.test.ts`; added explicit `test:rules`, `test:delta`, `lint:rules`, `audit:catch`, and `audit:apk-size` scripts in `package.json`; added `PORT=` and `ALLOW_UNVERIFIED_AI=` to `.env.example`.

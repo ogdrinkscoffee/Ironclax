@@ -12,10 +12,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.widget.NestedScrollView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -60,17 +61,33 @@ object GuardSuiteSheet {
         val dialog = BottomSheetDialog(activity)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ContextCompat.getColor(activity, R.color.bg))
-            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         }
 
-        val header = TextView(activity).apply {
+        val header = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(12), 0, dp(4))
+        }
+        val handle = View(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(12)
+            }
+            tag = AppearanceController.ROLE_DRAG_HANDLE
+        }
+        val title = TextView(activity).apply {
             text = activity.getString(R.string.guard_sheet_title)
             textSize = 19f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
+            tag = AppearanceController.ROLE_TEXT_PRIMARY
+            setPadding(dp(20), 0, dp(20), dp(4))
         }
-        root.addView(header)
+        header.addView(handle)
+        header.addView(title)
 
         val tabLabels = listOf(
             R.string.guard_tab_schedules,
@@ -83,36 +100,78 @@ object GuardSuiteSheet {
 
         val tabBarScroll = android.widget.HorizontalScrollView(activity).apply {
             isHorizontalScrollBarEnabled = false
+            isHorizontalFadingEdgeEnabled = true
+            setFadingEdgeLength(dp(24))
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
         }
         val tabBar = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(10), 0, dp(8))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(6), dp(20), dp(8))
         }
         tabBarScroll.addView(tabBar)
-        root.addView(tabBarScroll)
+        header.addView(tabBarScroll)
 
-        val contentScroll = ScrollView(activity).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        val headerDivider = View(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+            tag = AppearanceController.ROLE_DIVIDER
+        }
+        header.addView(headerDivider)
+        root.addView(header)
+
+        val contentScroll = NestedScrollView(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            clipToPadding = false
+            isFillViewport = false
         }
         val body = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(4), 0, dp(16))
+            setPadding(dp(20), dp(6), dp(20), dp(16))
         }
         contentScroll.addView(body)
         root.addView(contentScroll)
 
-        val closeBtn = MaterialButton(activity).apply {
+        val footer = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(14))
+        }
+        val footerDivider = View(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+            tag = AppearanceController.ROLE_DIVIDER
+        }
+        val closeBtn = MaterialButton(
+            activity,
+            null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
             text = activity.getString(R.string.close)
             minHeight = dp(48)
+            isAllCaps = false
+            letterSpacing = 0f
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dp(20)
+                marginEnd = dp(20)
+                topMargin = dp(10)
+            }
             setOnClickListener { dialog.dismiss() }
         }
-        root.addView(closeBtn)
+        footer.addView(footerDivider)
+        footer.addView(closeBtn)
+        root.addView(footer)
 
         fun sectionTitle(text: String): TextView = TextView(activity).apply {
             this.text = text
             textSize = 14f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
+            tag = AppearanceController.ROLE_TEXT_PRIMARY
             setPadding(0, dp(12), 0, dp(4))
         }
 
@@ -120,6 +179,7 @@ object GuardSuiteSheet {
             this.text = text
             textSize = 12.5f
             setTextColor(ContextCompat.getColor(activity, R.color.text_secondary))
+            tag = AppearanceController.ROLE_TEXT_SECONDARY
             setPadding(0, dp(2), 0, dp(6))
         }
 
@@ -134,13 +194,16 @@ object GuardSuiteSheet {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(48)
-                setPadding(dp(4), dp(4), dp(4), dp(4))
+                setPadding(dp(2), dp(4), dp(2), dp(4))
             }
             val tv = TextView(activity).apply {
                 text = label
                 textSize = 14f
                 setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                tag = AppearanceController.ROLE_TEXT_PRIMARY
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(12)
+                }
             }
             var currentChecked = checked
             var suppressing = false
@@ -176,6 +239,8 @@ object GuardSuiteSheet {
             val btn = MaterialButton(activity, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 text = label
                 minHeight = dp(48)
+                isAllCaps = false
+                letterSpacing = 0f
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     topMargin = dp(6)
                 }
@@ -184,28 +249,70 @@ object GuardSuiteSheet {
             parent.addView(btn)
         }
 
+        var appearanceReady = false
         lateinit var renderContent: () -> Unit
 
         fun renderTabs() {
             tabBar.removeAllViews()
+            var selectedView: View? = null
             tabLabels.forEachIndexed { idx, resId ->
-                val isSelected = idx == activeTab
-                val styleAttr = if (isSelected) com.google.android.material.R.attr.materialButtonStyle
+                val isSelectedTab = idx == activeTab
+                val styleAttr = if (isSelectedTab) com.google.android.material.R.attr.materialButtonStyle
                 else com.google.android.material.R.attr.materialButtonOutlinedStyle
                 val btn = MaterialButton(activity, null, styleAttr).apply {
                     text = activity.getString(resId)
                     minHeight = dp(48)
-                    textSize = 12f
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                        marginEnd = dp(6)
+                    minimumWidth = 0
+                    minWidth = 0
+                    insetTop = dp(4)
+                    insetBottom = dp(4)
+                    cornerRadius = dp(20)
+                    textSize = 12.5f
+                    isAllCaps = false
+                    letterSpacing = 0f
+                    maxLines = 1
+                    isSelected = isSelectedTab
+                    setPadding(dp(14), 0, dp(14), 0)
+                    tag = if (isSelectedTab) {
+                        AppearanceController.ROLE_BTN_PRIMARY
+                    } else {
+                        AppearanceController.ROLE_BTN_COMPACT_PILL
+                    }
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        if (idx < tabLabels.lastIndex) marginEnd = dp(6)
                     }
                     setOnClickListener {
+                        if (activeTab == idx) return@setOnClickListener
                         activeTab = idx
                         renderTabs()
                         renderContent()
+                        contentScroll.scrollTo(0, 0)
                     }
                 }
+                if (isSelectedTab) selectedView = btn
                 tabBar.addView(btn)
+            }
+            if (appearanceReady) {
+                AppearanceController.applyViewTree(tabBar, prefs)
+            }
+            val focusTarget = selectedView
+            if (focusTarget != null) {
+                tabBarScroll.post {
+                    val left = focusTarget.left - dp(20)
+                    val right = focusTarget.right + dp(20)
+                    val scrollX = tabBarScroll.scrollX
+                    val visibleW = tabBarScroll.width
+                    if (visibleW > 0) {
+                        if (left < scrollX) {
+                            tabBarScroll.smoothScrollTo(left.coerceAtLeast(0), 0)
+                        } else if (right > scrollX + visibleW) {
+                            tabBarScroll.smoothScrollTo((right - visibleW).coerceAtLeast(0), 0)
+                        }
+                    }
+                }
             }
         }
 
@@ -243,7 +350,7 @@ object GuardSuiteSheet {
                                 prefs.saveAllowedSchedulePolicy(current.copy(enabled = true, appWindows = wins))
                                 onChanged()
                                 renderContent()
-                            }.show()
+                            }.showThemed(prefs)
                     }
                     cfg.appWindows.forEach { (pkg, wins) ->
                         val label = installedApps.firstOrNull { it.packageName == pkg }?.label ?: pkg
@@ -305,7 +412,7 @@ object GuardSuiteSheet {
                             .setPositiveButton(android.R.string.ok) { _, _ ->
                                 prefs.saveBlockScreenPolicy(prefs.blockScreenPolicy().copy(customMessage = input.text.toString().trim().take(220)))
                                 onChanged()
-                            }.show()
+                            }.showThemed(prefs)
                     }
                     addActionButton(body, activity.getString(R.string.guard_popup_edit_why)) {
                         val input = EditText(activity).apply { setText(prefs.blockScreenPolicy().whyStatement) }
@@ -316,7 +423,7 @@ object GuardSuiteSheet {
                             .setPositiveButton(android.R.string.ok) { _, _ ->
                                 prefs.saveBlockScreenPolicy(prefs.blockScreenPolicy().copy(whyStatement = input.text.toString().trim().take(220)))
                                 onChanged()
-                            }.show()
+                            }.showThemed(prefs)
                     }
                     addActionButton(body, activity.getString(R.string.guard_popup_redirect_fmt, cfg.redirectTarget)) {
                         val nextRedir = when (prefs.blockScreenPolicy().redirectTarget) {
@@ -376,7 +483,7 @@ object GuardSuiteSheet {
                                     onChanged()
                                     renderContent()
                                 }
-                            }.show()
+                            }.showThemed(prefs)
                     }
                     val nowMs = System.currentTimeMillis()
                     if (cfg.activeQuickProfileId.isNotBlank() && cfg.activeQuickUntilMs > nowMs) {
@@ -429,7 +536,7 @@ object GuardSuiteSheet {
                                     prefs.saveFocusProfilesPolicy(c.copy(profiles = nextProfiles))
                                     onChanged()
                                     renderContent()
-                                }.show()
+                                }.showThemed(prefs)
                         }
                         addActionButton(body, activity.getString(R.string.guard_focus_quick_25_fmt, p.name)) {
                             val startNow = {
@@ -450,7 +557,7 @@ object GuardSuiteSheet {
                                     .setMessage(R.string.guard_focus_empty_msg)
                                     .setNegativeButton(android.R.string.cancel, null)
                                     .setPositiveButton(R.string.guard_focus_empty_confirm) { _, _ -> startNow() }
-                                    .show()
+                                    .showThemed(prefs)
                             } else {
                                 startNow()
                             }
@@ -562,7 +669,7 @@ object GuardSuiteSheet {
                             .setPositiveButton(android.R.string.ok) { _, _ ->
                                 prefs.saveShieldSuitePolicy(prefs.shieldSuitePolicy().copy(partnerEmail = input.text.toString().trim().take(160)))
                                 onChanged()
-                            }.show()
+                            }.showThemed(prefs)
                     }
                     addActionButton(body, activity.getString(R.string.guard_partner_copy_report)) {
                         val report = GuardSuiteEnforcer.formatPartnerReport(activity)
@@ -602,6 +709,9 @@ object GuardSuiteSheet {
                     }
                 }
             }
+            if (appearanceReady) {
+                AppearanceController.applyViewTree(body, prefs)
+            }
         }
 
         renderTabs()
@@ -612,8 +722,25 @@ object GuardSuiteSheet {
             prefs = prefs,
             scrollBody = contentScroll,
             headerView = header,
-            footerView = closeBtn
+            footerView = footer,
+            onBeforeShow = {
+                appearanceReady = true
+            },
+            onBodyMaxHeightChanged = { maxH ->
+                val lp = contentScroll.layoutParams
+                if (lp != null && lp.height != maxH) {
+                    lp.height = maxH
+                    contentScroll.layoutParams = lp
+                }
+            }
         )
         dialog.show()
+    }
+
+    private fun MaterialAlertDialogBuilder.showThemed(prefs: KioskPreferences): AlertDialog {
+        val dlg = create()
+        dlg.setOnShowListener { AppearanceController.applyToDialog(dlg, prefs) }
+        dlg.show()
+        return dlg
     }
 }

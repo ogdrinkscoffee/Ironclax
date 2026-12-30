@@ -74,9 +74,9 @@ Triggered on pushes to `main` (ignoring APK/feed auto-commit paths) or manual `w
    - `node scripts/apk-meta.mjs --check --apk android-kiosk-launcher/app/build/outputs/apk/release/app-release.apk`
    - `$ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs ...`
    - Re-checks `versionCode > published`.
-5. **Metadata & Feed Publication:** Copies `app-release.apk` to `public/downloads/IronclaxOS.apk`, runs `node scripts/apk-meta.mjs` (writes `src/generated/apkMeta.ts` and `public/downloads/latest.json`), and validates parity with `node scripts/apk-meta.mjs --check`.
-6. **Binary Delta Patch Generation:** Downloads up to `5` prior GitHub Releases, invokes `node scripts/apk-delta.mjs release-patches`, discards patches `>= 80%` of full APK size, round-trip verifies SHA-256 reconstruction, and writes `patches[]` descriptors into `latest.json`.
-7. **GitHub Release & Repo Sync:** Uploads workflow artifact `Ironclax OS-release-apk`, publishes GitHub Release `v<version>` with `IronclaxOS.apk`, `latest.json`, and `*.patch` assets, then commits updated artifacts to `main` with `[skip ci]`.
+5. **Metadata & Feed Publication:** Stages the previously committed `public/downloads/IronclaxOS.apk` before overwriting it so `N-1 -> N` always has a local delta base, copies `app-release.apk` to `public/downloads/IronclaxOS.apk`, runs `node scripts/apk-meta.mjs` (writes `src/generated/apkMeta.ts` and `public/downloads/latest.json`), and validates parity with `node scripts/apk-meta.mjs --check`.
+6. **Binary Delta Patch Generation:** Checks `latest.json` across recent non-draft GitHub Releases (never skipping older builds that share the same `versionName`), queues up to `5` distinct prior `versionCode` APKs (including the staged `N-1` build), invokes `node scripts/apk-delta.mjs release-patches`, discards patches `>= 80%` of full APK size, round-trip verifies SHA-256 reconstruction, and writes `patches[]` descriptors into `latest.json`.
+7. **GitHub Release & Repo Sync:** Uploads workflow artifact `Ironclax OS-release-apk`, publishes immutable per-build GitHub Release `v<version>-b<versionCode>` marked `--latest` with `IronclaxOS.apk`, `latest.json`, and `*.patch` assets (so `/releases/latest/download/latest.json` always resolves to the newest build without clobbering older bases), then commits updated artifacts to `main` with `[skip ci]`.
 
 ### 4.2 Local Signed Release Build (`android-kiosk-launcher/build-apk.sh`)
 ```bash
@@ -116,7 +116,7 @@ Because Android `PackageInstaller` rejects downgrades to a lower `versionCode`:
 
 > *Overwrite this section at the end of every working session per `AGENTS.md` §1.1 & §8.*
 
-- **Baseline Version:** `3.4.3` *(declared `versionCode: 52` in `build.gradle.kts`, `apkMeta.ts`, `latest.json`; local committed `IronclaxOS.apk` is `10,445,559` bytes / `9.96 MB` with `sha256: 1cf6a0e8...`, causing `npm run apk:check` to fail until reconciled with the real release APK)*
+- **Baseline Version:** `3.4.4` pending CI release (`package.json` = `3.4.4`, `build.gradle.kts` = `3.4.4` / `versionCode: 59`; shipped `apkMeta.ts` & `latest.json` remain at `3.4.3` / `versionCode: 58` until CI builds `v3.4.4-b59`; local workspace `IronclaxOS.apk` is `10,445,559` bytes / `9.96 MB` with `sha256: 1cf6a0e8...`)
 - **Active Workspace State:** Completed 4-phase spec audit and accepted-defaults hardening pass: hardened `server.ts` (`COOLDOWN_HMAC_SECRET` fail-fast in prod, Turnstile prod guard with `ALLOW_UNVERIFIED_AI=1`, HSTS + Report-Only CSP, single-instance notice), expanded `tsconfig.json` to check `server.ts` & `firestore.rules.test.ts`, added explicit npm scripts (`test:rules`, `test:delta`, `lint:rules`, `audit:catch`, `audit:apk-size`), updated `.env.example`, synced all 5 root specs, and added `firestore.indexes.json`, `THIRD_PARTY_LICENSES.md`, `IMPLEMENTATION_PLAN.md`, and `TUTORIAL.md`. Zero edits made to `firestore.rules`, `COPYRIGHT.md`, or `kiosk-release.jks`.
 - **Active Constraints:**
   - Always bind Web (`src/firebase.ts`) and Android (`res/values/cloud_config.xml`) clients to `ai-studio-ironclax-767a50d9-b58b-47b6-ade8-38c3a8390426` in project `ironclaxos`.

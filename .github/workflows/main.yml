@@ -122,6 +122,44 @@ jobs:
             console.log(`versionCode ok: ${published} -> ${next}`);
           '
 
+      # Saves the previously committed APK before overwriting it so the immediately
+      # preceding build (N-1 -> N) always gets a delta patch even if GitHub Releases
+      # API calls fail or are rate-limited.
+      - name: Stage previous committed APK for delta patching
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          PREV_DIR="${{ runner.temp }}/prev-apks"
+          AAPT2="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt2"
+          rm -rf "$PREV_DIR"
+          mkdir -p "$PREV_DIR"
+          if [ ! -f public/downloads/IronclaxOS.apk ]; then
+            echo "No previously committed APK to stage."
+            exit 0
+          fi
+          PREV_CODE=""
+          if [ -f public/downloads/latest.json ]; then
+            PREV_CODE="$(node -e "
+              const fs = require('fs');
+              try {
+                const v = Number(JSON.parse(fs.readFileSync(process.argv[1], 'utf8')).versionCode || 0);
+                if (Number.isInteger(v) && v > 0) console.log(v);
+              } catch (err) {
+                console.error('Could not parse previous latest.json:', err.message);
+              }
+            " public/downloads/latest.json)"
+          fi
+          if [ -z "$PREV_CODE" ] && [ -x "$AAPT2" ]; then
+            PREV_CODE="$("$AAPT2" dump badging public/downloads/IronclaxOS.apk 2>/dev/null | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n 1 || true)"
+          fi
+          if [ -n "$PREV_CODE" ] && [ "$PREV_CODE" -gt 0 ]; then
+            cp public/downloads/IronclaxOS.apk "$PREV_DIR/${PREV_CODE}.apk"
+            echo "Staged committed previous APK (versionCode ${PREV_CODE})."
+          else
+            echo "Could not determine versionCode for committed APK; skipping local stage."
+          fi
+
       # Copies the built APK over the published download and regenerates both the
       # version metadata and public/downloads/latest.json (the in-app update feed).
       - name: Publish the built APK and update feed
@@ -136,9 +174,9 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: node scripts/apk-meta.mjs --check
 
-      # Generates binary delta patches from up to the 5 most recent prior GitHub Releases
-      # so installed builds with delta-patch support only download the changed bytes.
-      # Non-fatal: if no prior releases exist or a download fails, full APK updates still work.
+      # Generates binary delta patches from up to the 5 most recent prior versionCodes
+      # (including the staged committed APK and immutable per-build GitHub Releases)
+      # so installed devices only download the changed bytes even across same-versionName builds.
       - name: Generate delta patches from last 5 releases
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         continue-on-error: true
@@ -149,29 +187,24 @@ jobs:
           set -euo pipefail
           VERSION="$(node -p "require('./public/downloads/latest.json').version")"
           VERSION_CODE="$(node -p "require('./public/downloads/latest.json').versionCode")"
-          TAG="v${VERSION}"
+          TAG="v${VERSION}-b${VERSION_CODE}"
           PREV_DIR="${{ runner.temp }}/prev-apks"
           PATCH_DIR="${{ runner.temp }}/apk-patches"
           AAPT2="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/36.0.0/aapt2"
-          rm -rf "$PREV_DIR" "$PATCH_DIR"
+          rm -rf "$PATCH_DIR"
           mkdir -p "$PREV_DIR/dl" "$PATCH_DIR"
 
-          PREV_TAGS="$(gh release list --limit 10 --json tagName --jq '.[].tagName' 2>/dev/null || true)"
-          COUNT=0
+          PREV_TAGS="$(gh release list --limit 20 --json tagName,isDraft --jq '.[] | select(.isDraft == false) | .tagName' 2>/dev/null || true)"
+          QUEUED="$(find "$PREV_DIR" -maxdepth 1 -type f -name '*.apk' | wc -l | tr -d ' ')"
           for PREV_TAG in $PREV_TAGS; do
             if [ "$PREV_TAG" = "$TAG" ]; then
               continue
             fi
-            if [ "$COUNT" -ge 5 ]; then
+            if [ "$QUEUED" -ge 5 ]; then
               break
             fi
 
             rm -f "$PREV_DIR/dl/IronclaxOS.apk" "$PREV_DIR/dl/latest.json"
-            if ! gh release download "$PREV_TAG" -p "IronclaxOS.apk" -D "$PREV_DIR/dl" >/dev/null 2>&1; then
-              echo "Skipping ${PREV_TAG}: no IronclaxOS.apk asset."
-              continue
-            fi
-
             PREV_CODE=""
             if gh release download "$PREV_TAG" -p "latest.json" -D "$PREV_DIR/dl" >/dev/null 2>&1; then
               PREV_CODE="$(node -e "
@@ -179,9 +212,21 @@ jobs:
                 try {
                   const v = Number(JSON.parse(fs.readFileSync(process.argv[1], 'utf8')).versionCode || 0);
                   if (Number.isInteger(v) && v > 0) console.log(v);
-                } catch {}
+                } catch (err) {
+                  console.error('Could not parse latest.json for release:', err.message);
+                }
               " "$PREV_DIR/dl/latest.json")"
+              if [ -n "$PREV_CODE" ] && { [ "$PREV_CODE" -ge "$VERSION_CODE" ] || [ -f "$PREV_DIR/${PREV_CODE}.apk" ]; }; then
+                echo "Skipping ${PREV_TAG}: versionCode ${PREV_CODE} already queued or not older than ${VERSION_CODE}."
+                continue
+              fi
             fi
+
+            if ! gh release download "$PREV_TAG" -p "IronclaxOS.apk" -D "$PREV_DIR/dl" >/dev/null 2>&1; then
+              echo "Skipping ${PREV_TAG}: no IronclaxOS.apk asset."
+              continue
+            fi
+
             if [ -z "$PREV_CODE" ] && [ -x "$AAPT2" ]; then
               PREV_CODE="$("$AAPT2" dump badging "$PREV_DIR/dl/IronclaxOS.apk" 2>/dev/null | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n 1 || true)"
             fi
@@ -197,11 +242,23 @@ jobs:
             fi
 
             mv "$PREV_DIR/dl/IronclaxOS.apk" "$PREV_DIR/${PREV_CODE}.apk"
-            COUNT=$((COUNT + 1))
+            QUEUED=$((QUEUED + 1))
             echo "Queued previous release ${PREV_TAG} (versionCode ${PREV_CODE}) for delta patching."
           done
+          rm -rf "$PREV_DIR/dl"
 
-          if [ "$COUNT" -gt 0 ]; then
+          # Keep only the 5 highest prior versionCodes (including any locally staged APK).
+          STAGED_CODES="$(find "$PREV_DIR" -maxdepth 1 -type f -name '*.apk' -printf '%f\n' | sed 's/\.apk$//' | sort -rn || true)"
+          KEPT=0
+          for CODE in $STAGED_CODES; do
+            if [ "$CODE" -ge "$VERSION_CODE" ] || [ "$KEPT" -ge 5 ]; then
+              rm -f "$PREV_DIR/${CODE}.apk"
+            else
+              KEPT=$((KEPT + 1))
+            fi
+          done
+
+          if [ "$KEPT" -gt 0 ]; then
             node scripts/apk-delta.mjs release-patches \
               --new-apk public/downloads/IronclaxOS.apk \
               --new-version-code "$VERSION_CODE" \
@@ -221,8 +278,9 @@ jobs:
           name: Ironclax OS-release-apk
           path: android-kiosk-launcher/app/build/outputs/apk/release/app-release.apk
 
-      # Publishes a GitHub Release with IronclaxOS.apk, latest.json, and any generated
-      # .patch files attached so Android devices can auto-update with small delta downloads.
+      # Publishes an immutable per-build GitHub Release (v<version>-b<versionCode>) marked
+      # --latest with IronclaxOS.apk, latest.json, and all generated .patch files so
+      # older builds remain intact as delta bases and /releases/latest always serves newest.
       - name: Publish GitHub Release assets
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         continue-on-error: true
@@ -232,7 +290,8 @@ jobs:
         run: |
           shopt -s nullglob
           VERSION="$(node -p "require('./public/downloads/latest.json').version")"
-          TAG="v${VERSION}"
+          VERSION_CODE="$(node -p "require('./public/downloads/latest.json').versionCode")"
+          TAG="v${VERSION}-b${VERSION_CODE}"
           ASSETS=(public/downloads/IronclaxOS.apk public/downloads/latest.json)
           PATCH_FILES=("${{ runner.temp }}/apk-patches"/*.patch)
           if [ "${#PATCH_FILES[@]}" -gt 0 ]; then
@@ -240,11 +299,12 @@ jobs:
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TAG" --latest
           else
             gh release create "$TAG" \
               "${ASSETS[@]}" \
-              --title "Ironclax OS ${TAG}" \
-              --notes "Signed Android release build ${TAG} with checksum-verified latest.json feed and delta patches." \
+              --title "Ironclax OS ${VERSION} (build ${VERSION_CODE})" \
+              --notes "Signed Android release build ${VERSION} (versionCode ${VERSION_CODE}) with checksum-verified latest.json feed and delta patches." \
               --latest
           fi
 

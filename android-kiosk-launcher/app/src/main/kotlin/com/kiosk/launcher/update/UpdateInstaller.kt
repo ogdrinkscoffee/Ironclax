@@ -14,6 +14,7 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import com.kiosk.launcher.admin.DevicePolicyHelper
 import com.kiosk.launcher.data.KioskPreferences
+import com.kiosk.launcher.diagnostics.DiagnosticRingBuffer
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.Executors
@@ -58,15 +59,51 @@ class UpdateInstaller(context: Context) {
         manifest: UpdateManifest,
         installedVersionCode: Int
     ): UpdateManifest.PatchInfo? {
-        if (!manifest.hasPatchCandidate(installedVersionCode)) return null
+        if (!manifest.hasPatchCandidate(installedVersionCode)) {
+            DiagnosticRingBuffer.recordEvent(
+                context = appContext,
+                tag = DiagnosticRingBuffer.TAG_UPDATE,
+                code = "DELTA_SKIP_NO_CANDIDATE",
+                message = "No delta patch listed for v$installedVersionCode -> v${manifest.versionCode} (${manifest.patches.size} patches in feed)"
+            )
+            return null
+        }
         val appInfo = appContext.applicationInfo ?: return null
-        if (!appInfo.splitSourceDirs.isNullOrEmpty()) return null
+        if (!appInfo.splitSourceDirs.isNullOrEmpty()) {
+            DiagnosticRingBuffer.recordEvent(
+                context = appContext,
+                tag = DiagnosticRingBuffer.TAG_UPDATE,
+                code = "DELTA_SKIP_SPLIT_APK",
+                message = "Installed app uses split APKs; falling back to full APK",
+                level = "W"
+            )
+            return null
+        }
         val basePath = appInfo.sourceDir ?: return null
         val baseFile = File(basePath)
-        if (!baseFile.isFile || !baseFile.canRead()) return null
+        if (!baseFile.isFile || !baseFile.canRead()) {
+            DiagnosticRingBuffer.recordEvent(
+                context = appContext,
+                tag = DiagnosticRingBuffer.TAG_UPDATE,
+                code = "DELTA_SKIP_BASE_UNREADABLE",
+                message = "Installed base APK is unreadable; falling back to full APK",
+                level = "W"
+            )
+            return null
+        }
         val baseHash = checksum(baseFile)
         if (baseHash.length != 64) return null
-        return manifest.findPatch(installedVersionCode, baseHash)
+        val match = manifest.findPatch(installedVersionCode, baseHash)
+        if (match == null) {
+            DiagnosticRingBuffer.recordEvent(
+                context = appContext,
+                tag = DiagnosticRingBuffer.TAG_UPDATE,
+                code = "DELTA_SKIP_HASH_MISMATCH",
+                message = "Base APK SHA-256 did not match patch descriptor for v$installedVersionCode -> v${manifest.versionCode}",
+                level = "W"
+            )
+        }
+        return match
     }
 
     /** Downloads and verifies on a worker; prefers a matching delta patch and falls back to full APK. */
@@ -169,18 +206,39 @@ class UpdateInstaller(context: Context) {
             }
             if (patchFile.length() != patch.sizeBytes || checksum(patchFile) != patch.sha256) {
                 Log.w(TAG, "Patch checksum or size mismatch for ${patch.url}; falling back to full APK")
+                DiagnosticRingBuffer.recordEvent(
+                    context = appContext,
+                    tag = DiagnosticRingBuffer.TAG_UPDATE,
+                    code = "DELTA_FALLBACK_PATCH_CHECKSUM",
+                    message = "Patch size/SHA-256 mismatch for v${patch.fromVersionCode} -> v${manifest.versionCode}",
+                    level = "W"
+                )
                 return false
             }
             emit(Event.ApplyingPatch)
             DeltaPatcher.apply(baseFile, patchFile, target, manifest.sizeBytes)
             if (target.length() != manifest.sizeBytes || checksum(target) != manifest.sha256) {
                 Log.w(TAG, "Reconstructed APK failed verification; falling back to full APK")
+                DiagnosticRingBuffer.recordEvent(
+                    context = appContext,
+                    tag = DiagnosticRingBuffer.TAG_UPDATE,
+                    code = "DELTA_FALLBACK_REBUILT_CHECKSUM",
+                    message = "Reconstructed APK checksum mismatch for v${patch.fromVersionCode} -> v${manifest.versionCode}",
+                    level = "W"
+                )
                 target.delete()
                 return false
             }
             true
         } catch (e: Exception) {
             Log.w(TAG, "Delta patch update failed (${e.message}); falling back to full APK")
+            DiagnosticRingBuffer.recordEvent(
+                context = appContext,
+                tag = DiagnosticRingBuffer.TAG_UPDATE,
+                code = "DELTA_FALLBACK_ERROR",
+                message = "Delta patch failed (${e.javaClass.simpleName}: ${e.message})",
+                level = "W"
+            )
             target.delete()
             false
         } finally {
