@@ -30,8 +30,9 @@ class AppTimerBlockActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = KioskPreferences(this)
-        AppearanceController.applyToActivity(this, prefs)
+        AppearanceController.applyTheme(prefs.themeMode)
         setContentView(R.layout.activity_app_timer_block)
+        AppearanceController.applyGlobalTheme(this, prefs)
 
         val root = findViewById<View>(R.id.timerBlockRoot)
         val content = findViewById<View>(R.id.timerBlockContent)

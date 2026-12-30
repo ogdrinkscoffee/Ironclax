@@ -36,8 +36,9 @@ class BlockPopupActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = KioskPreferences(this)
-        AppearanceController.applyToActivity(this, prefs)
+        AppearanceController.applyTheme(prefs.themeMode)
         setContentView(R.layout.activity_block_popup)
+        AppearanceController.applyGlobalTheme(this, prefs)
 
         val root = findViewById<View>(R.id.blockPopupRoot)
         val content = findViewById<View>(R.id.blockPopupContent)

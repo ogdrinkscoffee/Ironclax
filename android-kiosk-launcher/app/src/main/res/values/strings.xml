@@ -1939,7 +1939,7 @@
     <!-- Allowed App Timers & Integrity Guardrails -->
     <string name="app_timer_block_desc_a11y">Accessibility Guard is turned off, so timed apps are paused until it is enabled again.</string>
     <string name="app_timer_block_desc_break">You reached the continuous session cap for this app. Take a short break before opening it again.</string>
-    <string name="app_timer_block_desc_daily">You reached today's time limit for this app. It will unlock automatically at the next daily reset.</string>
+    <string name="app_timer_block_desc_daily">You reached today\'s time limit for this app. It will unlock automatically at the next daily reset.</string>
     <string name="app_timer_block_desc_group_break_fmt">The %1$s group hit its continuous session cap. Take a short break before reopening apps in this group.</string>
     <string name="app_timer_block_desc_group_fmt">The shared budget for %1$s is used up for today. All apps in this group stay suspended until reset.</string>
     <string name="app_timer_block_desc_tamper">A backwards clock change was detected. Timed apps stay paused until an admin clears this lock.</string>

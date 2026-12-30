@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.widget.NestedScrollView
@@ -254,7 +255,7 @@ object AppTimersSheet {
                 setText(R.string.app_timers_change_btn)
                 minHeight = dp(48)
                 setOnClickListener {
-                    promptResetHour(activity, config.resetHour) { picked ->
+                    promptResetHour(activity, prefs, config.resetHour) { picked ->
                         commitPolicyChange(
                             config.copy(resetHour = picked),
                             activity.getString(R.string.app_timers_reset_hour_title)
@@ -337,7 +338,7 @@ object AppTimersSheet {
                 setText(R.string.app_timers_add_group_btn)
                 minHeight = dp(48)
                 setOnClickListener {
-                    promptGroupEditor(activity, null, eligibleApps, onSave = { nextGroup ->
+                    promptGroupEditor(activity, prefs, null, eligibleApps, onSave = { nextGroup ->
                         val nextGroups = config.groups.toMutableList()
                         nextGroups.add(nextGroup)
                         commitPolicyChange(
@@ -399,6 +400,7 @@ object AppTimersSheet {
                         setOnClickListener {
                             promptGroupEditor(
                                 activity = activity,
+                                prefs = prefs,
                                 existing = group,
                                 eligibleApps = eligibleApps,
                                 onSave = { updated ->
@@ -455,6 +457,7 @@ object AppTimersSheet {
                         setOnClickListener {
                             promptRuleEditor(
                                 activity = activity,
+                                prefs = prefs,
                                 app = app,
                                 existing = rule,
                                 onSave = { nextRule ->
@@ -533,7 +536,7 @@ object AppTimersSheet {
         dialog.show()
     }
 
-    private fun promptResetHour(activity: AppCompatActivity, currentHour: Int, onPicked: (Int) -> Unit) {
+    private fun promptResetHour(activity: AppCompatActivity, prefs: KioskPreferences, currentHour: Int, onPicked: (Int) -> Unit) {
         val labels = (0..23).map { AppTimerPolicy.formatResetHour(it) }.toTypedArray()
         MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.app_timers_reset_hour_title)
@@ -542,11 +545,12 @@ object AppTimersSheet {
                 onPicked(which)
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .showThemed()
+            .showThemed(prefs)
     }
 
     private fun promptRuleEditor(
         activity: AppCompatActivity,
+        prefs: KioskPreferences,
         app: AppEntry,
         existing: AppTimerPolicy.Rule?,
         onSave: (AppTimerPolicy.Rule?) -> Unit
@@ -592,11 +596,12 @@ object AppTimersSheet {
             }
             .setNeutralButton(R.string.app_timers_clear_btn) { _, _ -> onSave(null) }
             .setNegativeButton(android.R.string.cancel, null)
-            .showThemed()
+            .showThemed(prefs)
     }
 
     private fun promptGroupEditor(
         activity: AppCompatActivity,
+        prefs: KioskPreferences,
         existing: AppTimerPolicy.Group?,
         eligibleApps: List<AppEntry>,
         onSave: (AppTimerPolicy.Group) -> Unit,
@@ -663,7 +668,14 @@ object AppTimersSheet {
         if (onDelete != null) {
             builder.setNeutralButton(R.string.app_timers_delete_btn) { _, _ -> onDelete() }
         }
-        builder.showThemed()
+        builder.showThemed(prefs)
+    }
+
+    private fun MaterialAlertDialogBuilder.showThemed(prefs: KioskPreferences): AlertDialog {
+        val dlg = create()
+        dlg.setOnShowListener { AppearanceController.applyToDialog(dlg, prefs) }
+        dlg.show()
+        return dlg
     }
 
     private fun numberField(
