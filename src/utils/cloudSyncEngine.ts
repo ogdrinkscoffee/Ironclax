@@ -611,3 +611,71 @@ export function shouldApplyRemoteSelfImprovement(params: {
   }
   return remoteUpdatedAtMs > localUpdatedAtMs;
 }
+
+export function applyCloudDeviceToKioskState(
+  device: LocalDeviceSnapshot,
+  baseState: KioskState
+): KioskState {
+  return {
+    ...baseState,
+    kioskMode: device.kioskMode,
+    singleAppPackage: device.singleAppPackage,
+    kioskTitle: device.kioskTitle || baseState.kioskTitle,
+    allowedPackages: Array.isArray(device.allowedPackages) ? device.allowedPackages : baseState.allowedPackages,
+    allowedDomains: Array.isArray(device.allowedDomains) ? device.allowedDomains : baseState.allowedDomains,
+    adminRestrictions: {
+      ...baseState.adminRestrictions,
+      ...(device.adminRestrictions ?? {}),
+    },
+    hardwareLocks: {
+      ...baseState.hardwareLocks,
+      ...(device.hardwareLocks ?? {}),
+    },
+    blockerShields: {
+      ...baseState.blockerShields,
+      ...(device.blockerShields ?? {}),
+    },
+    downtimeSchedule: device.downtimeSchedule ?? baseState.downtimeSchedule,
+    appTimeLimits: device.appTimeLimits ?? baseState.appTimeLimits,
+    ...(device.appTimerPolicy ? { appTimerPolicy: device.appTimerPolicy } : {}),
+    ...(device.allowedSchedulePolicy ? { allowedSchedulePolicy: device.allowedSchedulePolicy } : {}),
+    ...(device.blockScreenPolicy ? { blockScreenPolicy: device.blockScreenPolicy } : {}),
+    ...(device.focusProfilesPolicy ? { focusProfilesPolicy: device.focusProfilesPolicy } : {}),
+    ...(device.shieldSuitePolicy ? { shieldSuitePolicy: device.shieldSuitePolicy } : {}),
+    releaseMode: device.releaseMode ?? baseState.releaseMode,
+    coolOffDelayMinutes: device.coolOffDelayMinutes ?? baseState.coolOffDelayMinutes,
+    vpnDnsEnabled: device.vpnDnsEnabled ?? baseState.vpnDnsEnabled,
+    essentialUtilityExemptions: device.essentialUtilityExemptions ?? baseState.essentialUtilityExemptions,
+    monochromeLauncher: device.monochromeLauncher ?? baseState.monochromeLauncher,
+    trustedWifiSsids: device.trustedWifiSsids ?? baseState.trustedWifiSsids,
+  };
+}
+
+export function buildRemoteDevicePolicyPatch(params: {
+  state: KioskState;
+  existingDevice: CloudDeviceDocument;
+  source?: ConsoleSourceTag;
+  nowMs?: number;
+}): CloudDeviceDocument {
+  const { state, existingDevice, source = 'pc_web', nowMs = Date.now() } = params;
+  const snapshot = buildLocalDeviceSnapshot({
+    state,
+    deviceId: existingDevice.deviceId,
+    deviceLabel: existingDevice.deviceLabel,
+    platform: existingDevice.platform,
+    isOnline: existingDevice.isOnline,
+    adminPinSalt: existingDevice.adminPinSalt,
+    adminPinHash: existingDevice.adminPinHash,
+    source,
+  });
+
+  const { pendingProtectionDisable: _omitPending, updatedAt: _omitTs, ...cleanSnapshot } = snapshot;
+
+  return {
+    ...cleanSnapshot,
+    ownerId: existingDevice.ownerId,
+    lastModifiedBy: source,
+    updatedAtMs: Math.max(0, Math.floor(nowMs)),
+  };
+}
+

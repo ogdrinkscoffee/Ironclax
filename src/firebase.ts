@@ -6,6 +6,8 @@ import {
 } from 'firebase/auth';
 import {
   Firestore,
+  doc,
+  getDocFromServer,
   getFirestore,
 } from 'firebase/firestore';
 import firebaseAppletConfig from '../firebase-applet-config.json';
@@ -25,10 +27,14 @@ export interface FirestoreErrorInfo {
   path: string | null;
   authInfo: {
     userId?: string | null;
+    email?: string | null;
     emailVerified?: boolean | null;
     isAnonymous?: boolean | null;
     tenantId?: string | null;
-    providerIds?: string[];
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
   };
 }
 
@@ -70,6 +76,21 @@ if (isFirebaseConfigured) {
   db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 }
 
+async function testConnection() {
+  if (!db) return;
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+
+if (isFirebaseConfigured && db) {
+  void testConnection();
+}
+
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -85,20 +106,21 @@ export function handleFirestoreError(
   const errInfo: FirestoreErrorInfo = {
     error: rawMessage,
     authInfo: {
-      userId: currentUser?.uid ?? null,
-      emailVerified: currentUser?.emailVerified ?? null,
-      isAnonymous: currentUser?.isAnonymous ?? null,
-      tenantId: currentUser?.tenantId ?? null,
-      providerIds:
-        currentUser?.providerData
-          ?.map((provider) => provider.providerId)
-          .filter((id): id is string => Boolean(id)) ?? [],
+      userId: currentUser?.uid,
+      email: currentUser?.email,
+      emailVerified: currentUser?.emailVerified,
+      isAnonymous: currentUser?.isAnonymous,
+      tenantId: currentUser?.tenantId,
+      providerInfo:
+        currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
     },
     operationType,
     path,
   };
-  console.error('Firestore Error:', JSON.stringify(errInfo));
-  throw new Error(
-    `Cloud sync ${operationType} failed${path ? ` (${path})` : ''}: ${rawMessage}`
-  );
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
 }
+

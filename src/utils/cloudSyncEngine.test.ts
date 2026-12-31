@@ -3,9 +3,11 @@ import test from 'node:test';
 import { createInitialKioskState } from './kioskEngine';
 import { createInitialSelfImprovementState } from './selfImprovementEngine';
 import {
+  applyCloudDeviceToKioskState,
   applyCloudSelfImprovementToLocal,
   buildCloudDeviceDocument,
   buildCloudSelfImprovementDocument,
+  buildRemoteDevicePolicyPatch,
   buildSelfImprovementSyncSignature,
   normalizeCloudDeviceId,
   parseCloudDeviceDocument,
@@ -194,3 +196,54 @@ test('shouldApplyRemoteSelfImprovement hydrates fresh loads from web_simulator w
     true
   );
 });
+
+test('applyCloudDeviceToKioskState and buildRemoteDevicePolicyPatch correctly sync policies', () => {
+  const base = createInitialKioskState();
+  const existingDevice = buildCloudDeviceDocument({
+    ownerId: 'uid_test_owner',
+    state: base,
+    deviceId: 'android_tablet_1',
+    deviceLabel: 'Galaxy Tab Active 5',
+    adminPinSalt: '00112233445566778899aabbccddeeff',
+    adminPinHash: 'b'.repeat(64),
+    source: 'mobile_app',
+    nowMs: 1700000000000,
+  });
+
+  const modifiedKioskState = {
+    ...base,
+    kioskMode: 'single_app' as const,
+    singleAppPackage: 'org.chromium.chrome',
+    allowedDomains: ['example.com', 'wikipedia.org'],
+    hardwareLocks: {
+      ...base.hardwareLocks,
+      statusBarDisabled: true,
+      cameraDisabled: true,
+    },
+  };
+
+  const patch = buildRemoteDevicePolicyPatch({
+    state: modifiedKioskState,
+    existingDevice,
+    source: 'pc_web',
+    nowMs: 1700000005000,
+  });
+
+  assert.equal(patch.ownerId, 'uid_test_owner');
+  assert.equal(patch.deviceId, 'android_tablet_1');
+  assert.equal(patch.lastModifiedBy, 'pc_web');
+  assert.equal(patch.kioskMode, 'single_app');
+  assert.equal(patch.singleAppPackage, 'org.chromium.chrome');
+  assert.deepEqual(patch.allowedDomains, ['example.com', 'wikipedia.org']);
+  assert.equal(patch.hardwareLocks.statusBarDisabled, true);
+  assert.equal(patch.hardwareLocks.cameraDisabled, true);
+  assert.equal(patch.updatedAtMs, 1700000005000);
+
+  const appliedState = applyCloudDeviceToKioskState(patch, base);
+  assert.equal(appliedState.kioskMode, 'single_app');
+  assert.equal(appliedState.singleAppPackage, 'org.chromium.chrome');
+  assert.deepEqual(appliedState.allowedDomains, ['example.com', 'wikipedia.org']);
+  assert.equal(appliedState.hardwareLocks.statusBarDisabled, true);
+  assert.equal(appliedState.hardwareLocks.cameraDisabled, true);
+});
+

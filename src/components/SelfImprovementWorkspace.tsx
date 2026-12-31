@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpRight,
   Award,
   BookOpen,
   Calendar,
@@ -16,7 +15,6 @@ import {
   Plus,
   RotateCcw,
   Shield,
-  Smartphone,
   Star,
   Target,
   Timer,
@@ -155,7 +153,6 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   localKioskState,
   remoteDevice = null,
   devicesLoading = false,
-  onOpenDeviceStatus,
   onOpenPolicySimulator,
   onOpenNoteInTab,
   onLogCleanDay,
@@ -328,8 +325,6 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
   );
   const progress30Days = useMemo(() => buildLast30DaysProgress(state), [state]);
   const effectiveBlockedToday = remoteDevice?.blockedAttemptsToday ?? blockedAttemptsToday;
-  const effectiveDeviceOwner = remoteDevice?.isDeviceOwner ?? localKioskState?.isDeviceOwner ?? false;
-  const effectiveMode = remoteDevice?.kioskMode ?? localKioskState?.kioskMode ?? 'multi_app';
   const effectiveDeviceLabel =
     remoteDevice?.deviceLabel || localKioskState?.kioskTitle || tr('Local device simulator');
 
@@ -518,13 +513,6 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
     fontSize: '13px',
   } as const;
 
-  const modeLabel =
-    effectiveMode === 'single_app'
-      ? tr('Single-app lock')
-      : effectiveMode === 'kiosk_browser'
-      ? tr('Browser kiosk')
-      : tr('Multi-app kiosk');
-
   const priorityTone = (p: TaskPriority) =>
     p === 'High'
       ? 'text-red-700 dark:text-red-400'
@@ -595,42 +583,6 @@ export const SelfImprovementWorkspace: React.FC<SelfImprovementWorkspaceProps> =
 
   return (
     <div className="space-y-6" data-no-keycap-scope>
-      {/* Compact Device Status Summary Strip */}
-      <div className="surface flex flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <div className="inline-flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
-            <Smartphone className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-            <span className="truncate">{effectiveDeviceLabel}</span>
-          </div>
-          <span className="text-slate-300 dark:text-white/15" aria-hidden="true">
-            /
-          </span>
-          <span
-            className={`text-xs font-semibold ${
-              effectiveDeviceOwner
-                ? 'text-emerald-700 dark:text-emerald-400'
-                : 'text-amber-700 dark:text-amber-400'
-            }`}
-          >
-            {effectiveDeviceOwner ? tr('Protected') : tr('Unlocked')}
-          </span>
-          <span className="text-xs text-slate-500 dark:text-slate-400">{modeLabel}</span>
-          <span className="text-xs font-mono text-slate-600 tabular-nums dark:text-slate-300">
-            {tr('{n} blocked today', { n: effectiveBlockedToday })}
-          </span>
-        </div>
-        {onOpenDeviceStatus && (
-          <button
-            type="button"
-            onClick={onOpenDeviceStatus}
-            className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-500/10"
-          >
-            <span>{tr('Full device status')}</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-
       {/* Sub-navigation + Quick Jump to Notes */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div

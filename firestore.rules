@@ -315,7 +315,7 @@ service cloud.firestore {
       // Synced Devices Collection (/users/{userId}/devices/{deviceId})
       match /devices/{deviceId} {
         allow get: if isValidId(userId) && isValidId(deviceId) && isOwner(userId);
-        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId);
         allow create: if isValidId(userId)
           && isValidId(deviceId)
           && isOwner(userId)

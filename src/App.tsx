@@ -15,6 +15,7 @@ import {
 } from './shared/lib/storage';
 import { KioskState } from './utils/kioskEngine';
 import { generatePinSalt } from './utils/pinHash';
+import { WEB_CONSOLE_DEVICE_ID } from './utils/cloudSyncEngine';
 
 export default function App() {
   const [activeView, setActiveView] = useState<'welcome' | 'console'>('welcome');
@@ -72,9 +73,16 @@ export default function App() {
         }
         return next;
       });
+
+      // If managing an enrolled remote Android device, push policy update to Firestore
+      const targetDevice = cloudSync.selectedDevice;
+      if (targetDevice && targetDevice.deviceId !== WEB_CONSOLE_DEVICE_ID) {
+        return await cloudSync.updateRemoteDevicePolicy(targetDevice.deviceId, updater);
+      }
+
       return { ok: true };
     },
-    [kiosk]
+    [kiosk, cloudSync]
   );
 
   const handleResetLocalWorkspace = useCallback(() => {

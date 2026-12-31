@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  AlertTriangle,
   BookOpen,
   Check,
   Cloud,
@@ -45,7 +44,6 @@ import {
 import {
   EASE_SETTLE,
   MotionWorkspacePanel,
-  RevealSection,
   SPRING_MODAL,
   ScrollProgressBar,
 } from './MotionPrimitives';
@@ -1041,25 +1039,6 @@ export const SignedInDashboard: React.FC<SignedInDashboardProps> = (props) => {
               </MotionWorkspacePanel>
             </AnimatePresence>
           </ErrorBoundary>
-
-          {activeSection !== 'notes' && (
-            <RevealSection className="pt-2">
-              <div className="flex items-start gap-3 rounded-2xl bg-amber-50/90 p-5 dark:bg-amber-500/[0.08]">
-                <AlertTriangle
-                  className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400"
-                  aria-hidden="true"
-                />
-                <div>
-                  <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-                    {t('notice.title')}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-200/80">
-                    {t('notice.body')}
-                  </p>
-                </div>
-              </div>
-            </RevealSection>
-          )}
         </main>
       </div>
 

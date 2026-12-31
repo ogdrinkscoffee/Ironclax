@@ -641,6 +641,15 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
               <option value="Medium">{tr('Medium')}</option>
               <option value="Low">{tr('Low')}</option>
             </select>
+            <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 whitespace-nowrap px-2 text-xs text-slate-600 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={Boolean(state.autoRolloverOverdue)}
+                onChange={(e) => onUpdateState((prev) => ({ ...prev, autoRolloverOverdue: e.target.checked }))}
+                className="accent-sky-600"
+              />
+              <span>{tr('Auto-rollover overdue')}</span>
+            </label>
           </div>
           {quickInput.trim() && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
@@ -667,8 +676,8 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
         </form>
       </section>
 
-      {/* Toolbar: Scope + View Switcher + Rollover + Search */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Toolbar: Scope + Search + Rollover + Filters + View Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
@@ -684,21 +693,21 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => setScope(item.id)}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition-colors ${
                   scope === item.id
                     ? 'border-sky-600 bg-sky-600 text-white'
                     : 'border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-[#111926] dark:text-slate-300'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span>{tr(item.label)}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+          <div className="relative min-w-0">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -706,7 +715,7 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={tr('Search tasks...')}
               aria-label={tr('Search tasks')}
-              className="min-h-9 w-48 rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-xs dark:border-white/10 dark:bg-[#111926] dark:text-white"
+              className="min-h-9 w-40 rounded-lg border border-slate-200 bg-white pl-8 pr-7 text-xs sm:w-44 dark:border-white/10 dark:bg-[#111926] dark:text-white"
             />
             {searchQuery && (
               <button
@@ -722,19 +731,48 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
           <button
             type="button"
             onClick={handleRunRollover}
-            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#111926] dark:text-slate-200"
+            className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-[#111926] dark:text-slate-200"
           >
-            <Clock className="h-3.5 w-3.5" />
+            <Clock className="h-3.5 w-3.5 shrink-0" />
             <span>{tr('Rollover overdue')}</span>
           </button>
           <button
             type="button"
             onClick={() => setShowFilterSave((v) => !v)}
-            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-[#111926] dark:text-slate-200"
+            className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 dark:border-white/10 dark:bg-[#111926] dark:text-slate-200"
           >
-            <Filter className="h-3.5 w-3.5" />
+            <Filter className="h-3.5 w-3.5 shrink-0" />
             <span>{tr('Filters')}</span>
           </button>
+          {scope === 'active' && (
+            <div className="inline-flex max-w-full shrink-0 flex-wrap items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5 dark:border-white/10 dark:bg-[#111926]">
+              {(
+                [
+                  { id: 'list', label: 'List', icon: LayoutList },
+                  { id: 'kanban', label: 'Kanban', icon: Grid },
+                  { id: 'calendar', label: 'Calendar', icon: Calendar },
+                  { id: 'eisenhower', label: 'Eisenhower', icon: Grid },
+                ] as const
+              ).map((vm) => {
+                const Icon = vm.icon;
+                return (
+                  <button
+                    key={vm.id}
+                    type="button"
+                    onClick={() => setViewMode(vm.id)}
+                    className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-semibold transition-colors ${
+                      viewMode === vm.id
+                        ? 'bg-slate-900 text-white dark:bg-sky-600'
+                        : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{tr(vm.label)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
@@ -836,48 +874,6 @@ export const TasksSection: React.FC<TasksSectionProps> = ({
               {tr('Clear')}
             </button>
           </div>
-        </div>
-      )}
-
-      {/* View Mode Switcher (List / Kanban / Calendar / Eisenhower) */}
-      {scope === 'active' && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-[#111926]">
-            {(
-              [
-                { id: 'list', label: 'List', icon: LayoutList },
-                { id: 'kanban', label: 'Kanban', icon: Grid },
-                { id: 'calendar', label: 'Calendar', icon: Calendar },
-                { id: 'eisenhower', label: 'Eisenhower', icon: Grid },
-              ] as const
-            ).map((vm) => {
-              const Icon = vm.icon;
-              return (
-                <button
-                  key={vm.id}
-                  type="button"
-                  onClick={() => setViewMode(vm.id)}
-                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
-                    viewMode === vm.id
-                      ? 'bg-slate-900 text-white dark:bg-sky-600'
-                      : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{tr(vm.label)}</span>
-                </button>
-              );
-            })}
-          </div>
-          <label className="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <input
-              type="checkbox"
-              checked={Boolean(state.autoRolloverOverdue)}
-              onChange={(e) => onUpdateState((prev) => ({ ...prev, autoRolloverOverdue: e.target.checked }))}
-              className="accent-sky-600"
-            />
-            <span>{tr('Auto-rollover overdue')}</span>
-          </label>
         </div>
       )}
 

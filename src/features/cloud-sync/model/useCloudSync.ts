@@ -27,9 +27,11 @@ import {
 import {
   CloudDeviceDocument,
   WEB_CONSOLE_DEVICE_ID,
+  applyCloudDeviceToKioskState,
   applyCloudSelfImprovementToLocal,
   buildCloudDeviceDocument,
   buildCloudSelfImprovementDocument,
+  buildRemoteDevicePolicyPatch,
   buildSelfImprovementSyncSignature,
   parseCloudDeviceDocument,
   shouldApplyRemoteSelfImprovement,
@@ -404,6 +406,84 @@ export function useCloudSync({
     }
   }, [uid, devices]);
 
+  // Auto-recovery when network returns online
+  useEffect(() => {
+    const handleOnline = () => {
+      if (!canSync) return;
+      setSyncStatus('syncing');
+      setSyncError(null);
+      void Promise.all([pushWebConsoleSnapshot(), pushSelfImprovementSnapshot()])
+        .then(() => {
+          setSyncStatus('synced');
+          setLastSyncedAtMs(Date.now());
+        })
+        .catch((err) => {
+          logRecoverableError('cloudSync:autoReconnectSync', err);
+        });
+    };
+
+    const handleOffline = () => {
+      setSyncStatus('offline_paused');
+      setSyncError('Offline — changes stay saved locally until back online.');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [canSync, pushWebConsoleSnapshot, pushSelfImprovementSnapshot]);
+
+  const updateRemoteDevicePolicy = useCallback(
+    async (
+      deviceId: string,
+      updater: (current: KioskState) => KioskState
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!canSync || !db || !uid) {
+        return { ok: false, error: 'Cloud sync is not available or not signed in.' };
+      }
+      const targetDevice = devices.find((d) => d.deviceId === deviceId);
+      if (!targetDevice) {
+        return { ok: false, error: `Device ${deviceId} not found in cloud devices.` };
+      }
+      const devicePath = `users/${uid}/devices/${deviceId}`;
+      try {
+        const currentKioskState = applyCloudDeviceToKioskState(targetDevice, localKioskRef.current);
+        const nextKioskState = updater(currentKioskState);
+        const pushTs = Date.now();
+        const patch = buildRemoteDevicePolicyPatch({
+          state: nextKioskState,
+          existingDevice: targetDevice,
+          source: 'pc_web',
+          nowMs: pushTs,
+        });
+
+        await setDoc(doc(db, 'users', uid, 'devices', deviceId), patch);
+
+        setDevices((prev) =>
+          prev.map((d) => (d.deviceId === deviceId ? patch : d))
+        );
+        setSyncStatus('synced');
+        setLastSyncedAtMs(pushTs);
+        setSyncError(null);
+        return { ok: true };
+      } catch (err) {
+        if (isNetworkUnavailableError(err)) {
+          logRecoverableError('cloudSync:updateRemoteDeviceOffline', err);
+          setSyncStatus('offline_paused');
+          return { ok: false, error: 'Offline — changes could not be delivered to device.' };
+        }
+        logRecoverableError(`cloudSync:updateRemoteDevice:${devicePath}`, err);
+        setSyncStatus('error');
+        const msg = err instanceof Error ? err.message : 'Failed to update remote device policy.';
+        setSyncError(msg);
+        return { ok: false, error: msg };
+      }
+    },
+    [canSync, uid, devices]
+  );
+
   const selectedDevice = useMemo(
     () => devices.find((d) => d.deviceId === selectedDeviceId) ?? devices[0] ?? null,
     [devices, selectedDeviceId]
@@ -420,6 +500,7 @@ export function useCloudSync({
     lastSyncedAtMs,
     syncError,
     syncNow,
+    updateRemoteDevicePolicy,
     deleteCloudDevice,
     wipeAllCloudData,
   };

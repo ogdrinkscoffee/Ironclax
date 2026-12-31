@@ -43,6 +43,7 @@ import {
   getTodayFocusSummary,
 } from '../utils/selfImprovementEngine';
 import { LocalDeviceSnapshot, hashPinWithSalt, verifyAdminPasscodeHash } from '../utils/pinHash';
+import { applyCloudDeviceToKioskState, WEB_CONSOLE_DEVICE_ID } from '../utils/cloudSyncEngine';
 import { getOrCreatePinSalt } from '../shared/lib/storage';
 import { useI18n } from '../i18n/LocaleProvider';
 import {
@@ -220,7 +221,36 @@ export const PcRemoteWorkspace: React.FC<PcRemoteWorkspaceProps> = ({
 
   const today = formatIsoDate();
   const focusSummary = getTodayFocusSummary(selfImprovement, today);
-  const effectiveKioskForReadout: KioskState = localKioskState;
+  const effectiveKioskForReadout: KioskState = useMemo(() => {
+    if (!remoteDevice || remoteDevice.deviceId === WEB_CONSOLE_DEVICE_ID) {
+      return localKioskState;
+    }
+    return applyCloudDeviceToKioskState(remoteDevice, localKioskState);
+  }, [localKioskState, remoteDevice]);
+
+  useEffect(() => {
+    setTitleDraft(effectiveKioskForReadout.kioskTitle);
+    setDowntimeStartDraft(
+      String((effectiveKioskForReadout.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE).startHour)
+    );
+    setDowntimeEndDraft(
+      String((effectiveKioskForReadout.downtimeSchedule ?? DEFAULT_DOWNTIME_SCHEDULE).endHour)
+    );
+    setAllowedDomainsDraft(effectiveKioskForReadout.allowedDomains.join(', '));
+    setBlockedKeywordsDraft(effectiveKioskForReadout.blockerShields.blockedKeywords.join(', '));
+    setInAppWhitelistDraft(
+      effectiveKioskForReadout.blockerShields.inAppBrowserWhitelist.join(', ')
+    );
+    setTrustedSsidsDraft((effectiveKioskForReadout.trustedWifiSsids ?? []).join(', '));
+  }, [
+    remoteDevice?.deviceId,
+    effectiveKioskForReadout.kioskTitle,
+    effectiveKioskForReadout.downtimeSchedule,
+    effectiveKioskForReadout.allowedDomains,
+    effectiveKioskForReadout.blockerShields.blockedKeywords,
+    effectiveKioskForReadout.blockerShields.inAppBrowserWhitelist,
+    effectiveKioskForReadout.trustedWifiSsids,
+  ]);
 
   useEffect(() => {
     if (isLowBattery) return;

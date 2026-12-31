@@ -527,7 +527,7 @@ object CloudSyncManager {
                     null
                 }
                 val deviceQuarantined = deviceEntry?.state == SyncQueueState.CONFLICT
-                if (remoteDeviceSnap != null && remoteDeviceSnap.exists() && !deviceQuarantined) {
+                if (remoteDeviceSnap != null && remoteDeviceSnap.exists()) {
                     val data = remoteDeviceSnap.data
                     val remoteUpdated = (data?.get("updatedAtMs") as? Number)?.toLong() ?: 0L
                     val remoteModifiedBy = data?.get("lastModifiedBy") as? String ?: ""
@@ -537,32 +537,57 @@ object CloudSyncManager {
                         (remoteModifiedBy == "web_simulator" || remoteModifiedBy == "pc_web")
 
                     if (data != null && bothModifiedSinceSync) {
-                        conflictQuarantined = true
-                        SyncQueueStore.quarantineConflict(
-                            context = appCtx,
-                            recordId = SyncQueueStore.RECORD_DEVICE_POLICY,
-                            localRevision = localPolicyTs,
-                            remoteRevision = remoteUpdated,
-                            localSnapshotJson = JSONObject(localDevicePayload).toString(),
-                            remoteSnapshotJson = JSONObject(data).toString(),
-                            reason = AppFailure(
-                                code = ErrorCode.VERSION_CONFLICT,
+                        // Conflict resolution: Newest timestamp wins automatically
+                        if (remoteUpdated > localPolicyTs) {
+                            // Remote is newer -> apply remote policy
+                            SyncQueueStore.backupBeforeRemoteApply(
+                                context = appCtx,
+                                recordId = SyncQueueStore.RECORD_DEVICE_POLICY,
+                                localSnapshotJson = JSONObject(localDevicePayload).toString(),
+                                remoteRevision = remoteUpdated,
+                                nowMs = nowMs
+                            )
+                            if (CloudSyncMapper.applyRemoteDevicePolicyIfNewer(prefs, data, lastSyncedMs = 0L)) {
+                                pulledRemote = true
+                                try {
+                                    policy.applyPolicy()
+                                } catch (e: Exception) {
+                                    DiagnosticRingBuffer.recordError(
+                                        appCtx,
+                                        AppFailure(
+                                            code = ErrorCode.UNEXPECTED,
+                                            tag = DiagnosticRingBuffer.TAG_POLICY,
+                                            message = "applyPolicy failed after remote sync",
+                                            causeName = e.javaClass.simpleName
+                                        )
+                                    )
+                                }
+                            }
+                            SyncQueueStore.markSynced(appCtx, SyncQueueStore.RECORD_DEVICE_POLICY, remoteUpdated, nowMs)
+                            conflictQuarantined = false
+                            DiagnosticRingBuffer.recordEvent(
+                                appCtx,
                                 tag = TAG,
-                                message = "Device policy diverged offline and on web console",
-                                correlationId = deviceCorrelation
-                            ),
-                            nowMs = nowMs
-                        )
-                        DiagnosticRingBuffer.recordError(
-                            appCtx,
-                            AppFailure(
-                                code = ErrorCode.VERSION_CONFLICT,
-                                tag = TAG,
-                                message = "Quarantined device_policy conflict; retries halted",
+                                code = "CONFLICT_RESOLVED_REMOTE_WINS",
+                                message = "Auto-resolved conflict: remote ($remoteUpdated) is newer than local ($localPolicyTs)",
                                 correlationId = deviceCorrelation
                             )
-                        )
+                        } else {
+                            // Local policy is newer or equal -> local policy wins, mark pending so step 5 pushes local
+                            SyncQueueStore.markPending(appCtx, SyncQueueStore.RECORD_DEVICE_POLICY, localPolicyTs, nowMs)
+                            conflictQuarantined = false
+                            DiagnosticRingBuffer.recordEvent(
+                                appCtx,
+                                tag = TAG,
+                                code = "CONFLICT_RESOLVED_LOCAL_WINS",
+                                message = "Auto-resolved conflict: local ($localPolicyTs) is newer than remote ($remoteUpdated)",
+                                correlationId = deviceCorrelation
+                            )
+                        }
                     } else if (data != null) {
+                        if (deviceQuarantined) {
+                            conflictQuarantined = false
+                        }
                         SyncQueueStore.backupBeforeRemoteApply(
                             context = appCtx,
                             recordId = SyncQueueStore.RECORD_DEVICE_POLICY,
@@ -570,6 +595,24 @@ object CloudSyncManager {
                             remoteRevision = remoteUpdated,
                             nowMs = nowMs
                         )
+                        if (CloudSyncMapper.applyRemoteDevicePolicyIfNewer(prefs, data, lastSynced)) {
+                            pulledRemote = true
+                            try {
+                                policy.applyPolicy()
+                            } catch (e: Exception) {
+                                DiagnosticRingBuffer.recordError(
+                                    appCtx,
+                                    AppFailure(
+                                        code = ErrorCode.UNEXPECTED,
+                                        tag = DiagnosticRingBuffer.TAG_POLICY,
+                                        message = "applyPolicy failed after remote sync",
+                                        causeName = e.javaClass.simpleName
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
                         if (CloudSyncMapper.applyRemoteDevicePolicyIfNewer(prefs, data, lastSynced)) {
                             pulledRemote = true
                             try {
@@ -618,7 +661,7 @@ object CloudSyncManager {
                 }
 
                 // 5. Push canonical snapshots ONLY when not quarantined in CONFLICT
-                if (!conflictQuarantined && !deviceQuarantined) {
+                if (!conflictQuarantined) {
                     SyncQueueStore.markPending(appCtx, SyncQueueStore.RECORD_DEVICE_POLICY, nowMs, nowMs)
                     val refreshedDevicePayload = CloudSyncMapper.buildDevicePolicyPayload(appCtx, uid, prefs, policy, nowMs = nowMs)
                     Tasks.await(deviceRef.set(refreshedDevicePayload), WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
