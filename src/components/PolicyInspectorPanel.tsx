@@ -640,7 +640,7 @@ export const PolicyInspectorPanel: React.FC<PolicyInspectorPanelProps> = ({
                 {(
                   [
                     { id: 'cooldown', label: 'Cooldown' },
-                    { id: 'ironclad', label: 'Ironclad' },
+                    { id: 'ironclad', label: 'Ironclax' },
                     { id: 'partner_cosign', label: 'Partner Co-Sign' },
                     { id: 'schedule_wifi', label: 'Schedule / Wi-Fi' },
                   ] as const
