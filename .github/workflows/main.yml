@@ -28,29 +28,54 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Prevents build failures if versionCode in build.gradle.kts was not incremented
-      # past public/downloads/latest.json before push or workflow_dispatch.
-      - name: Ensure versionCode strictly increases over published feed
+      # Prevents build failures or version downgrades if versionCode in build.gradle.kts
+      # was not incremented past public/downloads/latest.json or published GitHub Releases.
+      - name: Ensure versionCode strictly increases over published feed and releases
         working-directory: ${{ github.workspace }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           node -e '
             const fs = require("fs");
+            const { execFileSync } = require("child_process");
             const feedPath = "public/downloads/latest.json";
             const gradlePath = "android-kiosk-launcher/app/build.gradle.kts";
-            const published = fs.existsSync(feedPath)
+            const feedCode = fs.existsSync(feedPath)
               ? Number(JSON.parse(fs.readFileSync(feedPath, "utf8")).versionCode || 0)
               : 0;
+            let releaseCode = 0;
+            try {
+              const out = execFileSync(
+                "gh",
+                ["release", "list", "--limit", "30", "--json", "tagName,isDraft"],
+                { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }
+              );
+              for (const r of JSON.parse(out)) {
+                if (r.isDraft || typeof r.tagName !== "string") continue;
+                const match = r.tagName.match(/-b(\d+)$/);
+                if (match) {
+                  const code = Number(match[1]);
+                  if (Number.isInteger(code) && code > releaseCode) releaseCode = code;
+                }
+              }
+            } catch (err) {
+              console.warn(`Could not query GitHub Releases for highest versionCode: ${err.message}`);
+            }
+            const published = Math.max(feedCode, releaseCode);
             const gradle = fs.readFileSync(gradlePath, "utf8");
             const m = gradle.match(/versionCode\s*=\s*(\d+)/);
             if (!m) throw new Error("Missing versionCode in build.gradle.kts");
             const declared = Number(m[1]);
+            if (process.env.GITHUB_ENV) {
+              fs.appendFileSync(process.env.GITHUB_ENV, `MAX_PUBLISHED_CODE=${published}\n`);
+            }
             if (declared <= published) {
               const next = published + 1;
               const updated = gradle.replace(/versionCode\s*=\s*\d+/, `versionCode = ${next}`);
               fs.writeFileSync(gradlePath, updated);
-              console.log(`Auto-bumped versionCode: ${declared} -> ${next} (published was ${published})`);
+              console.log(`Auto-bumped versionCode: ${declared} -> ${next} (feed=${feedCode}, maxRelease=${releaseCode})`);
             } else {
-              console.log(`versionCode ok: declared ${declared} > published ${published}`);
+              console.log(`versionCode ok: declared ${declared} > published ${published} (feed=${feedCode}, maxRelease=${releaseCode})`);
             }
           '
 
@@ -106,12 +131,14 @@ jobs:
           "$APKSIGNER" verify --print-certs android-kiosk-launcher/app/build/outputs/apk/release/app-release.apk
 
       # Ensures versionCode never regresses or silently overwrites the same code.
-      - name: Verify versionCode strictly increases over published feed
+      - name: Verify versionCode strictly increases over published feed and releases
         working-directory: ${{ github.workspace }}
         run: |
           node -e '
             const fs = require("fs");
-            const published = JSON.parse(fs.readFileSync("public/downloads/latest.json", "utf8")).versionCode;
+            const feedCode = Number(JSON.parse(fs.readFileSync("public/downloads/latest.json", "utf8")).versionCode || 0);
+            const envMax = Number(process.env.MAX_PUBLISHED_CODE || 0);
+            const published = Math.max(feedCode, envMax);
             const gradle = fs.readFileSync("android-kiosk-launcher/app/build.gradle.kts", "utf8");
             const m = gradle.match(/versionCode\s*=\s*(\d+)/);
             if (!m) throw new Error("Missing versionCode in build.gradle.kts");
@@ -119,7 +146,7 @@ jobs:
             if (next <= published) {
               throw new Error(`versionCode must increase (declared ${next} <= published ${published})`);
             }
-            console.log(`versionCode ok: ${published} -> ${next}`);
+            console.log(`versionCode ok: ${published} -> ${next} (feed=${feedCode}, maxReleaseEnv=${envMax})`);
           '
 
       # Saves the previously committed APK before overwriting it so the immediately

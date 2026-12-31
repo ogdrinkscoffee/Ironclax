@@ -212,33 +212,98 @@ class UpdateManager(private val context: Context) {
             when (event) {
                 is UpdateInstaller.Event.ReadyToInstall -> {
                     val file = UpdateInstaller.stagedApkFile(activity, manifest.versionCode)
-                    // Mark update install active BEFORE refreshing policy so INSTALLER_PACKAGES
-                    // are allowed and DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY is temporarily lifted.
-                    prefs.beginUpdateInstall()
-                    val policyHelper = DevicePolicyHelper(activity)
-                    policyHelper.applyPolicy()
+                    val currentCode = installedVersionCode()
+                    val archiveInfo = try {
+                        activity.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+                    } catch (e: Exception) {
+                        com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                            context,
+                            com.kiosk.launcher.diagnostics.AppFailure(
+                                code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
+                                tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_UPDATE,
+                                message = "Failed inspecting downloaded APK versionCode",
+                                causeName = e.javaClass.simpleName
+                            )
+                        )
+                        null
+                    }
+                    val archiveCode = archiveInfo?.let { info ->
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                            info.longVersionCode.toInt()
+                        } else {
+                            @Suppress("DEPRECATION")
+                            info.versionCode
+                        }
+                    } ?: 0
+                    val isStaleArchive = currentCode > 0 && archiveCode > 0 && archiveCode <= currentCode
+                    if (isStaleArchive) {
+                        val deleted = file.delete()
+                        if (!deleted && file.exists()) {
+                            com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordEvent(
+                                context = context,
+                                tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_UPDATE,
+                                code = "UPDATE_STALE_DELETE_FAILED",
+                                message = "Could not remove downgraded APK ${file.name}",
+                                level = "W"
+                            )
+                        }
+                        val detail = "Downloaded APK is v${archiveInfo?.versionName ?: "?"} (code $archiveCode), " +
+                            "which is not newer than installed code $currentCode."
+                        com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                            context,
+                            com.kiosk.launcher.diagnostics.AppFailure(
+                                code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
+                                tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_UPDATE,
+                                message = detail
+                            )
+                        )
+                        onEvent(UpdateInstaller.Event.Failed(detail))
+                    } else {
+                        // Mark update install active BEFORE refreshing policy so INSTALLER_PACKAGES
+                        // are allowed and DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY is temporarily lifted.
+                        prefs.beginUpdateInstall()
+                        val policyHelper = DevicePolicyHelper(activity)
+                        policyHelper.applyPolicy()
 
-                    val sessionStarted = installer.installFromSession(file) { installEvent ->
-                        if (installEvent is UpdateInstaller.Event.NeedsUserAction) {
-                            val confirm = installEvent.confirmIntent
-                            val launchedConfirm = confirm != null && runCatching {
-                                activity.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                true
-                            }.onFailure {
-                                com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
-                                    context,
-                                    com.kiosk.launcher.diagnostics.AppFailure(
-                                        code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
-                                        tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_UPDATE,
-                                        message = "Confirm intent launch failed",
-                                        causeName = it.javaClass.simpleName
+                        val sessionStarted = installer.installFromSession(file) { installEvent ->
+                            if (installEvent is UpdateInstaller.Event.NeedsUserAction) {
+                                val confirm = installEvent.confirmIntent
+                                val launchedConfirm = confirm != null && runCatching {
+                                    activity.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                    true
+                                }.onFailure {
+                                    com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.recordError(
+                                        context,
+                                        com.kiosk.launcher.diagnostics.AppFailure(
+                                            code = com.kiosk.launcher.diagnostics.ErrorCode.UNEXPECTED,
+                                            tag = com.kiosk.launcher.diagnostics.DiagnosticRingBuffer.TAG_UPDATE,
+                                            message = "Confirm intent launch failed",
+                                            causeName = it.javaClass.simpleName
+                                        )
                                     )
-                                )
-                            }.getOrDefault(false)
+                                }.getOrDefault(false)
 
-                            if (launchedConfirm) {
+                                if (launchedConfirm) {
+                                    onEvent(installEvent)
+                                } else if (!installer.promptUserInstall(activity, file)) {
+                                    policyHelper.applyPolicy()
+                                    onEvent(
+                                        UpdateInstaller.Event.Failed(
+                                            context.getString(R.string.update_install_permission)
+                                        )
+                                    )
+                                } else {
+                                    onEvent(installEvent)
+                                }
+                            } else {
+                                if (installEvent is UpdateInstaller.Event.Failed || installEvent is UpdateInstaller.Event.Installed) {
+                                    policyHelper.applyPolicy()
+                                }
                                 onEvent(installEvent)
-                            } else if (!installer.promptUserInstall(activity, file)) {
+                            }
+                        }
+                        if (!sessionStarted) {
+                            if (!installer.promptUserInstall(activity, file)) {
                                 policyHelper.applyPolicy()
                                 onEvent(
                                     UpdateInstaller.Event.Failed(
@@ -246,25 +311,8 @@ class UpdateManager(private val context: Context) {
                                     )
                                 )
                             } else {
-                                onEvent(installEvent)
+                                onEvent(UpdateInstaller.Event.NeedsUserAction())
                             }
-                        } else {
-                            if (installEvent is UpdateInstaller.Event.Failed || installEvent is UpdateInstaller.Event.Installed) {
-                                policyHelper.applyPolicy()
-                            }
-                            onEvent(installEvent)
-                        }
-                    }
-                    if (!sessionStarted) {
-                        if (!installer.promptUserInstall(activity, file)) {
-                            policyHelper.applyPolicy()
-                            onEvent(
-                                UpdateInstaller.Event.Failed(
-                                    context.getString(R.string.update_install_permission)
-                                )
-                            )
-                        } else {
-                            onEvent(UpdateInstaller.Event.NeedsUserAction())
                         }
                     }
                 }
