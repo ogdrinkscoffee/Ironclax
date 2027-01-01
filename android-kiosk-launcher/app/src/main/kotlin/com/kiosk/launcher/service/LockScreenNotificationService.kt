@@ -18,6 +18,7 @@ class LockScreenNotificationService : NotificationListenerService() {
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        activeService = java.lang.ref.WeakReference(this)
         recomputeCount()
     }
 
@@ -48,6 +49,9 @@ class LockScreenNotificationService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        if (activeService?.get() === this) {
+            activeService = null
+        }
         activeCount.set(0)
         notifyListeners()
     }
@@ -63,8 +67,27 @@ class LockScreenNotificationService : NotificationListenerService() {
     }
 
     companion object {
+        @Volatile
+        private var activeService: java.lang.ref.WeakReference<LockScreenNotificationService>? = null
         private val activeCount = AtomicInteger(0)
         private val countListeners = CopyOnWriteArraySet<(Int) -> Unit>()
+
+        /**
+         * Returns package names that currently hold ongoing or non-clearable notifications
+         * (typically foreground services shown in Quick Settings Active Apps).
+         * Never reads or returns notification text, titles, or senders.
+         */
+        fun ongoingNotificationPackages(): Set<String> {
+            val svc = activeService?.get() ?: return emptySet()
+            return runCatching {
+                svc.activeNotifications
+                    ?.asSequence()
+                    ?.filter { sbn -> sbn != null && (sbn.isOngoing || !sbn.isClearable) }
+                    ?.mapNotNull { it.packageName?.takeIf { pkg -> pkg.isNotBlank() } }
+                    ?.toCollection(LinkedHashSet())
+                    ?: emptySet()
+            }.getOrDefault(emptySet())
+        }
 
         fun currentCount(): Int = activeCount.get()
 

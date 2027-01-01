@@ -12,6 +12,7 @@ import android.view.inputmethod.InputMethodManager
 import com.kiosk.launcher.admin.AhoCorasickMatcher
 import com.kiosk.launcher.admin.AppTimerPolicy
 import com.kiosk.launcher.admin.DevicePolicyHelper
+import com.kiosk.launcher.admin.ForceStopHelperPolicy
 import com.kiosk.launcher.admin.GuardSuitePolicy
 import com.kiosk.launcher.admin.InAppBrowserPolicy
 import com.kiosk.launcher.data.KioskPreferences
@@ -73,6 +74,17 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         if (!isWindowChange && !isContentOrScroll) return
 
         val store = prefs ?: KioskPreferences(this).also { prefs = it }
+        val packageName = event.packageName?.toString() ?: return
+
+        // Handle explicit user-triggered Force Stop Helper passes before kiosk Settings blocking.
+        // Never runs during Panic Lock and never targets Ironclax itself.
+        if (store.isPanicLocked() && ForceStopSessionController.isActive()) {
+            ForceStopSessionController.abortForPanic(this)
+        } else if (ForceStopSessionController.isTargetSettingsExempt(packageName, store.isPanicLocked())) {
+            handleForceStopAutomation()
+            return
+        }
+
         val shield = store.shieldSuitePolicy()
         val hasAppTimers = AppTimerPolicy.allTimedPackages(store.appTimerPolicy()).isNotEmpty()
         val hasGuardSuite = store.allowedSchedulePolicy().enabled ||
@@ -98,7 +110,6 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         // Out of scheduled hours the device is a normal phone, so the guard stands down too.
         if (!store.isKioskActiveNow() || !helper.isDefaultLauncher) return
 
-        val packageName = event.packageName?.toString() ?: return
         if (packageName == this.packageName) return
         if (packageName.startsWith("com.android.systemui")) return
 
@@ -485,11 +496,99 @@ class KioskGuardAccessibilityService : AccessibilityService() {
         return out
     }
 
+    private fun handleForceStopAutomation() {
+        val snap = ForceStopSessionController.snapshot()
+        if (!snap.active) return
+        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        var visited = 0
+
+        try {
+            while (queue.isNotEmpty() && visited < MAX_INSPECTED_NODES) {
+                val node = queue.removeFirst()
+                visited++
+                val text = node.text?.toString()
+                val desc = node.contentDescription?.toString()
+                val candidateLabel = if (!text.isNullOrBlank()) text else desc
+
+                when (snap.phase) {
+                    ForceStopHelperPolicy.Phase.OPENING_APP_INFO,
+                    ForceStopHelperPolicy.Phase.TAPPING_FORCE_STOP -> {
+                        if (ForceStopHelperPolicy.isForceStopLabel(candidateLabel)) {
+                            val disabled = !node.isEnabled || isParentDisabled(node)
+                            if (disabled) {
+                                recycleRemaining(node, root, queue)
+                                ForceStopSessionController.onOutcome(ForceStopHelperPolicy.Outcome.SKIPPED_DISABLED)
+                                return
+                            }
+                            if (clickNodeOrParent(node)) {
+                                recycleRemaining(node, root, queue)
+                                ForceStopSessionController.onTappedForceStop()
+                                return
+                            }
+                        }
+                    }
+
+                    ForceStopHelperPolicy.Phase.CONFIRMING_DIALOG -> {
+                        if (ForceStopHelperPolicy.isConfirmButtonLabel(candidateLabel)) {
+                            if (node.isEnabled && clickNodeOrParent(node)) {
+                                recycleRemaining(node, root, queue)
+                                ForceStopSessionController.onOutcome(ForceStopHelperPolicy.Outcome.STOPPED)
+                                return
+                            }
+                        }
+                    }
+
+                    ForceStopHelperPolicy.Phase.IDLE -> {
+                        recycleRemaining(node, root, queue)
+                        return
+                    }
+                }
+
+                for (i in 0 until node.childCount) {
+                    node.getChild(i)?.let { queue.addLast(it) }
+                }
+                recycleIfChild(node, root)
+            }
+        } finally {
+            recycleRemaining(null, root, queue)
+        }
+    }
+
+    private fun isParentDisabled(node: AccessibilityNodeInfo): Boolean {
+        val parent = runCatching { node.parent }.getOrNull() ?: return false
+        return try {
+            !parent.isEnabled
+        } finally {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                runCatching { parent.recycle() }
+            }
+        }
+    }
+
+    private fun clickNodeOrParent(node: AccessibilityNodeInfo): Boolean {
+        if (node.isClickable && runCatching { node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) {
+            return true
+        }
+        val parent = runCatching { node.parent }.getOrNull() ?: return false
+        return try {
+            parent.isClickable && parent.isEnabled &&
+                runCatching { parent.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
+        } finally {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                runCatching { parent.recycle() }
+            }
+        }
+    }
+
     override fun onInterrupt() = Unit
 
     companion object {
         @Volatile
         private var activeInstance: java.lang.ref.WeakReference<KioskGuardAccessibilityService>? = null
+
+        fun isConnected(): Boolean = activeInstance?.get() != null
 
         fun requestLockScreen(): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false

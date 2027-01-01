@@ -109,6 +109,7 @@ class KioskLauncherActivity : AppCompatActivity() {
     private lateinit var localeToggleButton: MaterialButton
     private lateinit var quickControlsButton: MaterialButton
     private var activeQuickControlsSheet: QuickControlsSheet? = null
+    private var activeAppsSheet: ActiveAppsHelperSheet? = null
     private var ramCleanInFlight = false
     private var lastInteractionElapsedMs = 0L
     private val bluetoothPermissionLauncher =
@@ -859,6 +860,8 @@ class KioskLauncherActivity : AppCompatActivity() {
         wallpaperExecutor.shutdownNow()
         activeQuickControlsSheet?.dismiss()
         activeQuickControlsSheet = null
+        activeAppsSheet?.dismiss()
+        activeAppsSheet = null
         workspaceTutorialDialog?.dismiss()
         workspaceTutorialDialog = null
         homeWallpaperImage.setImageDrawable(null)
@@ -881,6 +884,9 @@ class KioskLauncherActivity : AppCompatActivity() {
             onClearRam = {
                 runClearRam()
             },
+            onOpenActiveApps = {
+                openActiveAppsHelper()
+            },
             onLockScreenNow = {
                 ScreenLockHelper.lockNow(this, prefs, policy)
             },
@@ -897,6 +903,22 @@ class KioskLauncherActivity : AppCompatActivity() {
         sheet.show()
     }
 
+    private fun openActiveAppsHelper() {
+        if (activeAppsSheet != null) return
+        val sheet = ActiveAppsHelperSheet(
+            activity = this,
+            prefs = prefs,
+            onDismissed = {
+                activeAppsSheet = null
+            },
+            onOpenAdminSettings = {
+                startActivity(Intent(this, AdminSettingsActivity::class.java))
+            }
+        )
+        activeAppsSheet = sheet
+        sheet.show()
+    }
+
     private fun runClearRam() {
         if (ramCleanInFlight) return
         ramCleanInFlight = true
@@ -908,14 +930,32 @@ class KioskLauncherActivity : AppCompatActivity() {
             runOnUiThread {
                 ramCleanInFlight = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                val freedMb = (summary.freedBytes / (1024L * 1024L)).toInt()
-                val message = if (freedMb > 0 || summary.clearedApps > 0) {
-                    getString(R.string.clear_ram_result_fmt, summary.clearedApps, freedMb)
-                } else {
-                    getString(R.string.clear_ram_already_clean)
+                val freedMb = summary.freedMb
+                val cacheMb = com.kiosk.launcher.admin.RamCleanerPolicy.formatCacheMb(summary.clearedCacheBytes)
+                val message = when {
+                    summary.clearedCacheBytes > 0L || freedMb > 0 || summary.clearedApps > 0 -> {
+                        val base = getString(
+                            R.string.clear_ram_cache_result_fmt,
+                            summary.clearedApps,
+                            cacheMb,
+                            freedMb
+                        )
+                        if (summary.remainingActiveCount > 0) {
+                            "$base • " + getString(
+                                R.string.clear_ram_remaining_active_fmt,
+                                summary.remainingActiveCount
+                            )
+                        } else {
+                            base
+                        }
+                    }
+                    summary.remainingActiveCount > 0 ->
+                        getString(R.string.clear_ram_remaining_active_fmt, summary.remainingActiveCount)
+                    else -> getString(R.string.clear_ram_already_clean)
                 }
                 toast(message)
                 activeQuickControlsSheet?.refreshState()
+                activeAppsSheet?.refresh()
             }
         }.start()
     }
@@ -1065,6 +1105,7 @@ class KioskLauncherActivity : AppCompatActivity() {
         val p = AppearanceController.palette(this, prefs)
         clearRamButton.imageTintList = android.content.res.ColorStateList.valueOf(p.secondaryText)
         activeQuickControlsSheet?.refreshState()
+        activeAppsSheet?.refresh()
     }
 
     private fun applyHomeElementVisibility() {

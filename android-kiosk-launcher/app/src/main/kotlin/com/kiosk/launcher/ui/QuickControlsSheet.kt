@@ -64,6 +64,7 @@ class QuickControlsSheet(
     private val onRequestBluetoothPermission: () -> Unit,
     private val onDismissed: () -> Unit = {},
     private val onClearRam: (() -> Unit)? = null,
+    private val onOpenActiveApps: (() -> Unit)? = null,
     private val onLockScreenNow: (() -> Unit)? = null,
     private val onPickWallpaper: (() -> Unit)? = null,
     private val onClearWallpaper: (() -> Unit)? = null
@@ -134,9 +135,14 @@ class QuickControlsSheet(
     private lateinit var ramValue: TextView
     private lateinit var ramProgress: ProgressBar
     private lateinit var ramClearBtn: MaterialButton
+    private lateinit var ramDivider: View
+    private lateinit var ramActiveAppsRow: View
+    private lateinit var ramActiveAppsLabel: TextView
+    private lateinit var ramActiveAppsCount: TextView
     private lateinit var lockScreenBtn: MaterialButton
     private lateinit var wallpaperBtn: MaterialButton
     private lateinit var wallpaperClearBtn: MaterialButton
+    private var activeScanGeneration = 0
 
     private data class TileViews(
         val container: LinearLayout,
@@ -161,6 +167,8 @@ class QuickControlsSheet(
         registerLiveListeners()
 
         sheetDialog.setOnDismissListener {
+            activeScanGeneration++
+            mainHandler.removeCallbacksAndMessages(null)
             unregisterLiveListeners()
             dialog = null
             onDismissed()
@@ -251,6 +259,10 @@ class QuickControlsSheet(
         ramValue = root.findViewById(R.id.qcRamValue)
         ramProgress = root.findViewById(R.id.qcRamProgress)
         ramClearBtn = root.findViewById(R.id.qcRamClearBtn)
+        ramDivider = root.findViewById(R.id.qcRamDivider)
+        ramActiveAppsRow = root.findViewById(R.id.qcRamActiveAppsRow)
+        ramActiveAppsLabel = root.findViewById(R.id.qcRamActiveAppsLabel)
+        ramActiveAppsCount = root.findViewById(R.id.qcRamActiveAppsCount)
         lockScreenBtn = root.findViewById(R.id.qcLockScreenBtn)
         wallpaperBtn = root.findViewById(R.id.qcWallpaperBtn)
         wallpaperClearBtn = root.findViewById(R.id.qcWallpaperClearBtn)
@@ -294,6 +306,9 @@ class QuickControlsSheet(
         ramProgress.progressBackgroundTintList = trackTint
         ramClearBtn.setTextColor(p.primaryText)
         ramClearBtn.strokeColor = ColorStateList.valueOf(p.cardStroke)
+        ramDivider.setBackgroundColor(p.divider)
+        ramActiveAppsLabel.setTextColor(p.primaryText)
+        ramActiveAppsCount.setTextColor(p.secondaryText)
         lockScreenBtn.setTextColor(p.primaryText)
         lockScreenBtn.iconTint = ColorStateList.valueOf(p.primaryText)
         lockScreenBtn.strokeColor = ColorStateList.valueOf(p.cardStroke)
@@ -375,6 +390,10 @@ class QuickControlsSheet(
         ramClearBtn.setOnClickListener {
             onClearRam?.invoke()
             mainHandler.postDelayed({ refreshState() }, 300L)
+        }
+        ramActiveAppsRow.setOnClickListener {
+            dismiss()
+            onOpenActiveApps?.invoke()
         }
         lockScreenBtn.setOnClickListener {
             dismiss()
@@ -479,6 +498,23 @@ class QuickControlsSheet(
         val totalGb = RamCleanerPolicy.bytesToGb(snap.totalBytes)
         ramValue.text = activity.getString(R.string.qc_ram_value_fmt, usedGb, totalGb)
         ramProgress.progress = snap.usedPercent
+
+        val gen = ++activeScanGeneration
+        Thread {
+            val stoppableCount = runCatching {
+                RamCleaner.collectActiveApps(appContext).count { !it.isProtected }
+            }.getOrDefault(0)
+            mainHandler.post {
+                if (dialog == null || gen != activeScanGeneration || activity.isFinishing || activity.isDestroyed) {
+                    return@post
+                }
+                ramActiveAppsCount.text = if (stoppableCount > 0) {
+                    activity.getString(R.string.qc_active_apps_count_fmt, stoppableCount)
+                } else {
+                    activity.getString(R.string.qc_active_apps_none)
+                }
+            }
+        }.start()
     }
 
     private fun renderWifiCard() {
