@@ -569,8 +569,7 @@ object CloudSyncManager {
                                 appCtx,
                                 tag = TAG,
                                 code = "CONFLICT_RESOLVED_REMOTE_WINS",
-                                message = "Auto-resolved conflict: remote ($remoteUpdated) is newer than local ($localPolicyTs)",
-                                correlationId = deviceCorrelation
+                                message = "cid=$deviceCorrelation Auto-resolved conflict: remote ($remoteUpdated) is newer than local ($localPolicyTs)"
                             )
                         } else {
                             // Local policy is newer or equal -> local policy wins, mark pending so step 5 pushes local
@@ -580,8 +579,7 @@ object CloudSyncManager {
                                 appCtx,
                                 tag = TAG,
                                 code = "CONFLICT_RESOLVED_LOCAL_WINS",
-                                message = "Auto-resolved conflict: local ($localPolicyTs) is newer than remote ($remoteUpdated)",
-                                correlationId = deviceCorrelation
+                                message = "cid=$deviceCorrelation Auto-resolved conflict: local ($localPolicyTs) is newer than remote ($remoteUpdated)"
                             )
                         }
                     } else if (data != null) {
@@ -595,24 +593,6 @@ object CloudSyncManager {
                             remoteRevision = remoteUpdated,
                             nowMs = nowMs
                         )
-                        if (CloudSyncMapper.applyRemoteDevicePolicyIfNewer(prefs, data, lastSynced)) {
-                            pulledRemote = true
-                            try {
-                                policy.applyPolicy()
-                            } catch (e: Exception) {
-                                DiagnosticRingBuffer.recordError(
-                                    appCtx,
-                                    AppFailure(
-                                        code = ErrorCode.UNEXPECTED,
-                                        tag = DiagnosticRingBuffer.TAG_POLICY,
-                                        message = "applyPolicy failed after remote sync",
-                                        causeName = e.javaClass.simpleName
-                                    )
-                                )
-                            }
-                        }
-                    }
-                }
                         if (CloudSyncMapper.applyRemoteDevicePolicyIfNewer(prefs, data, lastSynced)) {
                             pulledRemote = true
                             try {
